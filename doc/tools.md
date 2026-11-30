@@ -1,7 +1,8 @@
 # Les outils
 
 Tous dans `tools/`, jamais chargés par le jeu. Node et Python (bibliothèque standard
-seulement), aucune dépendance à installer. Chaque outil a son mode d'emploi en tête de
+seulement), aucune dépendance à installer, plus quelques modules à charger depuis la
+console du navigateur (`tools/browser/`). Chaque outil a son mode d'emploi en tête de
 fichier.
 
 ## Tout vérifier : `node tools/verify.js`
@@ -53,6 +54,22 @@ lit le jeu. À relancer après chaque ajout, retrait ou renommage d'un son.
 - `node tools/dead-exports.js` : les exports que personne n'importe. Un rapport à trier
   à la main : un export gardé exprès s'inscrit dans `KEPT_ON_PURPOSE`, avec sa raison
   (c'est le cas des API de `lib/` que la démo n'utilise pas encore).
+
+## Dans le navigateur : l'enregistreur d'annonces
+
+`tools/browser/announce-recorder.js` note tout ce qui s'écrit dans les deux régions
+d'annonce, pour lire au texte près ce que reçoit le lecteur d'écran. Il observe le DOM
+de l'extérieur, sans rien changer au jeu. Dans la console, page du jeu ouverte :
+
+```js
+await import(new URL("tools/browser/announce-recorder.js", location.href))
+announceLog.clear()       // avant une séquence de touches
+announceLog.lines()       // ["A: Plateau de démonstration. A - 1", ...] (A assertive, P polite)
+announceLog.overwrites()  // les assertives coupées par une suivante du même appui de touche
+```
+
+Il ne remplace pas l'écoute avec NVDA : il repère les annonces manquantes, en double ou
+fausses avant qu'on aille écouter.
 
 ## Serveur de dev
 

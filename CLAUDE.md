@@ -170,7 +170,8 @@ view/                   # présentation : écrans, menus/, sons d'interface, sau
   domaine (`core/checks/`, `lib/checks/` pour un mécanisme de `lib/`) ; un domaine reste
   autonome. Outils (`lib/check.js`) : `run`, `run.same`, `run.section`, `throws`,
   `fail`.
-- **Dans le navigateur** — lire les annonces en observant les deux régions d'annonce.
+- **Dans le navigateur** — lire les annonces en observant les deux régions d'annonce,
+  avec l'enregistreur `tools/browser/announce-recorder.js` (`doc/tools.md`).
   Après un test, arrêter le son, fermer l'onglet et arrêter le serveur. Un test trop
   long ou qui demande surtout l'oreille se passe à l'utilisateur.
 
