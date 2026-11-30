@@ -1,0 +1,26 @@
+{
+  "assets/sounds/ui/block": [
+    "assets/sounds/ui/block_1.mp3"
+  ],
+  "assets/sounds/ui/cancel": [
+    "assets/sounds/ui/cancel_1.mp3"
+  ],
+  "assets/sounds/ui/refusal": [
+    "assets/sounds/ui/refusal_1.mp3"
+  ],
+  "assets/sounds/ui/reset": [
+    "assets/sounds/ui/reset_1.mp3"
+  ],
+  "assets/sounds/ui/save": [
+    "assets/sounds/ui/save_1.mp3"
+  ],
+  "assets/sounds/ui/select": [
+    "assets/sounds/ui/select_1.mp3"
+  ],
+  "assets/sounds/ui/toggle": [
+    "assets/sounds/ui/toggle_1.mp3"
+  ],
+  "assets/sounds/ui/wrap": [
+    "assets/sounds/ui/wrap_1.mp3"
+  ]
+}

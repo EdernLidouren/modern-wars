@@ -1,9 +1,29 @@
-# Notes, todo et fichiers temporaires personnels
-dev/
+# Outils et notes perso, a la racine, hors du jeu lui-meme
+/dev/
 
-node_modules/
-dist/
-*.log
+# Python (dev-server.py et autres scripts)
+__pycache__/
+*.pyc
+
+# Cruft systeme
+.DS_Store
 Thumbs.db
 desktop.ini
-.DS_Store
+
+# Cruft editeurs
+.vscode/
+.idea/
+*.swp
+
+# Dependances npm : on n'en utilise pas (Howler est vendu dans vendor/).
+node_modules/
+
+# Logs et fichiers temporaires
+*.log
+
+# Config locale de l'assistant de code (Claude Code). CLAUDE.md, lui, fait
+# partie du kit : il porte les principes du projet.
+.claude/
+
+# Rapports generes par les outils (tools/), regeneres a chaque lancement.
+tools/i18n_parity_report.txt

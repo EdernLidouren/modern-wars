@@ -1,0 +1,119 @@
+# Préférences et sauvegarde
+
+Deux magasins distincts, sur le même patron : une donnée versionnée, gardée dans le
+stockage local du navigateur, exportable et importable dans un fichier, et relue comme
+une donnée SUSPECTE (validée avant d'être crue). Ils ne partagent ni clé ni format : les
+préférences sont les choix de l'utilisateur, la sauvegarde est une partie.
+
+## Préférences
+
+Mécanisme : `lib/preferences.js`/`createPreferenceStore`. Branché dans
+`config/preferences.js`, qui déclare les CONTRAINTES de chaque préférence
+(`PREF_CONSTRAINTS`) :
+
+| Type | Contrainte | Exemple |
+|---|---|---|
+| `number` | `min`, `max`, `default` | `masterVolume`, 0 à 100, 20 par défaut |
+| `boolean` | `default` | `menuCycling`, non par défaut |
+| `string` | `values`, `default` | `locale`, `auto`, `fr` ou `en` |
+
+Ces contraintes sont la SOURCE UNIQUE : la validation de ce qui est relu et les menus
+qui règlent la préférence (bornes et défaut d'un slider) les lisent, jamais une seconde
+définition.
+
+- Lecture : `getPref(clé, PREF_CONSTRAINTS.clé.default)`, relue à chaque usage.
+- Écriture : `setPref(clé, valeur)`, persistée aussitôt. Les menus d'options le font
+  d'eux-mêmes (`prefKey`, `lib/menu.js`).
+- Remise aux défauts : `resetAllPrefs()` (Options, avec confirmation), ou clé par clé
+  pour un sous-menu (Options > Audio, sans confirmation).
+- Fichier : `exportPreferences()` et `importPreferences(file)` (Options > Sauvegarde).
+- Relecture : format `{ version, prefs }` ; une version inconnue repart des défauts ;
+  chaque valeur hors type, hors bornes ou inconnue est ignorée en silence ; un stockage
+  absent ou illisible donne les défauts, jamais une exception : le jeu démarre toujours.
+
+Les préférences du kit : la langue, trois volumes (principal, effets, interface), les
+trois comportements des menus (cyclage, étoile de limite, position) et le son de
+sauvegarde. Ajouter une préférence : `doc/getting-started.md`/"Ajouter une préférence".
+
+## Sauvegarde de la partie
+
+Mécanisme : `lib/save-store.js`/`createSaveStore`. Branché dans `view/save-storage.js`,
+avec la validation du core (`core/board.js`/`validateBoardState` pour la démo).
+
+L'état de la partie EST la sauvegarde : un objet plat et sérialisable, écrit tel quel
+dans une enveloppe `{ version, data }`. Rien n'est recalculé à l'écriture, rien de
+vivant n'est caché ailleurs (dans le DOM, dans une variable d'un écran).
+
+### Quand la partie est sauvegardée
+
+Dans la démo : à la demande, « Sauvegarder » dans le menu pause. Le résultat est dit
+par un écran-message (« Partie sauvegardée. », ou l'échec si le stockage est
+indisponible) et le son de sauvegarde le confirme, s'il n'a pas été coupé dans les
+options. Le son seul ne suffit jamais : il est désactivable. Une sauvegarde
+automatique (à chaque tour, à la fin d'une bataille) appelle le même `saveGame`, sans
+son si elle ne doit pas se faire remarquer (`{ playSound: false }`).
+
+### Reprendre
+
+Le menu principal relit la sauvegarde à chaque affichage : « Continuer » n'apparaît que
+si elle est CHARGEABLE (lue, désobscurcie, migrée et validée). « Nouvelle partie »
+demande confirmation dès qu'une sauvegarde est PRÉSENTE, même illisible, puisque la
+prochaine sauvegarde l'écrasera. Rien n'est effacé tant que la nouvelle partie n'est
+pas sauvegardée.
+
+### Relecture
+
+Une donnée lue passe, dans l'ordre (`lib/save-store.js`, en-tête) :
+
+1. le désobscurcissement si elle porte le préfixe `OBF1:` ;
+2. le JSON ;
+3. l'enveloppe `{ version, data }` ;
+4. les migrations, une version à la fois ;
+5. la validation du jeu.
+
+Chaque échec rend `{ success: false, reason }` (`absent`, `storage`, `read`,
+`obfuscation`, `parse`, `format`, `version`, ou la raison de la validation) : jamais une
+exception, jamais une lecture approximative.
+
+L'obscurcissement (`lib/obfuscate.js`) décourage l'édition à la main d'un fichier de
+partie ; il ne protège rien (la clé est livrée avec le jeu). Un texte en clair reste
+lisible.
+
+### Export et import de fichier
+
+Options > Sauvegarde. L'export (partie ou préférences) ouvre la fenêtre « Enregistrer
+sous » native quand le navigateur la propose (Chrome, Edge) ; sinon (Firefox), le
+fichier est téléchargé. Mécanisme : `lib/download.js`/`saveTextFile`. La description de
+l'entrée dit à l'avance lequel des deux s'applique ; une annonce confirme le résultat
+après la fermeture de la fenêtre.
+
+L'import d'une partie valide le fichier AVANT toute confirmation, puis :
+
+- en partie : confirmation, et la partie importée remplace la partie en cours ;
+- depuis le menu principal : la partie importée démarre (`main.js`/`adoptImportedGame`),
+  après confirmation seulement si une sauvegarde locale existe.
+
+### Changer la forme de l'état
+
+Une partie déjà sauvegardée par un joueur garde la forme de sa version. Changer cette
+forme (un champ renommé, ajouté, restructuré) :
+
+1. monter `SAVE_VERSION` dans `view/save-storage.js` ;
+2. ajouter la migration de l'ancienne version vers la nouvelle dans `MIGRATIONS` :
+   `MIGRATIONS[1] = (data) => ({ ...data, turn: 0 })` lit un état de la version 1 et
+   rend un état de la version 2 ;
+3. adapter la validation du core à la nouvelle forme ;
+4. une vérification qui relit un état de l'ancienne version (sur le modèle de
+   `lib/checks/save-store.check.js`, section « migrations »).
+
+Jamais une étape sautée : une sauvegarde de la version 1 passe par 2 puis 3. Une
+migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.
+
+Pendant le développement, avant toute version publiée, il suffit de lancer une nouvelle
+partie : pas de migration à écrire pour ses propres sauvegardes de test.
+
+Renommer un contenu (un id d'unité, une clé de texte) cité dans l'état sauvegardé est
+aussi un changement de forme : sans migration, une ancienne partie citerait un contenu
+qui n'existe plus. Templeton tient pour cela une table de renommages, appliquée à la
+relecture (`config/save-renames.js` dans Templeton) : à reprendre quand le jeu aura du
+contenu nommé dans son état.

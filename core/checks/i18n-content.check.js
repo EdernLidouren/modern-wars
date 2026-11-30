@@ -1,0 +1,109 @@
+// Vérifications du contenu — domaine « i18n-content ». Les VRAIES tables de
+// textes du jeu (data/i18n/) passées au moteur de lib/i18n.js : grammaire
+// déclarée pour chaque langue, mêmes paramètres d'une langue à l'autre,
+// réglage de langue aligné sur les langues chargées, une phrase d'aide et un
+// nom de touche pour chaque raccourci, et le rendu de quelques gabarits. Le
+// moteur lui-même est vérifié à part, sur des tables de test
+// (lib/checks/i18n.check.js). Lancées par core/checks/index.js/runChecks
+// (`node tools/run-checks.js i18n-content`).
+
+import { parseMessage, normalizeGrammar, messageParams } from "../../lib/i18n/message.js";
+import { bindingTableIds, bindingTable, needsKeyName, keyNameKey } from "../../lib/input.js";
+import { helpKey } from "../../lib/help.js";
+import { LOCALE_TABLES, GRAMMAR, t, setLocale, getLocale, availableLocales } from "../../data/i18n/index.js";
+import { PREF_CONSTRAINTS } from "../../config/preferences.js";
+// Les tables de raccourcis s'enregistrent à l'import de leur module
+// (lib/input.js/defineBindings) : importées ici pour que la vérification les
+// voie TOUTES. Une table déclarée dans un autre module ajoute son import ici.
+import "../../lib/menu.js";
+import "../../view/input.js";
+
+// Espace insécable : avant « : » dans les textes français (posée par
+// tools/check_i18n_parity.py --sort, voir doc/i18n.md/"Typographie et ponctuation").
+const NBSP = " ";
+
+export default function checkI18nContent(run) {
+  run.same("grammaire déclarée : langues", Object.keys(LOCALE_TABLES).sort(), Object.keys(GRAMMAR).sort());
+  run("tables du jeu : une clé se rend", true, typeof t("menu.position", { index: 1, total: 2 }) === "string");
+
+  // Parité des PARAMÈTRES entre langues : une même clé utilise les mêmes noms
+  // de paramètres dans chaque langue (un « {cout} » au lieu de « {count} »
+  // passerait le chargement, puis s'annoncerait tel quel). Référence : le
+  // français, comme tools/check_i18n_parity.py.
+  {
+    const paramsByLocale = {};
+    for (const [locale, table] of Object.entries(LOCALE_TABLES)) {
+      const grammar = normalizeGrammar(GRAMMAR[locale]);
+      paramsByLocale[locale] = {};
+      for (const [key, value] of Object.entries(table)) {
+        if (typeof value === "string") paramsByLocale[locale][key] = messageParams(parseMessage(value, { locale, grammar }));
+      }
+    }
+    const mismatches = [];
+    for (const [locale, keys] of Object.entries(paramsByLocale)) {
+      if (locale === "fr") continue;
+      for (const [key, reference] of Object.entries(paramsByLocale.fr)) {
+        const other = keys[key];
+        if (other !== undefined && other.join(",") !== reference.join(",")) {
+          mismatches.push(`${key} : fr {${reference.join(", ")}} / ${locale} {${other.join(", ")}}`);
+        }
+      }
+    }
+    run.same("tables du jeu : mêmes paramètres dans chaque langue", [], mismatches);
+  }
+
+  // Réglage de langue (Options > Langue) : "auto" puis exactement les langues
+  // chargées, chacune avec son libellé dans chaque langue — une langue ajoutée
+  // sans son entrée de réglage, ou l'inverse, échoue ici.
+  run.same("réglage de langue : auto + langues chargées", ["auto", ...availableLocales()].sort(), [...PREF_CONSTRAINTS.locale.values].sort());
+  run(
+    "réglage de langue : libellés présents",
+    true,
+    PREF_CONSTRAINTS.locale.values.every((value) => Object.values(LOCALE_TABLES).every((table) => typeof table[`menu.options.language.${value}`] === "string"))
+  );
+
+  // Aide des touches (lib/help.js) : générée des tables, elle n'a besoin que
+  // d'une phrase par action et d'un nom par touche ; une phrase d'aide sans
+  // raccourci est un reste à retirer.
+  {
+    const missing = [];
+    const helpTexts = new Set(["help.title", "help.entry"]);
+    for (const id of bindingTableIds()) {
+      for (const [action, binding] of Object.entries(bindingTable(id))) {
+        const keys = [helpKey(id, action), ...binding.mods.map((mod) => `key.mod.${mod}`)];
+        for (const key of binding.keys) if (needsKeyName(key)) keys.push(keyNameKey(key));
+        helpTexts.add(helpKey(id, action));
+        for (const key of keys) {
+          for (const [lang, table] of Object.entries(LOCALE_TABLES)) if (table[key] === undefined) missing.push(`${lang} ${key} (${id}.${action})`);
+        }
+      }
+    }
+    run.same("aide des touches : chaque raccourci a sa phrase et ses noms de touches", [], missing);
+    const orphans = [];
+    for (const [lang, table] of Object.entries(LOCALE_TABLES)) {
+      for (const key of Object.keys(table)) if (key.startsWith("help.") && !helpTexts.has(key)) orphans.push(`${lang} ${key}`);
+    }
+    run.same("aide des touches : aucune phrase sans raccourci", [], orphans);
+  }
+
+  // Quelques vrais gabarits, rendus dans chaque langue (la langue du jeu est
+  // toujours remise comme avant).
+  const previousLocale = getLocale();
+  try {
+    const render = (locale, key, params) => {
+      setLocale(locale);
+      return t(key, params);
+    };
+    run("fr : 1 élément ignoré", "1 élément ignoré", render("fr", "menu.skipped", { count: 1 }));
+    run("en : 3 items skipped", "3 items skipped", render("en", "menu.skipped", { count: 3 }));
+    run("fr : ligne décrite", `Langue, Français${NBSP}: x`, render("fr", "menu.described", { text: "Langue, Français", description: "x" }));
+    run("fr : case libre", "B - 3", render("fr", "board.cell", { coordinate: "B - 3", state: "free" }));
+    run("fr : case marquée", "B - 3, marquée", render("fr", "board.cell", { coordinate: "B - 3", state: "marked" }));
+    run("en : cell unmarked", "Cell B - 3 unmarked.", render("en", "board.toggled", { coordinate: "B - 3", state: "free" }));
+    run("fr : aucune case marquée", "Aucune case marquée.", render("fr", "board.marked_count", { count: 0 }));
+    run("fr : 2 cases marquées", "2 cases marquées.", render("fr", "board.marked_count", { count: 2 }));
+    run("en : 1 cell marked", "1 cell marked.", render("en", "board.marked_count", { count: 1 }));
+  } finally {
+    setLocale(previousLocale);
+  }
+}

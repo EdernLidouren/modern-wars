@@ -1,35 +1,45 @@
 # Modern Wars
 
-Nom de code provisoire. Jeu de tactique au tour par tour, purement audio, pensé pour les lecteurs d'écran, jouable dans le navigateur.
+Nom de code provisoire. Un jeu de tactique au tour par tour, générique, jouable
+entièrement au lecteur d'écran et au clavier, dans le navigateur. Vanilla JS, modules
+ES, aucun build, aucune dépendance npm.
 
-## Lancer en local
+Le jeu est en tout début de construction : pour l'instant, il contient le socle et la
+petite démo du kit sur lequel il est bâti (menu principal, plateau de 6 cases sur 6
+parcouru au curseur, menu pause, options, sauvegarde).
 
-Les modules JavaScript ne se chargent pas en ouvrant `index.html` directement : il faut un petit serveur local. Depuis ce dossier :
+## Démarrer
+
+1. `serve.bat` (ou `python dev-server.py`), puis `http://localhost:8000`.
+2. `verify.bat` (ou `node tools/verify.js`) : tout doit être vert.
+3. Lire `CLAUDE.md` (les principes), puis `doc/getting-started.md` (les recettes) et
+   `doc/accessibility.md`.
+
+## Organisation
 
 ```
-python -m http.server 8000
+index.html, main.js     # page et point de composition unique
+lib/                    # le socle portable : ne connaît rien du jeu
+  checks/               # ses vérifications
+core/                   # les règles du jeu, sans DOM ni audio
+  checks/               # point d'entrée de TOUTES les vérifications
+config/                 # valeurs : préférences, réglages du jeu
+data/i18n/              # textes, un fichier par domaine, fr/ et en/
+view/                   # la présentation : écrans, menus, sons d'interface, sauvegarde
+assets/                 # sons et leur manifeste
+vendor/                 # Howler
+licences/               # crédits et licences des sons et musiques
+tools/                  # outils de dev, jamais chargés par le jeu
+doc/                    # doc de référence par domaine (index : doc/README.md)
 ```
 
-Puis ouvrir http://localhost:8000.
+## Provenance
 
-## Organisation prévue
+Bâti sur le kit de jeu accessible, version 0.1.0, lui-même extrait de Templeton (un jeu
+d'exploration audio du même auteur) au commit `399fcc4`. Une amélioration de `lib/`
+faite d'un côté se reporte à la main de l'autre, en comparant les deux dossiers.
 
-Les dossiers sont créés au fur et à mesure des besoins.
+## Licence
 
-```
-src/
-  toolkit/   menus, lecteur d'écran, audio (copié depuis l'autre projet)
-  core/      état de la partie, règles, commandes → événements (aucun DOM, aucun son)
-  data/      unités, terrains, armes, commandants, cartes
-  ai/        déplacements, carte des menaces, scores, coordination
-  ui/        vues du jeu, branchées sur le toolkit
-  i18n/      textes
-  storage/   sauvegardes versionnées, import/export de cartes
-tests/
-```
-
-## Principes
-
-- Sobriété : le moins de dépendances et d'outillage possible.
-- Le moteur (`core/`) ne parle pas : il renvoie des événements, et l'interface décide quoi annoncer et quoi jouer.
-- Aucun asset propriétaire dans ce dépôt.
+Le code est sous licence MIT (`LICENSE`). Les sons et musiques ont chacun leur licence,
+listée dans `licences/`.

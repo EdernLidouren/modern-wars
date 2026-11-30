@@ -1,0 +1,26 @@
+{
+  "en": {
+    "forms": [
+      "def",
+      "indef",
+      "noun",
+      "plural"
+    ],
+    "attributes": {}
+  },
+  "fr": {
+    "forms": [
+      "def",
+      "de",
+      "indef",
+      "noun",
+      "plural"
+    ],
+    "attributes": {
+      "gender": [
+        "m",
+        "f"
+      ]
+    }
+  }
+}

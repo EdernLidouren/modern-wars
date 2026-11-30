@@ -1,0 +1,11 @@
+{
+  "menu.navigation.cycling": "Menu cycling",
+  "menu.navigation.cycling.description": "Makes the cursor wrap from one end of a list or grid to the other, instead of stopping at the edge.",
+  "menu.navigation.index_suffix": "Announce position (“1 of 2”)",
+  "menu.navigation.index_suffix.description": "Adds the selected entry's position to the end of its announcement, e.g. “1 of 5”.",
+  "menu.navigation.rows_from_bottom": "Rows counted from the bottom",
+  "menu.navigation.rows_from_bottom.description": "Numbers the map rows from bottom to top, as in chess, instead of from top to bottom.",
+  "menu.navigation.star_prefix": "Prefix announcements with a star",
+  "menu.navigation.star_prefix.description": "Adds a star at the start of the announcement when a limit is reached, so it can be noticed even without the matching sound.",
+  "menu.navigation.title": "Navigation"
+}

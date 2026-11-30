@@ -1,0 +1,68 @@
+// Préférences utilisateur : leurs CONTRAINTES (PREF_CONSTRAINTS, défaut et
+// bornes de chaque préférence) et le magasin qui les garde. Le mécanisme
+// (stockage local automatique, export et import d'un fichier, validation de ce
+// qui est lu) est générique : lib/preferences.js. Les appelants ne voient que
+// getPref/setPref/export/import/reset.
+//
+// Ajouter une préférence : sa contrainte ici, puis l'entrée de menu qui la
+// règle (view/menus/), puis sa lecture là où elle sert. Rien d'autre : la
+// validation, la persistance, l'export et la remise aux défauts la couvrent
+// d'elles-mêmes (doc/getting-started.md/"Ajouter une préférence").
+
+import { createPreferenceStore } from "../lib/preferences.js";
+
+// Contraintes par prefKey — SOURCE UNIQUE partagée entre la validation de
+// persistance (lib/preferences.js) et les sliders/toggles qui les consomment
+// (view/menus/*.js lisent min/max/default d'ici, jamais redéfinis) : jamais
+// deux définitions divergentes des bornes d'une même préférence.
+// type ∈ "number" (borné [min,max]) | "boolean" | "string" (une valeur parmi
+// `values`).
+export const PREF_CONSTRAINTS = {
+  // Langue des textes et des annonces (voir view/locale.js). "auto" suit la
+  // langue du navigateur ; sinon une langue fournie par data/i18n/ — liste
+  // tenue à jour à la main, vérifiée contre les langues réellement chargées
+  // (core/checks/i18n-content.check.js).
+  locale: { type: "string", values: ["auto", "fr", "en"], default: "auto" },
+  // Gain de sortie GLOBAL, en bout de chaîne (lib/audio/channels.js/
+  // setMasterVolume) — AU-DESSUS des volumes par catégorie ci-dessous, jamais
+  // un remplaçant. Défaut délibérément BAS (20 %) : sécurité d'accessibilité.
+  // Un jeu qui démarre fort peut couvrir le lecteur d'écran — qui ne l'entend
+  // alors plus assez pour naviguer jusqu'aux options et baisser le son, piégé
+  // par le volume même qui l'en empêche. On démarre bas, le joueur monte s'il
+  // le souhaite — jamais l'inverse.
+  masterVolume: { type: "number", min: 0, max: 100, default: 20 },
+  // Sons du JEU (tout ce qui n'est pas l'interface) : relu à chaque son joué
+  // (view/audio-volumes.js/effectsVolumeFactor).
+  effectsVolume: { type: "number", min: 0, max: 100, default: 50 },
+  // Sons d'INTERFACE : menus (wrap/block/select/cancel/toggle/reset/refusal,
+  // view/menu-sounds.js) et retour de sauvegarde (view/save-storage.js).
+  interfaceVolume: { type: "number", min: 0, max: 100, default: 50 },
+  // Comportement générique des menus (lib/menu.js) : cyclage haut/bas, étoile
+  // de repli pour le braille ou sans le son, suffixe de position (« 2 sur 5 »).
+  // Étoile et suffixe activés par défaut ; cyclage désactivé tant que
+  // l'utilisateur ne l'active pas.
+  menuCycling: { type: "boolean", default: false },
+  menuStarPrefix: { type: "boolean", default: true },
+  menuIndexSuffix: { type: "boolean", default: true },
+  // Sens de numérotation des lignes d'une grille, à l'annonce seulement
+  // (view/board-screen.js) : par défaut la ligne du HAUT est la 1, comme à
+  // l'écran ou dans un tableau ; activé, la ligne du BAS devient la 1, comme
+  // aux échecs. Le core garde toujours y = 0 en haut.
+  rowsFromBottom: { type: "boolean", default: false },
+  // Son de confirmation d'une sauvegarde réussie (view/save-storage.js/
+  // playSaveSound) : l'utilisateur décide SI il veut l'entendre, l'appelant
+  // décide QUAND le jouer.
+  saveSoundEnabled: { type: "boolean", default: true },
+};
+
+// Le magasin, chargé dès le premier import de ce module. Format stocké :
+// { version, prefs } ; pour l'instant, seule la version 1 existe.
+// Renommer storageKey fait repartir tous les joueurs des défauts : à changer
+// une seule fois, en créant le projet.
+export const { getPref, setPref, resetAllPrefs, exportPreferences, importPreferences } = createPreferenceStore({
+  storageKey: "modern-wars-preferences",
+  version: 1,
+  constraints: PREF_CONSTRAINTS,
+  fileName: "modern-wars-preferences.json",
+  fileDescription: "Préférences",
+});

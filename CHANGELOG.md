@@ -1,0 +1,13 @@
+# Journal des versions
+
+## 0.1.0 — en cours
+
+Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
+
+- Le kit entier sert de base : `lib/` y est identique, pour que les échanges avec
+  Templeton restent une simple comparaison de dossiers.
+- Noms propres au projet : titre du jeu, clés de stockage des préférences et de la
+  sauvegarde, noms des fichiers exportés.
+- Grille : l'origine est en haut à gauche, la ligne du haut est la 1, et le curseur du
+  plateau de démo démarre dans ce coin. Nouvelle option oui/non, « Lignes comptées
+  depuis le bas » (Options > Navigation), pour numéroter comme aux échecs.

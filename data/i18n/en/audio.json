@@ -1,0 +1,11 @@
+{
+  "audio.effects_volume": "Effects volume",
+  "audio.effects_volume.description": "The volume of game sounds, apart from the interface.",
+  "audio.interface_volume": "Interface volume",
+  "audio.interface_volume.description": "The volume of interface sounds: menu navigation, save confirmation.",
+  "audio.master_volume": "Main volume",
+  "audio.master_volume.description": "The overall output volume, applied on top of every other volume setting. Deliberately low by default, so it never drowns out the screen reader.",
+  "menu.audio.reset": "Reset to defaults",
+  "menu.audio.reset_done": "Audio settings reset",
+  "menu.audio.title": "Audio"
+}

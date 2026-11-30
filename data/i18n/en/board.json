@@ -1,0 +1,6 @@
+{
+  "board.cell": "{coordinate}{state, select, marked {, marked} other {}}",
+  "board.marked_count": "{count, plural, =0 {No cell marked.} one {# cell marked.} other {# cells marked.}}",
+  "board.title": "Demo board",
+  "board.toggled": "Cell {coordinate} {state, select, marked {marked} other {unmarked}}."
+}
