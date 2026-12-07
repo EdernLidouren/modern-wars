@@ -137,6 +137,9 @@ view/                   # présentation : écrans, menus/, sons d'interface, sau
 
 ## Domaines — à consulter AVANT d'y toucher
 
+- **Règles du jeu** — `doc/rules.md`. La référence du core et de ses vérifications ;
+  une règle qui change en code change dans ce document, DANS LA MÊME tâche. Les points
+  encore à trancher se posent à moi, jamais tranchés en silence.
 - **Accessibilité** — `doc/accessibility.md`.
 - **Raccourcis et aide** — `doc/help.md`.
 - **Textes** — `doc/i18n.md`. Parité fr/en vérifiée par

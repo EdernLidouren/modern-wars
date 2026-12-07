@@ -1,0 +1,488 @@
+# Les règles du jeu de base
+
+La référence du gameplay : ce que le core doit faire, et donc ce que ses vérifications
+testent. Tirée du cahier des charges du 7 décembre 2026, avec les points tranchés
+depuis. Les extensions et ce qui reste à valider en jeu sont regroupés à la fin.
+
+Les valeurs chiffrées citées ici (revenu de base, pourcentage de réparation, bonus de
+niveau...) sont des valeurs par défaut : elles vivent dans les données ou dans
+`config/`, jamais en dur dans le code. Les règles marquées **réglable** se changent de
+la même façon (voir « Règles réglables »).
+
+
+## Gameplay global
+
+Modern Wars est un jeu de tactique classique dans ses mécaniques, qui met l'accent sur
+la stratégie en supprimant le hasard : une attaque touche toujours et inflige des
+dégâts fixes, connus à l'avance. Le but d'une partie est de vaincre les factions
+adverses en capturant leur quartier général, ou en les privant de toute unité et de
+tout moyen d'en recruter. Pour ce faire, une faction recrute des unités pour s'en
+prendre aux zones adverses, en les attaquant ou en les capturant. Certaines unités sont
+faites pour défendre, d'autres pour combattre une classe précise, d'autres encore pour
+soutenir les troupes. Selon la géographie de la carte, il faut trouver un équilibre
+entre unités terrestres, aériennes et maritimes, tout en gérant ses fonds de guerre.
+
+
+## Vocabulaire
+
+- **Faction** : un camp jouable. Plusieurs factions peuvent être alliées et former une
+  équipe.
+- **Unité** : un contingent de véhicules ou de combattants qui se déplace sur la carte.
+- **Zone** : un bâtiment ou un ensemble de bâtiments d'intérêt stratégique, qui peut
+  être contrôlé par une faction.
+- **Classe** : la catégorie d'une unité ou d'une zone. Elle sert au calcul des dégâts
+  et, pour les unités, au ciblage des effets (réparation, réapprovisionnement). Classes
+  d'unité provisoires : infanterie, véhicule, tank, hélicoptère, avion, navire,
+  sous-marin. Classes de zone provisoires : structure légère, structure fortifiée.
+- **Locomotion** : la façon dont une unité se déplace, qui fixe ses coûts de mouvement
+  selon le terrain. Une seule par unité. Liste provisoire : infanterie, véhicule, tank,
+  hélicoptère, avion, navire, sous-marin, amphibie.
+- **Couche** : surface ou air. Elle se déduit de la locomotion (hélicoptère et avion
+  sont en air, toutes les autres en surface) et sert aux règles de traversée et
+  d'embuscade.
+- **Intégrité** : l'état d'une unité ou d'une zone, un entier de 0 à 100 (%).
+
+Les libellés des classes et des locomotions passent par les textes traduits, pour
+pouvoir les renommer facilement. Classes et locomotions portent pour l'instant les
+mêmes noms ; ce point sera réévalué pendant les tests.
+
+
+## Déroulement d'un tour
+
+- **Ordre de jeu** : les factions jouent dans un ordre fixe, qui ne change pas en cours
+  de partie.
+- **Début du tour, fonds** : la faction touche une base fixe (100 par défaut), plus la
+  production des zones qu'elle contrôle.
+- **Début du tour, réparations** : les effets de réparation sont ensuite déclenchés,
+  tant que les fonds suffisent. Les unités passent avant les zones, et chacune dans
+  l'ordre de lecture de la grille : ligne par ligne du nord au sud, et d'ouest en est
+  sur chaque ligne. Cet ordre fixe rend le résultat prévisible quand les fonds ne
+  couvrent pas tout.
+- **Début du tour, réapprovisionnement** : déclenché en dernier.
+- **Tour de jeu** : la faction déplace et fait agir ses unités, et en recrute de
+  nouvelles, dans l'ordre qu'elle veut.
+- **Fin de tour** : la jauge de capture d'une zone est vidée si l'unité qui s'y trouve
+  n'a pas utilisé l'action capturer pendant ce tour. La faction suivante joue. Quand
+  toutes ont joué, un nouveau tour global commence.
+
+
+## Victoire et défaite
+
+- Une faction joue tant qu'elle n'a pas perdu. Une faction, ou son équipe entière,
+  gagne quand toutes les factions adverses ont perdu.
+- **Défaite par capture** : une faction dont le quartier général est capturé perd
+  immédiatement.
+- **Défaite par épuisement** : une faction perd si elle n'a plus aucune unité et ne
+  contrôle aucune zone de recrutement viable.
+- **Zone de recrutement viable** : une zone de recrutement sur laquelle ne se trouve
+  aucune unité ennemie.
+- **Moment de la vérification** : après chaque action de n'importe quelle faction, et
+  au début du tour de chaque faction.
+- Une carte ne comporte pas forcément de quartier général ni de zone de recrutement
+  (mode histoire, par exemple). Les règles ci-dessus couvrent tous les cas : sans
+  quartier général, seule la défaite par épuisement s'applique ; sans zone de
+  recrutement, la faction perd dès qu'elle n'a plus d'unité.
+- **Faction vaincue** : ses unités restantes sont retirées de la partie, ses zones
+  redeviennent neutres en gardant leur intégrité, et son éventuel quartier général
+  devient une zone par défaut (une ville), neutre.
+- **Quartier général capturé** : il devient une ville qui appartient à la faction qui
+  l'a capturé.
+- Une carte pourra déclarer ses propres conditions de victoire (mode histoire) ; les
+  règles de cette section sont celles par défaut.
+
+
+## Plateau, actions et déplacements
+
+- **Plateau** : une grille en deux dimensions. Une case porte un terrain, et peut
+  porter une zone et une unité.
+- **Un déplacement puis une action** : pendant le tour de sa faction, une unité peut se
+  déplacer puis agir. Une seule action par tour et par unité ; elle met fin au tour de
+  l'unité.
+- **Déplacement** : le joueur choisit une case parmi celles accessibles, et l'unité s'y
+  rend d'elle-même. Ensuite elle peut encore agir, mais plus se déplacer, même s'il lui
+  reste des points de mouvement (sauf après un dévoilement, voir plus bas).
+- **Chemin suivi** : toujours le moins coûteux en points de mouvement. À coût égal, une
+  règle fixe départage les chemins, pour qu'une même situation donne toujours le même
+  trajet. Le même calcul sert au joueur et à l'IA.
+- **Cases accessibles** : calculées d'après ce que la faction voit. Une unité ennemie
+  cachée ne rend aucune case inaccessible ; ce sont les événements de déplacement qui
+  la révèlent.
+- **Pas d'annulation** : un déplacement ne s'annule pas. Le trajet automatique et
+  l'absence d'annulation empêchent tout abus du brouillard et des embuscades.
+- **Confirmation** : une option du joueur ajoute une étape qui annonce la destination
+  et le coût avant de valider. Aucune information cachée n'est révélée avant la
+  validation.
+- **Coûts de mouvement** : chaque terrain impose, pour chaque locomotion, un coût en
+  points de mouvement (en général de 1 à 3), ou interdit le passage. Une unité n'entre
+  sur une case adjacente que s'il lui reste assez de points pour ce coût. Le terrain de
+  la case de départ ne compte pas.
+- **Zones et terrains** : une zone remplace le terrain de sa case pour les coûts de
+  mouvement et la couverture. Le terrain d'origine est conservé, au cas où la zone
+  disparaîtrait.
+
+
+## Empilement et traversée
+
+- **Empilement** : deux unités ne peuvent jamais finir un déplacement sur la même case,
+  quelles que soient leurs couches.
+- **Unités alliées** : une unité peut traverser une case occupée par une unité alliée
+  ou de sa faction, sans s'y arrêter.
+- **Unités ennemies** : une unité ennemie ne bloque la traversée que pour les unités de
+  sa couche. Un avion survole un tank ennemi, un tank passe sous un hélicoptère ennemi.
+- **Zones ennemies** (**réglable**) : une zone ennemie bloque la traversée et l'arrêt
+  des unités de surface. Les unités capables de capturer font exception : elles peuvent
+  traverser une zone ennemie et s'y arrêter. Les unités aériennes peuvent la survoler,
+  mais pas s'y arrêter, pour qu'un avion ne bloque pas le recrutement d'une base.
+- **Zones neutres, alliées ou de la faction** : toute unité peut les traverser et s'y
+  arrêter, si sa locomotion le permet.
+- **Terrain** : une unité ne peut ni traverser ni occuper une case dont le terrain (ou
+  la zone) est impraticable pour sa locomotion.
+
+
+## Visibilité
+
+- **Champ de vision** : chaque unité et chaque zone a une vision, qui dit quelles cases
+  elle voit. Une unité a toujours au moins 1 de vision ; une zone peut avoir 0.
+- **Brouillard de guerre** (option de partie) : pour chaque faction, il masque les cases
+  hors du champ de vision de ses zones et unités. Une case masquée laisse voir son
+  terrain et sa zone, mais pas l'unité qui s'y trouverait. Les factions alliées
+  partagent leur vision.
+- **Sans brouillard** : chaque faction voit toute la carte, et il n'y a pas de
+  furtivité par le biais normal.
+- **Devenir furtive** : une unité qui termine son déplacement sur une case qui le lui
+  permet (une forêt pour une unité terrestre, par exemple), hors du champ de vision
+  adverse et sans unité ennemie adjacente, devient furtive.
+- **Fin de la furtivité** : elle cesse si l'unité se déplace, et immédiatement dès
+  qu'une unité ennemie se trouve sur une case adjacente, quelle qu'en soit la cause
+  (déplacement de l'une ou de l'autre, recrutement, débarquement). Une unité furtive n'a
+  donc jamais d'ennemi adjacent, et attaquer au contact lui est impossible sans se
+  dévoiler. Attaquer à distance ne met pas fin à la furtivité.
+- Une unité furtive ne peut pas être ciblée. Elle reste toujours visible pour ses
+  alliés.
+
+
+## Événements pendant un déplacement
+
+La vision est recalculée à chaque case du trajet. Trois événements peuvent interrompre
+un déplacement. Chacun a son message et son son, pour que le joueur les distingue tout
+de suite ; le message commence par le nom de l'événement.
+
+- **Dévoilement** : si le déplacement fait entrer dans le champ de vision une unité
+  adverse non furtive jusque-là cachée par le brouillard, l'unité s'arrête et une alerte
+  est émise. L'unité peut repartir avec les points de mouvement qui lui restent, et
+  garde son action. Une unité furtive n'est jamais révélée par le simple champ de
+  vision.
+- **Repérage** : si l'unité veut s'arrêter sur une case occupée par une unité ennemie
+  cachée d'une autre couche, elle s'arrête sur la dernière case libre de son chemin, et
+  l'unité ennemie perd sa furtivité. L'unité garde son action, mais ne peut plus se
+  déplacer. Le simple survol d'une unité cachée ne révèle rien.
+- **Embuscade** : si l'unité veut traverser une case occupée par une unité ennemie
+  cachée de sa couche, ou s'y arrêter, elle tombe dans une embuscade. Elle s'arrête sur
+  la dernière case libre de son chemin, l'unité ennemie perd sa furtivité, et l'unité
+  embusquée ne peut plus ni se déplacer ni agir ce tour.
+- **Dernière case libre** : si la case où l'unité devrait s'arrêter est occupée par une
+  unité alliée qu'elle traversait, elle recule jusqu'à la dernière case libre de son
+  chemin (au pire, sa case de départ).
+- Exemple d'annonce de repérage : « Repérage : tank léger ennemi en C - 9. Chasseur
+  arrêté en C - 8. »
+
+
+## Les unités
+
+- **Intégrité** : 100 au maximum. Elle baisse quand l'unité subit une attaque. À 0,
+  l'unité est neutralisée et retirée de la partie. L'intégrité module aussi la
+  puissance d'attaque et la capacité de capture (voir Combat et Capture).
+- **Classe** : décide des dégâts reçus de chaque arme, et sert à cibler la réparation
+  et le réapprovisionnement.
+- **Locomotion** : une seule par unité ; la couche s'en déduit.
+- **Mouvement** : les points de mouvement disponibles par tour.
+- **Vision** : le champ de vision, au moins 1.
+- **Niveau et expérience** : voir la section dédiée.
+- **Bonus et malus** : d'attaque et de défense, globaux ou propres à une classe adverse,
+  intrinsèques ou donnés par le niveau. Par exemple, le tank antiaérien a un bonus de
+  défense de 60 % contre les hélicoptères.
+- **Munitions** : une seule jauge par unité, comme une réserve de mana. Chaque arme a un
+  coût en munitions, prélevé sur cette jauge à chaque tir. Par convention, l'arme
+  principale coûte 1 et l'arme secondaire 0. Sans munitions suffisantes, l'unité se
+  rabat sur une autre arme utilisable, s'il y en a une.
+- **Matériaux** : certaines unités ont des points de matériaux. Dans le jeu de base,
+  c'est une simple valeur stockée, sans usage ; elle servira aux capacités spéciales des
+  extensions. Sauf mention contraire, elle ne se restaure pas.
+- **Armes** : une unité peut avoir une arme principale, une arme secondaire, les deux ou
+  aucune. Son armement ne change jamais.
+- **Coût de recrutement** : les fonds de guerre à débourser pour la recruter.
+- **Aptitudes de base** : capture, transport, réapprovisionnement. Ce sont des
+  propriétés déclarées dans les données de l'unité, pas des capacités spéciales.
+- **Actions** : elles découlent des armes et des aptitudes (attaquer, capturer,
+  embarquer, débarquer une unité transportée, attendre).
+
+
+## Les zones
+
+- **Description** : une zone peut être attaquée ou capturée, et apporte en général un ou
+  plusieurs avantages à la faction qui la contrôle.
+- **Fonctions** : ce que la zone apporte (production, recrutement, réparation,
+  réapprovisionnement). Fonctions provisoires : ville, base militaire, port, aéroport,
+  quartier général. Les fonctions ne dépendent pas de l'intégrité : une zone
+  endommagée produit, recrute et répare comme une zone intacte.
+- **Classe** : même mécanisme que les unités. La table de dégâts de chaque arme a une
+  entrée par classe de zone, et le calcul n'a qu'une recherche (arme, classe de la
+  cible), que la cible soit une unité ou une zone. Deux classes pour commencer :
+  structure légère (villes) et structure fortifiée (bases militaires, ports, aéroports,
+  quartier général).
+- **Rôle des classes de zone** : rendre certaines armes plus aptes que d'autres à
+  endommager les zones. Les unités fragiles qui tirent de loin et les bombardiers sont
+  les spécialistes du siège. Les armes légères, comme les mitrailleuses, infligent 0 aux
+  structures : l'infanterie capture, mais ne rase pas.
+- **Bonus et malus** : comme une unité, une zone peut avoir des bonus et malus de
+  défense. Le quartier général n'a pas de classe propre : un bonus de défense le rend
+  plus résistant.
+- **Vision** : 1 pour la plupart des zones, 0 possible.
+- **Faction** : une zone est neutre ou appartient à une faction, dès le début de la
+  partie ou après une capture.
+- **Intégrité** : l'état de ses défenses. Elle baisse quand une unité ennemie attaque
+  la zone. Une zone contrôlée devient neutre quand une attaque la laisse à 0. Une zone
+  capturée alors qu'elle était à 0 reste donc contrôlée pendant qu'elle se répare,
+  jusqu'à la prochaine attaque qui la laisse à 0.
+- **Intégrité de départ** : 100 pour toutes les zones d'une carte, neutres comprises.
+- **Zones neutres** : elles ne peuvent pas être attaquées et ne se réparent pas. Elles
+  gardent leur intégrité : 100 pour une zone neutre d'origine, 0 pour une zone rasée.
+- **Réparation** : une zone contrôlée se répare au début de chaque tour de sa faction,
+  contre des fonds de guerre (voir Réparation et réapprovisionnement). Chaque zone a
+  son propre coût de réparation.
+- **Coûts de mouvement et couverture** : ceux de la zone remplacent ceux du terrain.
+- **Production** : ajoutée aux fonds de la faction qui contrôle la zone, à chaque début
+  de tour.
+- **Réapprovisionnement** : les classes d'unité réapprovisionnées sur la zone en début
+  de tour.
+- **Réparation d'unités** : les classes d'unité réparées sur la zone en début de tour.
+- **Recrutement** : la liste des unités recrutables, avec ou sans prix modifié.
+- **Débarquement maritime** : une propriété du terrain ou de la zone dit si les
+  transports maritimes peuvent y embarquer et débarquer des unités (plage, port,
+  quartier général, par exemple). C'est une donnée, pas une liste en dur.
+- **Jauge de capture** : voir Capture.
+
+
+## Réparation et réapprovisionnement
+
+- **Réparation** : elle rend des points d'intégrité à une unité ou à une zone. Sauf
+  mention contraire, elle rend 20 points, par tranches de 10.
+- **Coût pour une unité** : chaque tranche, même incomplète, coûte 10 % du coût de
+  recrutement par défaut de l'unité.
+- **Coût pour une zone** : chaque tranche, même incomplète, coûte le coût de réparation
+  propre à la zone.
+- **Fonds insuffisants** : sans assez de fonds pour deux tranches, une seule est faite ;
+  sans assez pour une tranche, rien n'est réparé.
+- **Réapprovisionnement** : il remet les munitions d'une unité au maximum. Il est en
+  général gratuit.
+- **Sources, zones** : en début de tour, chaque unité posée sur une zone alliée ou de sa
+  faction est réparée et réapprovisionnée, si la zone accepte sa classe.
+- **Zone alliée** : une unité posée sur la zone d'une faction alliée est réparée au
+  début du tour de sa propre faction, qui paie.
+- **Sources, unités** : en début de tour, chaque unité qui a l'aptitude de
+  réapprovisionnement l'applique aux unités compatibles adjacentes et à celles qu'elle
+  transporte. La compatibilité peut porter sur certaines classes, et englobe en général
+  les unités alliées et de la même faction.
+
+
+## Recrutement
+
+- Une zone de recrutement (base militaire, port, aéroport) crée une unité contre des
+  fonds de guerre. Il faut que la faction ait les fonds, et qu'aucune unité ne se trouve
+  sur la zone.
+- L'unité recrutée apparaît sur la zone. Elle ne peut ni se déplacer ni agir ce tour.
+
+
+## Niveaux et expérience
+
+- Une unité commence au niveau 0, avec 0 point d'expérience.
+- Chaque unité ennemie qu'elle neutralise, en attaque ou en riposte, lui rapporte 1
+  point. Neutraliser un transport chargé ne rapporte pas davantage, et réduire une zone
+  à 0 ne rapporte rien.
+- Quand son expérience atteint son niveau actuel plus 1, l'unité monte d'un niveau et
+  son expérience revient à 0 : 1 neutralisation pour le niveau 1, puis 2 pour le niveau
+  2, puis 3 pour le niveau 3.
+- Le niveau maximum est 3.
+- **Bonus par niveau**, qui se remplacent sans se cumuler : niveau 1, 5 % d'attaque
+  globale ; niveau 2, 10 % d'attaque globale ; niveau 3, 20 % d'attaque globale et 20 %
+  de défense globale.
+
+
+## Capture
+
+- **Fonctionnement** : une unité qui a l'aptitude de capture, comme l'infanterie, peut
+  utiliser l'action capturer sur une zone neutre ou ennemie.
+- **Remplissage** : l'action ajoute à la jauge de capture de la zone l'intégrité
+  actuelle de l'unité.
+- **Seuil** : la zone est capturée quand la jauge atteint 100 plus l'intégrité actuelle
+  de la zone. Le seuil suit l'intégrité de la zone à chaque instant. Une zone intacte,
+  neutre ou ennemie, demande donc 200 : deux tours de suite pour une unité indemne. Une
+  zone endommagée se capture plus vite : si d'autres unités retirent 100 d'intégrité à
+  une zone ennemie dans le tour, l'infanterie la capture en un seul tour, même si la
+  zone est devenue neutre entre-temps. Les autres unités préparent, l'infanterie
+  conclut.
+- **Résultat** : la zone passe à la faction de l'unité, sa jauge revient à 0, et elle
+  garde l'intégrité qu'elle avait. Elle se répare ensuite au rythme normal.
+- **Jauge vidée** : immédiatement si l'unité de capture quitte la case ou est
+  neutralisée, et en fin de tour si elle n'a pas utilisé l'action capturer.
+- Capturer le quartier général d'une faction entraîne sa défaite immédiate.
+
+
+## Combat
+
+- **Déroulement** : un combat commence quand une unité utilise l'action attaquer sur
+  une unité ou une zone ennemie. L'attaquant utilise sa meilleure arme et inflige des
+  dégâts fixes. Ensuite, si la cible a survécu et le peut, elle riposte. Deux unités ne
+  peuvent donc jamais se neutraliser mutuellement.
+- **Cible sur une case occupée** : si une unité ennemie se trouve sur une zone ennemie,
+  c'est forcément l'unité qui est ciblée, sauf mention contraire. Une unité posée sur sa
+  propre zone la protège donc. Une zone ennemie occupée par une unité amie ou alliée
+  (une infanterie en train de la capturer, par exemple) peut, elle, être attaquée.
+- **Conditions de l'attaque** : l'attaquant a au moins une arme utilisable contre la
+  cible, et la cible est ennemie, visible et non furtive.
+- **Armes** : chaque arme a une portée minimale et maximale, un coût en munitions, des
+  dégâts de base pour chaque classe d'unité et chaque classe de zone, et une propriété
+  « utilisable après un déplacement » (oui ou non). Des dégâts de 0, ou absents, veulent
+  dire que l'arme ne peut pas cibler cette classe.
+- **Arme utilisable** : la cible est à portée, l'arme peut cibler sa classe, l'unité a
+  assez de munitions et, si elle s'est déplacée ce tour, l'arme est utilisable après un
+  déplacement.
+- **Tir à distance** : la plupart des armes à distance ne sont pas utilisables après un
+  déplacement. Les exceptions sont une simple donnée de l'arme.
+- **Exemple d'armement** : l'arme principale d'un hélicoptère de combat a une portée
+  minimale de 1 (à ne pas annoncer quand elle vaut 1), une portée maximale de 1, un coût
+  de 1 munition, 45 de dégâts contre les tanks et 0 contre les avions. Il peut attaquer
+  un tank lourd adjacent, mais pas un chasseur adjacent. Sans arme secondaire adaptée,
+  il ne peut plus cibler le tank lourd une fois à court de munitions.
+- **Choix de l'arme** : en attaque comme en prévisualisation, l'unité prend, parmi ses
+  armes utilisables, celle qui inflige le plus de dégâts, sans regarder le coût en
+  munitions. Seulement en cas d'égalité stricte, elle prend celle qui ne consomme pas
+  de munitions. La prévisualisation tient donc compte du fait que l'unité s'est
+  déplacée ou non.
+- **Couverture** : la couverture du terrain ou de la zone de l'unité ciblée réduit les
+  dégâts subis, en général de 0 à 50 %. Sauf mention contraire, les unités aériennes
+  n'en profitent jamais. Une zone ciblée n'a pas de couverture : seuls ses propres
+  bonus de défense s'appliquent.
+- **Formule** : dégâts = dégâts de base de l'arme × intégrité de l'attaquant ×
+  (1 + attaque) × (1 − défense).
+- **Attaque** : la somme des bonus et malus d'attaque de l'attaquant qui s'appliquent
+  (globaux et contre la classe de la cible). Le facteur (1 + attaque) est borné à 0 au
+  minimum : un malus ne soigne jamais la cible.
+- **Défense** : la couverture de la cible, plus ses bonus et malus de défense qui
+  s'appliquent. Le total est borné entre 0 et 100 %.
+- **Arrondi** : aucun arrondi intermédiaire. Le résultat est arrondi une seule fois, à
+  la fin, à l'entier le plus proche (0,5 vers le haut).
+- **Dégâts nuls** : une défense de 100 % donne 0 dégât. L'attaque reste permise, et
+  l'attaquant s'expose à la riposte.
+- **Riposte** : si la cible est une unité et qu'elle survit, elle attaque à son tour, à
+  condition de voir l'attaquant et d'avoir une arme utilisable contre lui. Une unité
+  attaquée à distance par un ennemi qu'elle ne voit pas (furtif ou caché par le
+  brouillard) ne riposte donc pas. La propriété « utilisable après un déplacement » est
+  ignorée pour la riposte. La riposte consomme des munitions comme une attaque. Une
+  zone ne riposte pas.
+- **Exemple** : un tank antiaérien indemne se place à côté d'un hélicoptère ennemi de
+  niveau 3. Son canon antiaérien a une portée de 1, coûte une munition, est utilisable
+  après un déplacement, et inflige 65 aux avions et 75 aux hélicoptères. Il lui reste 2
+  munitions : toutes les conditions sont remplies. Dégâts de base 75 ; intégrité 100,
+  facteur 1 ; bonus intrinsèque de 10 % contre les hélicoptères, facteur 1,10 ;
+  l'hélicoptère n'a pas de couverture, mais son niveau 3 lui donne 20 % de défense,
+  facteur 0,80. 75 × 1 × 1,10 × 0,80 = 66 : l'hélicoptère tombe à 34. Il a survécu, il
+  lui reste une munition et son arme peut cibler le tank : il riposte, avec le même
+  calcul et un facteur d'intégrité de 0,34.
+- **Pour plus tard** : le combat doit pouvoir, un jour, faire agir la cible avant
+  l'attaquant, ou appliquer des modificateurs de circonstance à l'attaque ou à la
+  riposte.
+
+
+## Transport d'unités
+
+- **Fonctionnement** : certaines unités en transportent d'autres, pour les déplacer
+  plus vite ou les protéger. Un transport a deux caractéristiques de plus : le nombre
+  maximum d'unités transportées et les locomotions acceptées.
+- **Éligibilité** : l'unité a une locomotion acceptée par le transport, et il reste de
+  la place.
+- **Embarquement** : c'est une action de l'unité transportée. Elle doit être sur une
+  case adjacente au transport, qui doit être de sa faction. L'unité quitte sa case et la
+  carte, et son tour est terminé. L'embarquement ne consomme ni le déplacement ni
+  l'action du transport.
+- **Débarquement** : c'est une action du transport. L'unité débarquée est placée sur une
+  case adjacente, libre et praticable pour sa locomotion. Le débarquement met fin au
+  tour du transport, et l'unité débarquée ne peut ni se déplacer ni agir ce tour. Si
+  plusieurs unités sont transportées, le joueur choisit laquelle débarquer.
+- **Transports maritimes** : ils n'embarquent et ne débarquent que sur un terrain ou une
+  zone qui autorise le débarquement maritime.
+- **Neutralisation** : si un transport est neutralisé, les unités qu'il transporte le
+  sont aussi.
+- **Réparation et réapprovisionnement** : quand un transport est réapprovisionné, les
+  unités qu'il transporte le sont aussi si elles sont compatibles. Sauf mention
+  contraire, elles ne profitent pas de sa réparation.
+
+
+## Règles réglables
+
+Certaines règles ne se confirmeront qu'en jouant. Elles se changent par une valeur de
+`config/`, sans toucher au code des règles, et chacune a sa vérification dans les deux
+sens.
+
+- **Zones ennemies infranchissables** pour les unités de surface qui ne capturent pas
+  (voir Empilement et traversée). Désactivée, une zone ennemie se traverse comme une
+  zone neutre ; l'arrêt dessus reste réservé aux unités qui capturent.
+
+
+## Extensions prévues, hors du jeu de base
+
+Elles sont listées pour que l'architecture ne les empêche pas plus tard.
+
+- Officiers, avec leurs passifs et leurs capacités.
+- Capacités spéciales d'unité : fusée éclairante qui dissipe la furtivité dans une
+  zone, furtivité même sans brouillard, unités qui interdisent le passage à certaines
+  classes, etc.
+- Sous-marin en plongée : une troisième couche, qui passerait sous les unités de
+  surface.
+- Règles additionnelles et météo.
+- Usage des points de matériaux.
+- Numérotation des unités dans les annonces (« tank léger 3 »).
+- Intelligence artificielle : elle viendra une fois le jeu jouable et solide. Le moteur
+  expose une interface à laquelle une IA peut se brancher, et que l'agent de code peut
+  utiliser pour ses tests.
+- Équilibrage de l'avantage du premier joueur (par exemple, des fonds de départ réglables
+  par faction).
+
+
+## Hors de ce document
+
+- Les données : terrains, zones, unités et armes, avec leurs valeurs. Quelques entités
+  de test seront fournies pour commencer.
+- L'interface audio, les menus, les annonces, les sauvegardes et les options : ils
+  s'appuient sur le kit (voir les autres documents de `doc/`).
+- Le format des cartes.
+
+
+## À valider en jeu
+
+- **Repérage** : l'unité garde son action, et peut donc attaquer l'unité qu'elle vient
+  de repérer. Si c'est trop fort, lui retirer l'action.
+- **Embarquement comme action de l'unité transportée** : à confirmer à l'usage.
+- **Zones ennemies infranchissables** : voir Règles réglables.
+
+
+## Notes pour le code
+
+Ce que ces règles imposent à l'architecture du core (principes généraux : `CLAUDE.md`).
+
+- **Vue de faction** : le core calcule ce qu'une faction voit et sait (cases visibles,
+  unités visibles, cases accessibles). L'interface et l'IA lisent cette vue, jamais
+  l'état complet : aucune annonce ni aucune décision ne trahit une unité cachée. Elle
+  existe dès la première étape, même sans brouillard, où elle voit tout.
+- **Calculs entiers** : intégrité, fonds, dégâts de base, bonus et défense sont des
+  entiers (des pourcentages entiers). Les dégâts se calculent en entiers jusqu'à
+  l'arrondi final, pour que la règle d'arrondi tienne exactement : en virgule
+  flottante, un 12,5 peut sortir 12,4999 et s'arrondir du mauvais côté.
+- **Unités transportées** : rangées dans leur transport, sans position propre. Une
+  unité n'existe qu'à un seul endroit de l'état.
+- **Résultat d'un déplacement** : la transaction rend le chemin parcouru, la raison de
+  l'arrêt (arrivée, dévoilement, repérage, embuscade) et les unités révélées. La vue
+  annonce d'après ce résultat.
+- **Furtivité** : « pas d'ennemi adjacent » est un invariant, vérifié après chaque
+  transaction, quelle que soit la façon dont l'adjacence est apparue.
+- **Règles réglables** : lues dans `config/rules.js` (à créer), une valeur par règle.
