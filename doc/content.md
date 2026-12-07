@@ -55,17 +55,25 @@ pas y entrer.
 
 ## Noms traduits
 
-Le contenu ne porte que des identifiants. Le nom de chaque entrée vit dans les textes
-(`data/i18n/<langue>/content.json`), sous `<préfixe>.<id>.name` : `locomotion.`,
-`terrain.`, `unit.`. Un nom s'écrit en minuscules (`doc/i18n.md`/"Casse : noms en
-minuscules, phrases normales") ; ses formes (`def`, genre...) s'ajoutent quand un
-gabarit en a besoin. Le domaine `content` des vérifications signale tout nom manquant
-dans une langue.
+Le contenu ne porte que des identifiants. Les noms vivent dans les textes, avec **un
+fichier de textes par table de contenu, sous le même nom** : la table
+`data/content/units.json` a ses textes dans `data/i18n/<langue>/units.json`. Ainsi aucun
+fichier de textes ne grossit avec tout le contenu à la fois, et l'on sait toujours où
+chercher. Une table nouvelle (zones, armes...) amène son fichier de textes dans chaque
+langue, et son nom dans `DOMAINS` (`data/i18n/index.js`).
+
+Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom de la
+table au singulier : `locomotion.`, `terrain.`, `unit.`. Ses autres textes (une
+description...) viendront sous le même `<préfixe>.<id>.`. Un nom s'écrit en minuscules
+(`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
+genre...) s'ajoutent quand un gabarit en a besoin. Le domaine `content` des
+vérifications signale tout nom manquant dans une langue.
 
 ## Ajouter une entrée
 
 1. Son entrée dans la table, sous un identifiant neuf.
-2. Son nom dans chaque langue (`python tools/i18n_set.py`, `doc/i18n.md`).
+2. Son nom dans chaque langue, dans le fichier de textes de sa table
+   (`python tools/i18n_set.py`, `doc/i18n.md`).
 3. `node tools/verify.js` : la validation et les noms sont vérifiés par le domaine
    `content` (`core/checks/content.check.js`).
 

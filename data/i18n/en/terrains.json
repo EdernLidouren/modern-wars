@@ -1,0 +1,7 @@
+{
+  "terrain.forest.name": "forest",
+  "terrain.mountain.name": "mountain",
+  "terrain.plain.name": "plain",
+  "terrain.road.name": "road",
+  "terrain.sea.name": "sea"
+}

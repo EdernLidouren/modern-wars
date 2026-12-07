@@ -1,0 +1,6 @@
+{
+  "locomotion.helicopter.name": "helicopter",
+  "locomotion.infantry.name": "infantry",
+  "locomotion.ship.name": "ship",
+  "locomotion.tank.name": "tank"
+}
