@@ -39,7 +39,7 @@ export default function checkGame(run) {
 
   run.section("création", () => {
     run.same(
-      "partie neuve : ids dans l'ordre de la carte, tour 1, première faction",
+      "partie neuve : ids dans l'ordre de la carte, unités prêtes, tour 1, première faction",
       {
         terrain: smallMap().terrain,
         factions: [
@@ -47,9 +47,9 @@ export default function checkGame(run) {
           { id: "blue", team: "blue" },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", x: 0, y: 0 },
-          { id: 2, type: "boat", faction: "red", x: 2, y: 1 },
-          { id: 3, type: "scout", faction: "blue", x: 1, y: 1 },
+          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready" },
+          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready" },
+          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready" },
         ],
         nextUnitId: 4,
         turn: 1,
@@ -125,6 +125,8 @@ export default function checkGame(run) {
     invalid("faction courante inconnue", (state) => (state.currentFaction = "green"));
     invalid("équipe absente", (state) => delete state.factions[0].team);
     invalid("unité sans position", (state) => delete state.units[0].x);
+    invalid("statut d'unité inconnu", (state) => (state.units[0].status = "sleeping"));
+    invalid("statut d'unité absent", (state) => delete state.units[0].status);
     invalid("deux unités sur la même case", (state) => {
       state.units[2].x = 0;
       state.units[2].y = 0;

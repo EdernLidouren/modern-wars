@@ -495,6 +495,10 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
 - **Furtivité** : « pas d'ennemi adjacent » est un invariant, vérifié après chaque
   transaction, quelle que soit la façon dont l'adjacence est apparue.
 - **Règles réglables** : lues dans `config/rules.js` (à créer), une valeur par règle.
+- **Gestes du tour** : `core/turn.js` (`moveUnit`, `waitUnit`, `endTurn`), des
+  transactions qui rendent le nouvel état ou un refus nommé. Rester sur place n'est pas
+  un déplacement : la vue passe directement à l'action, sans appeler `moveUnit`, et
+  l'unité compte comme ne s'étant pas déplacée (armes à distance comprises).
 - **Cases accessibles et chemin** : `core/movement.js`/`reachableCells`, qui rend pour
   chaque destination son coût et le chemin départagé, d'après la vue de faction
   (`core/visibility.js`/`visibleUnits`).

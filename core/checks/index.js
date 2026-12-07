@@ -17,7 +17,7 @@
 // seul récapitulatif) : ceux du core du jeu, à côté de ce fichier
 // (./<domaine>.check.js — le plateau de démonstration, "board", le
 // contenu du jeu, "content", l'état de partie et les cartes, "game", les
-// déplacements et la vue de faction, "movement") ;
+// déplacements et la vue de faction, "movement", les gestes du tour, "turn") ;
 // le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
 // (lib/checks/).
 //
@@ -34,6 +34,7 @@ import checkBoard from "./board.check.js";
 import checkContent from "./content.check.js";
 import checkGame from "./game.check.js";
 import checkMovement from "./movement.check.js";
+import checkTurn from "./turn.check.js";
 // Domaines de lib/ (mécanismes portables).
 import checkI18n from "../../lib/checks/i18n.check.js";
 import checkInput from "../../lib/checks/input.check.js";
@@ -51,6 +52,7 @@ const SUITES = [
   { name: "content", check: checkContent },
   { name: "game", check: checkGame },
   { name: "movement", check: checkMovement },
+  { name: "turn", check: checkTurn },
   { name: "i18n-content", check: checkI18nContent },
   { name: "i18n", check: checkI18n },
   { name: "input", check: checkInput },

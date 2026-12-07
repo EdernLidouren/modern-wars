@@ -14,8 +14,10 @@
 //                    "Déroulement d'un tour"). `id` : une couleur de la
 //                    palette du contenu (« red »), qui la nomme dans les
 //                    annonces (« infanterie rouge »). Même `team` = alliées.
-//   units          : [{ id, type, faction, x, y }], triées par id croissant.
-//                    x = colonne (0 à l'ouest), y = ligne (0 au nord).
+//   units          : [{ id, type, faction, x, y, status }], triées par id
+//                    croissant. x = colonne (0 à l'ouest), y = ligne (0 au
+//                    nord). `status` : où en est l'unité dans le tour de sa
+//                    faction (UNIT_STATUSES ci-dessous).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -50,7 +52,16 @@ function isContentId(table, value) {
 
 const STATE_FIELDS = ["terrain", "factions", "units", "nextUnitId", "turn", "currentFaction"];
 const FACTION_FIELDS = ["id", "team"];
-const UNIT_FIELDS = ["id", "type", "faction", "x", "y"];
+const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status"];
+
+// Où en est une unité dans le tour de sa faction (doc/rules.md/"Plateau,
+// actions et déplacements") — UN champ plutôt que deux booléens « a bougé »
+// et « a agi », pour qu'aucune combinaison absurde ne soit écrivable :
+//   ready : peut se déplacer puis agir ;
+//   moved : s'est déplacée, peut encore agir, plus se déplacer ;
+//   done  : a fini son tour (action faite, attente, ou recrutée ce tour).
+// Remis à « ready » pour toutes les unités d'une faction au début de son tour.
+const UNIT_STATUSES = ["ready", "moved", "done"];
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte ;
@@ -82,7 +93,7 @@ export function createGame(map, content) {
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
     // défaut est son propre id.
     factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id })),
-    units: map.units.map((unit, i) => ({ id: i + 1, type: unit.type, faction: unit.faction, x: unit.x, y: unit.y })),
+    units: map.units.map((unit, i) => ({ id: i + 1, type: unit.type, faction: unit.faction, x: unit.x, y: unit.y, status: "ready" })),
     nextUnitId: map.units.length + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
@@ -173,6 +184,7 @@ function findStateProblem(state, content) {
     previousId = unit.id;
     if (!isContentId(content.units, unit.type)) return `${where} : type « ${unit.type} » inconnu.`;
     if (!factionIds.has(unit.faction)) return `${where} : faction « ${unit.faction} » inconnue.`;
+    if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
     if (!Number.isInteger(unit.x) || !Number.isInteger(unit.y) || unit.x < 0 || unit.y < 0 || unit.x >= width || unit.y >= height) {
       return `${where} : position x=${unit.x}, y=${unit.y} hors du plateau.`;
     }

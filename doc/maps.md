@@ -52,11 +52,13 @@ sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 |---|---|
 | `terrain` | la grille de la carte, recopiée : une partie ne dépend jamais du fichier de sa carte, qui peut changer ou disparaître |
 | `factions` | `{ id, team }` dans l'ordre de jeu, l'équipe toujours écrite |
-| `units` | `{ id, type, faction, x, y }`, triées par `id` |
+| `units` | `{ id, type, faction, x, y, status }`, triées par `id` ; `status` dit où en est l'unité dans le tour de sa faction : `ready` (peut se déplacer puis agir), `moved` (s'est déplacée, peut encore agir), `done` (a fini son tour). Toutes les unités d'une faction redeviennent `ready` au début de son tour. |
 | `nextUnitId` | le prochain id d'unité |
 | `turn` | le tour global, à partir de 1 |
 | `currentFaction` | l'id de la faction qui joue |
 
+- **Un seul statut** plutôt que deux oui/non « a bougé », « a agi » : aucune combinaison
+  absurde n'est écrivable.
 - **Ids d'unité** : 1, 2, 3... dans l'ordre de la carte, puis `nextUnitId` pour chaque
   unité recrutée. Un id n'est jamais réutilisé, même après la disparition de son unité :
   il désigne toujours la même.

@@ -23,3 +23,6 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Cases accessibles et chemin suivi : coûts de terrain, traversée des unités amies,
   alliées et ennemies selon la couche, départage déterministe des chemins à coût égal.
   Calculés d'après la vue de faction, qui voit tout tant qu'il n'y a pas de brouillard.
+- Gestes du tour : déplacer une unité, la faire attendre, finir le tour (faction
+  suivante, nouveau tour global après la dernière, unités remises prêtes). Chaque
+  refus est nommé.
