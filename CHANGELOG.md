@@ -11,3 +11,6 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Grille : l'origine est en haut à gauche, la ligne du haut est la 1, et le curseur du
   plateau de démo démarre dans ce coin. Nouvelle option oui/non, « Lignes comptées
   depuis le bas » (Options > Navigation), pour numéroter comme aux échecs.
+- Contenu du jeu en données (`data/content/`), validé au chargement : locomotions,
+  terrains et unités, avec un jeu d'entités de test (plaine, forêt, route, montagne,
+  mer ; infanterie, tank léger, hélicoptère, corvette).

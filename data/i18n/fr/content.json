@@ -1,0 +1,15 @@
+{
+  "locomotion.helicopter.name": "hélicoptère",
+  "locomotion.infantry.name": "infanterie",
+  "locomotion.ship.name": "navire",
+  "locomotion.tank.name": "tank",
+  "terrain.forest.name": "forêt",
+  "terrain.mountain.name": "montagne",
+  "terrain.plain.name": "plaine",
+  "terrain.road.name": "route",
+  "terrain.sea.name": "mer",
+  "unit.corvette.name": "corvette",
+  "unit.helicopter.name": "hélicoptère",
+  "unit.infantry.name": "infanterie",
+  "unit.light_tank.name": "tank léger"
+}

@@ -8,6 +8,7 @@ code vit dans les en-têtes de fichiers ; la doc y renvoie plutôt que de le rec
 | Document | Domaine |
 |---|---|
 | [`rules.md`](rules.md) | Les règles du jeu de base : tour, victoire, déplacements, traversée, visibilité et furtivité, événements, unités, zones, réparation, capture, combat, transport, règles réglables, extensions prévues. La référence de ce que le core doit faire. |
+| [`content.md`](content.md) | Le contenu du jeu (terrains, locomotions, unités) : fichiers de données, chargement, validation au chargement, champs de chaque table, noms traduits, ajout d'une entrée, contenu de test. |
 | [`getting-started.md`](getting-started.md) | Les recettes : lancer la démo, partir du kit pour un projet, où mettre les règles du jeu, ajouter un menu, un écran, une table de touches, un texte, une préférence, un son, rajouter un mode debug. Par là qu'on commence. |
 | [`accessibility.md`](accessibility.md) | Ce qu'il faut faire et ne pas faire pour un jeu joué au lecteur d'écran et au clavier : la page, les annonces, les sons d'interface, les menus, le clavier, le son, la limite connue de NVDA. |
 | [`help.md`](help.md) | Raccourcis clavier : tables déclarées par `defineBindings`, aide des touches générée et contextuelle (F1, Maj+H), noms des touches. |
@@ -23,6 +24,7 @@ Chaque fait vit à UN SEUL endroit, jamais recopié.
 | Tu ajoutes ou modifies... | Ça va dans... |
 |---|---|
 | Une règle du jeu, une règle réglable, un point à valider en jeu | `doc/rules.md` ; les valeurs chiffrées : les données ou `config/` |
+| Un champ de contenu (terrain, unité...), son format | `doc/content.md` ; les valeurs : `data/content/` |
 | Une règle d'accessibilité apprise (à faire, à éviter) | `doc/accessibility.md` |
 | Une façon de faire courante, pas à pas | `doc/getting-started.md` |
 | Un raccourci, une table de raccourcis, l'aide des touches | `doc/help.md` |

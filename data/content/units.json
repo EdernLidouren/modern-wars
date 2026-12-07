@@ -1,0 +1,6 @@
+{
+  "corvette": { "locomotion": "ship", "movement": 5 },
+  "helicopter": { "locomotion": "helicopter", "movement": 6 },
+  "infantry": { "locomotion": "infantry", "movement": 3 },
+  "light_tank": { "locomotion": "tank", "movement": 6 }
+}

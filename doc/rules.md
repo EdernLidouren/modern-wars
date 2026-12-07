@@ -95,15 +95,22 @@ mêmes noms ; ce point sera réévalué pendant les tests.
 
 - **Plateau** : une grille en deux dimensions. Une case porte un terrain, et peut
   porter une zone et une unité.
+- **Géométrie** : deux cases sont adjacentes quand elles partagent un côté, jamais en
+  diagonale : une case a donc au plus quatre voisines. Une distance (portée, vision)
+  se compte en pas d'une case à une voisine : l'écart de colonnes plus l'écart de
+  lignes.
 - **Un déplacement puis une action** : pendant le tour de sa faction, une unité peut se
   déplacer puis agir. Une seule action par tour et par unité ; elle met fin au tour de
   l'unité.
 - **Déplacement** : le joueur choisit une case parmi celles accessibles, et l'unité s'y
   rend d'elle-même. Ensuite elle peut encore agir, mais plus se déplacer, même s'il lui
   reste des points de mouvement (sauf après un dévoilement, voir plus bas).
-- **Chemin suivi** : toujours le moins coûteux en points de mouvement. À coût égal, une
-  règle fixe départage les chemins, pour qu'une même situation donne toujours le même
-  trajet. Le même calcul sert au joueur et à l'IA.
+- **Chemin suivi** : toujours le moins coûteux en points de mouvement. À coût égal, le
+  chemin qui change le moins souvent de direction l'emporte, parce qu'il est le plus
+  facile à suivre à l'oreille. À égalité encore, on compare les deux trajets pas à pas,
+  dans l'ordre nord, est, sud, ouest : au premier pas qui diffère, celui qui va le plus
+  tôt dans cet ordre l'emporte. Une même situation donne donc toujours le même trajet.
+  Le même calcul sert au joueur et à l'IA.
 - **Cases accessibles** : calculées d'après ce que la faction voit. Une unité ennemie
   cachée ne rend aucune case inaccessible ; ce sont les événements de déplacement qui
   la révèlent.
@@ -451,8 +458,9 @@ Elles sont listées pour que l'architecture ne les empêche pas plus tard.
 
 ## Hors de ce document
 
-- Les données : terrains, zones, unités et armes, avec leurs valeurs. Quelques entités
-  de test seront fournies pour commencer.
+- Les données : terrains, zones, unités et armes, avec leurs valeurs. Leur format et
+  leur validation : `doc/content.md`. Un jeu d'entités de test sert en attendant les
+  fiches définitives.
 - L'interface audio, les menus, les annonces, les sauvegardes et les options : ils
   s'appuient sur le kit (voir les autres documents de `doc/`).
 - Le format des cartes.

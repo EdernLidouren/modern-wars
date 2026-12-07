@@ -19,7 +19,7 @@ export { nameRef } from "../../lib/i18n.js";
 // seule liste, la parité des contenus est vérifiée par
 // tools/check_i18n_parity.py. Un nouveau domaine : son fichier dans CHAQUE
 // langue, et son nom ici.
-const DOMAINS = ["audio", "board", "help", "menus", "navigation", "save"];
+const DOMAINS = ["audio", "board", "content", "help", "menus", "navigation", "save"];
 
 // Formes et attributs de nom reconnus par chaque langue (data/i18n/
 // grammar.json) : une donnée, hors des domaines de clés, que la parité ne

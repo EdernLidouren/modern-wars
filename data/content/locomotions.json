@@ -1,0 +1,6 @@
+{
+  "helicopter": { "layer": "air" },
+  "infantry": { "layer": "surface" },
+  "ship": { "layer": "surface" },
+  "tank": { "layer": "surface" }
+}
