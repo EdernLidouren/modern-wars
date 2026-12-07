@@ -14,3 +14,6 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Contenu du jeu en données (`data/content/`), validé au chargement : locomotions,
   terrains et unités, avec un jeu d'entités de test (plaine, forêt, route, montagne,
   mer ; infanterie, tank léger, hélicoptère, corvette).
+- Cartes en données (`data/maps/`), validées au chargement, et état de partie créé
+  depuis une carte (factions, équipes, unités, tour), avec sa validation à la
+  relecture. Une carte de test de 12 sur 8.

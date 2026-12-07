@@ -141,7 +141,7 @@ view/                   # présentation : écrans, menus/, sons d'interface, sau
   une règle qui change en code change dans ce document, DANS LA MÊME tâche. Les points
   encore à trancher se posent à moi, jamais tranchés en silence.
 - **Contenu du jeu** (terrains, locomotions, unités : données et validation) —
-  `doc/content.md`.
+  `doc/content.md`. **Cartes et état de partie** — `doc/maps.md`.
 - **Accessibilité** — `doc/accessibility.md`.
 - **Raccourcis et aide** — `doc/help.md`.
 - **Textes** — `doc/i18n.md`. Parité fr/en vérifiée par

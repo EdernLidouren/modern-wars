@@ -1,0 +1,77 @@
+# Les cartes et l'état de partie
+
+Une carte décrit le début d'une partie ; l'état de partie la suit coup après coup. Les
+deux sont des données pures et sérialisables. Les règles qui s'en servent :
+`doc/rules.md` ; le contenu qu'elles citent (terrains, unités) : `doc/content.md`.
+
+Les cartes ne sont pas faites pour être éditées à la main : un éditeur de cartes en jeu
+les écrira un jour. Leur format sert d'abord le code.
+
+## Le format des cartes
+
+```
+data/maps/
+  test.json     # une carte par fichier, son identifiant est le nom du fichier
+  index.js      # charge les cartes (fetch), les valide, exporte MAPS
+```
+
+Une carte est un objet à trois champs, tous obligatoires :
+
+| Champ | Valeur |
+|---|---|
+| `terrain` | les lignes de la grille, du nord au sud ; chaque ligne, d'ouest en est, un identifiant de terrain par case. Toutes les lignes ont la même longueur. |
+| `factions` | les factions, dans l'ordre de jeu : `{ id }` ou `{ id, team }`. Sans `team`, la faction fait équipe seule. Au moins deux équipes. |
+| `units` | les unités de départ : `{ type, faction, x, y }`, `x` la colonne (0 à l'ouest), `y` la ligne (0 au nord) |
+
+La taille du plateau se déduit de la grille : elle n'est écrite nulle part ailleurs.
+Les identifiants de faction et d'équipe s'écrivent comme ceux du contenu (minuscules,
+chiffres, soulignés, une lettre en tête).
+
+Extrait réel (`data/maps/test.json`) :
+
+```json
+"factions": [{ "id": "red" }, { "id": "blue" }],
+"units": [
+  { "type": "infantry", "faction": "red", "x": 0, "y": 0 },
+```
+
+**Échec au chargement** : `data/maps/index.js` crée une partie à blanc avec chaque carte
+(`core/game.js`/`createGame`). Une carte fausse lève une erreur qui nomme la carte et
+la faute (« Carte : unité 2 : le terrain « field » est impraticable pour la locomotion
+« hull ». (data/maps/test.json) »), et le jeu ne démarre pas.
+
+Ajouter une carte : son fichier dans `data/maps/`, son identifiant dans `MAP_IDS`
+(`data/maps/index.js`), puis `node tools/verify.js`.
+
+## L'état de partie
+
+`core/game.js`/`createGame` fait d'une carte une partie neuve. L'état EST la
+sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
+
+| Champ | Valeur |
+|---|---|
+| `terrain` | la grille de la carte, recopiée : une partie ne dépend jamais du fichier de sa carte, qui peut changer ou disparaître |
+| `factions` | `{ id, team }` dans l'ordre de jeu, l'équipe toujours écrite |
+| `units` | `{ id, type, faction, x, y }`, triées par `id` |
+| `nextUnitId` | le prochain id d'unité |
+| `turn` | le tour global, à partir de 1 |
+| `currentFaction` | l'id de la faction qui joue |
+
+- **Ids d'unité** : 1, 2, 3... dans l'ordre de la carte, puis `nextUnitId` pour chaque
+  unité recrutée. Un id n'est jamais réutilisé, même après la disparition de son unité :
+  il désigne toujours la même.
+- **Une seule écriture** : unités triées, aucun champ facultatif. Deux états égaux se
+  comparent tels quels.
+- **Invariants vérifiés** : grille rectangulaire de terrains connus, au moins deux
+  équipes, une unité au plus par case, chaque unité sur un terrain praticable pour sa
+  locomotion, `nextUnitId` au-dessus de tous les ids.
+
+**Relecture** : `core/game.js`/`validateGameState` refuse en bloc un état faux
+(`{ success: false, reason: "invalid", detail }`, `detail` nommant la faute pour le
+développeur), jamais de réparation silencieuse.
+
+Seuls existent les champs dont une règle a déjà besoin. Chaque étape ajoute les siens
+(intégrité, fonds, zones...), avec leur validation, une ligne ici, et, une fois le jeu
+publié, une migration (`doc/save.md`/"Changer la forme de l'état").
+
+Vérifications : le domaine `game` (`core/checks/game.check.js`).

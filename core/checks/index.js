@@ -15,8 +15,8 @@
 //
 // Trois sortes de domaines, par le même point d'entrée (une seule commande, un
 // seul récapitulatif) : ceux du core du jeu, à côté de ce fichier
-// (./<domaine>.check.js — le plateau de démonstration, "board", et le
-// contenu du jeu, "content") ;
+// (./<domaine>.check.js — le plateau de démonstration, "board", le
+// contenu du jeu, "content", l'état de partie et les cartes, "game") ;
 // le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
 // (lib/checks/).
 //
@@ -31,6 +31,7 @@ import { runCheckSuites } from "../../lib/check.js";
 import checkI18nContent from "./i18n-content.check.js";
 import checkBoard from "./board.check.js";
 import checkContent from "./content.check.js";
+import checkGame from "./game.check.js";
 // Domaines de lib/ (mécanismes portables).
 import checkI18n from "../../lib/checks/i18n.check.js";
 import checkInput from "../../lib/checks/input.check.js";
@@ -46,6 +47,7 @@ import checkSaveStore from "../../lib/checks/save-store.check.js";
 const SUITES = [
   { name: "board", check: checkBoard },
   { name: "content", check: checkContent },
+  { name: "game", check: checkGame },
   { name: "i18n-content", check: checkI18nContent },
   { name: "i18n", check: checkI18n },
   { name: "input", check: checkInput },

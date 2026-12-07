@@ -463,7 +463,7 @@ Elles sont listées pour que l'architecture ne les empêche pas plus tard.
   fiches définitives.
 - L'interface audio, les menus, les annonces, les sauvegardes et les options : ils
   s'appuient sur le kit (voir les autres documents de `doc/`).
-- Le format des cartes.
+- Le format des cartes et de l'état de partie : `doc/maps.md`.
 
 
 ## À valider en jeu

@@ -1,0 +1,182 @@
+// L'ÉTAT DE PARTIE — sa forme, sa création depuis une carte, et la validation
+// d'un état relu (sauvegarde, fichier importé). Headless : aucun accès au DOM,
+// à l'audio ni au réseau. Le contenu du jeu (core/content.js) est REÇU en
+// paramètre, jamais importé.
+//
+// ÉTAT (doc/maps.md/"L'état de partie") — un objet plat et sérialisable, qui
+// EST la sauvegarde :
+//   terrain        : lignes de la grille, du nord au sud ; chaque ligne, d'ouest
+//                    en est, un identifiant de terrain par case. La taille du
+//                    plateau s'en déduit (terrain.length lignes de
+//                    terrain[0].length cases) : elle n'est écrite nulle part
+//                    ailleurs, donc jamais en désaccord avec la grille.
+//   factions       : [{ id, team }], dans l'ORDRE DE JEU (doc/rules.md/
+//                    "Déroulement d'un tour"). Même `team` = alliées.
+//   units          : [{ id, type, faction, x, y }], triées par id croissant.
+//                    x = colonne (0 à l'ouest), y = ligne (0 au nord).
+//   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
+//                    disparition d'une unité : un id désigne toujours la même.
+//   turn           : le tour global, à partir de 1.
+//   currentFaction : l'id de la faction qui joue.
+//
+// Une seule écriture possible pour un même état (unités triées, pas de champ
+// facultatif) : deux états égaux se comparent tels quels.
+//
+// Seuls existent les champs dont une règle a déjà besoin ; chaque étape
+// ajoute les siens (intégrité avec le combat, fonds avec le recrutement...),
+// avec leur validation et, une fois le jeu publié, une migration
+// (doc/save.md/"Changer la forme de l'état").
+
+import { rejectUnknownFields } from "../lib/validate.js";
+
+// Identifiant de faction ou d'équipe : même écriture que les identifiants du
+// contenu (core/content.js), pour la même raison (valeur sauvegardée, morceau
+// de clé de texte).
+const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+// Une chaîne d'abord : RegExp.test convertirait `undefined` en « undefined »,
+// qui passerait le motif.
+function isId(value) {
+  return typeof value === "string" && ID_PATTERN.test(value);
+}
+
+// Une clé d'une table du contenu. Une chaîne d'abord : Object.hasOwn
+// convertirait une liste ["plain"] en « plain », qui passerait.
+function isContentId(table, value) {
+  return typeof value === "string" && Object.hasOwn(table, value);
+}
+
+const STATE_FIELDS = ["terrain", "factions", "units", "nextUnitId", "turn", "currentFaction"];
+const FACTION_FIELDS = ["id", "team"];
+const UNIT_FIELDS = ["id", "type", "faction", "x", "y"];
+
+// Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
+// cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte ;
+// la première faction de la liste joue le tour 1.
+// Une carte est une donnée de CONTENU : invalide, elle LÈVE une Error claire,
+// préfixée « Carte : » (CLAUDE.md, échouer au chargement), au lieu de rendre
+// un refus comme pour une sauvegarde.
+export function createGame(map, content) {
+  const fail = (message) => {
+    throw new Error(`Carte : ${message}`);
+  };
+  if (!isPlainObject(map)) fail("la carte est absente ou n'est pas un objet.");
+  rejectUnknownFields(map, ["terrain", "factions", "units"], "racine", fail);
+  if (!Array.isArray(map.factions)) fail("factions absent ou n'est pas une liste.");
+  if (!Array.isArray(map.units)) fail("units absent ou n'est pas une liste.");
+  map.factions.forEach((faction, i) => {
+    if (!isPlainObject(faction)) fail(`factions[${i}] n'est pas un objet.`);
+    rejectUnknownFields(faction, FACTION_FIELDS, `factions[${i}]`, fail);
+  });
+  map.units.forEach((unit, i) => {
+    if (!isPlainObject(unit)) fail(`units[${i}] n'est pas un objet.`);
+    rejectUnknownFields(unit, ["type", "faction", "x", "y"], `units[${i}]`, fail);
+  });
+
+  // Une copie profonde : l'état ne partage rien avec la carte, qu'on peut
+  // relancer autant de fois qu'on veut.
+  const state = structuredClone({
+    terrain: map.terrain,
+    // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
+    // défaut est son propre id.
+    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id })),
+    units: map.units.map((unit, i) => ({ id: i + 1, type: unit.type, faction: unit.faction, x: unit.x, y: unit.y })),
+    nextUnitId: map.units.length + 1,
+    turn: 1,
+    currentFaction: map.factions[0]?.id,
+  });
+  const problem = findStateProblem(state, content);
+  if (problem) fail(problem);
+  return state;
+}
+
+// Validation d'un état relu (sauvegarde, fichier importé : donnée SUSPECTE,
+// voir lib/save-store.js). -> { success: true, data } (une copie) |
+// { success: false, reason: "invalid", detail }. Jamais de réparation
+// silencieuse : un état faux est refusé en bloc. `detail` (la faute précise,
+// en français) sert au développeur et aux vérifications ; le joueur, lui,
+// entend seulement que la partie est illisible.
+export function validateGameState(data, content) {
+  const problem = findStateProblem(data, content);
+  if (problem) return { success: false, reason: "invalid", detail: problem };
+  return { success: true, data: structuredClone(data) };
+}
+
+// LA vérification de forme, partagée par la carte et la sauvegarde : rend la
+// première faute trouvée (une phrase), ou null si l'état est valide. Ne lève
+// jamais, quoi qu'on lui passe.
+function findStateProblem(state, content) {
+  if (!isPlainObject(state)) return "l'état est absent ou n'est pas un objet.";
+  const unknown = Object.keys(state).filter((field) => !STATE_FIELDS.includes(field));
+  if (unknown.length > 0) return `champ(s) inconnu(s) : ${unknown.join(", ")}.`;
+
+  // --- Terrain : un rectangle non vide de terrains connus.
+  const { terrain } = state;
+  if (!Array.isArray(terrain) || terrain.length === 0) return "terrain : la grille doit être une liste de lignes non vide.";
+  if (!Array.isArray(terrain[0]) || terrain[0].length === 0) return "terrain : la première ligne doit être une liste non vide.";
+  const width = terrain[0].length;
+  const height = terrain.length;
+  for (let y = 0; y < height; y += 1) {
+    const row = terrain[y];
+    if (!Array.isArray(row) || row.length !== width) return `terrain : la ligne ${y} n'a pas ${width} cases.`;
+    for (let x = 0; x < width; x += 1) {
+      if (!isContentId(content.terrains, row[x])) return `terrain : « ${row[x]} » inconnu en x=${x}, y=${y}.`;
+    }
+  }
+
+  // --- Factions : au moins deux équipes, sinon il n'y a personne à vaincre.
+  const { factions } = state;
+  if (!Array.isArray(factions)) return "factions : ce doit être une liste.";
+  const factionIds = new Set();
+  for (const [i, faction] of factions.entries()) {
+    if (!isPlainObject(faction)) return `factions[${i}] n'est pas un objet.`;
+    const extra = Object.keys(faction).filter((field) => !FACTION_FIELDS.includes(field));
+    if (extra.length > 0) return `factions[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
+    if (!isId(faction.id)) return `factions[${i}] : identifiant « ${faction.id} » invalide.`;
+    if (!isId(faction.team)) return `factions[${i}] : équipe « ${faction.team} » invalide.`;
+    if (factionIds.has(faction.id)) return `factions : « ${faction.id} » en double.`;
+    factionIds.add(faction.id);
+  }
+  if (new Set(factions.map((faction) => faction.team)).size < 2) return "factions : il faut au moins deux équipes.";
+
+  // --- Unités : triées par id, sur le plateau, une par case, sur un terrain
+  // que leur locomotion permet d'occuper.
+  const { units } = state;
+  if (!Array.isArray(units)) return "units : ce doit être une liste.";
+  const occupied = new Set();
+  let previousId = 0;
+  for (const [i, unit] of units.entries()) {
+    if (!isPlainObject(unit)) return `units[${i}] n'est pas un objet.`;
+    const extra = Object.keys(unit).filter((field) => !UNIT_FIELDS.includes(field));
+    if (extra.length > 0) return `units[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
+    const where = `unité ${unit.id}`;
+    if (!Number.isInteger(unit.id) || unit.id <= previousId) return `units[${i}] : id ${unit.id} invalide (entiers croissants à partir de 1, sans doublon).`;
+    previousId = unit.id;
+    if (!isContentId(content.units, unit.type)) return `${where} : type « ${unit.type} » inconnu.`;
+    if (!factionIds.has(unit.faction)) return `${where} : faction « ${unit.faction} » inconnue.`;
+    if (!Number.isInteger(unit.x) || !Number.isInteger(unit.y) || unit.x < 0 || unit.y < 0 || unit.x >= width || unit.y >= height) {
+      return `${where} : position x=${unit.x}, y=${unit.y} hors du plateau.`;
+    }
+    const cell = unit.y * width + unit.x;
+    if (occupied.has(cell)) return `${where} : la case x=${unit.x}, y=${unit.y} est déjà occupée.`;
+    occupied.add(cell);
+    const locomotion = content.units[unit.type].locomotion;
+    const terrainId = terrain[unit.y][unit.x];
+    if (!Object.hasOwn(content.terrains[terrainId].moveCosts, locomotion)) {
+      return `${where} : le terrain « ${terrainId} » est impraticable pour la locomotion « ${locomotion} ».`;
+    }
+  }
+  if (!Number.isInteger(state.nextUnitId) || state.nextUnitId <= previousId) {
+    return `nextUnitId : ${state.nextUnitId} doit être un entier supérieur à tous les ids d'unité.`;
+  }
+
+  // --- Tour.
+  if (!Number.isInteger(state.turn) || state.turn < 1) return `turn : ${state.turn} doit être un entier >= 1.`;
+  if (!factionIds.has(state.currentFaction)) return `currentFaction : « ${state.currentFaction} » n'est pas une faction de la partie.`;
+  return null;
+}
+
+// Objet littéral (ni tableau, ni null).
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}

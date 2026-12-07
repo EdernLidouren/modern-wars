@@ -1,0 +1,138 @@
+// Vérifications du core — domaine « game ». L'état de partie (core/game.js) :
+// création depuis une carte et ses refus, validation d'un état relu et ses
+// refus, sérialisabilité ; puis les VRAIES cartes du jeu (data/maps/).
+// Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
+
+import { createGame, validateGameState } from "../game.js";
+import { validateContent } from "../content.js";
+import { throws, auditNonSerializable } from "../../lib/check.js";
+import { MAPS } from "../../data/maps/index.js";
+
+// Un petit contenu à part, construit ici : le domaine ne dépend pas des
+// valeurs du vrai contenu, qui changeront.
+const content = validateContent({
+  locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
+  terrains: { field: { moveCosts: { foot: 1 } }, water: { moveCosts: { hull: 1 } } },
+  units: { scout: { locomotion: "foot", movement: 3 }, boat: { locomotion: "hull", movement: 4 } },
+});
+
+// Une carte de 3 sur 2 : de l'eau à l'est, un éclaireur par faction, un
+// bateau.
+function smallMap() {
+  return {
+    terrain: [
+      ["field", "field", "water"],
+      ["field", "field", "water"],
+    ],
+    factions: [{ id: "red" }, { id: "blue" }],
+    units: [
+      { type: "scout", faction: "red", x: 0, y: 0 },
+      { type: "boat", faction: "red", x: 2, y: 1 },
+      { type: "scout", faction: "blue", x: 1, y: 1 },
+    ],
+  };
+}
+
+export default function checkGame(run) {
+  const fresh = createGame(smallMap(), content);
+
+  run.section("création", () => {
+    run.same(
+      "partie neuve : ids dans l'ordre de la carte, tour 1, première faction",
+      {
+        terrain: smallMap().terrain,
+        factions: [
+          { id: "red", team: "red" },
+          { id: "blue", team: "blue" },
+        ],
+        units: [
+          { id: 1, type: "scout", faction: "red", x: 0, y: 0 },
+          { id: 2, type: "boat", faction: "red", x: 2, y: 1 },
+          { id: 3, type: "scout", faction: "blue", x: 1, y: 1 },
+        ],
+        nextUnitId: 4,
+        turn: 1,
+        currentFaction: "red",
+      },
+      fresh
+    );
+    const map = smallMap();
+    const state = createGame(map, content);
+    state.terrain[0][0] = "water";
+    state.units[0].x = 1;
+    run("l'état ne partage rien avec la carte : terrain", "field", map.terrain[0][0]);
+    run("l'état ne partage rien avec la carte : unités", 0, map.units[0].x);
+    const allied = createGame({ ...smallMap(), factions: [{ id: "red", team: "west" }, { id: "green", team: "west" }, { id: "blue" }] }, content);
+    run.same("équipes déclarées : gardées, les autres font équipe seules", ["west", "west", "blue"], allied.factions.map((faction) => faction.team));
+    const findings = [];
+    auditNonSerializable(fresh, "état", new Set(), findings);
+    run.same("sérialisable : aucune donnée qui ne survivrait pas au JSON", [], findings);
+  });
+
+  run.section("carte refusée", () => {
+    // `edit` retouche une petite carte valide ; la création doit lever.
+    const refused = (label, edit) => {
+      const map = smallMap();
+      edit(map);
+      run(`carte refusée : ${label}`, true, throws(() => createGame(map, content)));
+    };
+    run("carte refusée : rien", true, throws(() => createGame(null, content)));
+    refused("champ inconnu", (map) => (map.name = "test"));
+    refused("unité avec un champ inconnu", (map) => (map.units[0].id = 7));
+    refused("grille vide", (map) => (map.terrain = []));
+    refused("ligne trop courte", (map) => map.terrain[1].pop());
+    refused("terrain inconnu", (map) => (map.terrain[0][0] = "lava"));
+    refused("case de terrain en liste", (map) => (map.terrain[0][0] = ["field"]));
+    refused("une seule faction", (map) => (map.factions = [{ id: "red" }]));
+    refused("deux factions de la même équipe seulement", (map) => (map.factions = [{ id: "red", team: "a" }, { id: "blue", team: "a" }]));
+    refused("faction en double", (map) => map.factions.push({ id: "red" }));
+    refused("faction sans identifiant", (map) => (map.factions[0] = {}));
+    refused("identifiant de faction en majuscules", (map) => (map.factions[0].id = "Red"));
+    refused("unité d'une faction inconnue", (map) => (map.units[0].faction = "green"));
+    refused("unité d'un type inconnu", (map) => (map.units[0].type = "dragon"));
+    refused("unité hors du plateau", (map) => (map.units[0].x = 3));
+    refused("unité à une position non entière", (map) => (map.units[0].y = 0.5));
+    refused("deux unités sur la même case", (map) => {
+      map.units[2].x = 0;
+      map.units[2].y = 0;
+    });
+    refused("unité sur un terrain impraticable", (map) => (map.units[1].x = 1));
+  });
+
+  run.section("état relu", () => {
+    run.same("valide : un état neuf", fresh, validateGameState(fresh, content).data);
+    const relu = JSON.parse(JSON.stringify(fresh));
+    run.same("valide : un état sérialisé puis relu, identique", fresh, validateGameState(relu, content).data);
+    run("valide : rend une copie", false, validateGameState(fresh, content).data === fresh);
+    // `edit` retouche une copie de l'état neuf ; la validation doit refuser.
+    const invalid = (label, edit) => {
+      const state = structuredClone(fresh);
+      edit(state);
+      const result = validateGameState(state, content);
+      run(`refusé : ${label}`, "invalid", result.reason);
+    };
+    run("refusé : rien", "invalid", validateGameState(null, content).reason);
+    run("refusé : la faute est décrite", true, typeof validateGameState(null, content).detail === "string");
+    invalid("champ inconnu", (state) => (state.cursor = { x: 0, y: 0 }));
+    invalid("champ manquant", (state) => delete state.turn);
+    invalid("ids d'unité non triés", (state) => state.units.reverse());
+    invalid("id d'unité en double", (state) => (state.units[1].id = 1));
+    invalid("id d'unité nul", (state) => (state.units[0].id = 0));
+    invalid("nextUnitId déjà pris", (state) => (state.nextUnitId = 3));
+    invalid("tour 0", (state) => (state.turn = 0));
+    invalid("faction courante inconnue", (state) => (state.currentFaction = "green"));
+    invalid("équipe absente", (state) => delete state.factions[0].team);
+    invalid("unité sans position", (state) => delete state.units[0].x);
+    invalid("deux unités sur la même case", (state) => {
+      state.units[2].x = 0;
+      state.units[2].y = 0;
+    });
+    invalid("unité sur un terrain impraticable", (state) => (state.units[0].x = 2));
+  });
+
+  run.section("cartes du jeu", () => {
+    // L'import de data/maps/index.js a déjà validé chaque carte : une carte
+    // fausse aurait fait échouer ce domaine entier au chargement.
+    run("chargées : au moins une carte", true, Object.keys(MAPS).length > 0);
+  });
+}
