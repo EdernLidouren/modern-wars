@@ -1,0 +1,152 @@
+// Vérifications du core — domaine « movement ». Les cases accessibles et le
+// chemin suivi (core/movement.js) : coûts de terrain, terrain impraticable,
+// traversée des unités amies, alliées et ennemies selon la couche, départage
+// des chemins à coût égal ; puis des propriétés vérifiées sur la vraie carte
+// de test. Et la vue de faction (core/visibility.js), qui les alimente.
+// Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js movement`).
+
+import { reachableCells } from "../movement.js";
+import { visibleUnits } from "../visibility.js";
+import { createGame } from "../game.js";
+import { validateContent, moveCost } from "../content.js";
+import { auditNonSerializable } from "../../lib/check.js";
+import { CONTENT } from "../../data/content/index.js";
+import { MAPS } from "../../data/maps/index.js";
+
+// Un contenu à part : des coûts choisis pour les cas à vérifier, qui ne
+// bougeront pas avec les valeurs du vrai contenu.
+const content = validateContent({
+  factions: { red: {}, green: {}, blue: {} },
+  locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" }, rotor: { layer: "air" } },
+  terrains: {
+    field: { moveCosts: { foot: 1, tread: 1, rotor: 1 } },
+    wood: { moveCosts: { foot: 1, tread: 2, rotor: 1 } },
+    swamp: { moveCosts: { foot: 3, rotor: 1 } },
+    water: { moveCosts: { rotor: 1 } },
+  },
+  units: {
+    soldier: { locomotion: "foot", movement: 3 },
+    walker: { locomotion: "foot", movement: 7 },
+    tank: { locomotion: "tread", movement: 3 },
+    copter: { locomotion: "rotor", movement: 3 },
+  },
+});
+
+// Lettres des grilles de test.
+const TERRAIN = { ".": "field", w: "wood", s: "swamp", "~": "water" };
+
+// Une partie depuis une grille en lettres (« ..~ ») et une liste d'unités
+// [type, faction, x, y]. Le rouge et le vert sont ennemis ; le bleu est
+// l'allié du rouge.
+function game(rows, units) {
+  return createGame(
+    {
+      terrain: rows.map((row) => [...row].map((letter) => TERRAIN[letter])),
+      factions: [{ id: "red", team: "west" }, { id: "green" }, { id: "blue", team: "west" }],
+      units: units.map(([type, faction, x, y]) => ({ type, faction, x, y })),
+    },
+    content
+  );
+}
+
+// Les destinations, en « x,y » dans l'ordre rendu.
+const cellsOf = (reach) => reach.map((cell) => `${cell.x},${cell.y}`);
+// Le chemin vers (x, y), en « x,y », ou null si la case n'est pas accessible.
+function pathTo(reach, x, y) {
+  const cell = reach.find((c) => c.x === x && c.y === y);
+  return cell ? cell.path.map((step) => `${step.x},${step.y}`) : null;
+}
+
+export default function checkMovement(run) {
+  run.section("portée et coûts", () => {
+    const open = reachableCells(game([".....", ".....", ".....", ".....", "....."], [["soldier", "red", 2, 2]]), content, 1);
+    run("terrain dégagé : un losange de rayon 3 (25 cases moins les 4 coins)", 21, open.length);
+    run.same("la case de départ en fait partie, à coût 0, chemin vide", { x: 2, y: 2, cost: 0, path: [] }, open.find((c) => c.x === 2 && c.y === 2));
+    run.same("ordre de lecture : du nord au sud, d'ouest en est", ["1,0", "2,0", "3,0", "0,1"], cellsOf(open).slice(0, 4));
+    const wood = reachableCells(game([".w.."], [["tank", "red", 0, 0]]), content, 1);
+    run.same("la forêt coûte 2 au tank : jusqu'à 3 points, pas au-delà", ["0,0", "1,0", "2,0"], cellsOf(wood));
+    run.same("coûts cumulés", [0, 2, 3], wood.map((c) => c.cost));
+    const soldierWood = reachableCells(game([".w.."], [["soldier", "red", 0, 0]]), content, 1);
+    run("la forêt coûte 1 au fantassin : il va au bout", 4, soldierWood.length);
+    run.same("le terrain de départ ne compte pas", [0, 1, 2], reachableCells(game(["w.."], [["tank", "red", 0, 0]]), content, 1).map((c) => c.cost));
+  });
+
+  run.section("terrain impraticable", () => {
+    run.same("l'eau arrête le fantassin", ["0,0"], cellsOf(reachableCells(game([".~."], [["soldier", "red", 0, 0]]), content, 1)));
+    run.same("l'hélicoptère la survole", ["0,0", "1,0", "2,0"], cellsOf(reachableCells(game([".~."], [["copter", "red", 0, 0]]), content, 1)));
+  });
+
+  run.section("traversée des unités", () => {
+    const through = (label, other, expected) => {
+      const reach = reachableCells(game(["...."], [["soldier", "red", 0, 0], other]), content, 1);
+      run.same(label, expected, cellsOf(reach));
+    };
+    through("une unité de sa faction : traversée, pas d'arrêt", ["soldier", "red", 1, 0], ["0,0", "2,0", "3,0"]);
+    through("une unité alliée : traversée, pas d'arrêt", ["soldier", "blue", 1, 0], ["0,0", "2,0", "3,0"]);
+    through("un ennemi de sa couche : bloque", ["soldier", "green", 1, 0], ["0,0"]);
+    through("un ennemi d'une autre couche : traversé, pas d'arrêt", ["copter", "green", 1, 0], ["0,0", "2,0", "3,0"]);
+    const over = reachableCells(game(["...."], [["copter", "red", 0, 0], ["soldier", "green", 1, 0]]), content, 1);
+    run.same("l'hélicoptère survole un fantassin ennemi, sans s'y poser", ["0,0", "2,0", "3,0"], cellsOf(over));
+    run.same("le chemin passe bien par la case occupée", ["1,0", "2,0"], pathTo(over, 2, 0));
+  });
+
+  run.section("départage des chemins", () => {
+    const open = reachableCells(game(["...", "...", "..."], [["walker", "red", 0, 0]]), content, 1);
+    run.same("à virages égaux : est avant sud", ["1,0", "1,1"], pathTo(open, 1, 1));
+    run.same("en ligne droite d'abord, est avant sud", ["1,0", "2,0", "2,1", "2,2"], pathTo(open, 2, 2));
+    run.same("vers le nord-ouest : nord avant ouest", ["2,1", "2,0", "1,0", "0,0"], pathTo(reachableCells(game(["...", "...", "..."], [["walker", "red", 2, 2]]), content, 1), 0, 0));
+    // Est-sud-est (2 virages) passe avant sud-est-est (1 virage) dans
+    // l'ordre des directions ; le nombre de virages l'emporte.
+    const blocked = reachableCells(game(["..~", "..."], [["soldier", "red", 0, 0]]), content, 1);
+    run.same("moins de virages avant l'ordre des directions", ["0,1", "1,1", "2,1"], pathTo(blocked, 2, 1));
+    // Tout droit par le marais : 3 + 3 + 1 = 7 ; le détour par le sud :
+    // 5, malgré ses deux virages.
+    const swamp = reachableCells(game([".ss.", "...."], [["walker", "red", 0, 0]]), content, 1);
+    run.same("le coût l'emporte sur les virages", ["0,1", "1,1", "2,1", "3,1", "3,0"], pathTo(swamp, 3, 0));
+    run("coût du détour", 5, swamp.find((c) => c.x === 3 && c.y === 0).cost);
+    const again = reachableCells(game([".ss.", "...."], [["walker", "red", 0, 0]]), content, 1);
+    run.same("déterministe : même situation, même résultat", swamp, again);
+  });
+
+  run.section("vue de faction", () => {
+    const state = game(["...."], [["soldier", "red", 0, 0], ["soldier", "green", 3, 0]]);
+    run("sans brouillard : chaque faction voit toutes les unités", 2, visibleUnits(state, "red").length);
+  });
+
+  run.section("carte de test", () => {
+    // Sur la vraie carte et le vrai contenu, pour chaque unité : les
+    // propriétés qui doivent toujours tenir, quelles que soient les valeurs.
+    const problems = [];
+    for (const [mapId, map] of Object.entries(MAPS)) {
+      const state = createGame(map, CONTENT);
+      const width = state.terrain[0].length;
+      for (const unit of state.units) {
+        const reach = reachableCells(state, CONTENT, unit.id);
+        const where = `${mapId}, unité ${unit.id}`;
+        const keys = reach.map((c) => c.y * width + c.x);
+        if (keys.some((key, i) => i > 0 && key <= keys[i - 1])) problems.push(`${where} : ordre de lecture rompu`);
+        for (const cell of reach) {
+          const at = `${where} vers ${cell.x},${cell.y}`;
+          if (cell.cost > CONTENT.units[unit.type].movement) problems.push(`${at} : coût au-delà du mouvement`);
+          const occupant = state.units.find((other) => other.x === cell.x && other.y === cell.y);
+          if (occupant && occupant.id !== unit.id) problems.push(`${at} : destination occupée`);
+          let x = unit.x;
+          let y = unit.y;
+          let cost = 0;
+          for (const step of cell.path) {
+            if (Math.abs(step.x - x) + Math.abs(step.y - y) !== 1) problems.push(`${at} : pas non adjacent`);
+            cost += moveCost(CONTENT, unit.type, state.terrain[step.y][step.x]) ?? Infinity;
+            x = step.x;
+            y = step.y;
+          }
+          if (cost !== cell.cost) problems.push(`${at} : le coût annoncé n'est pas celui du chemin`);
+          if (x !== cell.x || y !== cell.y) problems.push(`${at} : le chemin n'arrive pas à destination`);
+        }
+      }
+    }
+    run.same("chaque unité : ordre, coûts, destinations libres, chemins continus", [], problems);
+    const findings = [];
+    auditNonSerializable(reachableCells(createGame(MAPS.test, CONTENT), CONTENT, 1), "cases", new Set(), findings);
+    run.same("résultat sérialisable", [], findings);
+  });
+}

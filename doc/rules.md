@@ -113,7 +113,8 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   Le même calcul sert au joueur et à l'IA.
 - **Cases accessibles** : calculées d'après ce que la faction voit. Une unité ennemie
   cachée ne rend aucune case inaccessible ; ce sont les événements de déplacement qui
-  la révèlent.
+  la révèlent. La case de départ en fait partie, à coût nul : la choisir, c'est agir
+  sans se déplacer.
 - **Pas d'annulation** : un déplacement ne s'annule pas. Le trajet automatique et
   l'absence d'annulation empêchent tout abus du brouillard et des embuscades.
 - **Confirmation** : une option du joueur ajoute une étape qui annonce la destination
@@ -494,3 +495,6 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
 - **Furtivité** : « pas d'ennemi adjacent » est un invariant, vérifié après chaque
   transaction, quelle que soit la façon dont l'adjacence est apparue.
 - **Règles réglables** : lues dans `config/rules.js` (à créer), une valeur par règle.
+- **Cases accessibles et chemin** : `core/movement.js`/`reachableCells`, qui rend pour
+  chaque destination son coût et le chemin départagé, d'après la vue de faction
+  (`core/visibility.js`/`visibleUnits`).

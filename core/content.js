@@ -103,6 +103,21 @@ export function validateContent(raw) {
   return deepFreeze({ factions, locomotions, terrains, units });
 }
 
+// --- Lectures du registre -------------------------------------------------
+
+// La couche (« surface » ou « air ») d'un type d'unité, déduite de sa
+// locomotion (doc/rules.md/"Vocabulaire").
+export function layerOf(content, unitType) {
+  return content.locomotions[content.units[unitType].locomotion].layer;
+}
+
+// Le coût, en points de mouvement, pour qu'un type d'unité ENTRE sur un
+// terrain ; null si le terrain lui est impraticable.
+export function moveCost(content, unitType, terrainId) {
+  const cost = content.terrains[terrainId].moveCosts[content.units[unitType].locomotion];
+  return cost ?? null;
+}
+
 // Objet littéral (ni tableau, ni null) : la forme de chaque table et de
 // chaque entrée.
 function isPlainObject(value) {

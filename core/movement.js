@@ -1,0 +1,138 @@
+// LES DÉPLACEMENTS — cases accessibles à une unité, et le chemin qu'elle
+// suit pour s'y rendre. Headless, et calculé d'après la VUE de sa faction
+// (core/visibility.js), jamais d'après l'état complet : une unité cachée ne
+// doit rien trahir (doc/rules.md/"Plateau, actions et déplacements").
+//
+// Règles appliquées (doc/rules.md) :
+//   - quatre voisines par case, jamais en diagonale ;
+//   - entrer sur une case coûte le coût de son terrain pour la locomotion de
+//     l'unité ; un terrain sans coût est impraticable ; la case de départ ne
+//     compte pas ;
+//   - une unité de sa faction ou alliée se traverse, sans s'y arrêter ;
+//   - une unité ennemie bloque la traversée pour les unités de SA couche
+//     seulement ; aucune case occupée ne peut être une destination ;
+//   - le chemin suivi est le moins coûteux ; à coût égal, celui qui change le
+//     moins souvent de direction ; à égalité encore, le premier dans l'ordre
+//     nord, est, sud, ouest, comparé pas à pas.
+//
+// Le même calcul sert au joueur et à l'IA.
+
+import { layerOf, moveCost } from "./content.js";
+import { unitById, areAllied } from "./game.js";
+import { visibleUnits } from "./visibility.js";
+
+// Les directions, DANS L'ORDRE DU DÉPARTAGE : leur index est leur rang
+// (nord 0, est 1, sud 2, ouest 3). y croît vers le sud.
+const DIRECTIONS = [
+  { dx: 0, dy: -1 },
+  { dx: 1, dy: 0 },
+  { dx: 0, dy: 1 },
+  { dx: -1, dy: 0 },
+];
+
+// Les cases où l'unité `unitId` peut se rendre ce tour-ci, vues par sa
+// faction. -> [{ x, y, cost, path }], triées dans l'ordre de lecture de la
+// grille (ligne par ligne du nord au sud, d'ouest en est), où `path` est la
+// suite des cases traversées, destination comprise, départ exclu.
+// La case de départ en fait partie, à coût 0 et chemin vide : la choisir,
+// c'est ne pas bouger.
+// N'examine pas si l'unité a encore le droit de bouger : c'est l'affaire de
+// la transaction de déplacement.
+export function reachableCells(state, content, unitId) {
+  const unit = unitById(state, unitId);
+  const width = state.terrain[0].length;
+  const height = state.terrain.length;
+  const budget = content.units[unit.type].movement;
+  const layer = layerOf(content, unit.type);
+
+  // Ce que la case contient, VU par la faction de l'unité : rien, une unité
+  // qu'on traverse sans s'arrêter, ou un ennemi de la même couche qui bloque.
+  const occupants = new Map();
+  for (const other of visibleUnits(state, unit.faction)) {
+    if (other.id === unit.id) continue;
+    const blocks = !areAllied(state, unit.faction, other.faction) && layerOf(content, other.type) === layer;
+    occupants.set(other.y * width + other.x, blocks ? "block" : "pass");
+  }
+
+  // Dijkstra sur les ÉTATS (case, dernière direction) : le nombre de
+  // changements de direction dépend de la direction d'arrivée, donc deux
+  // arrivées sur une même case par deux directions sont deux états distincts.
+  // Chaque état garde son meilleur ÉTIQUETTE { cost, turns, dirs, cells }.
+  // L'ordre des étiquettes (coût, puis virages, puis directions pas à pas)
+  // se conserve quand on prolonge deux chemins du même pas depuis le même
+  // état : le meilleur chemin vers un état prolonge donc le meilleur chemin
+  // vers l'état d'avant, et Dijkstra donne bien le chemin départagé.
+  // Taille : quelques centaines de cases au plus, d'où une simple recherche
+  // du minimum plutôt qu'un tas.
+  const NO_DIRECTION = 4;
+  const keyOf = (cell, direction) => cell * 5 + direction;
+  const start = unit.y * width + unit.x;
+  const best = new Map([[keyOf(start, NO_DIRECTION), { cell: start, direction: NO_DIRECTION, cost: 0, turns: 0, dirs: [], cells: [] }]]);
+  const open = new Set(best.keys());
+  const done = new Set();
+
+  while (open.size > 0) {
+    let currentKey = null;
+    for (const key of open) {
+      if (currentKey === null || compareLabels(best.get(key), best.get(currentKey)) < 0) currentKey = key;
+    }
+    open.delete(currentKey);
+    done.add(currentKey);
+    const current = best.get(currentKey);
+    const x = current.cell % width;
+    const y = Math.floor(current.cell / width);
+
+    DIRECTIONS.forEach(({ dx, dy }, direction) => {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) return;
+      const cell = ny * width + nx;
+      if (occupants.get(cell) === "block") return;
+      const step = moveCost(content, unit.type, state.terrain[ny][nx]);
+      if (step === null || current.cost + step > budget) return;
+      const label = {
+        cell,
+        direction,
+        cost: current.cost + step,
+        turns: current.turns + (current.direction !== NO_DIRECTION && current.direction !== direction ? 1 : 0),
+        dirs: [...current.dirs, direction],
+        cells: [...current.cells, { x: nx, y: ny }],
+      };
+      const key = keyOf(cell, direction);
+      if (done.has(key)) return;
+      const known = best.get(key);
+      if (known === undefined || compareLabels(label, known) < 0) {
+        best.set(key, label);
+        open.add(key);
+      }
+    });
+  }
+
+  // Par case : le meilleur des états qui y arrivent. Une case occupée (par
+  // qui que ce soit d'autre) se traverse peut-être, mais n'est jamais une
+  // destination.
+  const byCell = new Map();
+  for (const label of best.values()) {
+    if (occupants.has(label.cell)) continue;
+    const known = byCell.get(label.cell);
+    if (known === undefined || compareLabels(label, known) < 0) byCell.set(label.cell, label);
+  }
+  return [...byCell.values()]
+    .sort((a, b) => a.cell - b.cell)
+    .map((label) => ({ x: label.cell % width, y: Math.floor(label.cell / width), cost: label.cost, path: label.cells }));
+}
+
+// Ordre des chemins : coût, puis nombre de changements de direction, puis
+// directions comparées pas à pas (la plus petite au rang le plus tôt
+// l'emporte). Deux chemins distincts vers une même case ne sont jamais
+// préfixes l'un de l'autre (un coût est toujours >= 1), la comparaison pas à
+// pas tranche donc toujours.
+function compareLabels(a, b) {
+  if (a.cost !== b.cost) return a.cost - b.cost;
+  if (a.turns !== b.turns) return a.turns - b.turns;
+  const length = Math.min(a.dirs.length, b.dirs.length);
+  for (let i = 0; i < length; i += 1) {
+    if (a.dirs[i] !== b.dirs[i]) return a.dirs[i] - b.dirs[i];
+  }
+  return a.dirs.length - b.dirs.length;
+}

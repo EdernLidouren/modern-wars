@@ -104,6 +104,23 @@ export function validateGameState(data, content) {
   return { success: true, data: structuredClone(data) };
 }
 
+// --- Lectures de l'état --------------------------------------------------
+
+// L'unité d'id `id`, ou null.
+export function unitById(state, id) {
+  return state.units.find((unit) => unit.id === id) ?? null;
+}
+
+// Deux factions sont alliées quand elles sont de la même équipe ; une faction
+// est l'alliée d'elle-même. Les règles disent « alliée ou de sa faction » :
+// ce seul test couvre les deux.
+export function areAllied(state, factionA, factionB) {
+  const teamOf = (id) => state.factions.find((faction) => faction.id === id)?.team;
+  return teamOf(factionA) === teamOf(factionB);
+}
+
+// --- Validation -------------------------------------------------------------
+
 // LA vérification de forme, partagée par la carte et la sauvegarde : rend la
 // première faute trouvée (une phrase), ou null si l'état est valide. Ne lève
 // jamais, quoi qu'on lui passe.
