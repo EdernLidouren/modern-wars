@@ -1,4 +1,4 @@
-// Le contenu du jeu (terrains, locomotions, unités) : un JSON pur par table
+// Le contenu du jeu (factions, terrains, locomotions, unités) : un JSON pur par table
 // (data/content/<table>.json, format dans doc/content.md), chargé par fetch
 // comme les textes (data/i18n/index.js), puis VALIDÉ par le core
 // (core/content.js/validateContent). POINT D'ACCÈS UNIQUE au registre : main.js
@@ -9,10 +9,11 @@
 import { loadJson } from "../../lib/i18n.js";
 import { validateContent } from "../../core/content.js";
 
-const [locomotions, terrains, units] = await Promise.all([
+const [factions, locomotions, terrains, units] = await Promise.all([
+  loadJson("data/content/factions.json"),
   loadJson("data/content/locomotions.json"),
   loadJson("data/content/terrains.json"),
   loadJson("data/content/units.json"),
 ]);
 
-export const CONTENT = validateContent({ locomotions, terrains, units });
+export const CONTENT = validateContent({ factions, locomotions, terrains, units });

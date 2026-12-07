@@ -1,6 +1,6 @@
 # Le contenu du jeu
 
-Les entités du jeu (terrains, locomotions, unités, plus tard zones et armes) sont des
+Les entités du jeu (factions, terrains, locomotions, unités, plus tard zones et armes) sont des
 DONNÉES, jamais du code : on ajoute une unité ou on change un coût de mouvement sans
 toucher aux règles. Les règles qui s'en servent : `doc/rules.md`.
 
@@ -8,7 +8,8 @@ toucher aux règles. Les règles qui s'en servent : `doc/rules.md`.
 
 ```
 data/content/
-  locomotions.json   # une table par fichier : { id: entrée }
+  factions.json      # une table par fichier : { id: entrée }
+  locomotions.json
   terrains.json
   units.json
   index.js           # charge les tables (fetch), les fait valider, exporte CONTENT
@@ -40,6 +41,7 @@ qu'une faute de frappe ne passe jamais en silence.
 
 | Table | Champ | Valeur |
 |---|---|---|
+| `factions` | aucun | la palette des factions possibles, une couleur par entrée (`red`, `green`...) ; une carte y choisit les siennes. L'entrée est vide : elle n'existe que pour son identifiant et ses textes. |
 | `locomotions` | `layer` | `surface` ou `air` : la couche (traversée, embuscade) |
 | `terrains` | `moveCosts` | `{ <locomotion>: coût }`, coût entier d'au moins 1 ; une locomotion absente ne peut ni traverser ni occuper le terrain |
 | `units` | `locomotion` | une locomotion de la table `locomotions` |
@@ -63,11 +65,32 @@ chercher. Une table nouvelle (zones, armes...) amène son fichier de textes dans
 langue, et son nom dans `DOMAINS` (`data/i18n/index.js`).
 
 Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom de la
-table au singulier : `locomotion.`, `terrain.`, `unit.`. Ses autres textes (une
+table au singulier : `faction.`, `locomotion.`, `terrain.`, `unit.`. Ses autres textes (une
 description...) viendront sous le même `<préfixe>.<id>.`. Un nom s'écrit en minuscules
 (`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
 genre...) s'ajoutent quand un gabarit en a besoin. Le domaine `content` des
 vérifications signale tout nom manquant dans une langue.
+
+### Nommer par la couleur de faction
+
+Une faction se nomme par sa couleur, et tout ce qui lui appartient aussi : « faction
+verte », « infanterie verte », « tank léger vert », plus tard « port vert ». À
+l'oreille, une couleur se distingue mieux qu'un numéro ou qu'un nom propre.
+
+- `faction.<id>.name` : le nom de la faction (« faction verte », “green faction”).
+- `faction.<id>.member` : le gabarit qui colore un nom, reçu en paramètre `noun` par
+  `nameRef` (« {noun} verte », “green {noun}”). En français, la couleur s'accorde au
+  genre du nom : `{noun} {noun:gender, select, f {verte} other {vert}}`.
+
+```js
+t("faction.green.member", { noun: nameRef("unit.light_tank.name") })
+// fr -> "tank léger vert"   en -> "green light tank"
+```
+
+Le genre doit donc être déclaré pour chaque nom d'unité (et de zone) dans les langues
+qui en ont : `"unit.infantry.name": { "base": "infanterie", "gender": "f" }`. Un genre
+oublié ne se remarque pas au rendu (le masculin sert de repli) : le domaine `content`
+le signale.
 
 ## Ajouter une entrée
 

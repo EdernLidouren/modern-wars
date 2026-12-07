@@ -1,6 +1,6 @@
 {
-  "unit.corvette.name": "corvette",
-  "unit.helicopter.name": "hélicoptère",
-  "unit.infantry.name": "infanterie",
-  "unit.light_tank.name": "tank léger"
+  "unit.corvette.name": { "base": "corvette", "gender": "f" },
+  "unit.helicopter.name": { "base": "hélicoptère", "gender": "m" },
+  "unit.infantry.name": { "base": "infanterie", "gender": "f" },
+  "unit.light_tank.name": { "base": "tank léger", "gender": "m" }
 }

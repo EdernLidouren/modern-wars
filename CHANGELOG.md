@@ -17,3 +17,6 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Cartes en données (`data/maps/`), validées au chargement, et état de partie créé
   depuis une carte (factions, équipes, unités, tour), avec sa validation à la
   relecture. Une carte de test de 12 sur 8.
+- Factions nommées par leur couleur, comme tout ce qui leur appartient : « faction
+  verte », « infanterie verte », « tank léger vert ». La couleur s'accorde au genre du
+  nom en français.

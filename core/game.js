@@ -11,7 +11,9 @@
 //                    terrain[0].length cases) : elle n'est écrite nulle part
 //                    ailleurs, donc jamais en désaccord avec la grille.
 //   factions       : [{ id, team }], dans l'ORDRE DE JEU (doc/rules.md/
-//                    "Déroulement d'un tour"). Même `team` = alliées.
+//                    "Déroulement d'un tour"). `id` : une couleur de la
+//                    palette du contenu (« red »), qui la nomme dans les
+//                    annonces (« infanterie rouge »). Même `team` = alliées.
 //   units          : [{ id, type, faction, x, y }], triées par id croissant.
 //                    x = colonne (0 à l'ouest), y = ligne (0 au nord).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
@@ -29,9 +31,9 @@
 
 import { rejectUnknownFields } from "../lib/validate.js";
 
-// Identifiant de faction ou d'équipe : même écriture que les identifiants du
-// contenu (core/content.js), pour la même raison (valeur sauvegardée, morceau
-// de clé de texte).
+// Identifiant d'équipe : même écriture que les identifiants du contenu
+// (core/content.js), pour la même raison (valeur sauvegardée). Une équipe
+// n'est jamais annoncée : elle ne dit que qui est allié de qui.
 const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 // Une chaîne d'abord : RegExp.test convertirait `undefined` en « undefined »,
@@ -132,7 +134,7 @@ function findStateProblem(state, content) {
     if (!isPlainObject(faction)) return `factions[${i}] n'est pas un objet.`;
     const extra = Object.keys(faction).filter((field) => !FACTION_FIELDS.includes(field));
     if (extra.length > 0) return `factions[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
-    if (!isId(faction.id)) return `factions[${i}] : identifiant « ${faction.id} » invalide.`;
+    if (!isContentId(content.factions, faction.id)) return `factions[${i}] : « ${faction.id} » n'est pas une faction de la palette (data/content/factions.json).`;
     if (!isId(faction.team)) return `factions[${i}] : équipe « ${faction.team} » invalide.`;
     if (factionIds.has(faction.id)) return `factions : « ${faction.id} » en double.`;
     factionIds.add(faction.id);

@@ -20,17 +20,17 @@ Une carte est un objet à trois champs, tous obligatoires :
 | Champ | Valeur |
 |---|---|
 | `terrain` | les lignes de la grille, du nord au sud ; chaque ligne, d'ouest en est, un identifiant de terrain par case. Toutes les lignes ont la même longueur. |
-| `factions` | les factions, dans l'ordre de jeu : `{ id }` ou `{ id, team }`. Sans `team`, la faction fait équipe seule. Au moins deux équipes. |
+| `factions` | les factions, dans l'ordre de jeu : `{ id }` ou `{ id, team }`. `id` est une couleur de la palette (`data/content/factions.json`, voir `doc/content.md`), qui nomme la faction et ses unités. Sans `team`, la faction fait équipe seule. Au moins deux équipes. |
 | `units` | les unités de départ : `{ type, faction, x, y }`, `x` la colonne (0 à l'ouest), `y` la ligne (0 au nord) |
 
 La taille du plateau se déduit de la grille : elle n'est écrite nulle part ailleurs.
-Les identifiants de faction et d'équipe s'écrivent comme ceux du contenu (minuscules,
-chiffres, soulignés, une lettre en tête).
+Les identifiants d'équipe s'écrivent comme ceux du contenu (minuscules, chiffres,
+soulignés, une lettre en tête) ; une équipe n'est jamais annoncée.
 
 Extrait réel (`data/maps/test.json`) :
 
 ```json
-"factions": [{ "id": "red" }, { "id": "blue" }],
+"factions": [{ "id": "red" }, { "id": "green" }],
 "units": [
   { "type": "infantry", "faction": "red", "x": 0, "y": 0 },
 ```

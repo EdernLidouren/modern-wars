@@ -11,6 +11,7 @@ import { MAPS } from "../../data/maps/index.js";
 // Un petit contenu à part, construit ici : le domaine ne dépend pas des
 // valeurs du vrai contenu, qui changeront.
 const content = validateContent({
+  factions: { red: {}, green: {}, blue: {} },
   locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 } }, water: { moveCosts: { hull: 1 } } },
   units: { scout: { locomotion: "foot", movement: 3 }, boat: { locomotion: "hull", movement: 4 } },
@@ -87,6 +88,7 @@ export default function checkGame(run) {
     refused("deux factions de la même équipe seulement", (map) => (map.factions = [{ id: "red", team: "a" }, { id: "blue", team: "a" }]));
     refused("faction en double", (map) => map.factions.push({ id: "red" }));
     refused("faction sans identifiant", (map) => (map.factions[0] = {}));
+    refused("faction hors de la palette", (map) => (map.factions[0].id = "purple"));
     refused("identifiant de faction en majuscules", (map) => (map.factions[0].id = "Red"));
     refused("unité d'une faction inconnue", (map) => (map.units[0].faction = "green"));
     refused("unité d'un type inconnu", (map) => (map.units[0].type = "dragon"));

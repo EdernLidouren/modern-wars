@@ -9,15 +9,15 @@
     ["plain", "road", "road", "road", "road", "road", "road", "road", "plain", "plain", "sea", "sea"],
     ["plain", "plain", "forest", "forest", "plain", "plain", "mountain", "plain", "plain", "forest", "sea", "sea"]
   ],
-  "factions": [{ "id": "red" }, { "id": "blue" }],
+  "factions": [{ "id": "red" }, { "id": "green" }],
   "units": [
     { "type": "infantry", "faction": "red", "x": 0, "y": 0 },
     { "type": "light_tank", "faction": "red", "x": 1, "y": 1 },
     { "type": "helicopter", "faction": "red", "x": 0, "y": 2 },
     { "type": "corvette", "faction": "red", "x": 10, "y": 0 },
-    { "type": "infantry", "faction": "blue", "x": 9, "y": 7 },
-    { "type": "light_tank", "faction": "blue", "x": 8, "y": 6 },
-    { "type": "helicopter", "faction": "blue", "x": 9, "y": 5 },
-    { "type": "corvette", "faction": "blue", "x": 11, "y": 7 }
+    { "type": "infantry", "faction": "green", "x": 9, "y": 7 },
+    { "type": "light_tank", "faction": "green", "x": 8, "y": 6 },
+    { "type": "helicopter", "faction": "green", "x": 9, "y": 5 },
+    { "type": "corvette", "faction": "green", "x": 11, "y": 7 }
   ]
 }

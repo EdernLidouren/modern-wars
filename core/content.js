@@ -8,8 +8,12 @@
 // jeu peut un jour charger un autre contenu (extension, mod) sans toucher aux
 // règles (CLAUDE.md/"Architecture").
 //
-// Format (détaillé dans doc/content.md) — trois tables, chacune un objet
+// Format (détaillé dans doc/content.md) — quatre tables, chacune un objet
 // { id: entrée } :
+//   factions    : {} — la PALETTE des factions possibles, une couleur par
+//                 entrée (rouge, vert...). Une carte y choisit ses factions.
+//                 Aucun champ pour l'instant : l'entrée n'existe que pour son
+//                 identifiant et ses textes.
 //   locomotions : { layer: "surface" | "air" }
 //   terrains    : { moveCosts: { <locomotion>: coût entier >= 1 } }
 //                 une locomotion ABSENTE de moveCosts ne peut ni traverser
@@ -38,7 +42,7 @@ const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 // Les tables attendues, dans l'ordre où elles se valident (une table ne
 // cite que des tables validées AVANT elle).
-const TABLES = ["locomotions", "terrains", "units"];
+const TABLES = ["factions", "locomotions", "terrains", "units"];
 
 // Valide le contenu brut et rend le registre : une copie PROFONDÉMENT GELÉE,
 // pour qu'aucune règle ne puisse le modifier par mégarde (il est partagé par
@@ -57,6 +61,12 @@ export function validateContent(raw) {
       if (!ID_PATTERN.test(id)) fail(`${table} : identifiant « ${id} » invalide (minuscules, chiffres, soulignés, une lettre en tête).`);
       if (!isPlainObject(raw[table][id])) fail(`${table}.${id} : l'entrée n'est pas un objet.`);
     }
+  }
+
+  const factions = {};
+  for (const [id, entry] of Object.entries(raw.factions)) {
+    rejectUnknownFields(entry, [], `factions.${id}`, fail);
+    factions[id] = {};
   }
 
   const locomotions = {};
@@ -90,7 +100,7 @@ export function validateContent(raw) {
     units[id] = { locomotion: entry.locomotion, movement: entry.movement };
   }
 
-  return deepFreeze({ locomotions, terrains, units });
+  return deepFreeze({ factions, locomotions, terrains, units });
 }
 
 // Objet littéral (ni tableau, ni null) : la forme de chaque table et de

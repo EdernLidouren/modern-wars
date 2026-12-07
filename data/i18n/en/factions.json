@@ -1,0 +1,10 @@
+{
+  "faction.blue.member": "blue {noun}",
+  "faction.blue.name": "blue faction",
+  "faction.green.member": "green {noun}",
+  "faction.green.name": "green faction",
+  "faction.red.member": "red {noun}",
+  "faction.red.name": "red faction",
+  "faction.yellow.member": "yellow {noun}",
+  "faction.yellow.name": "yellow faction"
+}
