@@ -301,14 +301,30 @@ de suite ; le message commence par le nom de l'événement.
   sans assez pour une tranche, rien n'est réparé.
 - **Réapprovisionnement** : il remet les munitions d'une unité au maximum. Il est en
   général gratuit.
-- **Sources, zones** : en début de tour, chaque unité posée sur une zone alliée ou de sa
-  faction est réparée et réapprovisionnée, si la zone accepte sa classe.
+- **Qui en profite** : au début du tour d'une faction, seules ses unités et ses zones
+  sont réparées et réapprovisionnées, et c'est elle qui paie toutes ses réparations.
+  Une unité alliée posée sur l'une de ses zones attend le début du tour de sa propre
+  faction.
+- **Sources, zones** : en début de tour, chaque unité posée sur une zone de sa faction
+  ou alliée est réparée et réapprovisionnée, si la zone accepte sa classe : chaque
+  zone dit les classes qu'elle répare, et celles qu'elle réapprovisionne. Une zone
+  neutre ou ennemie ne fait rien.
 - **Zone alliée** : une unité posée sur la zone d'une faction alliée est réparée au
   début du tour de sa propre faction, qui paie.
+- **Ordre** : d'abord les unités, dans l'ordre de lecture, puis les zones de la
+  faction, dans l'ordre de lecture, tant que les fonds suffisent : une unité ou une
+  zone trop chère n'arrête pas les suivantes, peut-être moins chères. Le
+  réapprovisionnement vient ensuite.
 - **Sources, unités** : en début de tour, chaque unité qui a l'aptitude de
-  réapprovisionnement l'applique aux unités compatibles adjacentes et à celles qu'elle
-  transporte. La compatibilité peut porter sur certaines classes, et englobe en général
-  les unités alliées et de la même faction.
+  réapprovisionnement l'applique aux unités compatibles adjacentes (jamais en
+  diagonale) et, plus tard, à celles qu'elle transporte. La compatibilité englobe les
+  unités de sa faction et alliées ; elle pourra porter sur certaines classes. Une
+  aptitude de réparation portée par une unité suivra le même modèle, le jour où une
+  unité en aura besoin.
+- **Valeurs** : `config/rules.js` (`repairAmount`, `repairStep`,
+  `repairStepCostPercent`) ; le coût de réparation d'une zone et ses classes sont
+  dans les données (`doc/content.md`). Vérifications : le domaine `upkeep`
+  (`core/checks/upkeep.check.js`).
 
 
 ## Recrutement

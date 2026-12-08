@@ -6,7 +6,8 @@
     "damage": {
       "tank": 60,
       "ship": 40,
-      "infantry": 45
+      "infantry": 45,
+      "vehicle": 60
     }
   },
   "heavy_machine_gun": {
@@ -16,7 +17,8 @@
     "damage": {
       "infantry": 60,
       "tank": 10,
-      "helicopter": 55
+      "helicopter": 55,
+      "vehicle": 20
     }
   },
   "light_cannon": {
@@ -26,7 +28,8 @@
     "damage": {
       "infantry": 50,
       "tank": 55,
-      "ship": 15
+      "ship": 15,
+      "vehicle": 60
     }
   },
   "light_machine_gun": {
@@ -36,7 +39,8 @@
     "damage": {
       "infantry": 70,
       "tank": 10,
-      "helicopter": 10
+      "helicopter": 10,
+      "vehicle": 20
     }
   },
   "naval_cannon": {
@@ -46,7 +50,8 @@
     "damage": {
       "infantry": 70,
       "tank": 60,
-      "ship": 50
+      "ship": 50,
+      "vehicle": 60
     }
   },
   "rifle": {
@@ -56,7 +61,8 @@
     "damage": {
       "infantry": 55,
       "tank": 15,
-      "helicopter": 10
+      "helicopter": 10,
+      "vehicle": 15
     }
   }
 }

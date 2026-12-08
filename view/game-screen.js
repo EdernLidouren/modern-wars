@@ -219,6 +219,31 @@ function turnText(state) {
   return t("game.turn_start", { turn: state.turn, faction: t(`faction.${faction.id}.name`), controller: faction.controller });
 }
 
+// Ce que le début du tour de la faction qui joue a réparé et réapprovisionné
+// (core/upkeep.js), d'après l'historique, où ces évènements suivent l'en-tête
+// de son tour : « 2 réparations, coût 120. 1 réapprovisionnement. », ou null
+// s'il n'y a rien eu. Dit avec l'annonce du tour qui commence.
+const UPKEEP_KINDS = ["repair", "zoneRepair", "resupply"];
+function upkeepText(state) {
+  const start = state.history.findLastIndex((event) => event.kind === "turn" && event.faction === state.currentFaction);
+  const upkeep = [];
+  for (const event of state.history.slice(start + 1)) {
+    if (!UPKEEP_KINDS.includes(event.kind)) break;
+    upkeep.push(event);
+  }
+  const repairs = upkeep.filter((event) => event.kind !== "resupply");
+  const resupplies = upkeep.length - repairs.length;
+  const cost = repairs.reduce((sum, event) => sum + event.cost, 0);
+  const repairText = repairs.length > 0 ? t("game.upkeep.repairs", { count: repairs.length, cost }) : null;
+  return withSentence(repairText, resupplies > 0 ? t("game.upkeep.resupplies", { count: resupplies }) : null);
+}
+
+// Le tour qui commence : son annonce, puis ce que son début a réparé et
+// réapprovisionné.
+function turnStartText(state) {
+  return withSentence(turnText(state), upkeepText(state));
+}
+
 // « Fonds de guerre 1200 sur 3000 : +250 en début de tour. » Ceux de la
 // faction qui joue : le clavier est le sien. L'estimation est ce que
 // rapporteraient ses zones actuelles (core/game.js/incomeOf), sans le
@@ -355,6 +380,17 @@ function historyText(state, event) {
       return t("history.recruit", { zone: zoneName(event.zone), coordinate: at(event.at), unit: nameRef(`unit.${event.unit.type}.name`) });
     case "defeat":
       return t("game.defeated", { faction: factionName(event.faction) });
+    case "repair":
+    case "zoneRepair":
+      return t("history.repair", {
+        thing: event.kind === "repair" ? unitName(event.unit) : zoneName(event.zone),
+        coordinate: at(event.at),
+        before: event.before,
+        after: event.after,
+        cost: event.cost,
+      });
+    case "resupply":
+      return t("history.resupply", { unit: unitName(event.unit), coordinate: at(event.at) });
     default:
       throw new Error(`game-screen : évènement d'historique « ${event.kind} » sans texte.`);
   }
@@ -374,6 +410,9 @@ function historyCell(event) {
     case "capture":
     case "taken":
     case "recruit":
+    case "repair":
+    case "zoneRepair":
+    case "resupply":
       return event.at;
     default:
       return null;
@@ -1087,14 +1126,14 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       // de ce que l'écran aurait dit avant la case.
       if (historyPending) {
         historyPending = false;
-        const intro = notice ? joinSentences(notice, turnText(state)) : turnText(state);
+        const intro = notice ? joinSentences(notice, turnStartText(state)) : turnStartText(state);
         notice = null;
         turnPending = false;
         openHistoryMenu(state, { notice: intro, atStart: true });
         return;
       }
       let text = currentLine(state);
-      if (turnPending) text = joinSentences(turnText(state), text);
+      if (turnPending) text = joinSentences(turnStartText(state), text);
       if (notice) text = joinSentences(notice, text);
       announce(text, { assertive: true });
       notice = null;

@@ -24,7 +24,7 @@
 //                 traversée") ; `cover` réduit les dégâts subis par une
 //                 unité de surface (doc/rules.md/"Combat").
 //   zones       : { moveCosts, cover, production?, headquarters?, fallback?,
-//                   recruits?, vision? }
+//                   recruits?, vision?, repairCost?, repairs?, resupplies? }
 //                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
 //                 coûts de mouvement et la couverture (doc/rules.md/"Plateau,
@@ -42,7 +42,12 @@
 //                 chacun avec un coût et une locomotion qui peut occuper la
 //                 zone ([] par défaut : une zone qui ne recrute pas).
 //                 `vision` : son champ de vision en cases, entier >= 0 (1
-//                 par défaut).
+//                 par défaut). `repairCost` : ce que coûte chaque tranche de
+//                 sa propre réparation, entier >= 0 (0 par défaut).
+//                 `repairs`, `resupplies` : les classes d'unité qu'elle
+//                 répare, qu'elle réapprovisionne, en début de tour
+//                 (doc/rules.md/"Réparation et réapprovisionnement"), sans
+//                 doublon ([] par défaut).
 //   weapons     : { minRange, maxRange : entiers, 1 <= minRange <= maxRange ;
 //                   afterMove : vrai si l'arme tire après un déplacement ;
 //                   damage : { <classe>: dégâts de base entiers >= 0 } — une
@@ -54,6 +59,9 @@
 //                   défaut),
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
+//                   resupply?: vrai si l'unité réapprovisionne, en début de
+//                   tour, les unités adjacentes de sa faction et alliées
+//                   (faux par défaut),
 //                   ammo?: réserve de munitions, entier >= 0 (0 par défaut),
 //                   cost?: coût de recrutement en fonds de guerre, entier
 //                   >= 0 (null par défaut : une unité qu'aucune zone ne
@@ -156,15 +164,22 @@ export function validateContent(raw) {
   const zones = {};
   for (const [id, entry] of Object.entries(raw.zones)) {
     const where = `zones.${id}`;
-    const { production = 0, headquarters = false, fallback = null, recruits = [], vision = 1, ...ground } = entry;
+    const { production = 0, headquarters = false, fallback = null, recruits = [], vision = 1, repairCost = 0, repairs = [], resupplies = [], ...ground } = entry;
     if (!Number.isInteger(production) || production < 0) fail(`${where} : production doit être un entier >= 0.`);
     if (typeof headquarters !== "boolean") fail(`${where} : headquarters doit être vrai ou faux.`);
     if (headquarters && fallback === null) fail(`${where} : un quartier général nomme dans fallback le type de zone qu'il devient.`);
     if (!headquarters && fallback !== null) fail(`${where} : seul un quartier général a un fallback.`);
     if (!Array.isArray(recruits)) fail(`${where} : recruits doit être une liste de types d'unité.`);
     if (!Number.isInteger(vision) || vision < 0) fail(`${where} : vision doit être un entier >= 0.`);
+    if (!Number.isInteger(repairCost) || repairCost < 0) fail(`${where} : repairCost doit être un entier >= 0.`);
+    const classList = (list, field) => {
+      if (!Array.isArray(list)) fail(`${where} : ${field} doit être une liste de classes d'unité.`);
+      for (const classId of list) if (!Object.hasOwn(classes, classId)) fail(`${where}.${field} : classe « ${classId} » inconnue.`);
+      if (new Set(list).size !== list.length) fail(`${where}.${field} : une classe en double.`);
+      return [...list];
+    };
     // Les types recrutés se vérifient une fois les unités lues (plus bas).
-    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback, recruits: [...recruits], vision };
+    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback, recruits: [...recruits], vision, repairCost, repairs: classList(repairs, "repairs"), resupplies: classList(resupplies, "resupplies") };
   }
   // Le type de repli d'un quartier général, une fois toutes les zones lues.
   for (const [id, zone] of Object.entries(zones)) {
@@ -179,7 +194,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "ammo", "cost", "weapons", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "resupply", "ammo", "cost", "weapons", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(classes, entry.class)) fail(`${where} : classe « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -187,6 +202,8 @@ export function validateContent(raw) {
     if (!Number.isInteger(vision) || vision < 1) fail(`${where} : vision doit être un entier >= 1.`);
     const capture = entry.capture ?? false;
     if (typeof capture !== "boolean") fail(`${where} : capture doit être vrai ou faux.`);
+    const resupply = entry.resupply ?? false;
+    if (typeof resupply !== "boolean") fail(`${where} : resupply doit être vrai ou faux.`);
     const ammo = entry.ammo ?? 0;
     if (!Number.isInteger(ammo) || ammo < 0) fail(`${where} : ammo doit être un entier >= 0.`);
     const cost = entry.cost ?? null;
@@ -209,6 +226,7 @@ export function validateContent(raw) {
       movement: entry.movement,
       vision,
       capture,
+      resupply,
       ammo,
       cost,
       weapons: armament,

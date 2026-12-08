@@ -10,6 +10,14 @@
     },
     "cost": 1000
   },
+  "engineer": {
+    "class": "vehicle",
+    "locomotion": "vehicle",
+    "movement": 7,
+    "vision": 1,
+    "resupply": true,
+    "cost": 500
+  },
   "helicopter": {
     "class": "helicopter",
     "locomotion": "helicopter",

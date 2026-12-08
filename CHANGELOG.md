@@ -116,6 +116,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Maj+W ouvre le détail des armes de l'unité : portée, tir après déplacement, dégâts
   contre chaque classe et classes hors d'atteinte, une arme par en-tête, que Tab et
   Maj+Tab parcourent comme dans l'historique.
+- Réparations et réapprovisionnement en début de tour : les unités d'une faction posées
+  sur ses zones ou celles d'un allié qui acceptent leur classe regagnent 20 % (par
+  tranches de 10, payées par elle), puis ses zones abîmées se réparent ; munitions
+  pleines sur ces zones ou à côté d'une unité qui réapprovisionne. L'annonce du tour le
+  résume (« 1 réparation, coût 120. 2 réapprovisionnements. »), l'historique le
+  détaille. Nouvelle unité de test : le génie, véhicule sans arme qui réapprovisionne
+  ses voisines.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

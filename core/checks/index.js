@@ -17,7 +17,7 @@
 // seul récapitulatif) : ceux du core du jeu, à côté de ce fichier
 // (./<domaine>.check.js — le contenu du jeu, "content", l'état de partie et les cartes, "game", les
 // déplacements et la vue de faction, "movement", le calcul du combat,
-// "combat", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history") ;
+// "combat", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history", le début de tour, "upkeep") ;
 // le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
 // (lib/checks/).
 //
@@ -37,6 +37,7 @@ import checkCombat from "./combat.check.js";
 import checkCapture from "./capture.check.js";
 import checkRecruit from "./recruit.check.js";
 import checkHistory from "./history.check.js";
+import checkUpkeep from "./upkeep.check.js";
 import checkTurn from "./turn.check.js";
 // Domaines de lib/ (mécanismes portables).
 import checkI18n from "../../lib/checks/i18n.check.js";
@@ -59,6 +60,7 @@ const SUITES = [
   { name: "capture", check: checkCapture },
   { name: "recruit", check: checkRecruit },
   { name: "history", check: checkHistory },
+  { name: "upkeep", check: checkUpkeep },
   { name: "i18n-content", check: checkI18nContent },
   { name: "i18n", check: checkI18n },
   { name: "input", check: checkInput },

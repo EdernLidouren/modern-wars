@@ -2,5 +2,6 @@
   "locomotion.helicopter.name": "hélicoptère",
   "locomotion.infantry.name": "infanterie",
   "locomotion.ship.name": "navire",
-  "locomotion.tank.name": "tank"
+  "locomotion.tank.name": "tank",
+  "locomotion.vehicle.name": "véhicule"
 }

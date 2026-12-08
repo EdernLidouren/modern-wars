@@ -3,11 +3,19 @@
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
-      "tank": 1
+      "tank": 1,
+      "vehicle": 1
     },
     "cover": 20,
     "production": 50,
     "recruits": [
+      "helicopter"
+    ],
+    "repairCost": 30,
+    "repairs": [
+      "helicopter"
+    ],
+    "resupplies": [
       "helicopter"
     ]
   },
@@ -15,46 +23,91 @@
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
-      "tank": 1
+      "tank": 1,
+      "vehicle": 1
     },
     "cover": 30,
     "production": 50,
     "recruits": [
       "infantry",
-      "light_tank"
+      "light_tank",
+      "engineer"
+    ],
+    "repairCost": 30,
+    "repairs": [
+      "infantry",
+      "tank",
+      "vehicle"
+    ],
+    "resupplies": [
+      "infantry",
+      "tank",
+      "vehicle"
     ]
   },
   "city": {
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
-      "tank": 1
+      "tank": 1,
+      "vehicle": 1
     },
     "cover": 20,
-    "production": 50
+    "production": 50,
+    "repairCost": 20,
+    "repairs": [
+      "infantry",
+      "tank",
+      "vehicle"
+    ],
+    "resupplies": [
+      "infantry",
+      "tank",
+      "vehicle"
+    ]
   },
   "headquarters": {
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
-      "tank": 1
+      "tank": 1,
+      "vehicle": 1
     },
     "cover": 40,
     "production": 100,
     "headquarters": true,
-    "fallback": "city"
+    "fallback": "city",
+    "repairCost": 40,
+    "repairs": [
+      "infantry",
+      "tank",
+      "vehicle"
+    ],
+    "resupplies": [
+      "infantry",
+      "tank",
+      "vehicle"
+    ]
   },
   "port": {
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
       "ship": 1,
-      "tank": 1
+      "tank": 1,
+      "vehicle": 1
     },
     "cover": 20,
     "production": 50,
     "recruits": [
       "corvette"
+    ],
+    "repairCost": 30,
+    "repairs": [
+      "ship"
+    ],
+    "resupplies": [
+      "ship"
     ]
   }
 }

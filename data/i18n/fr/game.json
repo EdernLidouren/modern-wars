@@ -72,6 +72,8 @@
   "game.turn_start": "Tour {turn}, {faction}, {controller, select, computer {ordinateur} other {joueur}}.",
   "game.unit_integrity": "{unit} ({integrity} %)",
   "game.unit_number": "{unit} {number}",
+  "game.upkeep.repairs": "{count, plural, one {# réparation} other {# réparations}}, coût {cost}.",
+  "game.upkeep.resupplies": "{count, plural, one {# réapprovisionnement} other {# réapprovisionnements}}.",
   "game.victory": "Victoire : {factions, list}.",
   "game.victory.quit": "Retour au menu principal",
   "game.weapons_menu.after_move": "{afterMove, select, yes {Tire après un déplacement} other {Ne tire pas après un déplacement}}",

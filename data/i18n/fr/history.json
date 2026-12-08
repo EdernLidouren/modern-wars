@@ -5,6 +5,8 @@
   "history.entry": "{text}",
   "history.move": "{unit} en {from} se déplace en {to}, {ground}.",
   "history.recruit": "{zone} en {coordinate} recrute {unit}.",
+  "history.repair": "Réparation : {thing} en {coordinate}, {before} % à {after} %, coût {cost}.",
+  "history.resupply": "Réapprovisionnement : {unit} en {coordinate}.",
   "history.riposte": "{unit} en {from} riposte contre {target} en {to} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
   "history.round": "Tour {turn}",
   "history.title": "Historique",

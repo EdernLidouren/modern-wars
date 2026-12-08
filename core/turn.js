@@ -45,6 +45,7 @@ import { forecast, attackTargets } from "./combat.js";
 import { captureForecast } from "./capture.js";
 import { recruitOptions } from "./recruit.js";
 import { record, pruneHistory, unitRef, zoneRef, cellOf } from "./history.js";
+import { startTurnUpkeep } from "./upkeep.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
 // (core/movement.js). -> { state, status: "ok", path, stop, revealed,
@@ -281,8 +282,6 @@ export function recruitUnit(state, content, x, y, unitType) {
 //   winner   : l'équipe qui vient de gagner, ou null.
 // `rules` : les valeurs des règles (config/rules.js), celles du jeu par
 // défaut.
-// Viendront ici, dans l'ordre des règles (doc/rules.md/"Déroulement d'un
-// tour"), après les fonds : les réparations et le réapprovisionnement.
 export function endTurn(state, content, rules = RULES) {
   if (winningTeam(state) !== null) return { state, status: "game_over" };
   const passed = passTurn(state, content, rules);
@@ -296,7 +295,8 @@ export function endTurn(state, content, rules = RULES) {
 //      (doc/rules.md/"Capture"), et ses marques de capture s'effacent ;
 //   2. début du tour suivant : la défaite par épuisement se vérifie
 //      (doc/rules.md/"Victoire et défaite", moment de la vérification) ;
-//   3. la faction suivante encore en jeu prend la main et touche son revenu.
+//   3. la faction suivante encore en jeu prend la main, touche son revenu,
+//      puis ses réparations et son réapprovisionnement (core/upkeep.js).
 // Au moins une faction reste en jeu : une défaite se décide toujours après
 // une action qui laisse au moins une unité sur la carte (celle qui a agi ou
 // sa cible), dont la faction n'est pas épuisée.
@@ -329,7 +329,8 @@ function passTurn(state, content, rules) {
     { kind: "turn", faction: currentFaction },
   ];
   const next = { ...ended, units, history, currentFaction, turn };
-  return { state: collectIncome(next, content, currentFaction, rules), newRound, defeated: settled.defeated };
+  const paid = collectIncome(next, content, currentFaction, rules);
+  return { state: startTurnUpkeep(paid, content, currentFaction, rules), newRound, defeated: settled.defeated };
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les

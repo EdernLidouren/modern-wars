@@ -229,9 +229,12 @@ pendant une fin de tour.
 ## Tours et factions
 
 Les factions se passent le même clavier. Chaque tour qui commence se dit par son numéro,
-la faction et son pilote, puis la case du curseur : « Tour 2, faction verte, joueur.
-Hélicoptère vert 1 en J - 6, plaine ». Même annonce à l'entrée en partie, à la reprise
-d'une sauvegarde et après un import.
+la faction et son pilote, puis ce que son début a réparé et réapprovisionné
+(`core/upkeep.js`), s'il y a eu quelque chose, puis la case du curseur : « Tour 2,
+faction rouge, joueur. 1 réparation, coût 120. 2 réapprovisionnements. Tank léger
+rouge 1 (70 %) en A - 2, quartier général rouge ». Le détail se lit dans l'historique
+(voir « L'historique »), qui s'ouvre justement en début de tour. Même annonce à
+l'entrée en partie, à la reprise d'une sauvegarde et après un import.
 
 Le curseur reste où il était d'un tour à l'autre ; à l'entrée en partie, il part du coin
 A - 1. Avec l'option « Curseur sur la première unité en début de tour » (Options >
@@ -273,7 +276,10 @@ détruite depuis reste nommable.
     verte en J - 6 appartient désormais à la faction rouge ! » ;
   - un recrutement : « Port jaune en D - 12 recrute corvette. » (les zones n'ont pas
     de numéro) ;
-  - une élimination : « Faction verte éliminée. »
+  - une élimination : « Faction verte éliminée. » ;
+  - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank
+    léger rouge 1 en A - 2, 50 % à 70 %, coût 120. » ; un réapprovisionnement :
+    « Réapprovisionnement : hélicoptère rouge 1 en C - 2. »
 - **Les en-têtes** : « Tour 2 » à chaque nouveau tour global, « Tour de la faction
   verte » au début du tour de chaque faction. Des intercalaires en lecture seule :
   Entrée les redit.

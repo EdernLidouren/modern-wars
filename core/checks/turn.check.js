@@ -4,6 +4,7 @@
 // donne toujours le même état. Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js turn`).
 
+import { RULES } from "../../config/rules.js";
 import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct } from "../turn.js";
 import { createGame, validateGameState, unitById, winningTeam } from "../game.js";
 import { validateContent } from "../content.js";
@@ -267,7 +268,7 @@ export default function checkTurn(run) {
       { red: 200, green: 100, blue: 100 },
       Object.fromEntries(back.state.factions.map((faction) => [faction.id, faction.funds]))
     );
-    const capped = { enemyZonesBlock: true, baseIncome: 100, maxFunds: 150 };
+    const capped = { ...RULES, baseIncome: 100, maxFunds: 150 };
     const roundCapped = endTurn(endTurn(endTurn(fresh(), content, capped).state, content, capped).state, content, capped);
     run("le plafond retient le surplus", 150, roundCapped.state.factions[0].funds);
     const origin = fresh();

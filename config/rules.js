@@ -16,4 +16,12 @@ export const RULES = {
   // Le plafond des fonds de guerre d'une faction : ce qui le dépasserait est
   // perdu.
   maxFunds: 3000,
+  // Réparation (doc/rules.md/"Réparation et réapprovisionnement") : les
+  // points d'intégrité rendus en début de tour, par tranches ; chaque
+  // tranche, même incomplète, coûte ce pourcentage du coût de recrutement
+  // d'une unité (arrondi au-dessus), ou le coût de réparation propre d'une
+  // zone.
+  repairAmount: 20,
+  repairStep: 10,
+  repairStepCostPercent: 10,
 };

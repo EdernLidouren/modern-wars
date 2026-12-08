@@ -1,6 +1,22 @@
 {
-  "unit.corvette.name": { "base": "corvette", "gender": "f" },
-  "unit.helicopter.name": { "base": "hélicoptère", "gender": "m" },
-  "unit.infantry.name": { "base": "infanterie", "gender": "f" },
-  "unit.light_tank.name": { "base": "tank léger", "gender": "m" }
+  "unit.corvette.name": {
+    "base": "corvette",
+    "gender": "f"
+  },
+  "unit.engineer.name": {
+    "base": "génie",
+    "gender": "m"
+  },
+  "unit.helicopter.name": {
+    "base": "hélicoptère",
+    "gender": "m"
+  },
+  "unit.infantry.name": {
+    "base": "infanterie",
+    "gender": "f"
+  },
+  "unit.light_tank.name": {
+    "base": "tank léger",
+    "gender": "m"
+  }
 }

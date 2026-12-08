@@ -3,6 +3,7 @@
 // refus, sérialisabilité ; puis les VRAIES cartes du jeu (data/maps/).
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
 
+import { RULES } from "../../config/rules.js";
 import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold, incomeOf, collectIncome, freeUnitNumber } from "../game.js";
 import { validateContent } from "../content.js";
 import { throws, auditNonSerializable } from "../../lib/check.js";
@@ -227,7 +228,7 @@ export default function checkGame(run) {
     run("seuil de capture : 100 plus l'intégrité", 160, captureThreshold({ integrity: 60 }));
     run("revenu : la base, plus la production de ses zones", 130, incomeOf(zoned, content, "blue"));
     run("revenu : une zone neutre ne rapporte rien", 100, incomeOf(zoned, content, "red"));
-    const rules = { enemyZonesBlock: true, baseIncome: 10, maxFunds: 150 };
+    const rules = { ...RULES, baseIncome: 10, maxFunds: 150 };
     run("revenu : les valeurs des règles reçues", 40, incomeOf(zoned, content, "blue", rules));
     run("création : la première faction touche son revenu, selon les règles reçues", 10, createGame(zonedMap(), content, rules).factions[0].funds);
     const rich = structuredClone(zoned);

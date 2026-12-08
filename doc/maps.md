@@ -58,7 +58,7 @@ sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 | `nextUnitId` | le prochain id d'unité |
 | `turn` | le tour global, à partir de 1 |
 | `currentFaction` | l'id de la faction qui joue, jamais une faction qui a perdu |
-| `history` | les évènements depuis le tour précédent de la faction qui joue, dans l'ordre : `{ kind, ... }`, des en-têtes (`round`, `turn`) et ce que chaque geste a fait (déplacement, attaque, riposte, capture, zone prise, recrutement, élimination). Des données, jamais des phrases ; les unités et les zones y sont photographiées (`{ faction, type, number }`, `{ type, faction }`), et une faction citée peut avoir perdu depuis. La forme de chaque sorte, et ce qui s'efface d'un tour à l'autre : `core/history.js` ; ce que le joueur en entend : `doc/interface.md`/"L'historique". |
+| `history` | les évènements depuis le tour précédent de la faction qui joue, dans l'ordre : `{ kind, ... }`, des en-têtes (`round`, `turn`) et ce que chaque geste a fait (déplacement, attaque, riposte, capture, zone prise, recrutement, élimination), puis, en début de tour, ses réparations et réapprovisionnements. Des données, jamais des phrases ; les unités et les zones y sont photographiées (`{ faction, type, number }`, `{ type, faction }`), et une faction citée peut avoir perdu depuis. La forme de chaque sorte, et ce qui s'efface d'un tour à l'autre : `core/history.js` ; ce que le joueur en entend : `doc/interface.md`/"L'historique". |
 
 - **Un seul statut** plutôt que deux oui/non « a bougé », « a agi » : aucune combinaison
   absurde n'est écrivable.

@@ -2,5 +2,6 @@
   "class.helicopter.name": "hélicoptère",
   "class.infantry.name": "infanterie",
   "class.ship.name": "navire",
-  "class.tank.name": "tank"
+  "class.tank.name": "tank",
+  "class.vehicle.name": "véhicule"
 }

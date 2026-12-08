@@ -45,8 +45,9 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { vision: 1, capture: false, ammo: 0, cost: null, weapons: {}, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { vision: 1, capture: false, resupply: false, ammo: 0, cost: null, weapons: {}, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.capture = false;
+    expected.units.gunner.resupply = false;
     expected.units.gunner.cost = null;
     // Chaque arme d'une unité est résolue depuis la table, son coût en
     // munitions décidé par l'emplacement.
@@ -55,6 +56,9 @@ export default function checkContent(run) {
       secondary: { id: "rifle", ammoCost: 0, ...expected.weapons.rifle },
     };
     expected.zones.town.vision = 1;
+    expected.zones.town.repairCost = 0;
+    expected.zones.town.repairs = [];
+    expected.zones.town.resupplies = [];
     expected.zones.town.production = 0;
     expected.zones.town.headquarters = false;
     expected.zones.town.fallback = null;
@@ -102,7 +106,7 @@ export default function checkContent(run) {
     refused("zone sans couverture", (raw) => delete raw.zones.town.cover);
     refused("zone sans moveCosts", (raw) => delete raw.zones.town.moveCosts);
     refused("coût de zone d'une locomotion inconnue", (raw) => (raw.zones.town.moveCosts.wheels = 1));
-    refused("zone avec un champ inconnu", (raw) => (raw.zones.town.repairCost = 100));
+    refused("zone avec un champ inconnu", (raw) => (raw.zones.town.repairCosts = 100));
     refused("production négative", (raw) => (raw.zones.town.production = -10));
     refused("production non entière", (raw) => (raw.zones.town.production = 2.5));
     const keep = (raw) => (raw.zones.keep = { moveCosts: { foot: 1 }, cover: 40, headquarters: true, fallback: "town" });
@@ -169,6 +173,17 @@ export default function checkContent(run) {
     refused("vision d'unité non entière", (raw) => (raw.units.scout.vision = 1.5));
     run("vision de zone nulle : permise", 0, validateContent({ ...minimal(), zones: { town: { moveCosts: { foot: 1 }, cover: 20, vision: 0 } } }).zones.town.vision);
     refused("vision de zone négative", (raw) => (raw.zones.town.vision = -1));
+    run.same(
+      "zone qui répare et réapprovisionne : ses classes, son coût",
+      [5, ["troop"], ["troop", "rover"]],
+      ((zone) => [zone.repairCost, zone.repairs, zone.resupplies])(validateContent({ ...minimal(), zones: { town: { moveCosts: { foot: 1 }, cover: 20, repairCost: 5, repairs: ["troop"], resupplies: ["troop", "rover"] } } }).zones.town)
+    );
+    refused("coût de réparation négatif", (raw) => (raw.zones.town.repairCost = -1));
+    refused("répare une classe inconnue", (raw) => (raw.zones.town.repairs = ["dragon"]));
+    refused("réapprovisionne deux fois la même classe", (raw) => (raw.zones.town.resupplies = ["troop", "troop"]));
+    refused("réparations : pas une liste", (raw) => (raw.zones.town.repairs = "troop"));
+    run("unité qui réapprovisionne : acceptée", true, validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, resupply: true } } }).units.scout.resupply);
+    refused("aptitude de réapprovisionnement non booléenne", (raw) => (raw.units.scout.resupply = 1));
     refused("bonus contre une classe inconnue", (raw) => (raw.units.gunner.attackBonus.dragon = 10));
     refused("bonus non entier", (raw) => (raw.units.gunner.defenseBonus.rover = 0.5));
   });

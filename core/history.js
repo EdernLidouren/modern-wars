@@ -23,7 +23,12 @@
 //   taken   : { at, zone, faction }     une zone prise : la zone d'AVANT, et
 //             la faction qui la possède désormais ;
 //   recruit : { at, zone, unit }        un recrutement ;
-//   defeat  : { faction }               une faction éliminée.
+//   defeat  : { faction }               une faction éliminée ;
+//   repair  : { unit, at, before, after, cost } une unité réparée en début
+//             de tour (core/upkeep.js), son intégrité avant et après, ce
+//             que sa faction a payé ;
+//   zoneRepair : { at, zone, before, after, cost } une zone réparée ;
+//   resupply : { unit, at }             une unité réapprovisionnée.
 //
 // Ce qui est gardé (pruneHistory) : au début du tour d'une faction, tout ce
 // qui précède la fin de son propre tour précédent s'efface. Elle relit donc
@@ -85,6 +90,9 @@ const SHAPES = {
   taken: { at: "cell", zone: "zone", faction: "faction" },
   recruit: { at: "cell", zone: "zone", unit: "unit" },
   defeat: { faction: "faction" },
+  repair: { unit: "unit", at: "cell", before: "liveIntegrity", after: "liveIntegrity", cost: "count" },
+  zoneRepair: { at: "cell", zone: "zone", before: "integrity", after: "liveIntegrity", cost: "count" },
+  resupply: { unit: "unit", at: "cell" },
 };
 
 // La première faute d'un historique relu, ou null. `context` :
