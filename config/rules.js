@@ -1,6 +1,6 @@
-// RÈGLES RÉGLABLES (doc/rules.md/"Règles réglables") : les règles qui ne se
-// confirmeront qu'en jouant, chacune une valeur, changée ici sans toucher au
-// code des règles. Un objet pur, sans import : le core le LIT comme une
+// RÈGLES RÉGLABLES (doc/rules.md/"Règles réglables") et VALEURS DES RÈGLES :
+// ce qui ne se confirmera qu'en jouant, chaque règle ou montant une valeur,
+// changée ici sans toucher au code des règles. Un objet pur, sans import : le core le LIT comme une
 // donnée (CLAUDE.md/"Architecture"), et ses vérifications passent leurs
 // propres valeurs pour éprouver chaque règle dans les deux sens.
 
@@ -9,4 +9,11 @@ export const RULES = {
   // capturent pas (doc/rules.md/"Empilement et traversée"). Désactivée, elle
   // se traverse ; l'arrêt dessus reste réservé aux unités qui capturent.
   enemyZonesBlock: true,
+  // Les fonds de guerre touchés par une faction au début de chacun de ses
+  // tours, en plus de la production de ses zones (doc/rules.md/
+  // "Déroulement d'un tour").
+  baseIncome: 100,
+  // Le plafond des fonds de guerre d'une faction : ce qui le dépasserait est
+  // perdu.
+  maxFunds: 3000,
 };

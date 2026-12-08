@@ -24,7 +24,8 @@
 //   cannot_attack : la cible n'est pas parmi celles que l'unité peut
 //                   attaquer de sa case (core/combat.js/attackTargets).
 
-import { unitById, winningTeam } from "./game.js";
+import { unitById, winningTeam, collectIncome } from "./game.js";
+import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
 import { forecast, attackTargets } from "./combat.js";
 
@@ -132,7 +133,7 @@ export function attackUnit(state, content, attackerId, targetId) {
   // que la faction courante ne soit jamais une faction vaincue).
   let turnEnded = null;
   if (defeated.includes(state.currentFaction)) {
-    const passed = passTurn(next);
+    const passed = passTurn(next, content, RULES);
     next = passed.state;
     turnEnded = { newRound: passed.newRound };
   }
@@ -140,24 +141,27 @@ export function attackUnit(state, content, attackerId, targetId) {
 }
 
 // La faction qui joue finit son tour : la suivante dans l'ordre de jeu, en
-// sautant les factions qui ont perdu, prend la main, et ses unités
-// redeviennent prêtes, sans marque de tour passé. Quand l'ordre de jeu
+// sautant les factions qui ont perdu, prend la main ; ses unités
+// redeviennent prêtes, sans marque de tour passé, et elle touche son revenu
+// (core/game.js/collectIncome). Quand l'ordre de jeu
 // repart du début, un nouveau tour global commence. Toujours accepté tant
 // que la partie continue, même s'il reste des unités prêtes : c'est au joueur
 // de décider (la vue peut demander confirmation).
 // -> { state, status: "ok", newRound } | { state, status: "game_over" }
 // (newRound : un nouveau tour global vient de commencer).
+// `rules` : les valeurs des règles (config/rules.js), celles du jeu par
+// défaut.
 // Viendront ici, dans l'ordre des règles (doc/rules.md/"Déroulement d'un
 // tour") : la jauge de capture vidée en fin de tour, puis en début de tour la
-// vérification de la défaite (une zone de recrutement prise entre-temps), les
-// fonds, les réparations et le réapprovisionnement. Tant qu'une faction ne
+// vérification de la défaite (une zone de recrutement prise entre-temps), et,
+// après les fonds, les réparations et le réapprovisionnement. Tant qu'une faction ne
 // perd que ses unités, et seulement par une attaque, la vérification après
 // chaque attaque suffit (une carte qui donnerait une faction sans unité,
 // comme celles des vérifications, la laisse simplement jouer des tours
 // vides).
-export function endTurn(state) {
+export function endTurn(state, content, rules = RULES) {
   if (winningTeam(state) !== null) return { state, status: "game_over" };
-  return { ...passTurn(state), status: "ok" };
+  return { ...passTurn(state, content, rules), status: "ok" };
 }
 
 // Le passage de la main, sans condition : partagé par endTurn et par la
@@ -166,7 +170,7 @@ export function endTurn(state) {
 // faction courante n'a jamais perdu, et elle vient d'être marquée si c'est le
 // cas, mais une autre reste toujours, puisque l'adversaire de l'attaque a
 // survécu ou que sa faction a encore des unités).
-function passTurn(state) {
+function passTurn(state, content, rules) {
   const count = state.factions.length;
   const index = state.factions.findIndex((faction) => faction.id === state.currentFaction);
   let step = 1;
@@ -176,7 +180,8 @@ function passTurn(state) {
   const units = state.units.map((unit) =>
     unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit
   );
-  return { state: { ...state, units, currentFaction, turn: newRound ? state.turn + 1 : state.turn }, newRound };
+  const next = { ...state, units, currentFaction, turn: newRound ? state.turn + 1 : state.turn };
+  return { state: collectIncome(next, content, currentFaction, rules), newRound };
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les

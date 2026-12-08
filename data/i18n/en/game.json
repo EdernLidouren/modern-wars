@@ -20,6 +20,7 @@
   "game.end_turn.question": "End your turn? {count, plural, one {One unit can still act.} other {# units can still act.}}",
   "game.end_turn.title": "End of turn",
   "game.end_turn.unit": "{unit} at {coordinate}, {ground}{status, select, moved {, moved} other {}}",
+  "game.funds": "War funds {funds} of {max}: +{income} at the start of the turn.",
   "game.move_cancelled": "Move cancelled.",
   "game.moved": "Arrived at {coordinate}.",
   "game.no_action": "{unit} {status, select, passed {has skipped its turn} other {has finished its turn}}.",

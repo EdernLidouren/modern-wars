@@ -63,7 +63,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   rouge en A - 1, plaine, tour fini »).
 - Intégrité : dite entre parenthèses après le nom de l'unité, sans pause au lecteur
   d'écran (« tank léger vert (70 %) en C - 4, forêt »). Celle d'une
-  unité indemne se tait, sauf si l'option « Taire l'intégrité des unités indemnes »
+  unité ou d'une zone indemne se tait, sauf si l'option « Taire l'intégrité des unités et
+  des zones indemnes »
   (Options > Partie, oui par défaut) est désactivée.
 - Zones : ville, base, port, aéroport, quartier général (valeurs provisoires). Elles
   remplacent le terrain de leur case pour les coûts de mouvement et la couverture. Une
@@ -72,6 +73,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   unités aériennes la survolent sans s'y arrêter. Chaque case dit sa zone à la place
   du terrain : « ville rouge (60 %) en C - 4 », avec la jauge d'une capture en cours.
   La carte de test reçoit dix zones. Sauvegarde en version 5, avec sa migration.
+- Fonds de guerre : au début de son tour, une faction touche 100, plus la production
+  de ses zones (valeurs provisoires), plafonnés à 3000. La touche R les dit, avec
+  l'estimation du prochain revenu : « Fonds de guerre 1200 sur 3000 : +250 en début
+  de tour. » Sauvegarde en version 6, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

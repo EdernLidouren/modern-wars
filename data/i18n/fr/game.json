@@ -20,6 +20,7 @@
   "game.end_turn.question": "Finir votre tour ? {count, plural, one {Une unité peut encore agir.} other {# unités peuvent encore agir.}}",
   "game.end_turn.title": "Fin du tour",
   "game.end_turn.unit": "{unit} en {coordinate}, {ground}{status, select, moved {, déplacement fait} other {}}",
+  "game.funds": "Fonds de guerre {funds} sur {max} : +{income} en début de tour.",
   "game.move_cancelled": "Déplacement annulé.",
   "game.moved": "Arrivée en {coordinate}.",
   "game.no_action": "{unit} {status, select, passed {a passé son tour} other {a fini son tour}}.",

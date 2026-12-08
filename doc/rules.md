@@ -52,7 +52,9 @@ mêmes noms ; ce point sera réévalué pendant les tests.
 - **Ordre de jeu** : les factions jouent dans un ordre fixe, qui ne change pas en cours
   de partie.
 - **Début du tour, fonds** : la faction touche une base fixe (100 par défaut), plus la
-  production des zones qu'elle contrôle.
+  production des zones qu'elle contrôle. Ses fonds sont plafonnés (3000 par défaut) :
+  le surplus est perdu. Chaque faction commence la partie à 0, et la première touche
+  son revenu dès la création : son premier tour commence.
 - **Début du tour, réparations** : les effets de réparation sont ensuite déclenchés,
   tant que les fonds suffisent. Les unités passent avant les zones, et chacune dans
   l'ordre de lecture de la grille : ligne par ligne du nord au sud, et d'ouest en est
@@ -508,6 +510,12 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
   qui en dépend la reçoit en paramètre, la valeur du jeu par défaut : ses
   vérifications passent les leurs, pour éprouver la règle dans les deux sens
   (`core/movement.js`/`reachableCells`).
+- **Fonds** : `core/game.js`/`incomeOf` dit le revenu d'une faction (base plus
+  production de ses zones, d'après l'état reçu), que l'interface annonce comme
+  estimation ; `collectIncome` le verse, plafond appliqué, au début de chaque tour
+  (`core/turn.js`/`endTurn`) et à la création. La base et le plafond sont des valeurs
+  de `config/rules.js` (`baseIncome`, `maxFunds`), reçues en paramètre comme les règles
+  réglables.
 - **Sol d'une case** : `core/game.js`/`groundAt` rend la zone de la case s'il y en a
   une, sinon son terrain. Coûts de mouvement et couverture se lisent toujours sur
   lui.

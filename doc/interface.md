@@ -53,10 +53,14 @@ Le mode par défaut, table `map`.
   sur un clavier AZERTY : en QWERTY, les deux-points demandent Maj et ne répondent pas.
 - **Retour arrière** : la case.
 - **T** : le tour et la faction qui joue.
+- **R** : les fonds de guerre de la faction qui joue, sur le plafond, puis ce que ses
+  zones actuelles lui rapporteront au début de son prochain tour, base comprise :
+  « Fonds de guerre 1200 sur 3000 : +250 en début de tour. » T et R répondent aussi en
+  visant une case.
 - **Maj+F** : finir le tour (voir « Tours et factions »).
 - **Échap** : le menu pause.
 
-Une information tient sur une touche seule (T) ; un geste qui engage la partie demande
+Une information tient sur une touche seule (T, R) ; un geste qui engage la partie demande
 un modificateur (Maj+F), pour qu'une touche frappée par erreur ne joue rien. Jamais
 Ctrl : le navigateur en garde la plupart (Ctrl+F cherche dans la page).
 

@@ -23,11 +23,13 @@
 //                 ni occuper ce terrain (doc/rules.md/"Empilement et
 //                 traversée") ; `cover` réduit les dégâts subis par une
 //                 unité de surface (doc/rules.md/"Combat").
-//   zones       : { moveCosts, cover } — les types de zone (ville, base...),
-//                 qui REMPLACENT le terrain de leur case pour les coûts de
-//                 mouvement et la couverture (doc/rules.md/"Plateau, actions
-//                 et déplacements") ; mêmes champs, mêmes règles que les
-//                 terrains.
+//   zones       : { moveCosts, cover, production? } — les types de zone (ville,
+//                 base...), qui REMPLACENT le terrain de leur case pour les
+//                 coûts de mouvement et la couverture (doc/rules.md/"Plateau,
+//                 actions et déplacements") ; mêmes champs, mêmes règles que
+//                 les terrains. `production` : les fonds de guerre qu'elle
+//                 rapporte à sa faction à chaque début de tour, entier >= 0
+//                 (0 par défaut).
 //   units       : { class, locomotion, movement: entier >= 1,
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
@@ -122,7 +124,12 @@ export function validateContent(raw) {
   const terrains = {};
   for (const [id, entry] of Object.entries(raw.terrains)) terrains[id] = validateGround(entry, `terrains.${id}`, locomotions, fail);
   const zones = {};
-  for (const [id, entry] of Object.entries(raw.zones)) zones[id] = validateGround(entry, `zones.${id}`, locomotions, fail);
+  for (const [id, entry] of Object.entries(raw.zones)) {
+    const where = `zones.${id}`;
+    const { production = 0, ...ground } = entry;
+    if (!Number.isInteger(production) || production < 0) fail(`${where} : production doit être un entier >= 0.`);
+    zones[id] = { ...validateGround(ground, where, locomotions, fail), production };
+  }
 
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {

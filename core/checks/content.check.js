@@ -45,6 +45,7 @@ export default function checkContent(run) {
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
     Object.assign(expected.units.scout, { capture: false, ammo: 0, weapons: {}, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.capture = false;
+    expected.zones.town.production = 0;
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
     run("bonus total contre une classe : toute classe + la sienne", -5, bonusAgainst(content.units.gunner.attackBonus, "troop"));
     run("bonus total contre une classe sans bonus propre", 5, bonusAgainst(content.units.gunner.attackBonus, "rover"));
@@ -88,7 +89,9 @@ export default function checkContent(run) {
     refused("zone sans couverture", (raw) => delete raw.zones.town.cover);
     refused("zone sans moveCosts", (raw) => delete raw.zones.town.moveCosts);
     refused("coût de zone d'une locomotion inconnue", (raw) => (raw.zones.town.moveCosts.wheels = 1));
-    refused("zone avec un champ inconnu", (raw) => (raw.zones.town.production = 100));
+    refused("zone avec un champ inconnu", (raw) => (raw.zones.town.repairCost = 100));
+    refused("production négative", (raw) => (raw.zones.town.production = -10));
+    refused("production non entière", (raw) => (raw.zones.town.production = 2.5));
     refused("aptitude de capture non booléenne", (raw) => (raw.units.scout.capture = 1));
     refused("couverture au-delà de 100", (raw) => (raw.terrains.field.cover = 101));
     refused("couverture négative", (raw) => (raw.terrains.field.cover = -1));

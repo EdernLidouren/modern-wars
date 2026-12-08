@@ -3,7 +3,7 @@
 // refus, sérialisabilité ; puis les VRAIES cartes du jeu (data/maps/).
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
 
-import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold } from "../game.js";
+import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold, incomeOf, collectIncome } from "../game.js";
 import { validateContent } from "../content.js";
 import { throws, auditNonSerializable } from "../../lib/check.js";
 import { MAPS } from "../../data/maps/index.js";
@@ -15,7 +15,7 @@ const content = validateContent({
   classes: { troop: {} },
   locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: { hull: 1 }, cover: 0 } },
-  zones: { town: { moveCosts: { foot: 1 }, cover: 20 }, dock: { moveCosts: { foot: 1, hull: 1 }, cover: 0 } },
+  zones: { town: { moveCosts: { foot: 1 }, cover: 20, production: 30 }, dock: { moveCosts: { foot: 1, hull: 1 }, cover: 0 } },
   // L'éclaireur capture ; le bateau, non.
   units: { scout: { class: "troop", locomotion: "foot", movement: 3, capture: true }, boat: { class: "troop", locomotion: "hull", movement: 4, ammo: 3 } },
 });
@@ -46,8 +46,9 @@ export default function checkGame(run) {
       {
         terrain: smallMap().terrain,
         factions: [
-          { id: "red", team: "red", controller: "human", defeated: false },
-          { id: "blue", team: "blue", controller: "human", defeated: false },
+          // La première faction a touché son revenu : son premier tour a commencé.
+          { id: "red", team: "red", controller: "human", defeated: false, funds: 100 },
+          { id: "blue", team: "blue", controller: "human", defeated: false, funds: 0 },
         ],
         units: [
           { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready", passed: false, integrity: 100, ammo: 0 },
@@ -150,6 +151,9 @@ export default function checkGame(run) {
     invalid("munitions au-delà de la réserve du type", (state) => (state.units[1].ammo = 4));
     invalid("munitions sur un type qui n'en porte pas", (state) => (state.units[0].ammo = 1));
     invalid("marque de défaite absente", (state) => delete state.factions[0].defeated);
+    invalid("fonds absents", (state) => delete state.factions[0].funds);
+    invalid("fonds négatifs", (state) => (state.factions[0].funds = -1));
+    invalid("fonds non entiers", (state) => (state.factions[0].funds = 10.5));
     invalid("marque de défaite qui n'est pas vrai ou faux", (state) => (state.factions[0].defeated = 0));
     invalid("la faction qui joue a perdu", (state) => (state.factions[0].defeated = true));
     invalid("une unité d'une faction qui a perdu", (state) => (state.factions[1].defeated = true));
@@ -191,6 +195,16 @@ export default function checkGame(run) {
     run("le sol d'une zone : la zone", content.zones.town, groundAt(zoned, content, 1, 0));
     run("le sol sans zone : le terrain", content.terrains.water, groundAt(zoned, content, 2, 0));
     run("seuil de capture : 100 plus l'intégrité", 160, captureThreshold({ integrity: 60 }));
+    run("revenu : la base, plus la production de ses zones", 130, incomeOf(zoned, content, "blue"));
+    run("revenu : une zone neutre ne rapporte rien", 100, incomeOf(zoned, content, "red"));
+    const rules = { enemyZonesBlock: true, baseIncome: 10, maxFunds: 150 };
+    run("revenu : les valeurs des règles reçues", 40, incomeOf(zoned, content, "blue", rules));
+    run("création : la première faction touche son revenu, selon les règles reçues", 10, createGame(zonedMap(), content, rules).factions[0].funds);
+    const rich = structuredClone(zoned);
+    rich.factions[1].funds = 120;
+    run("plafond : le surplus est perdu", 150, collectIncome(rich, content, "blue", rules).factions[1].funds);
+    run("plafond : sous le plafond, tout s'ajoute", 250, collectIncome(rich, content, "blue").factions[1].funds);
+    run("le revenu ne touche que sa faction", 100, collectIncome(rich, content, "blue").factions[0].funds);
 
     const refused = (label, edit) => {
       const map = zonedMap();
@@ -246,8 +260,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 4 : sans zones.
-    const v4 = structuredClone(fresh);
+    // Un état de la version 5 : sans fonds.
+    const v5 = structuredClone(fresh);
+    for (const faction of v5.factions) delete faction.funds;
+    // Un état de la version 4 : sans zones non plus.
+    const v4 = structuredClone(v5);
     delete v4.zones;
     // Un état de la version 3 : sans intégrité, munitions ni défaite.
     const v3 = structuredClone(v4);
@@ -268,11 +285,19 @@ export default function checkGame(run) {
     run("3 -> 4 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v3.units[0], "integrity"));
     run("3 -> 4 : une donnée incomprise est rendue telle quelle", "x", migrations[3]("x"));
     const to5 = migrations[4](v4);
-    run.same("4 -> 5 : sans zones", fresh, to5);
-    run("4 -> 5 : valide", true, validateGameState(to5, content).success);
+    run.same("4 -> 5 : sans zones", v5, to5);
     run("4 -> 5 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v4, "zones"));
     run("4 -> 5 : une donnée incomprise est rendue telle quelle", "x", migrations[4]("x"));
-    run.same("2 -> 3 -> 4 -> 5 : de bout en bout", fresh, migrations[4](migrations[3](migrations[2](v2))));
+    // Les fonds partent de 0, même pour la faction qui joue : son revenu de
+    // ce tour-ci n'a jamais été touché, il le sera au prochain.
+    const v6 = structuredClone(fresh);
+    for (const faction of v6.factions) faction.funds = 0;
+    const to6 = migrations[5](v5);
+    run.same("5 -> 6 : fonds à 0", v6, to6);
+    run("5 -> 6 : valide", true, validateGameState(to6, content).success);
+    run("5 -> 6 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v5.factions[0], "funds"));
+    run("5 -> 6 : une donnée incomprise est rendue telle quelle", "x", migrations[5]("x"));
+    run.same("2 -> 3 -> 4 -> 5 -> 6 : de bout en bout", v6, migrations[5](migrations[4](migrations[3](migrations[2](v2)))));
   });
 
   run.section("cartes du jeu", () => {

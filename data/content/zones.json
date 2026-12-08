@@ -5,7 +5,8 @@
       "infantry": 1,
       "tank": 1
     },
-    "cover": 20
+    "cover": 20,
+    "production": 50
   },
   "base": {
     "moveCosts": {
@@ -13,7 +14,8 @@
       "infantry": 1,
       "tank": 1
     },
-    "cover": 30
+    "cover": 30,
+    "production": 50
   },
   "city": {
     "moveCosts": {
@@ -21,7 +23,8 @@
       "infantry": 1,
       "tank": 1
     },
-    "cover": 20
+    "cover": 20,
+    "production": 50
   },
   "headquarters": {
     "moveCosts": {
@@ -29,7 +32,8 @@
       "infantry": 1,
       "tank": 1
     },
-    "cover": 40
+    "cover": 40,
+    "production": 100
   },
   "port": {
     "moveCosts": {
@@ -38,6 +42,7 @@
       "ship": 1,
       "tank": 1
     },
-    "cover": 20
+    "cover": 20,
+    "production": 50
   }
 }

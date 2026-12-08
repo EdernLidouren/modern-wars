@@ -52,7 +52,8 @@ import { makeMenuScreen, announceMenuLine } from "../lib/menu.js";
 import { formatCoordinate } from "../lib/coordinate-label.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
-import { unitById, zoneAt, captureThreshold, MAX_INTEGRITY } from "../core/game.js";
+import { unitById, zoneAt, captureThreshold, incomeOf, MAX_INTEGRITY } from "../core/game.js";
+import { RULES } from "../config/rules.js";
 import { visibleUnits } from "../core/visibility.js";
 import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
@@ -179,6 +180,15 @@ function pref(key) {
 function turnText(state) {
   const faction = state.factions.find((f) => f.id === state.currentFaction);
   return t("game.turn_start", { turn: state.turn, faction: t(`faction.${faction.id}.name`), controller: faction.controller });
+}
+
+// « Fonds de guerre 1200 sur 3000 : +250 en début de tour. » Ceux de la
+// faction qui joue : le clavier est le sien. L'estimation est ce que
+// rapporteraient ses zones actuelles (core/game.js/incomeOf), sans le
+// plafond : le joueur entend ce qu'il perdrait à rester au maximum.
+function fundsText(state, content) {
+  const faction = state.factions.find((f) => f.id === state.currentFaction);
+  return t("game.funds", { funds: faction.funds, max: RULES.maxFunds, income: incomeOf(state, content, faction.id) });
 }
 
 // --- L'écran -------------------------------------------------------------------
@@ -609,7 +619,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
   // Finit le tour ; la prochaine annonce de l'écran dira le nouveau.
   function endTurnNow() {
-    const result = endTurn(getSession());
+    const result = endTurn(getSession(), content);
     commit(result.state);
     ui.target = null;
     placeCursorForTurn(result.state);
@@ -672,6 +682,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       }
       if (action === "turnInfo") {
         announce(turnText(state), { assertive: true });
+        return;
+      }
+      if (action === "funds") {
+        announce(fundsText(state, content), { assertive: true });
         return;
       }
       if (ui.target) onTargetAction(action, state);

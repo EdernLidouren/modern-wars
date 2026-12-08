@@ -192,7 +192,7 @@ export default function checkTurn(run) {
     refused("cible de sa faction", "cannot_attack", attackUnit(start, content, 1, 1));
     const done = attackUnit(start, content, 1, 2).state;
     run("refusé : tour fini", "already_done", attackUnit(done, content, 1, 2).status);
-    run("refusé : un soldat sans arme", "cannot_attack", attackUnit(endTurn(endTurn(start).state).state, content, 3, 2).status);
+    run("refusé : un soldat sans arme", "cannot_attack", attackUnit(endTurn(endTurn(start, content).state, content).state, content, 3, 2).status);
   });
 
   run.section("défaite et victoire", () => {
@@ -205,9 +205,9 @@ export default function checkTurn(run) {
     run("marquée dans l'état", true, lethal.state.factions[1].defeated);
     run("deux équipes restent : pas de vainqueur", null, lethal.winner);
     run("l'état reste valide", true, validateGameState(lethal.state, content).success);
-    const toBlue = endTurn(lethal.state);
+    const toBlue = endTurn(lethal.state, content);
     run("fin du tour : la faction qui a perdu est sautée", "blue", toBlue.state.currentFaction);
-    const toRed = endTurn(toBlue.state);
+    const toRed = endTurn(toBlue.state, content);
     run.same("puis retour au rouge, tour 2", { faction: "red", newRound: true, turn: 2 }, { faction: toRed.state.currentFaction, newRound: toRed.newRound, turn: toRed.state.turn });
 
     // Le dernier adversaire tombe : la partie est gagnée.
@@ -218,8 +218,8 @@ export default function checkTurn(run) {
     run("partie gagnée : plus de déplacement", "game_over", moveUnit(won.state, content, 1, 0, 1).status);
     run("partie gagnée : plus de tour passé", "game_over", passUnit(won.state, 1).status);
     run("partie gagnée : plus d'attaque", "game_over", attackUnit(won.state, content, 1, 2).status);
-    run("partie gagnée : plus de fin de tour", "game_over", endTurn(won.state).status);
-    run("partie gagnée : même état", won.state, endTurn(won.state).state);
+    run("partie gagnée : plus de fin de tour", "game_over", endTurn(won.state, content).status);
+    run("partie gagnée : même état", won.state, endTurn(won.state, content).state);
     run.same("partie gagnée : plus aucune action", [], availableActions(won.state, content, 1));
     run("partie en cours : pas de vainqueur", null, winningTeam(duel()));
 
@@ -240,16 +240,16 @@ export default function checkTurn(run) {
 
   run.section("finir le tour", () => {
     const played = passUnit(finished(moveUnit(fresh(), content, 2, 2, 0).state, 1), 2).state;
-    const second = endTurn(played);
+    const second = endTurn(played, content);
     run("accepté", "ok", second.status);
     run("la faction suivante joue", "green", second.state.currentFaction);
     run("pas de nouveau tour global", false, second.newRound);
     run("le tour global ne change pas", 1, second.state.turn);
     run("les unités de la faction finie gardent leur statut", "done", unitById(second.state, 1).status);
     run("et leur marque de tour passé", true, unitById(second.state, 2).passed);
-    const third = endTurn(second.state);
+    const third = endTurn(second.state, content);
     run("puis la troisième", "blue", third.state.currentFaction);
-    const back = endTurn(third.state);
+    const back = endTurn(third.state, content);
     run("après la dernière : retour à la première", "red", back.state.currentFaction);
     run("après la dernière : nouveau tour global", true, back.newRound);
     run("après la dernière : tour 2", 2, back.state.turn);
@@ -259,8 +259,18 @@ export default function checkTurn(run) {
       back.state.units.filter((unit) => unit.faction === "red").map((unit) => ({ status: unit.status, passed: unit.passed }))
     );
     run("l'état reste valide", true, validateGameState(back.state, content).success);
+    // Le revenu : 100 de base (aucune zone ici) au début de chaque tour de la
+    // faction ; le rouge a touché le sien à la création.
+    run.same(
+      "chaque faction touche son revenu au début de son tour",
+      { red: 200, green: 100, blue: 100 },
+      Object.fromEntries(back.state.factions.map((faction) => [faction.id, faction.funds]))
+    );
+    const capped = { enemyZonesBlock: true, baseIncome: 100, maxFunds: 150 };
+    const roundCapped = endTurn(endTurn(endTurn(fresh(), content, capped).state, content, capped).state, content, capped);
+    run("le plafond retient le surplus", 150, roundCapped.state.factions[0].funds);
     const origin = fresh();
-    const untouched = endTurn(endTurn(endTurn(origin).state).state);
+    const untouched = endTurn(endTurn(endTurn(origin, content).state, content).state, content);
     run("une unité prête et sans marque n'est pas recopiée", unitById(origin, 1), unitById(untouched.state, 1));
   });
 
@@ -281,7 +291,7 @@ export default function checkTurn(run) {
     const closed = moveUnit(duel({ green: { x: 2, y: 0 } }), content, 1, 1, 0).state;
     run.same("déplacée au contact : attaquer, passer", ["attack", "pass"], availableActions(closed, content, 1));
     run("proposée puis jouée : attaquer", "ok", attackUnit(closed, content, 1, 2).status);
-    run.same("une unité sans arme : jamais d'attaque", ["move", "pass"], availableActions(endTurn(endTurn(armed).state).state, content, 3));
+    run.same("une unité sans arme : jamais d'attaque", ["move", "pass"], availableActions(endTurn(endTurn(armed, content).state, content).state, content, 3));
     // Une action proposée est toujours acceptée par sa transaction.
     run("proposée puis jouée : passer son tour", "ok", passUnit(moved, 2).status);
     run.same("à jouer : les unités de la faction qui joue, ni finies ni passées", [1, 2], unitsAbleToAct(start).map((unit) => unit.id));
@@ -304,10 +314,10 @@ export default function checkTurn(run) {
       let state = fresh();
       state = step(moveUnit(state, content, 2, 2, 0));
       state = step(passUnit(state, 2));
-      state = step(endTurn(state));
+      state = step(endTurn(state, content));
       state = step(passUnit(state, 3));
-      state = step(endTurn(state));
-      state = step(endTurn(state));
+      state = step(endTurn(state, content));
+      state = step(endTurn(state, content));
       state = step(moveUnit(state, content, 2, 1, 0));
       return state;
     };
@@ -317,9 +327,9 @@ export default function checkTurn(run) {
     const fight = () => {
       let state = duel();
       state = step(attackUnit(state, content, 1, 2));
-      state = step(endTurn(state));
+      state = step(endTurn(state, content));
       state = step(attackUnit(state, content, 2, 1));
-      state = step(endTurn(state));
+      state = step(endTurn(state, content));
       return state;
     };
     statuses.length = 0;

@@ -10,14 +10,17 @@
 //                    plateau s'en déduit (terrain.length lignes de
 //                    terrain[0].length cases) : elle n'est écrite nulle part
 //                    ailleurs, donc jamais en désaccord avec la grille.
-//   factions       : [{ id, team, controller, defeated }], dans l'ORDRE DE
+//   factions       : [{ id, team, controller, defeated, funds }], dans l'ORDRE DE
 //                    JEU (doc/rules.md/"Déroulement d'un tour"). `id` : une
 //                    couleur de la palette du contenu (« red »), qui la nomme
 //                    dans les annonces (« infanterie rouge »). Même `team` =
 //                    alliées. `controller` : qui la pilote (CONTROLLERS
 //                    ci-dessous). `defeated` : la faction a perdu
 //                    (doc/rules.md/"Victoire et défaite") ; elle ne joue
-//                    plus, et le reste pour toute la partie.
+//                    plus, et le reste pour toute la partie. `funds` : ses
+//                    fonds de guerre, un entier >= 0 (le plafond,
+//                    config/rules.js, s'applique quand ils s'ajoutent : une
+//                    sauvegarde reste lisible si on le baisse).
 //   units          : [{ id, type, faction, x, y, status, passed, integrity,
 //                    ammo }], triées par id croissant. x = colonne (0 à
 //                    l'ouest), y = ligne (0 au nord). `status` : où en est
@@ -49,6 +52,7 @@
 // (doc/save.md/"Changer la forme de l'état").
 
 import { rejectUnknownFields } from "../lib/validate.js";
+import { RULES } from "../config/rules.js";
 
 // Identifiant d'équipe : même écriture que les identifiants du contenu
 // (core/content.js), pour la même raison (valeur sauvegardée). Une équipe
@@ -71,7 +75,7 @@ const STATE_FIELDS = ["terrain", "factions", "units", "zones", "nextUnitId", "tu
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture"];
 // Une zone de carte : neutre si `faction` est absent.
 const MAP_ZONE_FIELDS = ["type", "x", "y", "faction"];
-const FACTION_FIELDS = ["id", "team", "controller", "defeated"];
+const FACTION_FIELDS = ["id", "team", "controller", "defeated", "funds"];
 // Une carte ne dit pas qui pilote ses factions : c'est un choix de la partie.
 const MAP_FACTION_FIELDS = ["id", "team"];
 
@@ -112,8 +116,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   2 : la partie ;
 //   3 : chaque unité porte `passed` ;
 //   4 : chaque unité porte `integrity` et `ammo`, chaque faction `defeated` ;
-//   5 : les zones.
-export const STATE_VERSION = 5;
+//   5 : les zones ;
+//   6 : chaque faction porte `funds`.
+export const STATE_VERSION = 6;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -146,6 +151,11 @@ export function stateMigrations(content) {
     },
     // Avant les zones, aucune carte n'en avait.
     4: (data) => (isPlainObject(data) ? { ...data, zones: [] } : data),
+    // Avant les fonds, personne n'en avait.
+    5: (data) => {
+      if (!isPlainObject(data) || !Array.isArray(data.factions)) return data;
+      return { ...data, factions: data.factions.map((faction) => (isPlainObject(faction) ? { ...faction, funds: 0 } : faction)) };
+    },
   };
 }
 
@@ -157,7 +167,9 @@ export function stateMigrations(content) {
 // Une carte est une donnée de CONTENU : invalide, elle LÈVE une Error claire,
 // préfixée « Carte : » (CLAUDE.md, échouer au chargement), au lieu de rendre
 // un refus comme pour une sauvegarde.
-export function createGame(map, content) {
+// `rules` : les valeurs des règles (config/rules.js), celles du jeu par
+// défaut ; les vérifications passent les leurs.
+export function createGame(map, content, rules = RULES) {
   const fail = (message) => {
     throw new Error(`Carte : ${message}`);
   };
@@ -187,7 +199,9 @@ export function createGame(map, content) {
     terrain: map.terrain,
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
     // défaut est son propre id.
-    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human", defeated: false })),
+    // Sans fonds : la première faction touche son revenu juste après, au
+    // début de son premier tour.
+    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human", defeated: false, funds: 0 })),
     // Indemne et pleinement armée. Un type inconnu reçoit 0 munition le temps
     // que la validation, juste après, le refuse.
     units: map.units.map((unit, i) => ({
@@ -213,7 +227,9 @@ export function createGame(map, content) {
   });
   const problem = findStateProblem(state, content);
   if (problem) fail(problem);
-  return state;
+  // Le premier tour commence : la première faction touche son revenu, comme
+  // au début de chacun de ses tours (core/turn.js).
+  return collectIncome(state, content, state.currentFaction, rules);
 }
 
 // Validation d'un état relu (sauvegarde, fichier importé : donnée SUSPECTE,
@@ -264,6 +280,27 @@ export function captureThreshold(zone) {
   return 100 + zone.integrity;
 }
 
+// Le revenu d'une faction à chaque début de tour, s'il commençait maintenant :
+// le revenu de base, plus la production des zones qu'elle contrôle
+// (doc/rules.md/"Déroulement d'un tour"). Sans le plafond, que seul l'ajout
+// applique. `rules` : les valeurs des règles, celles du jeu par défaut.
+export function incomeOf(state, content, factionId, rules = RULES) {
+  const production = state.zones.filter((zone) => zone.faction === factionId).reduce((sum, zone) => sum + content.zones[zone.type].production, 0);
+  return rules.baseIncome + production;
+}
+
+// La faction `factionId` touche son revenu (incomeOf), sans dépasser le
+// plafond des fonds : le surplus est perdu. -> le nouvel état.
+export function collectIncome(state, content, factionId, rules = RULES) {
+  const income = incomeOf(state, content, factionId, rules);
+  return {
+    ...state,
+    factions: state.factions.map((faction) =>
+      faction.id === factionId ? { ...faction, funds: Math.min(rules.maxFunds, faction.funds + income) } : faction
+    ),
+  };
+}
+
 // L'équipe gagnante, ou null tant que la partie continue : une partie est
 // gagnée quand toutes les factions encore en jeu sont d'une même équipe
 // (doc/rules.md/"Victoire et défaite").
@@ -308,6 +345,7 @@ function findStateProblem(state, content) {
     if (!isId(faction.team)) return `factions[${i}] : équipe « ${faction.team} » invalide.`;
     if (!CONTROLLERS.includes(faction.controller)) return `factions[${i}] : pilote « ${faction.controller} » inconnu (${CONTROLLERS.join(", ")}).`;
     if (typeof faction.defeated !== "boolean") return `factions[${i}] : defeated doit être vrai ou faux.`;
+    if (!Number.isInteger(faction.funds) || faction.funds < 0) return `factions[${i}] : funds doit être un entier >= 0.`;
     if (factionIds.has(faction.id)) return `factions : « ${faction.id} » en double.`;
     factionIds.add(faction.id);
   }

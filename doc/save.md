@@ -116,7 +116,8 @@ forme (un champ renommé, ajouté, restructuré) :
 
 Versions : 1, le plateau de démonstration du kit ; 2, la partie ; 3, la marque de tour
 passé (`passed`) ; 4, l'intégrité et les munitions des unités, la défaite des factions ;
-5, les zones.
+5, les zones ; 6, les fonds des factions (à 0 pour une partie reprise : le revenu du
+tour en cours n'a jamais été versé, il le sera au tour suivant).
 
 Jamais une étape sautée : une sauvegarde de la version 2 passe par 3 puis 4. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.
