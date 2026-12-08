@@ -1,7 +1,9 @@
 {
+  "history.ambush": "Embuscade : {unit} tombe sur {enemy}.",
   "history.attack": "{unit} en {from} attaque {target} en {to} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
   "history.attack_blind": "{unit} en {from} attaque une unité invisible.",
   "history.attack_unseen": "{attacker} invisible attaque {target} en {to} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
+  "history.block": "Blocage : {unit} ne peut pas s'arrêter sur {enemy}.",
   "history.capture": "{unit} en {coordinate} capture {zone} : {progress} sur {threshold}.",
   "history.empty": "Historique vide.",
   "history.entry": "{text}",

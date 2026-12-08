@@ -271,8 +271,16 @@ l'événement.
   ennemie qu'elle survolait), ou est une zone ennemie où elle ne peut pas s'arrêter,
   elle recule jusqu'à la dernière case libre de son chemin (au pire, sa case de départ).
   Elle ne paie que le trajet jusqu'à cette case.
-- Exemple d'annonce de repérage : « Repérage : tank léger vert 2 en C - 9.
-  Interruption en C - 8. »
+- Exemples d'annonce : repérage, « Repérage : tank léger vert 2 en C - 9.
+  Interruption en C - 8. » ; embuscade, « Embuscade : infanterie verte 1 en C - 9.
+  Arrêt en C - 8. » ; blocage, « Blocage : tank léger vert 2 en C - 9. Arrêt en
+  C - 8. »
+- **Ce que l'unité heurte** : est cachée toute unité ennemie que sa faction ne voit
+  pas. Une unité cachée par le seul brouillard est toujours repérée une case avant
+  d'être heurtée (une vision vaut au moins 1), ce qui interrompt l'unité : en pratique,
+  embuscade et blocage viennent d'unités furtives. Heurter une unité dès le premier pas
+  est un arrêt sur la case de départ, et met fin à la furtivité de l'unité qui voulait
+  partir.
 - **Débusquage et interruption** : seul un arrêt débusque les unités furtives
   adjacentes. Une interruption n'en est pas un : une unité ennemie furtive peut donc
   avoir à côté d'elle une unité interrompue. Si l'unité interrompue repart, son arrêt

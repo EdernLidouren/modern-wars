@@ -215,6 +215,11 @@ annonces.
     verte en D - 4. Interruption en D - 3. ». La case dit alors « déplacement
     interrompu », et Entrée sur l'unité propose de se déplacer encore, avec ce qui
     reste ;
+  - une embuscade, avec le son de refus (`refusal`) : « Embuscade : infanterie verte 1
+    en C - 9. Arrêt en C - 8. ». L'unité a fini son tour ;
+  - un blocage, avec le son d'annulation (`cancel`) : « Blocage : tank léger vert 2 en
+    C - 9. Arrêt en C - 8. ». L'unité garde son action : Entrée sur elle propose
+    d'attaquer l'unité qu'elle vient de heurter ;
   - une unité repérée sur la case d'arrivée se dit après l'arrivée : « Arrivée en
     D - 2. Repérage : tank léger vert 2 en E - 2. » ;
   - chaque unité ennemie furtive débusquée par l'arrêt : « Arrivée en D - 2.
@@ -347,6 +352,11 @@ détruite depuis reste nommable.
   - une montée de niveau, après l'attaque qui l'a donnée : « Tank léger rouge 1 en
     B - 1 passe au niveau 1 ! » ;
   - une unité furtive débusquée : « Débusquage : infanterie verte 1 en D - 3. » ;
+  - une embuscade ou un blocage, racontés à la faction qui se déplaçait, à celle de
+    l'unité heurtée et à qui voit l'une des deux cases : « Embuscade : infanterie
+    rouge 1 en C - 8 tombe sur infanterie verte 1 en C - 9. », « Blocage :
+    hélicoptère rouge 1 en C - 8 ne peut pas s'arrêter sur tank léger vert 2 en
+    C - 9. » ;
   - une élimination : « Faction verte éliminée. » ;
   - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank
     léger rouge 1 en A - 2, 50 % à 70 %, coût 120. » ; un réapprovisionnement :

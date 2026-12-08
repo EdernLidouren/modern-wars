@@ -32,6 +32,7 @@ soulignés, une lettre en tête) ; une équipe n'est jamais annoncée.
 Extrait réel (`data/maps/test.json`) :
 
 ```json
+"fog": true,
 "factions": [{ "id": "red" }, { "id": "green" }],
 "units": [
   { "type": "infantry", "faction": "red", "x": 0, "y": 0 },

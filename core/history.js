@@ -45,7 +45,12 @@
 //   levelUp : { unit, at, level }       une unité qui monte de niveau, après
 //             la neutralisation qui l'y a menée, et son nouveau niveau ;
 //   reveal  : { unit, at }              une unité furtive découverte
-//             (core/stealth.js).
+//             (core/stealth.js) ;
+//   ambush  : { unit, at, enemy, enemyAt } une embuscade : l'unité qui se
+//             déplaçait, arrêtée en `at`, et l'unité ennemie cachée qu'elle
+//             a heurtée, en `enemyAt`, désormais repérée (core/turn.js/
+//             moveUnit) ;
+//   block   : même forme : un blocage.
 //
 // Une unité furtive ennemie ne se voit pas, même sur une case vue : ce
 // qu'elle fait sans se déplacer (tirer, capturer, monter de niveau) se
@@ -133,6 +138,9 @@ function witness(event, { sees, seesUnit, ownSide }) {
       return ownSide(event.unit.faction) || ownSide(event.zone.faction) || seesUnit(event.at) ? event : null;
     case "taken":
       return ownSide(event.faction) || ownSide(event.zone.faction) || sees(event.at) ? event : null;
+    case "ambush":
+    case "block":
+      return ownSide(event.unit.faction) || ownSide(event.enemy.faction) || sees(event.at) || sees(event.enemyAt) ? event : null;
     case "recruit":
     case "reveal":
       return ownSide(event.unit.faction) || sees(event.at) ? event : null;
@@ -203,6 +211,8 @@ const SHAPES = {
   resupply: { unit: "unit", at: "cell" },
   levelUp: { unit: "unit", at: "cell", level: "level" },
   reveal: { unit: "unit", at: "cell" },
+  ambush: { unit: "unit", at: "cell", enemy: "unit", enemyAt: "cell" },
+  block: { unit: "unit", at: "cell", enemy: "unit", enemyAt: "cell" },
 };
 
 // Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue

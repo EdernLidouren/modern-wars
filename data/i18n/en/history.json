@@ -1,7 +1,9 @@
 {
+  "history.ambush": "Ambush: {unit} runs into {enemy}.",
   "history.attack": "{unit} at {from} attacks {target} at {to}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
   "history.attack_blind": "{unit} at {from} attacks an unseen unit.",
   "history.attack_unseen": "Unseen {attacker} attacks {target} at {to}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
+  "history.block": "Blocked: {unit} cannot stop on {enemy}.",
   "history.capture": "{unit} at {coordinate} captures {zone}: {progress} of {threshold}.",
   "history.empty": "History is empty.",
   "history.entry": "{text}",

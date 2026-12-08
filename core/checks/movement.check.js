@@ -158,7 +158,9 @@ export default function checkMovement(run) {
         for (const cell of reach) {
           const at = `${where} vers ${cell.x},${cell.y}`;
           if (cell.cost > CONTENT.units[unit.type].movement) problems.push(`${at} : coût au-delà du mouvement`);
-          const occupant = state.units.find((other) => other.x === cell.x && other.y === cell.y);
+          // Libre d'après ce que la faction en voit : sous le brouillard,
+          // une unité cachée ne compte pas (core/turn.js/moveUnit la heurte).
+          const occupant = visibleUnits(state, CONTENT, unit.faction).find((other) => other.x === cell.x && other.y === cell.y);
           if (occupant && occupant.id !== unit.id) problems.push(`${at} : destination occupée`);
           let x = unit.x;
           let y = unit.y;

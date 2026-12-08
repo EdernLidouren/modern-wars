@@ -68,20 +68,25 @@ import { canConceal, revealExposed } from "./stealth.js";
 // (core/movement.js), case par case : la vision de sa faction se recalcule à
 // chaque case, et un repérage l'interrompt (doc/rules.md/"Événements pendant
 // un déplacement", lexique : "Vocabulaire").
-// -> { state, status: "ok", path, stop, spotted, barred, revealed,
+// -> { state, status: "ok", path, stop, spotted, barred, obstacle, revealed,
 // concealed, defeated, winner } | { state, status: <refus> }.
 //   path     : les cases traversées, départ exclu, jusqu'à celle où l'unité
 //              se trouve (vide si elle a reculé jusqu'à son départ) ;
 //   stop     : "arrived" (un arrêt : sur sa destination, ou sur la dernière
-//              case libre avant elle) ou "interrupted" (une interruption :
+//              case libre avant elle), "interrupted" (une interruption :
 //              elle garde ses points restants et son action, reste prête, et
-//              ne débusque personne). Viendront "ambushed" (embuscade) et
-//              "blocked" (blocage) ;
+//              ne débusque personne), "ambushed" (une embuscade : un arrêt
+//              sur la dernière case libre, et l'unité a fini son tour) ou
+//              "blocked" (un blocage : un arrêt sur la dernière case libre,
+//              l'unité garde son action) ;
 //   spotted  : les ids des unités ennemies repérées en chemin, dans l'ordre
 //              où elles l'ont été ; sur la dernière case, elles sont dites
 //              sans interrompre ;
 //   barred   : la case d'une zone que l'unité vient d'apprendre ennemie et
 //              qui lui barre le chemin (une interruption), ou null ;
+//   obstacle : l'id de l'unité ennemie cachée qu'elle a heurtée (embuscade,
+//              blocage), désormais repérée et non furtive, ou null. Elle
+//              n'est pas parmi `spotted` ni `revealed` ;
 //   revealed : les ids des unités ennemies furtives que l'unité débusque en
 //              s'arrêtant à côté d'elles (core/stealth.js), dans l'ordre des
 //              ids ;
@@ -110,7 +115,10 @@ export function moveUnit(state, content, unitId, x, y, rules = RULES) {
   const moved = traveled.length > 0;
   const here = moved ? traveled.at(-1) : cellOf(unit);
   const cost = traveled.reduce((sum, cell) => sum + moveCost(content, unit.type, groundAt(state, content, cell.x, cell.y)), 0);
-  const arrived = walk.stop === "arrived";
+  // Tout ce qui n'est pas une interruption est un arrêt : l'unité ne se
+  // déplace plus ce tour, et une embuscade lui prend aussi son action.
+  const halted = walk.stop === "interrupted";
+  const status = { arrived: "moved", blocked: "moved", ambushed: "done", interrupted: "ready" }[walk.stop];
 
   // Raconté sur l'état d'avant (ce qu'on voyait au moment des faits), puis
   // ce que la faction a appris des zones en chemin, qui lui reste.
@@ -121,20 +129,35 @@ export function moveUnit(state, content, unitId, x, y, rules = RULES) {
     ? record(state, content, { kind: "move", unit: unitRef(unit), from: cellOf(unit), to: here, ground: ground ? zoneRef(ground) : null, path: traveled })
     : state;
   next = { ...next, zones: walk.zones };
+  // Heurter une unité, même sans avoir quitté sa case, c'est s'être mis en
+  // mouvement : l'unité n'est plus furtive.
   next = updateUnit(next, unitId, {
     ...here,
-    status: arrived ? "moved" : "ready",
+    status,
     passed: false,
     spent: unit.spent + cost,
-    halted: arrived ? false : moved || unit.halted,
-    hidden: moved ? false : unit.hidden,
+    halted: halted ? moved || unit.halted : false,
+    hidden: moved || walk.obstacle !== null ? false : unit.hidden,
   });
+  // L'unité heurtée est repérée, et débusquée si elle était furtive ; le
+  // journal le raconte, une fois l'unité posée et l'autre découverte.
+  if (walk.obstacle !== null) {
+    const obstacle = unitById(next, walk.obstacle);
+    next = updateUnit(next, obstacle.id, { hidden: false });
+    next = record(next, content, {
+      kind: walk.stop === "ambushed" ? "ambush" : "block",
+      unit: unitRef(unit),
+      at: here,
+      enemy: unitRef(obstacle),
+      enemyAt: cellOf(obstacle),
+    });
+  }
   // Un arrêt : l'unité se dissimule si elle le peut, puis débusque les
   // unités furtives à côté d'elle. Une interruption ne fait ni l'un ni
   // l'autre.
   let concealed = false;
   let revealed = [];
-  if (arrived) {
+  if (!halted) {
     concealed = canConceal(next, content, unitById(next, unitId));
     if (concealed) next = updateUnit(next, unitId, { hidden: true });
     const found = discover(next, content);
@@ -154,6 +177,7 @@ export function moveUnit(state, content, unitId, x, y, rules = RULES) {
     stop: walk.stop,
     spotted: walk.spotted,
     barred: walk.barred,
+    obstacle: walk.obstacle,
     revealed,
     concealed,
     defeated,
@@ -162,31 +186,47 @@ export function moveUnit(state, content, unitId, x, y, rules = RULES) {
 }
 
 // Le trajet `path` de `unit` joué case par case, d'après la vue de sa
-// faction. À chaque case, la faction voit de là (et apprend le propriétaire
-// des zones qu'elle voit) ; l'unité est interrompue si elle vient de repérer
-// une unité ennemie, ou d'apprendre qu'une zone plus loin lui barre le
-// chemin. -> { reached, stop, spotted, barred, zones } :
-//   reached : l'index, dans `path`, de la case atteinte ;
-//   stop    : "arrived" sur la dernière case, sinon "interrupted" ;
+// faction. Avant d'entrer sur une case, l'unité peut y heurter une unité
+// ennemie qu'elle ne voyait pas : de sa couche, c'est une embuscade ; de
+// l'autre couche, un blocage si c'est sa destination, sinon elle la survole
+// sans rien en savoir. Sur chaque case, la faction voit de là (et apprend le
+// propriétaire des zones qu'elle voit) ; l'unité est interrompue si elle
+// vient de repérer une unité ennemie, ou d'apprendre qu'une zone plus loin
+// lui barre le chemin. -> { reached, stop, spotted, barred, obstacle, zones } :
+//   reached : l'index, dans `path`, de la case atteinte (-1 : le départ) ;
+//   stop    : "arrived" sur la dernière case, "interrupted", "ambushed" ou
+//             "blocked" ;
 //   spotted : les ids des unités repérées ; barred : la case de la zone qui
-//             barre le chemin, ou null ;
+//             barre le chemin, ou null ; obstacle : l'id de l'unité heurtée
+//             (embuscade, blocage), ou null ;
 //   zones   : les zones telles que les factions les savent au bout du
 //             trajet (ce qu'elles ont vu en chemin leur reste).
+// Une unité cachée par le seul brouillard est toujours repérée une case
+// avant d'être heurtée (une vision vaut au moins 1) : en pratique, ce qu'on
+// heurte est furtif. Le code ne le suppose pas : est caché tout ce que la
+// faction ne voit pas (core/visibility.js/visibleUnits).
 function walkPath(state, content, unit, path, rules) {
   const enemy = (other) => !areAllied(state, unit.faction, other.faction);
+  const layer = layerOf(content, unit.type);
   const seen = new Set(visibleUnits(state, content, unit.faction).filter(enemy).map((other) => other.id));
   const spotted = [];
+  const end = (reached, stop, { barred = null, obstacle = null } = {}) => ({ reached, stop, spotted, barred, obstacle, zones: sim.zones });
   let sim = state;
   for (let i = 0; i < path.length; i += 1) {
+    const last = i === path.length - 1;
+    const visible = new Set(visibleUnits(sim, content, unit.faction).map((other) => other.id));
+    const hit = sim.units.find((other) => other.x === path[i].x && other.y === path[i].y && enemy(other) && !visible.has(other.id));
+    if (hit && layerOf(content, hit.type) === layer) return end(i - 1, "ambushed", { obstacle: hit.id });
+    if (hit && last) return end(i - 1, "blocked", { obstacle: hit.id });
     sim = refreshKnowledge(updateUnit(sim, unit.id, { x: path[i].x, y: path[i].y, hidden: false }), content);
     const fresh = visibleUnits(sim, content, unit.faction).filter((other) => enemy(other) && !seen.has(other.id));
     for (const other of fresh) {
       seen.add(other.id);
       spotted.push(other.id);
     }
-    if (i === path.length - 1) return { reached: i, stop: "arrived", spotted, barred: null, zones: sim.zones };
+    if (last) return end(i, "arrived");
     const barred = barringZone(sim, content, unit, path.slice(i + 1), rules);
-    if (fresh.length > 0 || barred) return { reached: i, stop: "interrupted", spotted, barred, zones: sim.zones };
+    if (fresh.length > 0 || barred) return end(i, "interrupted", { barred });
   }
   // Un chemin vide n'est jamais demandé (same_cell).
   throw new Error("turn : un trajet sans case.");

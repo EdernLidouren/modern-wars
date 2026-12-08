@@ -74,4 +74,6 @@ Des sons du jeu qui en empruntent un autre pour l'instant, en attendant le leur 
   l'instant (`doc/interface.md`/"Explorer la carte").
 - **interruption** d'un déplacement par un repérage ou une zone ennemie sur le chemin :
   `block` pour l'instant (`doc/interface.md`/"Une destination").
+- **embuscade** : `refusal` pour l'instant ; **blocage** : `cancel` pour l'instant
+  (`doc/interface.md`/"Une destination").
 - **débusquage** d'une unité furtive : aucun son pour l'instant, seulement le message.

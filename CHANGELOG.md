@@ -139,8 +139,7 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   ligne de vue. Une case dans le brouillard se dit suivie de « brouillard », avec le
   son de refus en explorant ; on n'y voit pas les unités, et une zone s'y dit par la
   dernière faction qu'on lui a vue. Chaque faction retrouve son propre curseur.
-  Sauvegarde en version 11, avec sa migration. Les cartes du jeu restent sans
-  brouillard jusqu'aux événements de déplacement.
+  Sauvegarde en version 11, avec sa migration.
 - Un journal par faction : l'historique (H) raconte ce que la faction qui joue a vu,
   au moment des faits. Sous le brouillard, un déplacement ennemi se dit de la première
   à la dernière case vue (« … quitte A - 3 et disparaît dans le brouillard. »), un
@@ -170,6 +169,14 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   interrompue ne débusque pas ; restée sur place, elle débusque au début du prochain
   tour de sa faction. Une unité furtive qui attaque au contact est débusquée.
   Sauvegarde en version 14, avec sa migration.
+- Embuscade et blocage : vouloir traverser ou s'arrêter sur une case où se cache une
+  unité ennemie de sa couche arrête l'unité sur la dernière case libre, et lui fait
+  finir son tour (« Embuscade : infanterie verte 1 en C - 9. Arrêt en C - 8. ») ;
+  vouloir s'arrêter sur une unité cachée de l'autre couche l'arrête de même, mais lui
+  laisse son action (« Blocage : … »). L'unité heurtée est repérée et débusquée ; le
+  survol d'une unité cachée ne révèle rien. Chacun a son entrée d'historique, et son
+  son emprunté en attendant le sien.
+- La carte de test se joue sous le brouillard.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

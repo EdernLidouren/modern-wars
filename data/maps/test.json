@@ -9,6 +9,7 @@
     ["plain", "road", "road", "road", "road", "road", "road", "road", "plain", "plain", "sea", "sea"],
     ["plain", "plain", "forest", "forest", "plain", "plain", "mountain", "plain", "plain", "forest", "sea", "sea"]
   ],
+  "fog": true,
   "factions": [{ "id": "red" }, { "id": "green" }],
   "units": [
     { "type": "infantry", "faction": "red", "x": 0, "y": 0 },
