@@ -88,10 +88,15 @@ export default function checkRecruit(run) {
     run("l'id : le prochain", 4, result.unitId);
     run.same(
       "l'unité apparaît sur la zone, indemne, armée, son tour fini",
-      { id: 4, type: "grunt", faction: "red", x: 0, y: 0, status: "done", passed: false, captured: false, integrity: 100, ammo: 0 },
+      { id: 4, type: "grunt", faction: "red", number: 2, x: 0, y: 0, status: "done", passed: false, captured: false, integrity: 100, ammo: 0 },
       unitById(result.state, 4)
     );
     run("le prochain id avance", 5, result.state.nextUnitId);
+    // Les fantassins rouges 1 et 3 : la recrue prend le 2, laissé libre.
+    const gap = scene([["grunt", "red", 0, 1]]);
+    gap.units[3].number = 3;
+    run("le numéro : le plus petit libre de sa faction et de son type", 2, unitById(recruitUnit(gap, content, 0, 0, "grunt").state, 5).number);
+    run("le numéro : un premier tank est le 1", 1, unitById(recruitUnit({ ...scene(), factions: scene().factions.map((f) => ({ ...f, funds: 300 })) }, content, 0, 0, "tank").state, 4).number);
     run("le coût est retiré des fonds", 150, result.state.factions[0].funds);
     run("les fonds des autres ne bougent pas", start.factions[2].funds, result.state.factions[2].funds);
     run("l'état reste valide", "valide", validity(result.state));

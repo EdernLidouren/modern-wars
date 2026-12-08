@@ -21,8 +21,13 @@
 //                    fonds de guerre, un entier >= 0 (le plafond,
 //                    config/rules.js, s'applique quand ils s'ajoutent : une
 //                    sauvegarde reste lisible si on le baisse).
-//   units          : [{ id, type, faction, x, y, status, passed, captured,
-//                    integrity, ammo }], triées par id croissant. x = colonne
+//   units          : [{ id, type, faction, number, x, y, status, passed,
+//                    captured, integrity, ammo }], triées par id croissant.
+//                    `number` : son numéro dans les annonces (« tank léger
+//                    vert 3 »), propre à sa faction et à son type, à partir
+//                    de 1, unique entre les unités de même faction et de même
+//                    type ; une recrue prend le plus petit libre
+//                    (freeUnitNumber). L'id, lui, n'est jamais annoncé. x = colonne
 //                    (0 à l'ouest), y = ligne (0 au nord). `status` : où en
 //                    est l'unité dans le tour de sa faction (UNIT_STATUSES
 //                    ci-dessous). `passed` : le joueur a passé son tour (voir
@@ -89,7 +94,7 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status", "passed", "captured", "integrity", "ammo"];
+const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo"];
 
 // L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
 // des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
@@ -129,8 +134,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   4 : chaque unité porte `integrity` et `ammo`, chaque faction `defeated` ;
 //   5 : les zones ;
 //   6 : chaque faction porte `funds` ;
-//   7 : chaque unité porte `captured`.
-export const STATE_VERSION = 7;
+//   7 : chaque unité porte `captured` ;
+//   8 : chaque unité porte `number`.
+export const STATE_VERSION = 8;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -170,6 +176,11 @@ export function stateMigrations(content) {
     },
     // Avant la capture, personne n'avait capturé.
     6: (data) => mapUnits(data, (unit) => ({ ...unit, captured: false })),
+    // Les numéros, dans l'ordre des ids, comme à la création d'une partie.
+    7: (data) => {
+      if (!isPlainObject(data) || !Array.isArray(data.units)) return data;
+      return { ...data, units: numberUnits(data.units) };
+    },
   };
 }
 
@@ -218,10 +229,12 @@ export function createGame(map, content, rules = RULES) {
     factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human", defeated: false, funds: 0 })),
     // Indemne et pleinement armée. Un type inconnu reçoit 0 munition le temps
     // que la validation, juste après, le refuse.
-    units: map.units.map((unit, i) => ({
+    // Numérotées dans l'ordre de la carte, par faction et par type.
+    units: numberUnits(map.units).map((unit, i) => ({
       id: i + 1,
       type: unit.type,
       faction: unit.faction,
+      number: unit.number,
       x: unit.x,
       y: unit.y,
       status: "ready",
@@ -257,6 +270,32 @@ export function validateGameState(data, content) {
   const problem = findStateProblem(data, content);
   if (problem) return { success: false, reason: "invalid", detail: problem };
   return { success: true, data: structuredClone(data) };
+}
+
+// --- Numéros des unités ------------------------------------------------------
+
+// Le plus petit numéro libre pour une nouvelle unité de `type` dans la
+// faction `factionId` (doc/rules.md/"Les unités") : celui d'une unité
+// disparue resert, pour que les numéros restent courts.
+export function freeUnitNumber(state, factionId, type) {
+  const taken = new Set(state.units.filter((unit) => unit.faction === factionId && unit.type === type).map((unit) => unit.number));
+  let number = 1;
+  while (taken.has(number)) number += 1;
+  return number;
+}
+
+// Les unités reçues, chacune avec un `number` : 1, 2, 3... par faction et par
+// type, dans l'ordre de la liste. Une unité qui n'est pas un objet est rendue
+// telle quelle (la validation la refusera).
+function numberUnits(units) {
+  const counts = new Map();
+  return units.map((unit) => {
+    if (!isPlainObject(unit)) return unit;
+    const key = `${unit.faction}/${unit.type}`;
+    const number = (counts.get(key) ?? 0) + 1;
+    counts.set(key, number);
+    return { ...unit, number };
+  });
 }
 
 // --- Lectures de l'état --------------------------------------------------
@@ -371,6 +410,7 @@ function findStateProblem(state, content) {
   const { units } = state;
   if (!Array.isArray(units)) return "units : ce doit être une liste.";
   const occupied = new Set();
+  const numbers = new Set();
   let previousId = 0;
   for (const [i, unit] of units.entries()) {
     if (!isPlainObject(unit)) return `units[${i}] n'est pas un objet.`;
@@ -382,6 +422,10 @@ function findStateProblem(state, content) {
     if (!isContentId(content.units, unit.type)) return `${where} : type « ${unit.type} » inconnu.`;
     if (!factionIds.has(unit.faction)) return `${where} : faction « ${unit.faction} » inconnue.`;
     if (factions.find((faction) => faction.id === unit.faction).defeated) return `${where} : sa faction « ${unit.faction} » a perdu, ses unités sont retirées.`;
+    if (!Number.isInteger(unit.number) || unit.number < 1) return `${where} : numéro ${unit.number} invalide (un entier à partir de 1).`;
+    const numberKey = `${unit.faction}/${unit.type}/${unit.number}`;
+    if (numbers.has(numberKey)) return `${where} : le numéro ${unit.number} est déjà pris par une autre unité « ${unit.type} » de sa faction.`;
+    numbers.add(numberKey);
     if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
     if (typeof unit.passed !== "boolean") return `${where} : passed doit être vrai ou faux.`;
     if (unit.passed && unit.status === "done") return `${where} : une unité au tour fini ne peut pas avoir passé son tour.`;

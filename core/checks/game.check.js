@@ -3,7 +3,7 @@
 // refus, sérialisabilité ; puis les VRAIES cartes du jeu (data/maps/).
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
 
-import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold, incomeOf, collectIncome } from "../game.js";
+import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold, incomeOf, collectIncome, freeUnitNumber } from "../game.js";
 import { validateContent } from "../content.js";
 import { throws, auditNonSerializable } from "../../lib/check.js";
 import { MAPS } from "../../data/maps/index.js";
@@ -51,9 +51,9 @@ export default function checkGame(run) {
           { id: "blue", team: "blue", controller: "human", defeated: false, funds: 0 },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
-          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3 },
-          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
+          { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
+          { id: 2, type: "boat", faction: "red", number: 1, x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3 },
+          { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
         ],
         zones: [],
         nextUnitId: 4,
@@ -62,6 +62,18 @@ export default function checkGame(run) {
       },
       fresh
     );
+    const crowded = smallMap();
+    crowded.units.push({ type: "scout", faction: "blue", x: 1, y: 0 }, { type: "scout", faction: "red", x: 0, y: 1 });
+    run.same(
+      "numéros : par faction et par type, dans l'ordre de la carte",
+      [1, 1, 1, 2, 2],
+      createGame(crowded, content).units.map((unit) => unit.number)
+    );
+    const gap = structuredClone(fresh);
+    gap.units[0].number = 2;
+    run("numéro libre : le plus petit", 1, freeUnitNumber(gap, "red", "scout"));
+    run("numéro libre : après les pris", 2, freeUnitNumber(fresh, "red", "scout"));
+    run("numéro libre : un type absent commence à 1", 1, freeUnitNumber(fresh, "blue", "boat"));
     const map = smallMap();
     const state = createGame(map, content);
     state.terrain[0][0] = "water";
@@ -151,6 +163,19 @@ export default function checkGame(run) {
     invalid("munitions au-delà de la réserve du type", (state) => (state.units[1].ammo = 4));
     invalid("munitions sur un type qui n'en porte pas", (state) => (state.units[0].ammo = 1));
     invalid("marque de défaite absente", (state) => delete state.factions[0].defeated);
+    invalid("numéro absent", (state) => delete state.units[0].number);
+    invalid("numéro à 0", (state) => (state.units[0].number = 0));
+    invalid("numéro non entier", (state) => (state.units[0].number = 1.5));
+    invalid("numéro en double pour une faction et un type", (state) => {
+      state.units[1].type = "scout";
+      state.units[1].x = 1;
+      state.units[1].y = 0;
+    });
+    run(
+      "accepté : même numéro, types différents",
+      true,
+      validateGameState(fresh, content).success && fresh.units[0].number === fresh.units[1].number
+    );
     invalid("fonds absents", (state) => delete state.factions[0].funds);
     invalid("fonds négatifs", (state) => (state.factions[0].funds = -1));
     invalid("fonds non entiers", (state) => (state.factions[0].funds = 10.5));
@@ -261,7 +286,11 @@ export default function checkGame(run) {
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
     // Un état de la version 6 : sans marque de capture.
-    const v6 = structuredClone(fresh);
+    // Un état de la version 7 : sans numéros.
+    const v7 = structuredClone(fresh);
+    for (const unit of v7.units) delete unit.number;
+    // Un état de la version 6 : sans marque de capture non plus.
+    const v6 = structuredClone(v7);
     for (const unit of v6.units) delete unit.captured;
     // Un état de la version 5 : sans fonds non plus.
     const v5 = structuredClone(v6);
@@ -303,12 +332,19 @@ export default function checkGame(run) {
     run("5 -> 6 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v5.factions[0], "funds"));
     run("5 -> 6 : une donnée incomprise est rendue telle quelle", "x", migrations[5]("x"));
     const to7 = migrations[6](v6);
-    run.same("6 -> 7 : personne n'a capturé", fresh, to7);
-    run("6 -> 7 : valide", true, validateGameState(to7, content).success);
+    run.same("6 -> 7 : personne n'a capturé", v7, to7);
     run("6 -> 7 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v6.units[0], "captured"));
     run("6 -> 7 : une donnée incomprise est rendue telle quelle", "x", migrations[6]("x"));
-    const all = migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))));
-    run.same("2 -> 3 -> 4 -> 5 -> 6 -> 7 : de bout en bout", broke(fresh), all);
+    const to8 = migrations[7](v7);
+    run.same("7 -> 8 : numérotées dans l'ordre des ids, par faction et par type", fresh, to8);
+    run("7 -> 8 : valide", true, validateGameState(to8, content).success);
+    run("7 -> 8 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v7.units[0], "number"));
+    run("7 -> 8 : une donnée incomprise est rendue telle quelle", "x", migrations[7]("x"));
+    const twins = structuredClone(v7);
+    twins.units[1].type = "scout";
+    run.same("7 -> 8 : deux unités du même type se suivent", [1, 2, 1], migrations[7](twins).units.map((unit) => unit.number));
+    const all = migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))));
+    run.same("2 -> ... -> 8 : de bout en bout", broke(fresh), all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

@@ -19,14 +19,16 @@ Le mode par défaut, table `map`.
     neutre, avec son intégrité si elle est abîmée et la jauge d'une capture en cours :
     « ville rouge (60 %) en C - 4 », « port neutre en K - 4 », « infanterie verte en
     C - 4, ville rouge, capture 100 sur 200 » ;
-  - unité : « tank léger vert en C - 4, forêt » ;
+  - unité : « tank léger vert 3 en C - 4, forêt ». Son numéro suit sa couleur : il
+    compte les unités de sa faction et de son type, et se dit toujours, même pour une
+    unité seule de son type, pour que son nom ne change jamais ;
   - unité abîmée : son intégrité entre parenthèses, que le lecteur d'écran lit d'un
-    trait, sans pause : « tank léger vert (70 %) en C - 4, forêt ». Celle d'une unité
+    trait, sans pause : « tank léger vert 3 (70 %) en C - 4, forêt ». Celle d'une unité
     ou d'une zone indemne se tait, sauf si l'option « Taire l'intégrité des unités et
     des zones indemnes » (Options > Partie, `omitFullIntegrity`, activée par défaut)
     est désactivée ;
   - unité de la faction qui joue qui a déjà servi : où elle en est, en dernier
-    (« infanterie rouge en A - 1, plaine, déplacement fait », « ..., tour passé »,
+    (« infanterie rouge 1 en A - 1, plaine, déplacement fait », « ..., tour passé »,
     « ..., tour fini »). Le son de refus signale déjà, dès l'arrivée sur la case, une
     unité qui ne peut plus agir.
 
@@ -40,7 +42,7 @@ Le mode par défaut, table `map`.
 - **Le bord** de la carte : son `block`, et la case redite précédée d'une étoile.
 - **Entrée** (ou Espace) :
   - sur une unité de la faction qui joue : le menu de ses actions ;
-  - sur une unité de cette faction qui n'a plus rien à faire : « Infanterie rouge a
+  - sur une unité de cette faction qui n'a plus rien à faire : « Infanterie rouge 1 a
     fini son tour. » (ou « a passé son tour. » si elle s'est déplacée avant de le
     passer), avec le son de refus ;
   - sur une de ses zones de recrutement libre : le menu de recrutement (voir
@@ -78,7 +80,7 @@ core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
 capture et se tient sur une zone neutre ou ennemie, « Attaquer » si un ennemi est à
 portée d'une de ses armes utilisables, puis « Passer le tour », avant comme après le
 déplacement. Choisir une action la joue, et le menu se
-referme sur son résultat (« Infanterie rouge passe son tour. », puis la case). Échap le
+referme sur son résultat (« Infanterie rouge 1 passe son tour. », puis la case). Échap le
 referme sans rien faire.
 
 « Capturer » dit ce que la capture donnera (`core/capture.js`/`captureForecast`) : la
@@ -100,8 +102,8 @@ chacun avec son coût : « Infanterie : 150 ». Un type trop cher reste dans la 
 pour que le joueur sache ce que la zone propose, suivi de « fonds insuffisants » ;
 Entrée y répond « Fonds insuffisants. », avec le son de refus, et le menu reste
 ouvert. Entrée sur un type abordable le recrute et referme le menu sur le compte
-rendu, puis la case : « Recrutement : infanterie rouge. Fonds de guerre : 150.
-Infanterie rouge en C - 1, base rouge, tour fini ». L'unité recrutée a fini son tour.
+rendu, puis la case : « Recrutement : infanterie rouge 2. Fonds de guerre : 150.
+Infanterie rouge 2 en C - 1, base rouge, tour fini ». L'unité recrutée a fini son tour.
 Échap referme le menu sans rien faire.
 
 ## Viser une case
@@ -131,7 +133,7 @@ annonces.
   Partie, `attackCursorOnTarget`, désactivée par défaut), il part de la première cible
   valide, dans l'ordre de lecture.
 - Chaque case dit l'une de trois choses après sa propre annonce :
-  - une **cible valide**, la prévision du combat : « tank léger vert en C - 4, forêt :
+  - une **cible valide**, la prévision du combat : « tank léger vert 3 en C - 4, forêt :
     45 dégâts, riposte 12 », « 45 dégâts (fatal), aucune riposte », ou « aucune
     riposte » quand la cible ne peut pas répondre. La prévision est exacte
     (`core/combat.js`/`forecast`) : l'attaque fera ce qu'elle dit ;
@@ -145,13 +147,13 @@ annonces.
   Les deux dernières jouent le son de refus. Le joueur mesure ainsi sa zone d'action
   en promenant le curseur, cases vides comprises.
 - **Tab** : la liste des cibles valides, titrée « Cibles », dans l'ordre de lecture.
-  Chaque entrée se dit comme au survol (« Infanterie verte en C - 2, plaine : 63 dégâts,
+  Chaque entrée se dit comme au survol (« Infanterie verte 1 en C - 2, plaine : 63 dégâts,
   riposte 5 ») ; Entrée attaque directement, Échap revient à la carte, toujours en
   visant.
 - **Entrée** sur une cible valide : l'attaque est jouée. Le compte rendu dit
   l'intégrité de la cible avant et après, puis celle de l'attaquant s'il y a eu
-  riposte, puis les factions éliminées : « Infanterie verte : 100 % à 37 %. Riposte :
-  tank léger rouge, 100 % à 95 %. », suivi de la case du curseur, revenu sur l'unité
+  riposte, puis les factions éliminées : « Infanterie verte 1 : 100 % à 37 %. Riposte :
+  tank léger rouge 1, 100 % à 95 %. », suivi de la case du curseur, revenu sur l'unité
   qui a attaqué. Une unité à 0 est « hors de combat », et retirée de la carte.
   L'attaquant a fini son tour.
 - **Entrée ailleurs** : « Hors de portée. » ou « Cible invalide. », son de refus.
@@ -172,7 +174,7 @@ ramène.
 
 Les factions se passent le même clavier. Chaque tour qui commence se dit par son numéro,
 la faction et son pilote, puis la case du curseur : « Tour 2, faction verte, joueur.
-Hélicoptère vert en J - 6, plaine ». Même annonce à l'entrée en partie, à la reprise
+Hélicoptère vert 1 en J - 6, plaine ». Même annonce à l'entrée en partie, à la reprise
 d'une sauvegarde et après un import.
 
 Le curseur reste où il était d'un tour à l'autre ; à l'entrée en partie, il part du coin
@@ -186,7 +188,7 @@ unités en attente, le menu de fin de tour s'ouvre :
 - titre « Fin du tour », le curseur sur une première ligne en lecture seule : « Finir
   votre tour ? 3 unités peuvent encore agir. » Un Entrée trop rapide n'y fait rien ;
 - une entrée par unité en attente, dans l'ordre de lecture, sur le modèle des cases :
-  « Infanterie en A - 1, plaine », « Infanterie (40 %) en A - 1, plaine », suivie de
+  « Infanterie 1 en A - 1, plaine », « Infanterie 2 (40 %) en A - 1, plaine », suivie de
   « déplacement fait » si elle a bougé. Sans la couleur : toutes
   sont de la faction qui joue. Entrée referme tout
   (et le menu pause s'il était ouvert) et amène le curseur sur l'unité ;

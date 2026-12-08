@@ -231,6 +231,10 @@ de suite ; le message commence par le nom de l'événement.
 - **Armes** : une unité peut avoir une arme principale, une arme secondaire, les deux ou
   aucune. Son armement ne change jamais.
 - **Coût de recrutement** : les fonds de guerre à débourser pour la recruter.
+- **Numéro** : chaque unité porte un numéro, compté par faction et par type
+  (« tank léger vert 3 »), qui la nomme dans les annonces. Les unités d'une carte sont
+  numérotées dans son ordre ; une recrue prend le plus petit numéro libre, celui d'une
+  unité disparue compris, pour que les numéros restent courts.
 - **Aptitudes de base** : capture, transport, réapprovisionnement. Ce sont des
   propriétés déclarées dans les données de l'unité, pas des capacités spéciales.
 - **Actions** : elles découlent des armes et des aptitudes (attaquer, capturer,
@@ -461,7 +465,6 @@ Elles sont listées pour que l'architecture ne les empêche pas plus tard.
   surface.
 - Règles additionnelles et météo.
 - Usage des points de matériaux.
-- Numérotation des unités dans les annonces (« tank léger 3 »).
 - Intelligence artificielle : elle viendra une fois le jeu jouable et solide. Le moteur
   expose une interface à laquelle une IA peut se brancher, et que l'agent de code peut
   utiliser pour ses tests.

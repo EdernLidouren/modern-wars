@@ -90,6 +90,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   corvette 1000). Une zone occupée, par une unité ennemie, alliée ou sienne, ne recrute
   pas. L'unité recrutée attend le tour suivant.
 - Maj+S sauvegarde la partie depuis la carte.
+- Numéro des unités, par faction et par type, toujours dit après la couleur :
+  « tank léger vert 3 ». Une recrue prend le plus petit numéro libre. Sauvegarde en
+  version 8, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

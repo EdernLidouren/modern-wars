@@ -34,7 +34,7 @@
 // plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
 // geste qui déplace ou retire une unité passe par dropAbandonedCaptures.
 
-import { unitById, winningTeam, collectIncome, areAllied, MAX_INTEGRITY } from "./game.js";
+import { unitById, winningTeam, collectIncome, areAllied, freeUnitNumber, MAX_INTEGRITY } from "./game.js";
 import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
 import { forecast, attackTargets } from "./combat.js";
@@ -199,7 +199,8 @@ export function captureZone(state, content, unitId) {
 // à elle et libre de toute unité, et la faction doit en avoir les fonds.
 // -> { state, status: "ok", unitId } | { state, status: <refus> }.
 //   unitId : l'id de la nouvelle unité, le prochain (nextUnitId), jamais
-//            réutilisé.
+//            réutilisé. Son numéro, lui, est le plus petit libre pour sa
+//            faction et son type (core/game.js/freeUnitNumber).
 // Le coût est retiré de ses fonds. L'unité apparaît sur la zone, indemne et
 // pleinement armée, mais a fini son tour : elle ne peut ni se déplacer ni
 // agir avant le prochain.
@@ -215,6 +216,7 @@ export function recruitUnit(state, content, x, y, unitType) {
     id: unitId,
     type: unitType,
     faction: state.currentFaction,
+    number: freeUnitNumber(state, state.currentFaction, unitType),
     x,
     y,
     status: "done",

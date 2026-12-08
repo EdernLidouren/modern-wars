@@ -73,10 +73,17 @@ const MOVES = {
 
 // --- Textes ------------------------------------------------------------------
 
-// « infanterie rouge » : le nom de l'unité accordé à la couleur de sa faction
-// (doc/content.md/"Nommer par la couleur de faction").
+// « infanterie rouge 2 » : le nom de l'unité accordé à la couleur de sa
+// faction (doc/content.md/"Nommer par la couleur de faction"), puis son
+// numéro, toujours dit, même quand elle est seule de son type : le nom d'une
+// unité ne change jamais en cours de partie.
 function unitName(unit) {
-  return t(`faction.${unit.faction}.member`, { noun: nameRef(`unit.${unit.type}.name`) });
+  return numbered(t(`faction.${unit.faction}.member`, { noun: nameRef(`unit.${unit.type}.name`) }), unit);
+}
+
+// Un nom d'unité déjà composé (avec ou sans couleur), suivi de son numéro.
+function numbered(name, unit) {
+  return t("game.unit_number", { unit: name, number: unit.number });
 }
 
 // « C - 4 » : colonnes en lettres, lignes comptées depuis le haut, ou depuis
@@ -328,8 +335,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     const menu = {
-      title: `faction.${unit.faction}.member`,
-      titleParams: { noun: nameRef(`unit.${unit.type}.name`) },
+      title: "game.unit_number",
+      titleParams: { unit: t(`faction.${unit.faction}.member`, { noun: nameRef(`unit.${unit.type}.name`) }), number: unit.number },
       closable: true,
       notice: menuNotice,
       entries: actions.map((action) => ({
@@ -695,7 +702,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const unitEntry = (unit) => ({
       label: "game.end_turn.unit",
       labelParams: {
-        unit: withIntegrity(t(`unit.${unit.type}.name`), unit),
+        unit: withIntegrity(numbered(t(`unit.${unit.type}.name`), unit), unit),
         coordinate: coordinateOf(state, unit.x, unit.y),
         ground: groundText(state, unit.x, unit.y),
         status: unitProgress(unit),

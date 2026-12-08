@@ -53,6 +53,7 @@
   "game.target.stay": "{cell}, stay here",
   "game.turn_start": "Turn {turn}, {faction}, {controller, select, computer {computer} other {player}}.",
   "game.unit_integrity": "{unit} ({integrity}%)",
+  "game.unit_number": "{unit} {number}",
   "game.victory": "Victory: {factions, list}.",
   "game.victory.quit": "Back to the main menu",
   "game.zone_capture": "{zone}, capture {progress} of {threshold}"
