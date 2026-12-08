@@ -35,13 +35,14 @@
 // élimination, et les en-têtes de chaque tour. Il les raconte sur l'état
 // d'AVANT : chaque faction en garde ce qu'elle voyait au moment des faits.
 //
-// Un déplacement découvre les unités furtives qu'il expose (core/stealth.js,
-// discover) : une unité furtive n'a jamais d'ennemi à côté. Aucun autre
-// geste n'en expose : une unité recrutée apparaît sur une zone de sa
-// faction, qui exposait déjà ses voisines ; une zone prise l'est par une
-// unité posée dessus, qui les exposait déjà ; une attaque ne pose rien, et
-// le passage d'un tour ne rend une zone que neutre. Un geste qui posera une
-// unité ailleurs (un débarquement) passera par discover.
+// Les gestes qui exposent des unités furtives les débusquent (core/
+// stealth.js, discover) : une unité furtive n'a jamais à côté d'elle
+// d'ennemi arrêté, ni de zone ennemie. Ce sont l'arrêt d'un déplacement, la
+// prise d'une zone (par une unité interrompue, qui n'exposait rien), le
+// début du tour d'une faction (ses unités interrompues s'arrêtent enfin), et
+// l'attaque au contact d'une unité furtive. Une unité recrutée apparaît sur
+// une zone de sa faction, qui exposait déjà ses voisines. Un geste qui
+// posera une unité ailleurs (un débarquement) passera par discover.
 //
 // Chaque geste qui change la carte finit par refreshKnowledge
 // (core/visibility.js) : c'est là que les factions voient, et apprennent qui
@@ -51,7 +52,7 @@
 // plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
 // geste qui déplace ou retire une unité passe par dropAbandonedCaptures.
 
-import { unitById, zoneAt, winningTeam, collectIncome, areAllied, freeUnitNumber, MAX_INTEGRITY } from "./game.js";
+import { unitById, zoneAt, groundAt, winningTeam, collectIncome, areAllied, freeUnitNumber, MAX_INTEGRITY } from "./game.js";
 import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
 import { forecast, attackTargets } from "./combat.js";
@@ -59,64 +60,170 @@ import { captureForecast } from "./capture.js";
 import { recruitOptions } from "./recruit.js";
 import { record, pruneHistory, unitRef, zoneRef, cellOf } from "./history.js";
 import { startTurnUpkeep } from "./upkeep.js";
-import { refreshKnowledge } from "./visibility.js";
+import { refreshKnowledge, visibleUnits, knownFaction } from "./visibility.js";
+import { layerOf, moveCost } from "./content.js";
 import { canConceal, revealExposed } from "./stealth.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
-// (core/movement.js). -> { state, status: "ok", path, stop, revealed,
-// concealed, defeated, winner } |
-// { state, status: <refus> }.
-//   path     : les cases traversées, destination comprise, départ exclu ;
-//   stop     : pourquoi l'unité s'est arrêtée. Toujours "arrived" tant qu'il
-//              n'y a ni brouillard ni furtivité ; viendront "uncovered"
-//              (dévoilement), "spotted" (repérage) et "ambushed" (embuscade),
-//              qui arrêtent l'unité AVANT sa destination
-//              (doc/rules.md/"Événements pendant un déplacement") ;
-//   revealed : les ids des unités ennemies furtives que l'unité découvre en
-//              se posant à côté d'elles (core/stealth.js), dans l'ordre des
-//              ids ; viendront celles révélées en chemin ;
-//   concealed: l'unité s'est dissimulée en se posant (core/stealth.js/
-//              canConceal). Se déplacer met fin à sa furtivité : sinon, elle
-//              ne l'est plus ;
+// (core/movement.js), case par case : la vision de sa faction se recalcule à
+// chaque case, et un repérage l'interrompt (doc/rules.md/"Événements pendant
+// un déplacement", lexique : "Vocabulaire").
+// -> { state, status: "ok", path, stop, spotted, barred, revealed,
+// concealed, defeated, winner } | { state, status: <refus> }.
+//   path     : les cases traversées, départ exclu, jusqu'à celle où l'unité
+//              se trouve (vide si elle a reculé jusqu'à son départ) ;
+//   stop     : "arrived" (un arrêt : sur sa destination, ou sur la dernière
+//              case libre avant elle) ou "interrupted" (une interruption :
+//              elle garde ses points restants et son action, reste prête, et
+//              ne débusque personne). Viendront "ambushed" (embuscade) et
+//              "blocked" (blocage) ;
+//   spotted  : les ids des unités ennemies repérées en chemin, dans l'ordre
+//              où elles l'ont été ; sur la dernière case, elles sont dites
+//              sans interrompre ;
+//   barred   : la case d'une zone que l'unité vient d'apprendre ennemie et
+//              qui lui barre le chemin (une interruption), ou null ;
+//   revealed : les ids des unités ennemies furtives que l'unité débusque en
+//              s'arrêtant à côté d'elles (core/stealth.js), dans l'ordre des
+//              ids ;
+//   concealed: l'unité s'est dissimulée en s'arrêtant (core/stealth.js/
+//              canConceal). Se déplacer met fin à sa furtivité ;
 //   defeated, winner : comme pour attackUnit. Une unité qui se pose sur la
 //              dernière zone de recrutement d'une faction sans unité
 //              l'élimine (doc/rules.md/"Victoire et défaite", épuisement).
-// Le résultat a déjà sa forme finale, pour que la vue n'ait rien à changer
-// le jour où ces événements arrivent.
-export function moveUnit(state, content, unitId, x, y) {
+// `rules` : les règles réglables (zones ennemies infranchissables), celles du
+// jeu par défaut.
+export function moveUnit(state, content, unitId, x, y, rules = RULES) {
   if (winningTeam(state) !== null) return { state, status: "game_over" };
   const unit = unitById(state, unitId);
   if (!unit) return { state, status: "unknown_unit" };
   if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
   if (unit.status !== "ready") return { state, status: "cannot_move" };
   if (unit.x === x && unit.y === y) return { state, status: "same_cell" };
-  const destination = reachableCells(state, content, unitId).find((cell) => cell.x === x && cell.y === y);
+  const destination = reachableCells(state, content, unitId, rules).find((cell) => cell.x === x && cell.y === y);
   if (!destination) return { state, status: "unreachable" };
 
+  // Le trajet joué case par case, puis le recul jusqu'à la dernière case
+  // libre si l'unité ne peut pas rester où il l'a laissée.
+  const walk = walkPath(state, content, unit, destination.path, rules);
+  const last = lastFreeIndex(state, content, unit, destination.path, walk.reached);
+  const traveled = destination.path.slice(0, last + 1).map(cellOf);
+  const moved = traveled.length > 0;
+  const here = moved ? traveled.at(-1) : cellOf(unit);
+  const cost = traveled.reduce((sum, cell) => sum + moveCost(content, unit.type, groundAt(state, content, cell.x, cell.y)), 0);
+  const arrived = walk.stop === "arrived";
+
+  // Raconté sur l'état d'avant (ce qu'on voyait au moment des faits), puis
+  // ce que la faction a appris des zones en chemin, qui lui reste.
   // Déplacer une unité qui avait passé son tour, c'est changer d'avis : la
-  // marque s'efface.
-  // Une unité qui quitte une zone en cours de capture en vide la jauge.
-  const arrival = zoneAt(state, x, y);
-  const told = record(state, content, {
-    kind: "move",
-    unit: unitRef(unit),
-    from: cellOf(unit),
-    to: { x, y },
-    ground: arrival ? zoneRef(arrival) : null,
-    path: destination.path.map(cellOf),
+  // marque s'efface. Se déplacer met fin à la furtivité.
+  const ground = zoneAt(state, here.x, here.y);
+  let next = moved
+    ? record(state, content, { kind: "move", unit: unitRef(unit), from: cellOf(unit), to: here, ground: ground ? zoneRef(ground) : null, path: traveled })
+    : state;
+  next = { ...next, zones: walk.zones };
+  next = updateUnit(next, unitId, {
+    ...here,
+    status: arrived ? "moved" : "ready",
+    passed: false,
+    spent: unit.spent + cost,
+    halted: arrived ? false : moved || unit.halted,
+    hidden: moved ? false : unit.hidden,
   });
-  // Se déplacer met fin à la furtivité ; arrivée, l'unité se dissimule si
-  // elle le peut, puis découvre les unités furtives à côté d'elle.
-  const placed = updateUnit(told, unitId, { x, y, status: "moved", passed: false, hidden: false });
-  const concealed = canConceal(placed, content, unitById(placed, unitId));
-  const found = discover(concealed ? updateUnit(placed, unitId, { hidden: true }) : placed, content);
-  const moved = dropAbandonedCaptures(found.state, content);
-  // La faction qui joue a au moins cette unité : elle n'est jamais celle qui
+  // Un arrêt : l'unité se dissimule si elle le peut, puis débusque les
+  // unités furtives à côté d'elle. Une interruption ne fait ni l'un ni
+  // l'autre.
+  let concealed = false;
+  let revealed = [];
+  if (arrived) {
+    concealed = canConceal(next, content, unitById(next, unitId));
+    if (concealed) next = updateUnit(next, unitId, { hidden: true });
+    const found = discover(next, content);
+    next = found.state;
+    revealed = found.revealed;
+  }
+  // Une unité qui quitte une zone en cours de capture en vide la jauge. La
+  // faction qui joue a au moins cette unité : elle n'est jamais celle qui
   // perd ici.
-  const settled = settleDefeats(moved, content);
-  const next = refreshKnowledge(settled.state, content);
+  const settled = settleDefeats(dropAbandonedCaptures(next, content), content);
+  next = refreshKnowledge(settled.state, content);
   const { defeated } = settled;
-  return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: found.revealed, concealed, defeated, winner: winningTeam(next) };
+  return {
+    state: next,
+    status: "ok",
+    path: traveled,
+    stop: walk.stop,
+    spotted: walk.spotted,
+    barred: walk.barred,
+    revealed,
+    concealed,
+    defeated,
+    winner: winningTeam(next),
+  };
+}
+
+// Le trajet `path` de `unit` joué case par case, d'après la vue de sa
+// faction. À chaque case, la faction voit de là (et apprend le propriétaire
+// des zones qu'elle voit) ; l'unité est interrompue si elle vient de repérer
+// une unité ennemie, ou d'apprendre qu'une zone plus loin lui barre le
+// chemin. -> { reached, stop, spotted, barred, zones } :
+//   reached : l'index, dans `path`, de la case atteinte ;
+//   stop    : "arrived" sur la dernière case, sinon "interrupted" ;
+//   spotted : les ids des unités repérées ; barred : la case de la zone qui
+//             barre le chemin, ou null ;
+//   zones   : les zones telles que les factions les savent au bout du
+//             trajet (ce qu'elles ont vu en chemin leur reste).
+function walkPath(state, content, unit, path, rules) {
+  const enemy = (other) => !areAllied(state, unit.faction, other.faction);
+  const seen = new Set(visibleUnits(state, content, unit.faction).filter(enemy).map((other) => other.id));
+  const spotted = [];
+  let sim = state;
+  for (let i = 0; i < path.length; i += 1) {
+    sim = refreshKnowledge(updateUnit(sim, unit.id, { x: path[i].x, y: path[i].y, hidden: false }), content);
+    const fresh = visibleUnits(sim, content, unit.faction).filter((other) => enemy(other) && !seen.has(other.id));
+    for (const other of fresh) {
+      seen.add(other.id);
+      spotted.push(other.id);
+    }
+    if (i === path.length - 1) return { reached: i, stop: "arrived", spotted, barred: null, zones: sim.zones };
+    const barred = barringZone(sim, content, unit, path.slice(i + 1), rules);
+    if (fresh.length > 0 || barred) return { reached: i, stop: "interrupted", spotted, barred, zones: sim.zones };
+  }
+  // Un chemin vide n'est jamais demandé (same_cell).
+  throw new Error("turn : un trajet sans case.");
+}
+
+// La case de la première zone, sur le reste du trajet `rest`, que la faction
+// de `unit` sait ennemie et qui lui barre le chemin : une zone qu'elle ne
+// peut pas traverser, ou pas s'y arrêter si c'est la destination (les mêmes
+// règles que core/movement.js). null si rien ne barre. Une unité qui capture
+// passe partout.
+function barringZone(state, content, unit, rest, rules) {
+  if (content.units[unit.type].capture) return null;
+  const crosses = layerOf(content, unit.type) !== "surface" || !rules.enemyZonesBlock;
+  for (const [i, cell] of rest.entries()) {
+    const zone = zoneAt(state, cell.x, cell.y);
+    if (!zone) continue;
+    const owner = knownFaction(zone, unit.faction);
+    if (owner === null || areAllied(state, unit.faction, owner)) continue;
+    if (!crosses || i === rest.length - 1) return cellOf(zone);
+  }
+  return null;
+}
+
+// L'index, dans `path`, de la dernière case libre à partir de `reached` :
+// une case sans autre unité (une alliée qu'on traversait, une ennemie qu'on
+// survolait), où l'unité a le droit de s'arrêter (pas une zone ennemie, sauf
+// pour une unité qui capture). -1 : sa case de départ.
+function lastFreeIndex(state, content, unit, path, reached) {
+  const capturer = content.units[unit.type].capture;
+  const free = ({ x, y }) => {
+    if (state.units.some((other) => other.id !== unit.id && other.x === x && other.y === y)) return false;
+    const zone = zoneAt(state, x, y);
+    return capturer || !zone || zone.faction === null || areAllied(state, unit.faction, zone.faction);
+  };
+  let index = reached;
+  while (index >= 0 && !free(path[index])) index -= 1;
+  return index;
 }
 
 // L'unité `unitId` passe son tour (doc/rules.md/"Plateau, actions et
@@ -166,6 +273,9 @@ export function attackUnit(state, content, attackerId, targetId) {
   if (!plan) return { state, status: "cannot_attack" };
 
   const target = unitById(state, targetId);
+  // Une unité furtive qui attaque au contact est débusquée (doc/rules.md/
+  // "Événements pendant un déplacement") : on la voit tirer.
+  const unmasked = attacker.hidden && Math.abs(attacker.x - target.x) + Math.abs(attacker.y - target.y) === 1;
   const fire = (shooter, slot) => shooter.ammo - content.units[shooter.type].weapons[slot].ammoCost;
   const targetAfter = Math.max(0, target.integrity - plan.damage);
   const attack = { slot: plan.slot, damage: plan.damage, before: target.integrity, after: targetAfter };
@@ -186,7 +296,9 @@ export function attackUnit(state, content, attackerId, targetId) {
   const units = state.units
     .map((unit) => {
       let changed = unit;
-      if (unit.id === attackerId) changed = { ...unit, status: "done", passed: false, integrity: attackerAfter, ammo: fire(attacker, plan.slot) };
+      if (unit.id === attackerId) {
+        changed = { ...unit, status: "done", passed: false, integrity: attackerAfter, ammo: fire(attacker, plan.slot), hidden: unit.hidden && !unmasked };
+      }
       if (unit.id === targetId) changed = { ...unit, integrity: targetAfter, ammo: targetAmmo };
       if (unit.id === victorId) {
         const gained = gainExperience(changed);
@@ -202,10 +314,13 @@ export function attackUnit(state, content, attackerId, targetId) {
   const victor = promoted && unitById({ units }, promoted.unitId);
   // Racontées sur l'état d'avant (ce qu'on voyait au moment du tir), puis
   // les unités changées.
+  // Débusqué, l'attaquant se raconte d'abord, puis se voit tirer.
+  const seen = unmasked ? updateUnit(state, attackerId, { hidden: false }) : state;
   const told = {
     ...record(
-      state,
+      seen,
       content,
+      ...(unmasked ? [{ kind: "reveal", unit: unitRef(attacker), at: cellOf(attacker) }] : []),
       { kind: "attack", unit: unitRef(attacker), from: cellOf(attacker), target: unitRef(target), to: cellOf(target), before: attack.before, after: attack.after },
     ...(riposte
       ? [{ kind: "riposte", unit: unitRef(target), from: cellOf(target), target: unitRef(attacker), to: cellOf(attacker), before: riposte.before, after: riposte.after }]
@@ -285,6 +400,7 @@ export function captureZone(state, content, unitId) {
   );
   next = updateUnit(next, unitId, { status: "done", passed: false, captured: true });
   next = { ...next, zones: next.zones.map((other) => (other === zone ? after : other)) };
+  next = discover(next, content).state;
   // Un quartier général appartient toujours à une faction (core/game.js) :
   // le prendre la fait perdre. Puis l'épuisement se vérifie : une zone de
   // recrutement prise peut être la dernière d'une faction sans unité.
@@ -329,6 +445,8 @@ export function recruitUnit(state, content, x, y, unitType) {
     level: 0,
     experience: 0,
     hidden: false,
+    spent: 0,
+    halted: false,
   };
   const zone = zoneAt(state, x, y);
   const next = {
@@ -371,8 +489,10 @@ export function endTurn(state, content, rules = RULES) {
 //      bougé ou non (core/stealth.js/canConceal) ;
 //   2. début du tour suivant : la défaite par épuisement se vérifie
 //      (doc/rules.md/"Victoire et défaite", moment de la vérification) ;
-//   3. la faction suivante encore en jeu prend la main, touche son revenu,
-//      puis ses réparations et son réapprovisionnement (core/upkeep.js).
+//   3. la faction suivante encore en jeu prend la main ; ses unités
+//      interrompues débusquent les unités furtives à côté d'elles
+//      (core/stealth.js) ; elle touche son revenu, puis ses réparations et
+//      son réapprovisionnement (core/upkeep.js).
 // Au moins une faction reste en jeu : une défaite se décide toujours après
 // une action qui laisse au moins une unité sur la carte (celle qui a agi ou
 // sa cible), dont la faction n'est pas épuisée.
@@ -397,15 +517,20 @@ function passTurn(state, content, rules) {
   while (step < count && ended.factions[(index + step) % count].defeated) step += 1;
   const newRound = index + step >= count;
   const currentFaction = ended.factions[(index + step) % count].id;
+  // Ses unités redeviennent prêtes, sans points dépensés ; celles qu'une
+  // interruption avait laissées en place s'y arrêtent enfin, et débusquent
+  // plus bas les unités furtives à côté d'elles.
+  const fresh = { status: "ready", passed: false, spent: 0, halted: false };
   const units = ended.units.map((unit) =>
-    unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit
+    unit.faction === currentFaction && Object.entries(fresh).some(([field, value]) => unit[field] !== value) ? { ...unit, ...fresh } : unit
   );
   const turn = newRound ? ended.turn + 1 : ended.turn;
   // Le journal de la faction qui prend la main perd son tour précédent ;
   // puis les en-têtes du tour qui commence, publics, s'écrivent dans tous.
   const journals = { ...ended.journals, [currentFaction]: pruneHistory(ended.journals[currentFaction], currentFaction) };
   const headers = [...(newRound ? [{ kind: "round", turn }] : []), { kind: "turn", faction: currentFaction }];
-  const next = record({ ...ended, units, journals, currentFaction, turn }, content, ...headers);
+  const headed = record({ ...ended, units, journals, currentFaction, turn }, content, ...headers);
+  const next = discover(headed, content).state;
   const paid = collectIncome(next, content, currentFaction, rules);
   return { state: refreshKnowledge(startTurnUpkeep(paid, content, currentFaction, rules), content), newRound, defeated: settled.defeated };
 }

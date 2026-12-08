@@ -35,7 +35,8 @@ Le mode par défaut, table `map`.
     terrain (« infanterie rouge 1 en D - 3, forêt, furtivité, déplacement fait ») ;
     une unité ennemie furtive ne se voit pas, la case se dit vide ;
   - unité de la faction qui joue qui a déjà servi : où elle en est, en dernier
-    (« infanterie rouge 1 en A - 1, plaine, déplacement fait », « ..., tour passé »,
+    (« infanterie rouge 1 en A - 1, plaine, déplacement fait », « ..., déplacement
+    interrompu » (`doc/rules.md`/"Vocabulaire"), « ..., tour passé »,
     « ..., tour fini »). Le son de refus signale déjà, dès l'arrivée sur la case, une
     unité qui ne peut plus agir.
 
@@ -111,9 +112,10 @@ sans annonce, comme Entrée.
 - **S** : le champ de vision, « Vision 3. », ou « Infanterie vision 2, ville vision 1. »
 - **D** : le mouvement restant sur son maximum, la locomotion et, pour une unité de la
   faction qui joue, le statut : « 6 sur 6 mouvement, hélicoptère, déplacement
-  possible. », « 0 sur 6 mouvement, tank, déplacement fait. ». Le mouvement restant
-  vient du core (`core/movement.js`/`movementLeft`) : aujourd'hui tout avant de bouger,
-  rien après ; plus tard, ce qu'il reste après un arrêt dans le brouillard.
+  possible. », « 0 sur 6 mouvement, tank, déplacement fait. », « 2 sur 6 mouvement,
+  infanterie, déplacement interrompu. ». Le mouvement restant vient du core
+  (`core/movement.js`/`movementLeft`) : tout avant de bouger, ce qui reste après une
+  interruption, rien après un arrêt.
 - **L** : le niveau de l'unité, puis son expérience sur ce qu'il faut pour monter :
   « Niveau 1, 1 sur 2 expérience. » ; au niveau maximum, le niveau seul, « Niveau 3. »,
   puisque l'expérience ne s'y accumule plus (`doc/rules.md`/"Niveaux et
@@ -204,9 +206,19 @@ annonces.
   exploration, le curseur sur elle : l'arrivée, puis sa case (« Arrivée en D - 2. Tank
   léger rouge 1 en D - 2, route, déplacement fait »). Aucun menu ne s'ouvre : Entrée sur
   elle ouvre celui de ce qui lui reste. Pas d'annulation (`doc/rules.md`). Si elle s'y
-  dissimule, sa case le dit (« …, forêt, furtivité, déplacement fait ») ; si elle se
-  pose à côté d'unités ennemies furtives, chacune est dite après l'arrivée : « Arrivée
-  en D - 2. Unité découverte : infanterie verte 1 en D - 3. … ».
+  dissimule, sa case le dit (« …, forêt, furtivité, déplacement fait »). Ce qui arrive
+  en chemin (`doc/rules.md`/"Événements pendant un déplacement") se dit avant la case,
+  chaque message commençant par le nom de l'événement :
+  - un repérage l'interrompt : « Repérage : tank léger vert 2 en C - 9. Interruption en
+    C - 8. », avec le son de butée (`block`) au lieu de celui de validation ; une zone
+    apprise ennemie qui barre le chemin aussi : « Zone ennemie sur le chemin : ville
+    verte en D - 4. Interruption en D - 3. ». La case dit alors « déplacement
+    interrompu », et Entrée sur l'unité propose de se déplacer encore, avec ce qui
+    reste ;
+  - une unité repérée sur la case d'arrivée se dit après l'arrivée : « Arrivée en
+    D - 2. Repérage : tank léger vert 2 en E - 2. » ;
+  - chaque unité ennemie furtive débusquée par l'arrêt : « Arrivée en D - 2.
+    Débusquage : infanterie verte 1 en D - 3. ».
 - **Entrée sur la case de départ** : agir sans se déplacer. Le menu s'ouvre, sur
   « Sur place. », sans « Déplacer ».
 - **Entrée hors de portée** : « Hors de portée. », son de refus.
@@ -294,7 +306,7 @@ unités en attente, le menu de fin de tour s'ouvre :
   votre tour ? 3 unités peuvent encore agir. » Un Entrée trop rapide n'y fait rien ;
 - une entrée par unité en attente, dans l'ordre de lecture, sur le modèle des cases :
   « Infanterie 1 en A - 1, plaine », « Infanterie 2 (40 %) en A - 1, plaine », suivie de
-  « déplacement fait » si elle a bougé. Sans la couleur : toutes
+  « déplacement fait » si elle a bougé, ou « déplacement interrompu ». Sans la couleur : toutes
   sont de la faction qui joue. Entrée referme tout
   (et le menu pause s'il était ouvert) et amène le curseur sur l'unité ;
 - « Confirmer la fin de tour », tout en bas.
@@ -334,7 +346,7 @@ détruite depuis reste nommable.
     de numéro) ;
   - une montée de niveau, après l'attaque qui l'a donnée : « Tank léger rouge 1 en
     B - 1 passe au niveau 1 ! » ;
-  - une unité furtive découverte : « Unité découverte : infanterie verte 1 en D - 3. » ;
+  - une unité furtive débusquée : « Débusquage : infanterie verte 1 en D - 3. » ;
   - une élimination : « Faction verte éliminée. » ;
   - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank
     léger rouge 1 en A - 2, 50 % à 70 %, coût 120. » ; un réapprovisionnement :

@@ -115,7 +115,7 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience", "hidden"];
+const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience", "hidden", "spent", "halted"];
 
 // L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
 // des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
@@ -143,7 +143,22 @@ export const MAX_INTEGRITY = 100;
 // temps du tour : capturer finit le tour de l'unité (`status` « done »), et
 // la fin du tour de sa faction l'efface. Elle n'est donc vraie que sur une
 // unité au tour fini de la faction qui joue.
+//
+// `spent` : les points de mouvement dépensés pendant le tour de sa faction.
+// Une unité interrompue (doc/rules.md/"Événements pendant un déplacement")
+// reste « ready » et repart avec ce qui lui reste. `halted` : l'unité est là
+// où une interruption l'a laissée, sans s'y être arrêtée : elle ne débusque
+// pas les unités furtives à côté d'elle (core/stealth.js) avant de repartir
+// et de s'arrêter, ou le début du prochain tour de sa faction. Les deux se
+// remettent à zéro au début de son tour.
 const UNIT_STATUSES = ["ready", "moved", "done"];
+
+// L'unité s'est-elle déplacée pendant ce tour ? Un déplacement fini
+// (« moved »), ou une interruption (des points dépensés). Ce que regarde une
+// arme qui ne tire pas après un déplacement.
+export function hasMoved(unit) {
+  return unit.status === "moved" || unit.spent > 0;
+}
 
 // --- Version de l'état sauvegardé ----------------------------------------------
 
@@ -162,8 +177,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //  11 : le brouillard (`fog`), et ce que chaque faction sait des zones
 //       (`known`) ;
 //  12 : un journal par faction (`journals`) au lieu d'un historique commun ;
-//  13 : chaque unité porte `hidden` (la furtivité).
-export const STATE_VERSION = 13;
+//  13 : chaque unité porte `hidden` (la furtivité) ;
+//  14 : chaque unité porte `spent` et `halted` (l'interruption).
+export const STATE_VERSION = 14;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -233,6 +249,10 @@ export function stateMigrations(content) {
     },
     // Avant la furtivité, personne ne se cachait.
     12: (data) => mapUnits(data, (unit) => ({ ...unit, hidden: false })),
+    // Avant l'interruption, un déplacement allait toujours à son terme :
+    // personne n'avait de points dépensés à reprendre, ni de place sans
+    // arrêt. (Une unité « moved » le dit déjà : elle ne bouge plus.)
+    13: (data) => mapUnits(data, (unit) => ({ ...unit, spent: 0, halted: false })),
   };
 }
 
@@ -302,6 +322,8 @@ export function createGame(map, content, rules = RULES) {
       level: 0,
       experience: 0,
       hidden: false,
+      spent: 0,
+      halted: false,
     })),
     // Intactes, sans capture en cours (doc/rules.md/"Les zones"), dans
     // l'ordre de lecture, quel que soit celui de la carte : une seule
@@ -530,6 +552,9 @@ function findStateProblem(state, content) {
     // (core/stealth.js), mais des capacités pourront rendre furtive sans
     // elles. Seule la forme se vérifie ici.
     if (typeof unit.hidden !== "boolean") return `${where} : hidden doit être vrai ou faux.`;
+    const movement = content.units[unit.type].movement;
+    if (!Number.isInteger(unit.spent) || unit.spent < 0 || unit.spent > movement) return `${where} : mouvement dépensé ${unit.spent} hors de 0 à ${movement}.`;
+    if (typeof unit.halted !== "boolean") return `${where} : halted doit être vrai ou faux.`;
     if (!Number.isInteger(unit.x) || !Number.isInteger(unit.y) || unit.x < 0 || unit.y < 0 || unit.x >= width || unit.y >= height) {
       return `${where} : position x=${unit.x}, y=${unit.y} hors du plateau.`;
     }

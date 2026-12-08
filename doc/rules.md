@@ -42,6 +42,26 @@ entre unités terrestres, aériennes et maritimes, tout en gérant ses fonds de 
   d'embuscade.
 - **Intégrité** : l'état d'une unité ou d'une zone, un entier de 0 à 100 (%).
 
+Le lexique du brouillard et de la furtivité (voir « Visibilité » et « Événements
+pendant un déplacement »), le même dans les règles, le code et les textes :
+
+- **Arrêt** : la fin d'un déplacement, sur la case choisie ou plus tôt (embuscade,
+  blocage). Un arrêt débusque les unités furtives adjacentes. Après un arrêt, l'unité
+  ne se déplace plus ce tour.
+- **Repérer, repérage** : voir une unité jusque-là cachée par le brouillard.
+- **Interruption** : l'arrêt d'une unité qui vient de repérer une unité ennemie, ou
+  d'apprendre qu'une zone ennemie lui barre le chemin. Contrairement à l'arrêt, elle
+  laisse repartir l'unité avec ses points de mouvement restants, et ne débusque pas.
+  Une unité peut être interrompue plusieurs fois de suite.
+- **Débusquer, débusquage** : retirer à une unité ennemie sa furtivité, par n'importe
+  quel moyen, en général en s'arrêtant sur une case adjacente.
+- **Embuscade** : vouloir traverser, ou s'arrêter sur, une case occupée par une unité
+  ennemie cachée de sa couche.
+- **Blocage** : vouloir s'arrêter sur une case occupée par une unité ennemie cachée de
+  l'autre couche.
+- **Dernière case libre** : la case du trajet où l'unité recule quand celle où elle
+  devait s'arrêter est occupée (voir « Événements pendant un déplacement »).
+
 Les libellés des classes et des locomotions passent par les textes traduits, pour
 pouvoir les renommer facilement. Classes et locomotions portent pour l'instant les
 mêmes noms ; ce point sera réévalué pendant les tests.
@@ -109,7 +129,7 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   l'unité.
 - **Déplacement** : le joueur choisit une case parmi celles accessibles, et l'unité s'y
   rend d'elle-même. Ensuite elle peut encore agir, mais plus se déplacer, même s'il lui
-  reste des points de mouvement (sauf après un dévoilement, voir plus bas).
+  reste des points de mouvement (sauf après une interruption, voir plus bas).
 - **Chemin suivi** : toujours le moins coûteux en points de mouvement. À coût égal, le
   chemin qui change le moins souvent de direction l'emporte, parce qu'il est le plus
   facile à suivre à l'oreille. À égalité encore, on compare les deux trajets pas à pas,
@@ -199,7 +219,7 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   `doc/content.md`), hors du champ de vision de toute faction ennemie, sans unité
   ennemie adjacente ni zone ennemie sur sa case ou adjacente, devient furtive. Elle le
   devient aussi à la fin du tour de sa faction, qu'elle ait bougé ou non, si ces
-  conditions sont remplies : une unité vue en arrivant, ou découverte, se cache de
+  conditions sont remplies : une unité vue en arrivant, ou débusquée, se cache de
   nouveau quand l'ennemi s'éloigne. Une unité aérienne ne se dissimule jamais. Plus tard, des capacités ou des effets
   pourront rendre une unité furtive sans ces conditions : elles ne valent que pour la
   dissimulation naturelle.
@@ -216,38 +236,49 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   attaquant ne riposte pas : même sur une case qu'il voit, l'ennemi ne la voit pas.
   Elle reste toujours visible pour ses alliés. Ce qu'elle fait sans se déplacer (tirer,
   capturer, monter de niveau) se raconte aux autres comme d'une unité qu'ils ne voient
-  pas. Sa découverte, elle, s'écrit dans le journal de son camp et de ceux qui voient
+  pas. Son débusquage, lui, s'écrit dans le journal de son camp et de ceux qui voient
   sa case.
 
 
 ## Événements pendant un déplacement
 
-La vision est recalculée à chaque case du trajet. Trois événements peuvent interrompre
-un déplacement. Chacun a son message et son son, pour que le joueur les distingue tout
-de suite ; le message commence par le nom de l'événement.
+L'unité avance case par case, et la vision de sa faction est recalculée à chaque case
+du trajet (vocabulaire : « Vocabulaire »). Chaque événement a son message et son son,
+pour que le joueur les distingue tout de suite ; le message commence par le nom de
+l'événement.
 
-- **Dévoilement** : si le déplacement fait entrer dans le champ de vision une unité
-  adverse non furtive jusque-là cachée par le brouillard, l'unité s'arrête et une alerte
-  est émise. L'unité peut repartir avec les points de mouvement qui lui restent, et
-  garde son action. Une unité furtive n'est jamais révélée par le simple champ de
-  vision.
-- **Repérage** : si l'unité veut s'arrêter sur une case occupée par une unité ennemie
-  cachée d'une autre couche, elle s'arrête sur la dernière case libre de son chemin, et
-  l'unité ennemie perd sa furtivité. L'unité garde son action, mais ne peut plus se
-  déplacer. Le simple survol d'une unité cachée ne révèle rien.
+- **Repérage** : si une case du trajet fait repérer une unité ennemie (non furtive :
+  une unité furtive n'est jamais repérée par le simple champ de vision), l'unité est
+  interrompue sur cette case. Elle peut repartir avec les points de mouvement qui lui
+  restent, et garde son action. Repérer une zone ne fait rien : seules les unités
+  interrompent. Une unité repérée sur la case d'arrivée ne change rien : l'unité
+  s'arrête, et le repérage est annoncé.
+- **Zone ennemie sur le chemin** : les cases accessibles se calculent d'après ce que la
+  faction sait des zones. Si une case du trajet lui apprend qu'une zone plus loin est
+  ennemie et lui barre le chemin (elle ne peut pas la traverser, ou pas s'y arrêter si
+  c'est sa destination), l'unité est interrompue sur cette case.
 - **Embuscade** : si l'unité veut traverser une case occupée par une unité ennemie
   cachée de sa couche, ou s'y arrêter, elle tombe dans une embuscade. Elle s'arrête sur
-  la dernière case libre de son chemin, l'unité ennemie perd sa furtivité, et l'unité
-  embusquée ne peut plus ni se déplacer ni agir ce tour.
-- **Dernière case libre** : si la case où l'unité devrait s'arrêter est occupée par une
-  unité alliée qu'elle traversait, elle recule jusqu'à la dernière case libre de son
-  chemin (au pire, sa case de départ).
-- Exemple d'annonce de repérage : « Repérage : tank léger ennemi en C - 9. Chasseur
-  arrêté en C - 8. »
-- **Furtivité et interruption** : seul un arrêt découvre les unités furtives
-  adjacentes. L'interruption d'un déplacement par un dévoilement ne compte pas comme un
-  arrêt : si l'unité finit son tour là, elle découvre les unités furtives adjacentes au
-  début de son prochain tour.
+  la dernière case libre de son chemin, l'unité ennemie est repérée, et débusquée si
+  elle était furtive. L'unité embusquée ne peut plus ni se déplacer ni agir ce tour.
+- **Blocage** : si l'unité veut s'arrêter sur une case occupée par une unité ennemie
+  cachée de l'autre couche, elle s'arrête sur la dernière case libre de son chemin, et
+  l'unité ennemie est repérée, et débusquée si elle était furtive. L'unité garde son
+  action, mais ne peut plus se déplacer. Le simple survol d'une unité cachée ne révèle
+  rien.
+- **Dernière case libre** : si la case où l'unité devrait s'arrêter, ou être
+  interrompue, est occupée (par une unité alliée qu'elle traversait, ou une unité
+  ennemie qu'elle survolait), ou est une zone ennemie où elle ne peut pas s'arrêter,
+  elle recule jusqu'à la dernière case libre de son chemin (au pire, sa case de départ).
+  Elle ne paie que le trajet jusqu'à cette case.
+- Exemple d'annonce de repérage : « Repérage : tank léger vert 2 en C - 9.
+  Interruption en C - 8. »
+- **Débusquage et interruption** : seul un arrêt débusque les unités furtives
+  adjacentes. Une interruption n'en est pas un : une unité ennemie furtive peut donc
+  avoir à côté d'elle une unité interrompue. Si l'unité interrompue repart, son arrêt
+  débusque comme tout arrêt ; si elle finit son tour sur place, elle débusque les
+  unités furtives adjacentes au début du prochain tour de sa faction. Une unité furtive
+  qui attaque au contact est débusquée.
 
 
 ## Les unités
@@ -561,7 +592,7 @@ Elles sont listées pour que l'architecture ne les empêche pas plus tard.
 
 ## À valider en jeu
 
-- **Repérage** : l'unité garde son action, et peut donc attaquer l'unité qu'elle vient
+- **Blocage** : l'unité garde son action, et peut donc attaquer l'unité qu'elle vient
   de repérer. Si c'est trop fort, lui retirer l'action.
 - **Embarquement comme action de l'unité transportée** : à confirmer à l'usage.
 - **Zones ennemies infranchissables** : voir Règles réglables.
@@ -582,10 +613,12 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
 - **Unités transportées** : rangées dans leur transport, sans position propre. Une
   unité n'existe qu'à un seul endroit de l'état.
 - **Résultat d'un déplacement** : la transaction rend le chemin parcouru, la raison de
-  l'arrêt (arrivée, dévoilement, repérage, embuscade) et les unités révélées. La vue
-  annonce d'après ce résultat.
-- **Furtivité** : « pas d'ennemi adjacent » est un invariant, vérifié après chaque
-  transaction, quelle que soit la façon dont l'adjacence est apparue.
+  l'arrêt (arrivée, interruption, embuscade, blocage), les unités repérées et les
+  unités débusquées. La vue annonce d'après ce résultat.
+- **Furtivité** : « pas d'ennemi adjacent qui s'est arrêté » est un invariant, vérifié
+  après chaque transaction, quelle que soit la façon dont l'adjacence est apparue ;
+  seule une unité interrompue (marquée dans l'état) peut être à côté d'une unité
+  furtive.
 - **Règles réglables** : lues dans `config/rules.js`, une valeur par règle. Le calcul
   qui en dépend la reçoit en paramètre, la valeur du jeu par défaut : ses
   vérifications passent les leurs, pour éprouver la règle dans les deux sens

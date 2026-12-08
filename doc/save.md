@@ -123,7 +123,9 @@ l'ordre des ids) ; 9, l'historique (`history`, vide pour une partie reprise) ; 1
 l'expérience des unités ; 11, le brouillard (`fog`, faux pour une partie reprise) et ce
 que savent les factions des zones (`known`) ; 12, un journal par faction (`journals`,
 copié de l'historique commun pour chaque faction encore en jeu, vide pour une
-éliminée) ; 13, la furtivité des unités (`hidden`, faux pour une partie reprise).
+éliminée) ; 13, la furtivité des unités (`hidden`, faux pour une partie reprise) ; 14, le mouvement
+dépensé et la marque d'interruption (`spent` à 0, `halted` faux pour une partie
+reprise).
 
 Jamais une étape sautée : une sauvegarde de la version 2 passe par 3 puis 4. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.

@@ -16,7 +16,7 @@
 // Trois sortes de domaines, par le même point d'entrée (une seule commande, un
 // seul récapitulatif) : ceux du core du jeu, à côté de ce fichier
 // (./<domaine>.check.js — le contenu du jeu, "content", l'état de partie et les cartes, "game", les
-// déplacements et la vue de faction, "movement", la vision et le brouillard, "visibility", la furtivité, "stealth", les bonus, "bonuses", le calcul du combat,
+// déplacements et la vue de faction, "movement", la vision et le brouillard, "visibility", la furtivité, "stealth", le déplacement case par case, "interruption", les bonus, "bonuses", le calcul du combat,
 // "combat", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history", le début de tour, "upkeep") ;
 // le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
 // (lib/checks/).
@@ -35,6 +35,7 @@ import checkGame from "./game.check.js";
 import checkMovement from "./movement.check.js";
 import checkVisibility from "./visibility.check.js";
 import checkStealth from "./stealth.check.js";
+import checkInterruption from "./interruption.check.js";
 import checkBonuses from "./bonuses.check.js";
 import checkCombat from "./combat.check.js";
 import checkCapture from "./capture.check.js";
@@ -60,6 +61,7 @@ const SUITES = [
   { name: "movement", check: checkMovement },
   { name: "visibility", check: checkVisibility },
   { name: "stealth", check: checkStealth },
+  { name: "interruption", check: checkInterruption },
   { name: "bonuses", check: checkBonuses },
   { name: "combat", check: checkCombat },
   { name: "turn", check: checkTurn },

@@ -17,8 +17,10 @@
 //     celle-ci, et la validation de l'état n'interdit donc pas une unité
 //     furtive ailleurs ;
 //   - l'EXPOSITION (isExposed, revealExposed) : une unité furtive est
-//     découverte dès qu'une unité ennemie se trouve sur une case adjacente,
-//     ou qu'une zone ennemie est sur sa case ou à côté.
+//     débusquée dès qu'une unité ennemie s'est ARRÊTÉE sur une case
+//     adjacente, ou qu'une zone ennemie est sur sa case ou à côté. Une unité
+//     interrompue (`halted`) ne débusque pas : elle n'est pas arrêtée
+//     (doc/rules.md/"Vocabulaire").
 
 import { layerOf } from "./content.js";
 import { groundAt, areAllied } from "./game.js";
@@ -30,7 +32,8 @@ import { visibleCells, cellIndex } from "./visibility.js";
 //   - une unité de surface : un appareil en vol ne se cache pas ;
 //   - un sol qui cache (`conceals`, la zone de la case ou son terrain) ;
 //   - qu'aucune faction ennemie encore en jeu ne voie sa case ;
-//   - qu'elle ne soit pas exposée (isExposed).
+//   - qu'aucune unité ennemie ne soit à côté d'elle, même interrompue, ni
+//     aucune zone ennemie sur sa case ou à côté.
 export function canConceal(state, content, unit) {
   if (!state.fog) return false;
   if (layerOf(content, unit.type) !== "surface") return false;
@@ -38,18 +41,19 @@ export function canConceal(state, content, unit) {
   const cell = cellIndex(state, unit.x, unit.y);
   const enemies = state.factions.filter((faction) => !faction.defeated && !areAllied(state, faction.id, unit.faction));
   if (enemies.some((faction) => visibleCells(state, content, faction.id).has(cell))) return false;
-  return !isExposed(state, unit);
+  return !isExposed(state, unit, { haltedToo: true });
 }
 
-// L'unité `unit` est-elle exposée ? Une unité ennemie sur une case
+// L'unité `unit` est-elle exposée ? Une unité ennemie arrêtée sur une case
 // adjacente, ou une zone ennemie sur sa case ou à côté (pas de diagonale :
 // doc/rules.md/"Géométrie"). Une zone neutre n'expose personne : on peut la
-// capturer sans se découvrir.
-export function isExposed(state, unit) {
+// capturer sans se découvrir. `haltedToo` : compter aussi les unités
+// interrompues (pour se dissimuler, toute unité ennemie à côté compte).
+export function isExposed(state, unit, { haltedToo = false } = {}) {
   const near = (thing, reach) => Math.abs(thing.x - unit.x) + Math.abs(thing.y - unit.y) <= reach;
   const enemy = (factionId) => factionId !== null && !areAllied(state, factionId, unit.faction);
   return (
-    state.units.some((other) => other.id !== unit.id && enemy(other.faction) && near(other, 1)) ||
+    state.units.some((other) => other.id !== unit.id && enemy(other.faction) && (haltedToo || !other.halted) && near(other, 1)) ||
     state.zones.some((zone) => enemy(zone.faction) && near(zone, 1))
   );
 }

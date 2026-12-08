@@ -89,7 +89,7 @@ export default function checkRecruit(run) {
     run("l'id : le prochain", 4, result.unitId);
     run.same(
       "l'unité apparaît sur la zone, indemne, armée, son tour fini",
-      { id: 4, type: "grunt", faction: "red", number: 2, x: 0, y: 0, status: "done", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false },
+      { id: 4, type: "grunt", faction: "red", number: 2, x: 0, y: 0, status: "done", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false, spent: 0, halted: false },
       unitById(result.state, 4)
     );
     run("le prochain id avance", 5, result.state.nextUnitId);

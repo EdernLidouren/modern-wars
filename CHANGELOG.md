@@ -157,8 +157,19 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   remplit ces conditions, qu'elle ait bougé ou non. L'ennemi ne la voit plus, même sur une case qu'il voit : il ne
   peut ni la viser ni lui riposter, et ce qu'elle fait sans bouger se raconte comme
   d'une unité invisible. Elle cesse de l'être en se déplaçant, ou quand une unité
-  ennemie s'arrête à côté : « Unité découverte : infanterie verte 1 en D - 3. » Sa case
+  ennemie s'arrête à côté : « Débusquage : infanterie verte 1 en D - 3. » Sa case
   le dit (« …, forêt, furtivité »). Sauvegarde en version 13, avec sa migration.
+- Lexique du brouillard dans les règles : arrêt, repérage, interruption, débusquage,
+  embuscade, blocage, dernière case libre.
+- Déplacement case par case sous le brouillard : repérer une unité ennemie interrompt
+  l'unité (« Repérage : tank léger vert 2 en C - 9. Interruption en C - 8. »), qui
+  garde ses points restants et son action, et peut être interrompue plusieurs fois.
+  Une zone apprise ennemie qui barre le chemin l'interrompt aussi : les cases
+  accessibles suivent ce que la faction sait des zones. Une interruption sur une case
+  occupée recule jusqu'à la dernière case libre, payée jusque-là. Une unité
+  interrompue ne débusque pas ; restée sur place, elle débusque au début du prochain
+  tour de sa faction. Une unité furtive qui attaque au contact est débusquée.
+  Sauvegarde en version 14, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

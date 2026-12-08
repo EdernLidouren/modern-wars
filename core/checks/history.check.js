@@ -204,12 +204,16 @@ export default function checkHistory(run) {
     // La vigie verte en (5, 0) voit à 2 : sur la ligne 1, de (4, 1) à
     // (6, 1) ; sur la ligne 2, (5, 2) seulement. Le coureur rouge (id 1)
     // part de `x`, `y`, et va en `toX`. Un fantassin bleu, loin, garde le
-    // bleu en jeu.
+    // bleu en jeu. La vigie est furtive : le coureur ne la repère pas en
+    // passant à côté, et va au bout de son trajet (core/turn.js/moveUnit).
     const seenBy = (x, y, toX) => {
       const state = foggy([["runner", "red", x, y], ["lookout", "green", 5, 0], ["grunt", "blue", 9, 0]]);
+      state.units[1].hidden = true;
       const result = moveUnit(state, content, 1, toX, y);
       run("le déplacement a lieu", "ok", result.status);
-      return added(state, result.state, "green");
+      // Un arrivant à côté de la vigie la débusque : seul le déplacement
+      // compte ici.
+      return added(state, result.state, "green").filter((event) => event.kind === "move");
     };
     const runner = { faction: "red", type: "runner", number: 1 };
     const move = (from, to, start, end) => ({ kind: "move", unit: runner, from, to, ground: null, start, end });

@@ -119,11 +119,13 @@ function unitAt(state, content, x, y) {
   return visibleUnits(state, content, state.currentFaction).find((unit) => unit.x === x && unit.y === y) ?? null;
 }
 
-// Où en est une unité, pour les annonces : « ready », « moved », « passed »
-// ou « done ». Le tour passé l'emporte sur le déplacement : c'est ce que le
-// joueur a décidé en dernier.
+// Où en est une unité, pour les annonces : « ready », « interrupted »
+// (prête, mais un déplacement interrompu l'a laissée là : doc/rules.md/
+// "Vocabulaire"), « moved », « passed » ou « done ». Le tour passé l'emporte
+// sur le déplacement : c'est ce que le joueur a décidé en dernier.
 function unitProgress(unit) {
-  return unit.passed ? "passed" : unit.status;
+  if (unit.passed) return "passed";
+  return unit.status === "ready" && unit.halted ? "interrupted" : unit.status;
 }
 
 // Le nom d'une unité ou d'une zone suivi de son intégrité entre parenthèses :
@@ -523,7 +525,7 @@ function historyText(state, event) {
     case "levelUp":
       return t("history.levelUp", { unit: unitName(event.unit), coordinate: at(event.at), level: event.level });
     case "reveal":
-      return t("history.reveal", { unit: unitName(event.unit), coordinate: at(event.at) });
+      return t("history.reveal", { unit: t("game.unit_at", { unit: unitName(event.unit), coordinate: at(event.at) }) });
     default:
       throw new Error(`game-screen : évènement d'historique « ${event.kind} » sans texte.`);
   }
@@ -1118,22 +1120,34 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     commit(result.state);
-    playMenuSound("select");
+    // Une interruption sonne comme une butée : l'unité n'est pas allée au
+    // bout (un son à elle viendra, doc/audio.md/"Sons à fournir").
+    const interrupted = result.stop === "interrupted";
+    playMenuSound(interrupted ? "block" : "select");
     // Pas d'annulation (doc/rules.md). Une fois arrivée, l'écran revient en
-    // exploration, le curseur sur elle : l'arrivée, puis sa case. Entrée sur
-    // elle rouvre le menu de ce qui lui reste à faire.
+    // exploration, le curseur sur elle : ce qui s'est passé, puis sa case.
+    // Entrée sur elle rouvre le menu de ce qui lui reste à faire : après une
+    // interruption, se déplacer encore.
     // Se poser sur la dernière zone de recrutement d'une faction sans unité
     // l'élimine (épuisement) : dit à la suite de l'arrivée, ou la victoire.
     const moved = unitById(result.state, unitId);
     ui.cursor = { x: moved.x, y: moved.y };
-    // Les unités furtives qu'elle découvre en se posant (core/stealth.js),
-    // dites après l'arrivée, chacune sa phrase.
-    const found = result.revealed.map((id) => {
+    const where = (thing) => coordinateOf(result.state, thing.x, thing.y);
+    const unitHere = (id) => {
       const unit = unitById(result.state, id);
-      return t("game.revealed", { unit: unitName(unit), coordinate: coordinateOf(result.state, unit.x, unit.y) });
-    });
-    const moveReport = [t("game.moved", { coordinate: coordinateOf(result.state, moved.x, moved.y) }), ...found].reduce(joinSentences);
-    const arrival = withSentence(moveReport, defeatsText(result.defeated));
+      return t("game.unit_at", { unit: unitName(unit), coordinate: where(unit) });
+    };
+    // Une interruption commence par ce qui l'a causée (le repérage, la
+    // zone qui barre le chemin), puis où l'unité s'est arrêtée ; une
+    // arrivée, par l'arrivée, puis ce qu'elle a repéré en se posant. Puis
+    // les unités furtives qu'elle débusque (core/stealth.js).
+    const spotted = result.spotted.length > 0 ? t("game.spotted", { units: result.spotted.map(unitHere) }) : null;
+    const barred = result.barred && t("game.barred", { zone: zoneName(knownZoneAt(result.state, result.barred.x, result.barred.y)), coordinate: where(result.barred) });
+    const parts = interrupted
+      ? [spotted, barred, t("game.interrupted", { coordinate: where(moved) })]
+      : [t("game.moved", { coordinate: where(moved) }), spotted];
+    const flushed = result.revealed.map((id) => t("game.revealed", { unit: unitHere(id) }));
+    const arrival = withSentence([...parts, ...flushed].filter(Boolean).reduce(joinSentences), defeatsText(result.defeated));
     if (result.winner !== null) {
       openVictoryMenu(result.state, result.winner, arrival);
       return;

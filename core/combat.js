@@ -8,7 +8,7 @@
 // dégâts ne sont arrondis qu'une fois, à la fin, et la prévision dit
 // exactement ce que l'attaque fera.
 
-import { unitById, areAllied, MAX_INTEGRITY } from "./game.js";
+import { unitById, areAllied, hasMoved, MAX_INTEGRITY } from "./game.js";
 import { WEAPON_SLOTS } from "./content.js";
 import { unitBonuses, bonusTotal } from "./bonuses.js";
 import { visibleUnits } from "./visibility.js";
@@ -74,7 +74,7 @@ export function bestWeapon(state, content, attacker, target, { riposte = false }
     if (range < weapon.minRange || range > weapon.maxRange) continue;
     if (!((weapon.damage[targetClass] ?? 0) > 0)) continue;
     if (attacker.ammo < weapon.ammoCost) continue;
-    if (!riposte && attacker.status === "moved" && !weapon.afterMove) continue;
+    if (!riposte && hasMoved(attacker) && !weapon.afterMove) continue;
     const damage = damageOf(state, content, attacker, target, weapon);
     // WEAPON_SLOTS est parcouru dans l'ordre de préférence : une arme
     // suivante ne gagne qu'en faisant strictement mieux.
@@ -103,7 +103,10 @@ export function forecast(state, content, attackerId, targetId) {
   if (!hit) return null;
   const lethal = hit.damage >= target.integrity;
   let riposte = null;
-  if (!lethal && visibleUnits(state, content, target.faction).includes(attacker)) {
+  // La cible riposte si elle voit l'attaquant : un attaquant furtif au
+  // contact est débusqué par son attaque (doc/rules.md), et alors vu.
+  const exposed = attacker.hidden && distance(attacker, target) === 1;
+  if (!lethal && (exposed || visibleUnits(state, content, target.faction).includes(attacker))) {
     const wounded = { ...target, integrity: target.integrity - hit.damage };
     const back = bestWeapon(state, content, wounded, attacker, { riposte: true });
     if (back) riposte = { slot: back.slot, damage: back.damage, lethal: back.damage >= attacker.integrity };

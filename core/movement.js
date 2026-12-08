@@ -11,7 +11,9 @@
 //   - une unité de sa faction ou alliée se traverse, sans s'y arrêter ;
 //   - une unité ennemie bloque la traversée pour les unités de SA couche
 //     seulement ; aucune case occupée ne peut être une destination ;
-//   - une zone ennemie : l'unité qui capture la traverse et s'y arrête ;
+//   - une zone ennemie (d'après ce que la faction SAIT de son propriétaire,
+//     core/visibility.js/knownFaction) : l'unité qui capture la traverse et
+//     s'y arrête ;
 //     l'unité aérienne la survole sans s'y arrêter ; l'unité de surface ne la
 //     traverse pas (règle réglable enemyZonesBlock, config/rules.js : si elle
 //     est désactivée, elle la traverse sans s'y arrêter) ;
@@ -23,7 +25,7 @@
 
 import { layerOf, moveCost } from "./content.js";
 import { unitById, areAllied, groundAt } from "./game.js";
-import { visibleUnits } from "./visibility.js";
+import { visibleUnits, knownFaction } from "./visibility.js";
 import { RULES } from "../config/rules.js";
 
 // Les directions, DANS L'ORDRE DU DÉPARTAGE : leur index est leur rang
@@ -37,16 +39,16 @@ const DIRECTIONS = [
 
 // Les points de mouvement qui RESTENT à une unité, sur son maximum (son type,
 // doc/content.md) : ce que le joueur entend sur la touche D
-// (doc/interface.md). Une unité ne se déplace qu'une fois par tour : tout
-// avant, rien après. Une unité d'une autre faction que celle qui joue compte
-// pour tout son mouvement, celui qu'elle aura à son prochain tour : son
-// statut est celui de la fin de son propre tour, il n'apprend rien. Le seul
-// endroit à changer quand un déplacement pourra reprendre (un arrêt sur un
-// ennemi découvert dans le brouillard) ou qu'un effet réduira le mouvement.
+// (doc/interface.md). Une unité prête a son mouvement moins ce qu'une
+// interruption lui a déjà fait dépenser (`spent`) ; après un arrêt, plus
+// rien. Une unité d'une autre faction que celle qui joue compte pour tout
+// son mouvement, celui qu'elle aura à son prochain tour : son statut est
+// celui de la fin de son propre tour, il n'apprend rien. Le seul endroit à
+// changer quand un effet réduira le mouvement.
 export function movementLeft(state, content, unit) {
   const movement = content.units[unit.type].movement;
   if (unit.faction !== state.currentFaction) return movement;
-  return unit.status === "ready" ? movement : 0;
+  return unit.status === "ready" ? movement - unit.spent : 0;
 }
 
 // Les cases où l'unité `unitId` peut se rendre ce tour-ci, vues par sa
@@ -63,7 +65,9 @@ export function reachableCells(state, content, unitId, rules = RULES) {
   const unit = unitById(state, unitId);
   const width = state.terrain[0].length;
   const height = state.terrain.length;
-  const budget = content.units[unit.type].movement;
+  // Ce qui reste après une interruption, pour une unité de la faction qui
+  // joue ; tout son mouvement pour une autre (voir movementLeft).
+  const budget = content.units[unit.type].movement - (unit.faction === state.currentFaction ? unit.spent : 0);
   const layer = layerOf(content, unit.type);
 
   // Ce que la case contient, VU par la faction de l'unité : rien, une unité
@@ -80,7 +84,8 @@ export function reachableCells(state, content, unitId, rules = RULES) {
   const capturer = content.units[unit.type].capture;
   const enemyZones = new Map();
   for (const zone of state.zones) {
-    if (capturer || zone.faction === null || areAllied(state, unit.faction, zone.faction)) continue;
+    const owner = knownFaction(zone, unit.faction);
+    if (capturer || owner === null || areAllied(state, unit.faction, owner)) continue;
     const blocks = layer === "surface" && rules.enemyZonesBlock;
     enemyZones.set(zone.y * width + zone.x, blocks ? "block" : "pass");
   }
