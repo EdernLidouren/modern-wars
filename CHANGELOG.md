@@ -102,6 +102,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   éliminations), avec des en-têtes de tour que Tab et Maj+Tab parcourent ; Entrée sur
   un évènement y amène le curseur. Option « Historique en début de tour », activée par
   défaut. Sauvegarde en version 9, avec sa migration.
+- Ctrl+flèche fait sauter le curseur de cinq cases, arrêté au bord, en explorant comme
+  en visant. Entrée sur une case sans rien à faire ne joue plus que le son de refus,
+  sans annonce. Après un déplacement, plus de menu d'actions : l'arrivée, puis la case ;
+  Entrée sur l'unité ouvre ce qui lui reste.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

@@ -28,8 +28,11 @@ export const GLOBAL_BINDINGS = defineBindings("global", {
 // parcourt la carte, Entrée ouvre les actions de l'unité de la case.
 // Une INFORMATION peut tenir sur une touche seule (T, R, H) ; un geste qui engage
 // la partie demande un modificateur (Maj+F, Maj+S), pour qu'une touche frappée par
-// erreur ne joue rien. Jamais Ctrl : le navigateur en garde la plupart
-// (Ctrl+F cherche dans la page).
+// erreur ne joue rien. Jamais Ctrl pour un geste : le navigateur garde la
+// plupart des Ctrl+lettre (Ctrl+F cherche dans la page). Ctrl+flèches, lui,
+// ne sert au navigateur que dans un champ de texte : il fait sauter le
+// curseur de plusieurs cases (config/interface.js/cursorJump), ici comme en
+// visant.
 // Virgule et deux-points : provisoires, choisis sur un clavier AZERTY, où
 // tous deux se tapent sans Maj ; sur un clavier QWERTY, les deux-points
 // demandent Maj et ne répondent donc pas (modificateurs exacts, lib/input.js).
@@ -38,6 +41,10 @@ export const MAP_BINDINGS = defineBindings("map", {
   down: { keys: ["ArrowDown"], mods: [] },
   left: { keys: ["ArrowLeft"], mods: [] },
   right: { keys: ["ArrowRight"], mods: [] },
+  jumpUp: { keys: ["ArrowUp"], mods: ["ctrl"] },
+  jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
+  jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
+  jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   act: { keys: ["Enter", " "], mods: [] },
   previousUnit: { keys: [","], mods: [] },
   nextUnit: { keys: [":"], mods: [] },
@@ -59,6 +66,10 @@ export const TARGET_BINDINGS = defineBindings("target", {
   down: { keys: ["ArrowDown"], mods: [] },
   left: { keys: ["ArrowLeft"], mods: [] },
   right: { keys: ["ArrowRight"], mods: [] },
+  jumpUp: { keys: ["ArrowUp"], mods: ["ctrl"] },
+  jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
+  jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
+  jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
   whereAmI: { keys: ["Backspace"], mods: [] },
   turnInfo: { keys: ["t"], mods: [] },
@@ -82,6 +93,10 @@ export const ATTACK_BINDINGS = defineBindings("attack", {
   down: { keys: ["ArrowDown"], mods: [] },
   left: { keys: ["ArrowLeft"], mods: [] },
   right: { keys: ["ArrowRight"], mods: [] },
+  jumpUp: { keys: ["ArrowUp"], mods: ["ctrl"] },
+  jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
+  jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
+  jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
   targetList: { keys: ["Tab"], mods: [] },
   whereAmI: { keys: ["Backspace"], mods: [] },

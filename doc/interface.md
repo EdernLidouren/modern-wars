@@ -39,6 +39,9 @@ Le mode par défaut, table `map`.
 - **Une de ses unités qui ne peut plus agir** (tour fini ou passé) : en passant dessus,
   le son de refus double l'annonce. L'information arrive même en parcourant vite la
   carte sans écouter.
+- **Ctrl+flèche** : un saut de cinq cases dans ce sens (`config/interface.js`/
+  `cursorJump`), arrêté au bord de la carte s'il est plus près. La case d'arrivée se
+  dit comme après une flèche. Aussi en visant une case.
 - **Le bord** de la carte : son `block`, et la case redite précédée d'une étoile.
 - **Entrée** (ou Espace) :
   - sur une unité de la faction qui joue : le menu de ses actions ;
@@ -49,8 +52,8 @@ Le mode par défaut, table `map`.
     « Recruter ») ;
   - sur une de ses zones de recrutement occupée par une unité adverse ou alliée :
     « Zone occupée : recrutement impossible. », avec le son de refus ;
-  - ailleurs (case vide, unité adverse ou alliée) : rien, son `block` et case redite
-    étoilée.
+  - ailleurs (case vide, unité adverse ou alliée) : rien, le son de refus seul, sans
+    annonce. La case vient d'être dite en y arrivant (Retour arrière la redit).
 - **Virgule et deux-points** : l'unité en attente précédente ou suivante (ni finie ni
   passée), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en est), à
   partir de la case du curseur. Le curseur y va et dit sa case. Au bout de la liste, il
@@ -72,7 +75,9 @@ Le mode par défaut, table `map`.
 
 Une information tient sur une touche seule (T, R) ; un geste qui engage la partie demande
 un modificateur (Maj+F), pour qu'une touche frappée par erreur ne joue rien. Jamais
-Ctrl : le navigateur en garde la plupart (Ctrl+F cherche dans la page).
+Ctrl pour un geste : le navigateur garde la plupart des Ctrl+lettre (Ctrl+F cherche
+dans la page). Ctrl+flèches ne lui sert que dans un champ de texte : il est libre pour
+les sauts du curseur.
 
 ## Le menu d'actions
 
@@ -120,9 +125,10 @@ annonces.
   carte. Chaque case accessible ajoute son coût (« route en D - 2, 2 points ») ; la case
   de départ, « sur place » ; toute autre case, « hors de portée », avec le son de
   refus.
-- **Entrée** sur une case accessible : l'unité s'y rend (« Arrivée en D - 2. »), puis le
-  menu de ce qui lui reste s'ouvre. Pas d'annulation (`doc/rules.md`) : fermer ce menu
-  laisse l'unité déplacée, et Entrée sur elle le rouvre.
+- **Entrée** sur une case accessible : l'unité s'y rend, et l'écran revient en
+  exploration, le curseur sur elle : l'arrivée, puis sa case (« Arrivée en D - 2. Tank
+  léger rouge 1 en D - 2, route, déplacement fait »). Aucun menu ne s'ouvre : Entrée sur
+  elle ouvre celui de ce qui lui reste. Pas d'annulation (`doc/rules.md`).
 - **Entrée sur la case de départ** : agir sans se déplacer. Le menu s'ouvre, sur
   « Sur place. », sans « Déplacer ».
 - **Entrée hors de portée** : « Hors de portée. », son de refus.

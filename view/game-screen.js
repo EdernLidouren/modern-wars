@@ -15,8 +15,8 @@
 //            de la faction qui joue et a déjà servi), le terrain et la
 //            coordonnée. Entrée sur une unité de la
 //            faction qui joue ouvre le menu de ses actions ; sur une unité qui
-//            n'a plus rien à faire, le dit ; ailleurs, ne fait rien (son « block »,
-//            ligne étoilée). Passer sur une de ses unités qui ne peut plus agir
+//            n'a plus rien à faire, le dit ; ailleurs, ne fait rien (le son
+//            de refus, sans annonce). Passer sur une de ses unités qui ne peut plus agir
 //            joue le son de refus : l'information arrive même en parcourant vite
 //            la carte. Virgule et deux-points vont à l'unité en attente
 //            précédente ou suivante ; Maj+F finit le tour ; Échap ouvre le menu
@@ -54,6 +54,7 @@ import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
 import { unitById, zoneAt, captureThreshold, incomeOf, MAX_INTEGRITY } from "../core/game.js";
 import { RULES } from "../config/rules.js";
+import { INTERFACE } from "../config/interface.js";
 import { visibleUnits } from "../core/visibility.js";
 import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
@@ -65,11 +66,17 @@ import { saveGame } from "./save-storage.js";
 import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, HISTORY_BINDINGS } from "./input.js";
 import { playMenuSound } from "./menu-sounds.js";
 
+// Les déplacements du curseur : [dx, dy, cases]. Un saut (Ctrl+flèche) va de
+// INTERFACE.cursorJump cases, arrêté au bord de la carte.
 const MOVES = {
-  up: [0, -1],
-  down: [0, 1],
-  left: [-1, 0],
-  right: [1, 0],
+  up: [0, -1, 1],
+  down: [0, 1, 1],
+  left: [-1, 0, 1],
+  right: [1, 0, 1],
+  jumpUp: [0, -1, INTERFACE.cursorJump],
+  jumpDown: [0, 1, INTERFACE.cursorJump],
+  jumpLeft: [-1, 0, INTERFACE.cursorJump],
+  jumpRight: [1, 0, INTERFACE.cursorJump],
 };
 
 // --- Textes ------------------------------------------------------------------
@@ -528,9 +535,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
           announce(t("game.recruit.occupied"), { assertive: true });
           return;
         }
-        // Rien à faire ici : ni case vide, ni unité adverse ou alliée.
-        playMenuSound("block");
-        announceMenuLine(currentLine(state), true);
+        // Rien à faire ici (case vide, unité adverse ou alliée) : le son de
+        // refus seul, sans un mot. La case vient d'être dite en y arrivant ;
+        // la redire ne ferait que couper ce qui se lisait.
+        playMenuSound("refusal");
         return;
       }
       const actions = availableActions(state, content, unit.id);
@@ -680,8 +688,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     }
     commit(result.state);
     playMenuSound("select");
-    // Pas d'annulation (doc/rules.md) : une fois arrivée, l'unité propose ce
-    // qui lui reste. Fermer ce menu la laisse là, déplacée.
+    // Pas d'annulation (doc/rules.md). Une fois arrivée, l'écran revient en
+    // exploration, le curseur sur elle : l'arrivée, puis sa case. Entrée sur
+    // elle rouvre le menu de ce qui lui reste à faire.
     // Se poser sur la dernière zone de recrutement d'une faction sans unité
     // l'élimine (épuisement) : dit à la suite de l'arrivée, ou la victoire.
     const moved = unitById(result.state, unitId);
@@ -691,7 +700,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       openVictoryMenu(result.state, result.winner, arrival);
       return;
     }
-    openActionMenu(moved, availableActions(result.state, content, unitId), arrival);
+    announce(joinSentences(arrival, currentLine(result.state)), { assertive: true });
   }
 
   // Entrée sur une case, en visant une cible : l'attaque si la case porte une
@@ -969,11 +978,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       const state = getSession();
 
       if (MOVES[action]) {
-        const [dx, dy] = MOVES[action];
-        const x = ui.cursor.x + dx;
-        const y = ui.cursor.y + dy;
-        if (x < 0 || y < 0 || x >= state.terrain[0].length || y >= state.terrain.length) {
-          // Le bord : la butée s'entend ET se lit (étoile), jamais le son seul.
+        const [dx, dy, steps] = MOVES[action];
+        // Un saut s'arrête au bord : il avance de ce qu'il peut.
+        const clamp = (value, size) => Math.min(Math.max(value, 0), size - 1);
+        const x = clamp(ui.cursor.x + dx * steps, state.terrain[0].length);
+        const y = clamp(ui.cursor.y + dy * steps, state.terrain.length);
+        if (x === ui.cursor.x && y === ui.cursor.y) {
+          // Déjà au bord : la butée s'entend ET se lit (étoile), jamais le son seul.
           playMenuSound("block");
           announceMenuLine(currentLine(state), true);
           return;
