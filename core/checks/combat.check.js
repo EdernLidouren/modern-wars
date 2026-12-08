@@ -6,7 +6,7 @@
 // (domaine « turn »). Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js combat`).
 
-import { distance, damageOf, bestWeapon, forecast, attackTargets } from "../combat.js";
+import { distance, inWeaponRange, damageOf, bestWeapon, forecast, attackTargets } from "../combat.js";
 import { createGame, unitById } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -77,6 +77,22 @@ export default function checkCombat(run) {
   run.section("distance", () => {
     run("même case", 0, distance({ x: 2, y: 1 }, { x: 2, y: 1 }));
     run("en pas orthogonaux", 3, distance({ x: 0, y: 0 }, { x: 2, y: 1 }));
+  });
+
+  run.section("portée de l'armement", () => {
+    const state = scene([
+      ["gunner", "red", 1, 1],
+      ["artillery", "red", 3, 1, { status: "moved", ammo: 0 }],
+      ["frail", "red", 5, 1],
+    ]);
+    const [gunner, artillery, frail] = state.units;
+    run("au contact : oui", true, inWeaponRange(content, gunner, 2, 1));
+    run("sa propre case : non", false, inWeaponRange(content, gunner, 1, 1));
+    run("à deux cases d'une arme au contact : non", false, inWeaponRange(content, gunner, 3, 1));
+    run("la géométrie seule : une arme à distance après un déplacement, sans munitions, porte encore", true, inWeaponRange(content, artillery, 0, 1));
+    run("sous la portée minimale : non", false, inWeaponRange(content, artillery, 2, 1));
+    run("au-delà de la portée maximale : non", false, inWeaponRange(content, artillery, 3, 5));
+    run("une unité sans arme : jamais", false, inWeaponRange(content, frail, 4, 1));
   });
 
   run.section("formule des dégâts", () => {

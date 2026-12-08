@@ -48,15 +48,30 @@ export const MAP_BINDINGS = defineBindings("map", {
 });
 
 // Le même écran quand il faut VISER une case (la destination d'un
-// déplacement ; plus tard la cible d'une attaque, d'un débarquement...) : les
-// mêmes touches pour le curseur, Entrée choisit, Échap annule. Une table à
-// part, pour que l'aide (F1) dise ce que font Entrée et Échap ICI.
+// déplacement ; plus tard celle d'un débarquement...) : les mêmes touches
+// pour le curseur, Entrée choisit, Échap annule. Une table à part, pour que
+// l'aide (F1) dise ce que font Entrée et Échap ICI.
 export const TARGET_BINDINGS = defineBindings("target", {
   up: { keys: ["ArrowUp"], mods: [] },
   down: { keys: ["ArrowDown"], mods: [] },
   left: { keys: ["ArrowLeft"], mods: [] },
   right: { keys: ["ArrowRight"], mods: [] },
   confirm: { keys: ["Enter", " "], mods: [] },
+  whereAmI: { keys: ["Backspace"], mods: [] },
+  turnInfo: { keys: ["t"], mods: [] },
+  cancel: { keys: ["Escape"], mods: [] },
+});
+
+// Viser la cible d'une attaque : comme TARGET_BINDINGS, plus Tab, qui ouvre
+// la liste des cibles valides. Une table à part : Tab ne veut rien dire en
+// visant une destination, et l'aide ne doit pas le proposer là.
+export const ATTACK_BINDINGS = defineBindings("attack", {
+  up: { keys: ["ArrowUp"], mods: [] },
+  down: { keys: ["ArrowDown"], mods: [] },
+  left: { keys: ["ArrowLeft"], mods: [] },
+  right: { keys: ["ArrowRight"], mods: [] },
+  confirm: { keys: ["Enter", " "], mods: [] },
+  targetList: { keys: ["Tab"], mods: [] },
   whereAmI: { keys: ["Backspace"], mods: [] },
   turnInfo: { keys: ["t"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },

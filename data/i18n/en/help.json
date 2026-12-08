@@ -1,4 +1,13 @@
 {
+  "help.attack.cancel": "Cancel the attack and go back to the map",
+  "help.attack.confirm": "Attack the target on this cell",
+  "help.attack.down": "Cell below",
+  "help.attack.left": "Cell to the left",
+  "help.attack.right": "Cell to the right",
+  "help.attack.targetList": "List the valid targets",
+  "help.attack.turnInfo": "Tell the turn and the faction playing",
+  "help.attack.up": "Cell above",
+  "help.attack.whereAmI": "Tell the targeted cell",
   "help.entry": "{action}: {keys, list, or}",
   "help.global.openHelp": "Show the key help",
   "help.global.openHelpAlt": "Show the key help, backup shortcut",

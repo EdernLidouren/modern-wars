@@ -61,6 +61,10 @@ export const PREF_CONSTRAINTS = {
   // sa case (view/game-screen.js) : la plupart des unités le sont, et
   // l'information n'apprend rien. Désactivé, elle est toujours dite.
   omitFullIntegrity: { type: "boolean", default: true },
+  // En visant la cible d'une attaque, le curseur part sur la première cible
+  // valide (view/game-screen.js) ; désactivé, il reste sur l'unité qui
+  // attaque, d'où le joueur mesure sa zone d'action, et Tab liste les cibles.
+  attackCursorOnTarget: { type: "boolean", default: false },
   // Son de confirmation d'une sauvegarde réussie (view/save-storage.js/
   // playSaveSound) : l'utilisateur décide SI il veut l'entendre, l'appelant
   // décide QUAND le jouer.

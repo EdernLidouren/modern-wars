@@ -62,8 +62,9 @@ d'avis, et la déplacer efface la marque.
 
 ## Viser une case
 
-Table `target`. La destination d'un déplacement, ou la cible d'une attaque ; plus tard
-celle d'un débarquement, qui reprendra ce même mode avec ses propres annonces.
+Table `target` pour la destination d'un déplacement, `attack` pour la cible d'une
+attaque ; plus tard celle d'un débarquement, qui reprendra ce même mode avec ses propres
+annonces.
 
 ### Une destination
 
@@ -81,18 +82,35 @@ celle d'un débarquement, qui reprendra ce même mode avec ses propres annonces.
 
 ### Une cible
 
-- Le curseur part de la première cible, dans l'ordre de lecture, sur « Choisissez une
-  cible. », et parcourt toute la carte. Chaque cible dit la prévision du combat après sa
-  case : « tank léger vert, forêt, C - 4 : 45 dégâts, riposte 12 », « 45 dégâts
-  (fatal), aucune riposte », ou « aucune riposte » quand la cible ne peut pas
-  répondre. La prévision est exacte (`core/combat.js`/`forecast`) : l'attaque fera ce
-  qu'elle dit. Toute autre case : « hors d'atteinte », avec le son de refus.
-- **Entrée** sur une cible : l'attaque est jouée. Le compte rendu dit l'intégrité de la
-  cible avant et après, puis celle de l'attaquant s'il y a eu riposte, puis les
-  factions éliminées : « Infanterie verte : 100 % à 37 %. Riposte : tank léger rouge,
-  100 % à 95 %. », suivi de la case du curseur, resté sur la cible. Une unité à 0 est
-  « hors de combat », et retirée de la carte. L'attaquant a fini son tour.
-- **Entrée hors d'atteinte** : « Hors d'atteinte. », son de refus.
+- Le curseur reste sur l'unité qui attaque, sur « Choisissez une cible. », et parcourt
+  toute la carte. Avec l'option « Curseur sur la première cible en attaque » (Options >
+  Partie, `attackCursorOnTarget`, désactivée par défaut), il part de la première cible
+  valide, dans l'ordre de lecture.
+- Chaque case dit l'une de trois choses après sa propre annonce :
+  - une **cible valide**, la prévision du combat : « tank léger vert, forêt, C - 4 :
+    45 dégâts, riposte 12 », « 45 dégâts (fatal), aucune riposte », ou « aucune
+    riposte » quand la cible ne peut pas répondre. La prévision est exacte
+    (`core/combat.js`/`forecast`) : l'attaque fera ce qu'elle dit ;
+  - **« hors de portée »** : la case est hors de la portée de toutes les armes de
+    l'unité (`core/combat.js`/`inWeaponRange`, la géométrie seule), qu'elle porte une
+    unité ou non ;
+  - **« cible invalide »** : la case est à portée, mais rien n'y est attaquable (case
+    vide, unité amie ou alliée, aucune arme adéquate : classe, munitions, tir après un
+    déplacement).
+
+  Les deux dernières jouent le son de refus. Le joueur mesure ainsi sa zone d'action
+  en promenant le curseur, cases vides comprises.
+- **Tab** : la liste des cibles valides, titrée « Cibles », dans l'ordre de lecture.
+  Chaque entrée se dit comme au survol (« Infanterie verte, plaine, C - 2 : 63 dégâts,
+  riposte 5 ») ; Entrée attaque directement, Échap revient à la carte, toujours en
+  visant.
+- **Entrée** sur une cible valide : l'attaque est jouée. Le compte rendu dit
+  l'intégrité de la cible avant et après, puis celle de l'attaquant s'il y a eu
+  riposte, puis les factions éliminées : « Infanterie verte : 100 % à 37 %. Riposte :
+  tank léger rouge, 100 % à 95 %. », suivi de la case du curseur, revenu sur l'unité
+  qui a attaqué. Une unité à 0 est « hors de combat », et retirée de la carte.
+  L'attaquant a fini son tour.
+- **Entrée ailleurs** : « Hors de portée. » ou « Cible invalide. », son de refus.
 - **Échap** : « Attaque annulée. », le curseur revient sur l'unité, en exploration ;
   Entrée sur elle rouvre son menu.
 

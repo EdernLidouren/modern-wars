@@ -18,6 +18,15 @@ export function distance(a, b) {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 }
 
+// La case (x, y) est-elle à la portée d'au moins une arme de `unit`, depuis
+// sa case ? La géométrie seule : ni la cible, ni les munitions, ni le
+// déplacement ne comptent. Elle dessine la zone d'action de l'unité, que
+// l'interface fait sentir en visant (doc/interface.md/"Une cible").
+export function inWeaponRange(content, unit, x, y) {
+  const range = distance(unit, { x, y });
+  return Object.values(content.units[unit.type].weapons).some((weapon) => range >= weapon.minRange && range <= weapon.maxRange);
+}
+
 // Les dégâts que `attacker` inflige à `target` avec `weapon`
 // (doc/rules.md/"Combat", formule) : dégâts de base × intégrité de
 // l'attaquant × (1 + attaque) × (1 − défense), arrondi une seule fois à

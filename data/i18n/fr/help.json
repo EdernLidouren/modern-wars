@@ -1,4 +1,13 @@
 {
+  "help.attack.cancel": "Annuler l'attaque et revenir à la carte",
+  "help.attack.confirm": "Attaquer la cible de cette case",
+  "help.attack.down": "Case en dessous",
+  "help.attack.left": "Case à gauche",
+  "help.attack.right": "Case à droite",
+  "help.attack.targetList": "Lister les cibles valides",
+  "help.attack.turnInfo": "Dire le tour et la faction qui joue",
+  "help.attack.up": "Case au-dessus",
+  "help.attack.whereAmI": "Dire la case visée",
   "help.entry": "{action} : {keys, list, or}",
   "help.global.openHelp": "Afficher l'aide des touches",
   "help.global.openHelpAlt": "Afficher l'aide des touches, raccourci de secours",

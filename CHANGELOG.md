@@ -50,11 +50,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   déplacement, dégâts par classe), réserve de munitions, bonus d'attaque et de défense,
   couverture des terrains. Valeurs provisoires, pour essayer le combat.
 - Combat : « Attaquer » dans le menu d'actions, quand un ennemi est à portée. Le
-  curseur part sur la première cible et chaque cible dit la prévision exacte (« tank
-  léger vert, forêt, C - 4 : 45 dégâts, riposte 12 », « (fatal) », « aucune
-  riposte ») ; toute autre case est « hors d'atteinte », avec le son de refus. Après
-  l'attaque, le compte rendu dit l'intégrité de chaque unité avant et après, et les
-  unités hors de combat sont retirées. Calcul en entiers, meilleure arme choisie seule,
+  curseur reste sur l'unité ; chaque cible valide dit la prévision exacte (« tank léger
+  vert, forêt, C - 4 : 45 dégâts, riposte 12 », « (fatal) », « aucune riposte ») ;
+  toute autre case, vide ou non, dit « hors de portée » ou « cible invalide », avec le
+  son de refus. Tab liste les cibles valides, et Entrée y attaque. Option « Curseur sur
+  la première cible en attaque » (Options > Partie, non par défaut). Après l'attaque,
+  le curseur revient sur l'unité, le compte rendu dit l'intégrité de chaque unité avant
+  et après, et les unités hors de combat sont retirées. Calcul en entiers, meilleure arme choisie seule,
   riposte si la cible survit.
 - Intégrité : dite après le nom de l'unité (« tank léger vert, 70 % »). Celle d'une
   unité indemne se tait, sauf si l'option « Taire l'intégrité des unités indemnes »
