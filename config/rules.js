@@ -24,4 +24,14 @@ export const RULES = {
   repairAmount: 20,
   repairStep: 10,
   repairStepCostPercent: 10,
+  // Les niveaux d'une unité (doc/rules.md/"Niveaux et expérience") : un par
+  // niveau, à partir de 0, le dernier étant le maximum. Chacun donne ses
+  // bonus globaux d'attaque et de défense, en pourcentages, qui REMPLACENT
+  // ceux du niveau d'avant. Monter du niveau n demande n + 1 neutralisations.
+  levels: [
+    { attack: 0, defense: 0 },
+    { attack: 5, defense: 0 },
+    { attack: 10, defense: 0 },
+    { attack: 20, defense: 20 },
+  ],
 };

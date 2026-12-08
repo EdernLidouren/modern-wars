@@ -19,6 +19,7 @@
   "help.info.faction": "Dire la faction de l'unité ou de la zone, et sa relation à la vôtre",
   "help.info.funds": "Dire les fonds de guerre de la faction qui joue",
   "help.info.integrity": "Dire l'intégrité et la classe",
+  "help.info.level": "Dire le niveau et l'expérience de l'unité",
   "help.info.movement": "Dire le mouvement restant, la locomotion et le statut",
   "help.info.turnInfo": "Dire le tour et la faction qui joue",
   "help.info.vision": "Dire le champ de vision",

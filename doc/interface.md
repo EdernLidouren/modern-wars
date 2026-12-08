@@ -60,7 +60,7 @@ Le mode par défaut, table `map`.
   repart de l'autre bout, avec le son `wrap` et l'étoile. Sans unité en attente :
   « Aucune unité ne peut encore agir. », son de refus. Touches provisoires, choisies
   sur un clavier AZERTY : en QWERTY, les deux-points demandent Maj et ne répondent pas.
-- **Les touches d'information** (Retour arrière, F, V, A, S, D, W, T, R) : voir
+- **Les touches d'information** (Retour arrière, F, V, A, S, D, L, W, T, R) : voir
   « Informations ».
 - **H** : l'historique de ce qui s'est passé depuis son dernier tour (voir
   « L'historique »). Maj+H reste l'aide des touches.
@@ -103,6 +103,10 @@ sans annonce, comme Entrée.
   possible. », « 0 sur 6 mouvement, tank, déplacement fait. ». Le mouvement restant
   vient du core (`core/movement.js`/`movementLeft`) : aujourd'hui tout avant de bouger,
   rien après ; plus tard, ce qu'il reste après un arrêt dans le brouillard.
+- **L** : le niveau de l'unité, puis son expérience sur ce qu'il faut pour monter :
+  « Niveau 1, 1 sur 2 expérience. » ; au niveau maximum, le niveau seul, « Niveau 3. »,
+  puisque l'expérience ne s'y accumule plus (`doc/rules.md`/"Niveaux et
+  expérience"). Il ne se dit pas sur la case, pour la garder courte.
 - **W** : l'arme principale puis la secondaire, chacune avec sa portée, ou son absence :
   « Canon léger, portée 1. Mitrailleuse légère, portée 1. », « Aucune arme principale.
   Fusil, portée 1. », « Canon naval, portée 2 à 4. Aucune arme secondaire. », « Aucun
@@ -122,7 +126,7 @@ sans annonce, comme Entrée.
   zones actuelles lui rapporteront au début de son prochain tour, base comprise :
   « Fonds de guerre 1200 sur 3000 : +250 en début de tour. »
 
-Plus tard : L (niveau et expérience), B (bonus) et Maj+B (leur menu détaillé).
+Plus tard : B (bonus) et Maj+B (leur menu détaillé).
 
 ## Le menu d'actions
 
@@ -205,9 +209,11 @@ annonces.
   visant.
 - **Entrée** sur une cible valide : l'attaque est jouée. Le compte rendu dit
   l'intégrité de la cible avant et après, puis celle de l'attaquant s'il y a eu
-  riposte, puis les factions éliminées : « Infanterie verte 1 : 100 % à 37 %. Riposte :
-  tank léger rouge 1, 100 % à 95 %. », suivi de la case du curseur, revenu sur l'unité
-  qui a attaqué. Une unité à 0 est « hors de combat », et retirée de la carte.
+  riposte, puis la montée de niveau de celle qui a neutralisé l'autre, puis les
+  factions éliminées : « Infanterie verte 1 : 100 % à 37 %. Riposte : tank léger rouge
+  1, 100 % à 95 %. », ou « Infanterie verte 1 : 30 % à 0 %, hors de combat. Tank léger
+  rouge 1 passe au niveau 1 ! », suivi de la case du curseur, revenu sur l'unité qui a
+  attaqué. Une unité à 0 est « hors de combat », et retirée de la carte.
   L'attaquant a fini son tour.
 - **Entrée ailleurs** : « Hors de portée. » ou « Cible invalide. », son de refus.
 - **Échap** : « Attaque annulée. », le curseur revient sur l'unité, en exploration ;
@@ -276,6 +282,8 @@ détruite depuis reste nommable.
     verte en J - 6 appartient désormais à la faction rouge ! » ;
   - un recrutement : « Port jaune en D - 12 recrute corvette. » (les zones n'ont pas
     de numéro) ;
+  - une montée de niveau, après l'attaque qui l'a donnée : « Tank léger rouge 1 en
+    B - 1 passe au niveau 1 ! » ;
   - une élimination : « Faction verte éliminée. » ;
   - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank
     léger rouge 1 en A - 2, 50 % à 70 %, coût 120. » ; un réapprovisionnement :

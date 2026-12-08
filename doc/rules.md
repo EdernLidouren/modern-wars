@@ -345,9 +345,15 @@ de suite ; le message commence par le nom de l'événement.
   son expérience revient à 0 : 1 neutralisation pour le niveau 1, puis 2 pour le niveau
   2, puis 3 pour le niveau 3.
 - Le niveau maximum est 3.
+- Au niveau maximum, l'expérience ne s'accumule plus : elle reste à 0.
+- Le gain se compte après l'attaque et sa riposte : celle des deux unités qui a
+  neutralisé l'autre gagne son point, et monte de niveau sur-le-champ si elle l'atteint.
 - **Bonus par niveau**, qui se remplacent sans se cumuler : niveau 1, 5 % d'attaque
   globale ; niveau 2, 10 % d'attaque globale ; niveau 3, 20 % d'attaque globale et 20 %
-  de défense globale.
+  de défense globale. Ils s'ajoutent aux bonus intrinsèques de l'unité : tous les bonus
+  et malus d'une même catégorie se somment (voir « Combat »).
+- **Valeurs** : `config/rules.js` (`levels` : les bonus de chaque niveau, de 0 au
+  maximum ; leur nombre fixe le niveau maximum).
 
 
 ## Capture
@@ -408,10 +414,10 @@ de suite ; le message commence par le nom de l'événement.
 - **Formule** : dégâts = dégâts de base de l'arme × intégrité de l'attaquant ×
   (1 + attaque) × (1 − défense).
 - **Attaque** : la somme des bonus et malus d'attaque de l'attaquant qui s'appliquent
-  (globaux et contre la classe de la cible). Le facteur (1 + attaque) est borné à 0 au
+  (globaux et contre la classe de la cible, intrinsèques et de niveau). Le facteur (1 + attaque) est borné à 0 au
   minimum : un malus ne soigne jamais la cible.
 - **Défense** : la couverture de la cible, plus ses bonus et malus de défense qui
-  s'appliquent. Le total est borné entre 0 et 100 %.
+  s'appliquent (intrinsèques et de niveau). Le total est borné entre 0 et 100 %.
 - **Arrondi** : aucun arrondi intermédiaire. Le résultat est arrondi une seule fois, à
   la fin, à l'entier le plus proche (0,5 vers le haut).
 - **Dégâts nuls** : une défense de 100 % donne 0 dégât. L'attaque reste permise, et

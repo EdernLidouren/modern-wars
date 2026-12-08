@@ -123,6 +123,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   résume (« 1 réparation, coût 120. 2 réapprovisionnements. »), l'historique le
   détaille. Nouvelle unité de test : le génie, véhicule sans arme qui réapprovisionne
   ses voisines.
+- Niveaux et expérience : chaque unité ennemie neutralisée, en attaque ou en riposte,
+  rapporte un point ; il en faut le niveau plus 1 pour monter, jusqu'au niveau 3. Les
+  bonus de niveau s'ajoutent aux bonus intrinsèques (valeurs dans `config/rules.js`).
+  Le compte rendu de l'attaque annonce la montée (« Tank léger rouge 1 passe au niveau
+  1 ! »), l'historique la garde, et L dit le niveau et l'expérience de l'unité.
+  Sauvegarde en version 10, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

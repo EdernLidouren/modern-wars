@@ -326,6 +326,15 @@ function movementInfo(state, content, unit) {
   });
 }
 
+// L : « Niveau 2, 1 sur 3 expérience. » ; au niveau maximal, le niveau seul,
+// puisque l'expérience ne s'y accumule plus. Il faut level + 1
+// neutralisations pour monter (doc/rules.md/"Niveaux et expérience").
+function levelInfo(unit) {
+  if (!unit) return null;
+  if (unit.level === RULES.levels.length - 1) return t("game.info.level_max", { level: unit.level });
+  return t("game.info.level", { level: unit.level, experience: unit.experience, next: unit.level + 1 });
+}
+
 // W : l'arme principale, puis la secondaire, chacune avec sa portée, ou son
 // absence ; « Aucun armement. » sans aucune arme. Une portée minimale de 1 se
 // tait (« portée 3 ») ; sinon « portée 2 à 4 », ou « portée 2 exactement ».
@@ -391,6 +400,8 @@ function historyText(state, event) {
       });
     case "resupply":
       return t("history.resupply", { unit: unitName(event.unit), coordinate: at(event.at) });
+    case "levelUp":
+      return t("history.levelUp", { unit: unitName(event.unit), coordinate: at(event.at), level: event.level });
     default:
       throw new Error(`game-screen : évènement d'historique « ${event.kind} » sans texte.`);
   }
@@ -413,6 +424,7 @@ function historyCell(event) {
     case "repair":
     case "zoneRepair":
     case "resupply":
+    case "levelUp":
       return event.at;
     default:
       return null;
@@ -649,7 +661,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // --- Touches d'information, dans tous les modes ------------------------------
 
   // Les touches de la table `info` : la case (Retour arrière), ce qu'elle
-  // porte (F, V, A, S, D, W), le tour (T) et les fonds (R). Sans rien à dire
+  // porte (F, V, A, S, D, L, W), le tour (T) et les fonds (R). Sans rien à dire
   // ici : le son de refus seul.
   function onInfoAction(action, state) {
     const { x, y } = ui.cursor;
@@ -668,6 +680,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       vision: () => (unit || zone ? visionInfo(content, unit, zone) : null),
       ammo: () => ammoInfo(content, unit),
       movement: () => movementInfo(state, content, unit),
+      level: () => levelInfo(unit),
       weapons: () => weaponsInfo(content, unit),
     };
     const text = texts[action]();
@@ -964,6 +977,12 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // dans le nouveau.
     let report = t("game.attack.hit", damageParams(target, result.attack));
     if (result.riposte) report = joinSentences(report, t("game.attack.riposte", damageParams(attacker, result.riposte)));
+    // La montée de niveau de celle qui a neutralisé l'autre : elle a survécu,
+    // donc le nouvel état la nomme.
+    if (result.promoted) {
+      const promoted = unitById(result.state, result.promoted.unitId);
+      report = joinSentences(report, t("game.attack.promoted", { unit: unitName(promoted), level: result.promoted.level }));
+    }
     report = withSentence(report, defeatsText(result.defeated));
     if (result.winner !== null) {
       openVictoryMenu(result.state, result.winner, report);

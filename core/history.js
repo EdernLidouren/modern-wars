@@ -28,12 +28,16 @@
 //             de tour (core/upkeep.js), son intégrité avant et après, ce
 //             que sa faction a payé ;
 //   zoneRepair : { at, zone, before, after, cost } une zone réparée ;
-//   resupply : { unit, at }             une unité réapprovisionnée.
+//   resupply : { unit, at }             une unité réapprovisionnée ;
+//   levelUp : { unit, at, level }       une unité qui monte de niveau, après
+//             la neutralisation qui l'y a menée, et son nouveau niveau.
 //
 // Ce qui est gardé (pruneHistory) : au début du tour d'une faction, tout ce
 // qui précède la fin de son propre tour précédent s'efface. Elle relit donc
 // les tours des autres depuis le sien, puis le sien en cours ; la taille
 // reste bornée.
+
+import { RULES } from "../config/rules.js";
 
 // Une unité telle qu'on la nomme : sa faction, son type, son numéro.
 export function unitRef(unit) {
@@ -93,6 +97,7 @@ const SHAPES = {
   repair: { unit: "unit", at: "cell", before: "liveIntegrity", after: "liveIntegrity", cost: "count" },
   zoneRepair: { at: "cell", zone: "zone", before: "integrity", after: "liveIntegrity", cost: "count" },
   resupply: { unit: "unit", at: "cell" },
+  levelUp: { unit: "unit", at: "cell", level: "level" },
 };
 
 // La première faute d'un historique relu, ou null. `context` :
@@ -119,6 +124,7 @@ export function findHistoryProblem(history, context) {
 // Chaque sorte de champ : vrai si la valeur convient.
 const CHECKS = {
   turn: (value) => Number.isInteger(value) && value >= 1,
+  level: (value) => Number.isInteger(value) && value >= 1 && value < RULES.levels.length,
   count: (value) => Number.isInteger(value) && value >= 0,
   integrity: (value) => Number.isInteger(value) && value >= 0 && value <= 100,
   liveIntegrity: (value) => Number.isInteger(value) && value >= 1 && value <= 100,

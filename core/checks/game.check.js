@@ -53,9 +53,9 @@ export default function checkGame(run) {
           { id: "blue", team: "blue", controller: "human", defeated: false, funds: 0 },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
-          { id: 2, type: "boat", faction: "red", number: 1, x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3 },
-          { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
+          { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0 },
+          { id: 2, type: "boat", faction: "red", number: 1, x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3, level: 0, experience: 0 },
+          { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0 },
         ],
         zones: [],
         history: [
@@ -168,6 +168,13 @@ export default function checkGame(run) {
     invalid("munitions négatives", (state) => (state.units[1].ammo = -1));
     invalid("munitions au-delà de la réserve du type", (state) => (state.units[1].ammo = 4));
     invalid("munitions sur un type qui n'en porte pas", (state) => (state.units[0].ammo = 1));
+    invalid("niveau absent", (state) => delete state.units[0].level);
+    invalid("niveau négatif", (state) => (state.units[0].level = -1));
+    invalid("niveau au-delà du maximum", (state) => (state.units[0].level = 4));
+    invalid("expérience qui aurait dû faire monter : 1 au niveau 0", (state) => (state.units[0].experience = 1));
+    invalid("expérience au niveau maximum", (state) => Object.assign(state.units[0], { level: 3, experience: 1 }));
+    invalid("expérience non entière", (state) => Object.assign(state.units[0], { level: 2, experience: 0.5 }));
+    run("niveau 2, 2 d'expérience : valide", true, validateGameState({ ...fresh, units: fresh.units.map((unit, i) => (i === 0 ? { ...unit, level: 2, experience: 2 } : unit)) }, content).success);
     invalid("marque de défaite absente", (state) => delete state.factions[0].defeated);
     invalid("numéro absent", (state) => delete state.units[0].number);
     invalid("numéro à 0", (state) => (state.units[0].number = 0));
@@ -291,9 +298,14 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 6 : sans marque de capture.
-    // Un état de la version 8 : sans historique.
-    const v8 = structuredClone(fresh);
+    // Un état de la version 9 : sans niveaux.
+    const v9 = structuredClone(fresh);
+    for (const unit of v9.units) {
+      delete unit.level;
+      delete unit.experience;
+    }
+    // Un état de la version 8 : sans historique non plus.
+    const v8 = structuredClone(v9);
     delete v8.history;
     // Un état de la version 7 : sans numéros non plus.
     const v7 = structuredClone(v8);
@@ -354,12 +366,16 @@ export default function checkGame(run) {
     // L'historique d'une partie migrée commence vide.
     const empty = (state) => ({ ...state, history: [] });
     const to9 = migrations[8](v8);
-    run.same("8 -> 9 : un historique vide", empty(fresh), to9);
-    run("8 -> 9 : valide", true, validateGameState(to9, content).success);
+    run.same("8 -> 9 : un historique vide", empty(v9), to9);
     run("8 -> 9 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v8, "history"));
     run("8 -> 9 : une donnée incomprise est rendue telle quelle", "x", migrations[8]("x"));
-    const all = migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))));
-    run.same("2 -> ... -> 9 : de bout en bout", empty(broke(fresh)), all);
+    const to10 = migrations[9](v9);
+    run.same("9 -> 10 : niveau 0, sans expérience", fresh, to10);
+    run("9 -> 10 : valide", true, validateGameState(to10, content).success);
+    run("9 -> 10 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v9.units[0], "level"));
+    run("9 -> 10 : une donnée incomprise est rendue telle quelle", "x", migrations[9]("x"));
+    const all = migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))));
+    run.same("2 -> ... -> 10 : de bout en bout", empty(broke(fresh)), all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

@@ -124,9 +124,10 @@ export default function checkHistory(run) {
     const close = moveUnit(start, content, 3, 2, 1).state;
     const won = attackUnit(close, content, 3, 2).state;
     run.same(
-      "neutralisation et élimination",
+      "neutralisation, montée de niveau et élimination",
       [
         { kind: "attack", unit: { faction: "red", type: "tank", number: 1 }, from: { x: 2, y: 1 }, target: grunt("green"), to: { x: 2, y: 0 }, before: 100, after: 0 },
+        { kind: "levelUp", unit: { faction: "red", type: "tank", number: 1 }, at: { x: 2, y: 1 }, level: 1 },
         { kind: "defeat", faction: "green" },
       ],
       added(close, won)

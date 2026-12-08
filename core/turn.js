@@ -115,6 +115,9 @@ export function passUnit(state, unitId) {
 //              l'attaquant), ou null ;
 //   defeated : les factions qui viennent de perdre, dans l'ordre de jeu ;
 //   winner   : l'équipe qui vient de gagner, ou null ;
+//   promoted : null, ou { unitId, level } quand l'unité qui a neutralisé
+//              l'autre (l'attaquant, ou la cible à la riposte) vient de
+//              monter de niveau (gainExperience) ;
 //   turnEnded: null, ou { newRound } quand la faction qui joue vient de
 //              perdre (son attaquant, sa dernière unité, est tombé à la
 //              riposte) : son tour s'est fini de lui-même, comme par endTurn.
@@ -141,22 +144,36 @@ export function attackUnit(state, content, attackerId, targetId) {
     riposte = { slot: plan.riposte.slot, damage: plan.riposte.damage, before: attacker.integrity, after: attackerAfter };
     targetAmmo = fire(target, plan.riposte.slot);
   }
+  // Celle qui neutralise l'autre gagne un point d'expérience : l'attaquant,
+  // ou la cible à la riposte (jamais les deux : une cible neutralisée ne
+  // riposte pas).
+  const victorId = targetAfter === 0 ? attackerId : attackerAfter === 0 ? targetId : null;
+  let promoted = null;
   // Les deux unités changées ; une unité à 0 d'intégrité est retirée.
   const units = state.units
     .map((unit) => {
-      if (unit.id === attackerId) return { ...unit, status: "done", passed: false, integrity: attackerAfter, ammo: fire(attacker, plan.slot) };
-      if (unit.id === targetId) return { ...unit, integrity: targetAfter, ammo: targetAmmo };
-      return unit;
+      let changed = unit;
+      if (unit.id === attackerId) changed = { ...unit, status: "done", passed: false, integrity: attackerAfter, ammo: fire(attacker, plan.slot) };
+      if (unit.id === targetId) changed = { ...unit, integrity: targetAfter, ammo: targetAmmo };
+      if (unit.id === victorId) {
+        const gained = gainExperience(changed);
+        if (gained.level !== changed.level) promoted = { unitId: unit.id, level: gained.level };
+        changed = gained;
+      }
+      return changed;
     })
     .filter((unit) => unit.integrity > 0);
 
-  // L'attaque, puis la riposte, chacune son entrée d'historique.
+  // L'attaque, puis la riposte, chacune son entrée d'historique, puis la
+  // montée de niveau.
+  const victor = promoted && unitById({ units }, promoted.unitId);
   const told = record(
     { ...state, units },
     { kind: "attack", unit: unitRef(attacker), from: cellOf(attacker), target: unitRef(target), to: cellOf(target), before: attack.before, after: attack.after },
     ...(riposte
       ? [{ kind: "riposte", unit: unitRef(target), from: cellOf(target), target: unitRef(attacker), to: cellOf(attacker), before: riposte.before, after: riposte.after }]
-      : [])
+      : []),
+    ...(victor ? [{ kind: "levelUp", unit: unitRef(victor), at: cellOf(victor), level: victor.level }] : [])
   );
   // Une unité neutralisée sur une zone qu'elle capturait en vide la jauge ;
   // puis la défaite par épuisement se vérifie, comme après chaque action.
@@ -173,7 +190,17 @@ export function attackUnit(state, content, attackerId, targetId) {
     defeated = inPlayOrder(state, [...defeated, ...passed.defeated]);
     turnEnded = { newRound: passed.newRound };
   }
-  return { state: next, status: "ok", attack, riposte, defeated, winner: winningTeam(next), turnEnded };
+  return { state: next, status: "ok", attack, riposte, defeated, winner: winningTeam(next), promoted, turnEnded };
+}
+
+// Une neutralisation de plus pour `unit` (doc/rules.md/"Niveaux et
+// expérience") : quand son expérience atteint son niveau plus 1, elle monte
+// d'un niveau et repart de 0. Au niveau maximum (le dernier de
+// config/rules.js, `levels`), rien ne change. -> l'unité changée.
+function gainExperience(unit) {
+  if (unit.level === RULES.levels.length - 1) return unit;
+  const experience = unit.experience + 1;
+  return experience === unit.level + 1 ? { ...unit, level: unit.level + 1, experience: 0 } : { ...unit, experience };
 }
 
 // L'unité `unitId` capture la zone de sa case (doc/rules.md/"Capture") : la
@@ -255,6 +282,8 @@ export function recruitUnit(state, content, x, y, unitType) {
     captured: false,
     integrity: MAX_INTEGRITY,
     ammo: content.units[unitType].ammo,
+    level: 0,
+    experience: 0,
   };
   const zone = zoneAt(state, x, y);
   const next = {

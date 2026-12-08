@@ -3,6 +3,7 @@
   "history.capture": "{unit} en {coordinate} capture {zone} : {progress} sur {threshold}.",
   "history.empty": "Historique vide.",
   "history.entry": "{text}",
+  "history.levelUp": "{unit} en {coordinate} passe au niveau {level} !",
   "history.move": "{unit} en {from} se déplace en {to}, {ground}.",
   "history.recruit": "{zone} en {coordinate} recrute {unit}.",
   "history.repair": "Réparation : {thing} en {coordinate}, {before} % à {after} %, coût {cost}.",

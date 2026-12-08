@@ -19,6 +19,7 @@
   "help.info.faction": "Tell the faction of the unit or zone, and its relation to yours",
   "help.info.funds": "Tell the war funds of the faction playing",
   "help.info.integrity": "Tell the integrity and the class",
+  "help.info.level": "Tell the unit's level and experience",
   "help.info.movement": "Tell the movement left, the locomotion and the status",
   "help.info.turnInfo": "Tell the turn and the faction playing",
   "help.info.vision": "Tell the vision range",

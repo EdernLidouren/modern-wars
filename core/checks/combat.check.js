@@ -2,12 +2,15 @@
 // (core/combat.js) : la formule des dégâts et son arrondi, la couverture, les
 // bonus et leurs bornes, le choix de l'arme, la prévision avec sa riposte, et
 // les cibles d'une unité ; dont l'exemple chiffré de doc/rules.md/"Combat".
-// La transaction d'attaque, elle, est vérifiée avec les autres gestes du tour
+// Puis les niveaux : leurs bonus dans la formule, et l'expérience que
+// rapporte une neutralisation (doc/rules.md/"Niveaux et expérience"). La
+// transaction d'attaque, elle, est vérifiée avec les autres gestes du tour
 // (domaine « turn »). Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js combat`).
 
 import { distance, inWeaponRange, damageOf, bestWeapon, forecast, attackTargets } from "../combat.js";
-import { createGame, unitById } from "../game.js";
+import { createGame, unitById, validateGameState } from "../game.js";
+import { attackUnit } from "../turn.js";
 import { validateContent } from "../content.js";
 
 // Un contenu à part, aux valeurs choisies pour les cas à vérifier.
@@ -226,5 +229,48 @@ export default function checkCombat(run) {
     run.same("une unité sans arme : aucune", [], attackTargets(scene([["frail", "red", 0, 0], ["gunner", "green", 1, 0]]), content, 1));
     run.same("une unité inconnue : aucune", [], attackTargets(state, content, 99));
     run("les cibles sont les unités de l'état", unitById(state, 1), attackTargets(state, content, 2)[0]);
+  });
+
+  run.section("niveaux et expérience", () => {
+    // Le tireur rouge en (0, 1), une cible verte en (1, 1), en plein champ :
+    // 40 de dégâts de base au fusil.
+    const pair = (attacker = {}, target = {}) => scene([["gunner", "red", 0, 1, attacker], ["gunner", "green", 1, 1, target], ["frail", "red", 5, 1], ["frail", "green", 5, 0]]);
+    const shot = (attacker, target = {}) => {
+      const state = pair(attacker, target);
+      return damageOf(state, content, state.units[0], state.units[1], content.units.gunner.weapons.secondary);
+    };
+    run("niveau 0 : les dégâts de base", 40, shot({}));
+    run("niveau 1 : +5 % d'attaque", 42, shot({ level: 1 }));
+    run("niveau 2 : +10 %", 44, shot({ level: 2, experience: 0 }));
+    run("niveau 3 : +20 %", 48, shot({ level: 3 }));
+    run("cible de niveau 3 : 20 % de défense", 32, shot({}, { level: 3 }));
+    run("cible de niveau 2 : pas de défense", 40, shot({}, { level: 2 }));
+
+    // Une neutralisation : la cible n'a plus que 40.
+    const kill = (attacker) => attackUnit(pair(attacker, { integrity: 40 }), content, 1, 2);
+    const after = (result, id = 1) => ((unit) => [unit.level, unit.experience])(unitById(result.state, id));
+    const first = kill({});
+    run.same("niveau 0, une neutralisation : niveau 1, expérience à 0", [1, 0], after(first));
+    run.same("la montée est rendue", { unitId: 1, level: 1 }, first.promoted);
+    run.same(
+      "et racontée après l'attaque",
+      { kind: "levelUp", unit: { faction: "red", type: "gunner", number: 1 }, at: { x: 0, y: 1 }, level: 1 },
+      first.state.history.find((event) => event.kind === "levelUp")
+    );
+    run("l'état reste valide", "valide", validateGameState(first.state, content).detail ?? "valide");
+    const one = kill({ level: 1 });
+    run.same("niveau 1, une neutralisation : 1 sur 2", [1, 1], after(one));
+    run("sans montée, rien de rendu", null, one.promoted);
+    run.same("niveau 1, la deuxième : niveau 2", [2, 0], after(kill({ level: 1, experience: 1 })));
+    run.same("niveau 2, la troisième : niveau 3", [3, 0], after(kill({ level: 2, experience: 2 })));
+    const top = kill({ level: 3 });
+    run.same("niveau 3 : le maximum, rien ne bouge", [3, 0], after(top));
+    run("niveau 3 : aucune montée", null, top.promoted);
+    run.same("sans neutralisation : rien", [0, 0], after(attackUnit(pair(), content, 1, 2)));
+    // L'attaquant, à 10, tombe à la riposte : la cible gagne le point.
+    const riposte = attackUnit(pair({ integrity: 10 }), content, 1, 2);
+    run("l'attaquant est tombé", null, unitById(riposte.state, 1));
+    run.same("la cible qui riposte et neutralise : niveau 1", [1, 0], after(riposte, 2));
+    run.same("sa montée est rendue", { unitId: 2, level: 1 }, riposte.promoted);
   });
 }

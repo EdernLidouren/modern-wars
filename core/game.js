@@ -22,7 +22,8 @@
 //                    config/rules.js, s'applique quand ils s'ajoutent : une
 //                    sauvegarde reste lisible si on le baisse).
 //   units          : [{ id, type, faction, number, x, y, status, passed,
-//                    captured, integrity, ammo }], triées par id croissant.
+//                    captured, integrity, ammo, level, experience }], triées
+//                    par id croissant.
 //                    `number` : son numéro dans les annonces (« tank léger
 //                    vert 3 »), propre à sa faction et à son type, à partir
 //                    de 1, unique entre les unités de même faction et de même
@@ -35,6 +36,11 @@
 //                    tour (voir UNIT_STATUSES). `integrity` : de 1 à MAX_INTEGRITY ; à 0,
 //                    l'unité est retirée de la partie. `ammo` : ses munitions,
 //                    de 0 à la réserve de son type (core/content.js).
+//                    `level` : son niveau, de 0 au dernier de
+//                    config/rules.js (`levels`) ; `experience` : ses
+//                    neutralisations depuis, de 0 à `level` (la suivante
+//                    la fait monter), toujours 0 au niveau maximum
+//                    (doc/rules.md/"Niveaux et expérience").
 //   zones          : [{ x, y, type, faction, integrity, capture }], triées dans
 //                    l'ordre de lecture (ligne par ligne du nord au sud,
 //                    d'ouest en est), une au plus par case. `type` : une
@@ -97,7 +103,7 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo"];
+const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience"];
 
 // L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
 // des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
@@ -139,8 +145,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   6 : chaque faction porte `funds` ;
 //   7 : chaque unité porte `captured` ;
 //   8 : chaque unité porte `number` ;
-//   9 : l'historique.
-export const STATE_VERSION = 9;
+//   9 : l'historique ;
+//  10 : chaque unité porte `level` et `experience`.
+export const STATE_VERSION = 10;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -187,6 +194,8 @@ export function stateMigrations(content) {
     },
     // Avant l'historique, rien n'était raconté : il commence vide.
     8: (data) => (isPlainObject(data) ? { ...data, history: [] } : data),
+    // Avant les niveaux, aucune unité n'avait d'expérience.
+    9: (data) => mapUnits(data, (unit) => ({ ...unit, level: 0, experience: 0 })),
   };
 }
 
@@ -248,6 +257,8 @@ export function createGame(map, content, rules = RULES) {
       captured: false,
       integrity: MAX_INTEGRITY,
       ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
+      level: 0,
+      experience: 0,
     })),
     // Intactes, sans capture en cours (doc/rules.md/"Les zones"), dans
     // l'ordre de lecture, quel que soit celui de la carte : une seule
@@ -447,6 +458,12 @@ function findStateProblem(state, content) {
     }
     const maxAmmo = content.units[unit.type].ammo;
     if (!Number.isInteger(unit.ammo) || unit.ammo < 0 || unit.ammo > maxAmmo) return `${where} : munitions ${unit.ammo} hors de 0 à ${maxAmmo}.`;
+    const maxLevel = RULES.levels.length - 1;
+    if (!Number.isInteger(unit.level) || unit.level < 0 || unit.level > maxLevel) return `${where} : niveau ${unit.level} hors de 0 à ${maxLevel}.`;
+    const maxExperience = unit.level === maxLevel ? 0 : unit.level;
+    if (!Number.isInteger(unit.experience) || unit.experience < 0 || unit.experience > maxExperience) {
+      return `${where} : expérience ${unit.experience} hors de 0 à ${maxExperience} au niveau ${unit.level}.`;
+    }
     if (!Number.isInteger(unit.x) || !Number.isInteger(unit.y) || unit.x < 0 || unit.y < 0 || unit.x >= width || unit.y >= height) {
       return `${where} : position x=${unit.x}, y=${unit.y} hors du plateau.`;
     }
