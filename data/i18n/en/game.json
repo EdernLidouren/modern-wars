@@ -74,5 +74,11 @@
   "game.unit_number": "{unit} {number}",
   "game.victory": "Victory: {factions, list}.",
   "game.victory.quit": "Back to the main menu",
+  "game.weapons_menu.after_move": "{afterMove, select, yes {Fires after moving} other {Does not fire after moving}}",
+  "game.weapons_menu.damage": "Damage against {class}: {damage}",
+  "game.weapons_menu.heading": "{slot, select, primary {Primary weapon} other {Secondary weapon}}: {weapon}",
+  "game.weapons_menu.no_target": "Cannot target: {classes, list}",
+  "game.weapons_menu.range": "{range, select, simple {Range {max}} exact {Range exactly {max}} other {Range {min} to {max}}}",
+  "game.weapons_menu.title": "Weapons: {unit}",
   "game.zone_capture": "{zone}, capture {progress} of {threshold}"
 }

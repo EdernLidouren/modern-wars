@@ -113,6 +113,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   (faction et relation), V (intégrité et classe), A (munitions), S (vision), D
   (mouvement restant, locomotion, statut), W (armes et portées), avec Retour arrière, T
   et R, dans une section d'aide à part.
+- Maj+W ouvre le détail des armes de l'unité : portée, tir après déplacement, dégâts
+  contre chaque classe et classes hors d'atteinte, une arme par en-tête, que Tab et
+  Maj+Tab parcourent comme dans l'historique.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

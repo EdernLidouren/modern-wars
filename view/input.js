@@ -69,6 +69,7 @@ export const INFO_BINDINGS = defineBindings("info", {
   vision: { keys: ["s"], mods: [] },
   movement: { keys: ["d"], mods: [] },
   weapons: { keys: ["w"], mods: [] },
+  weaponsMenu: { keys: ["w"], mods: ["shift"] },
   turnInfo: { keys: ["t"], mods: [] },
   funds: { keys: ["r"], mods: [] },
 });
@@ -90,10 +91,10 @@ export const TARGET_BINDINGS = defineBindings("target", {
   cancel: { keys: ["Escape"], mods: [] },
 });
 
-// Le menu de l'historique (view/game-screen.js), en plus de la navigation
-// des menus (lib/menu.js) : Tab et Maj+Tab vont à l'en-tête de tour suivant
-// ou précédent.
-export const HISTORY_BINDINGS = defineBindings("history", {
+// Les menus à en-têtes (view/heading-menu.js : l'historique, les armes), en
+// plus de la navigation des menus (lib/menu.js) : Tab et Maj+Tab vont à
+// l'en-tête suivant ou précédent.
+export const HEADING_BINDINGS = defineBindings("headings", {
   nextHeading: { keys: ["Tab"], mods: [] },
   previousHeading: { keys: ["Tab"], mods: ["shift"] },
 });

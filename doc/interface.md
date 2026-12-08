@@ -108,12 +108,21 @@ sans annonce, comme Entrée.
   Fusil, portée 1. », « Canon naval, portée 2 à 4. Aucune arme secondaire. », « Aucun
   armement. ». Une portée minimale de 1 se tait ; une portée minimale égale à la
   maximale se dit « portée 2 exactement ».
+- **Maj+W** : le détail des armes de l'unité, un menu à en-têtes (voir « Menus à
+  en-têtes »), titré « Armement : hélicoptère rouge 1 ». Pour chaque arme, la
+  principale puis la secondaire : son en-tête (« Arme principale : missiles air-sol »),
+  sa portée (« Portée 2 à 4 »), « Tire après un déplacement » ou « Ne tire pas après un
+  déplacement », ses dégâts de base contre chaque classe qu'elle peut viser, dans
+  l'ordre du contenu (« Dégâts contre tank : 60 »), puis « Ne peut pas viser :
+  hélicoptère ». Ce qu'elle coûte en munitions ne se dit pas : l'en-tête dit déjà son
+  emplacement (`doc/rules.md`/"Les unités"). Des lignes en lecture seule ; Échap
+  referme. Sans unité : le son de refus ; sans arme : le refus et « Aucun armement. ».
 - **T** : le tour et la faction qui joue.
 - **R** : les fonds de guerre de la faction qui joue, sur le plafond, puis ce que ses
   zones actuelles lui rapporteront au début de son prochain tour, base comprise :
   « Fonds de guerre 1200 sur 3000 : +250 en début de tour. »
 
-Plus tard : L (niveau et expérience), B (bonus), Maj+W et Maj+B (leurs menus détaillés).
+Plus tard : L (niveau et expérience), B (bonus) et Maj+B (leur menu détaillé).
 
 ## Le menu d'actions
 
@@ -268,10 +277,8 @@ détruite depuis reste nommable.
 - **Les en-têtes** : « Tour 2 » à chaque nouveau tour global, « Tour de la faction
   verte » au début du tour de chaque faction. Des intercalaires en lecture seule :
   Entrée les redit.
-- **Tab et Maj+Tab** (table `history`) : le curseur va à l'en-tête suivant ou
-  précédent, et le dit. Sans en-tête dans ce sens, il ne bouge pas : son `block` et
-  ligne redite étoilée, comme au bout d'un menu. `lib/menu.js` n'a pas cette
-  navigation : l'écran du menu est enveloppé dans la vue, sans toucher au kit.
+- **Tab et Maj+Tab** : le curseur va à l'en-tête suivant ou précédent (voir « Menus à
+  en-têtes »).
 - **Entrée sur un évènement** : le menu se referme et le curseur va sur sa case
   (l'arrivée d'un déplacement, la case de l'unité qui attaque ou riposte, la zone
   capturée ou qui recrute), qui se dit. Une élimination n'a pas de case : Entrée la
@@ -288,6 +295,15 @@ détruite depuis reste nommable.
 
 Plus tard, pas encore : le filtre du brouillard (ne raconter que ce que la faction a
 vu), et un son par entrée au survol.
+
+## Menus à en-têtes
+
+L'historique et le menu des armes (Maj+W) ont des en-têtes : des lignes en lecture seule, qui
+découpent le menu (un tour, une arme). **Tab et Maj+Tab** (table `headings`) amènent le
+curseur à l'en-tête suivant ou précédent, et le disent. Sans en-tête dans ce sens, il
+ne bouge pas : son `block` et ligne redite étoilée, comme au bout d'un menu.
+`lib/menu.js` n'a pas cette navigation : `view/heading-menu.js` enveloppe l'écran du
+menu, sans toucher au kit.
 
 ## Ce qui n'est pas sauvegardé
 

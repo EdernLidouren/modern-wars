@@ -48,7 +48,7 @@
 import { announce, joinSentences } from "../lib/announce.js";
 import { resolveAction } from "../lib/input.js";
 import { pushScreen, popScreen, activeScreen } from "../lib/screens.js";
-import { makeMenuScreen, announceMenuLine, formatMenuPosition } from "../lib/menu.js";
+import { makeMenuScreen, announceMenuLine } from "../lib/menu.js";
 import { formatCoordinate } from "../lib/coordinate-label.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
@@ -64,7 +64,8 @@ import { recruitOptions } from "../core/recruit.js";
 import { moveUnit, passUnit, attackUnit, captureZone, recruitUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, HISTORY_BINDINGS, INFO_BINDINGS } from "./input.js";
+import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, INFO_BINDINGS } from "./input.js";
+import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 
 // Les déplacements du curseur : [dx, dy, cases]. Un saut (Ctrl+flèche) va de
@@ -615,6 +616,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const { x, y } = ui.cursor;
     const unit = unitAt(state, x, y);
     const zone = zoneAt(state, x, y);
+    if (action === "weaponsMenu") {
+      openWeaponsMenu(unit);
+      return;
+    }
     const texts = {
       whereAmI: () => currentLine(state),
       turnInfo: () => turnText(state),
@@ -632,6 +637,51 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     announce(text, { assertive: true });
+  }
+
+  // Maj+W : le détail des armes de l'unité de la case (doc/interface.md/
+  // "Informations"). Un en-tête par arme, la principale puis la
+  // secondaire, suivi de sa portée, de son tir après un déplacement, de ses
+  // dégâts de base contre chaque classe qu'elle peut viser (dans l'ordre du
+  // contenu), puis des classes qu'elle ne peut pas viser. Ce qu'une arme
+  // coûte en munitions ne se dit pas : l'emplacement le dit déjà
+  // (doc/rules.md/"Les unités"). Des lignes en lecture seule ; Échap
+  // referme. Sans unité : le son de refus ; sans arme : le refus, et « Aucun
+  // armement. ».
+  function openWeaponsMenu(unit) {
+    if (!unit) {
+      playMenuSound("refusal");
+      return;
+    }
+    const weapons = content.units[unit.type].weapons;
+    if (WEAPON_SLOTS.every((slot) => !weapons[slot])) {
+      playMenuSound("refusal");
+      announce(t("game.info.no_weapons"), { assertive: true });
+      return;
+    }
+    const line = (label, labelParams) => ({ label, labelParams });
+    const entries = [];
+    const headings = [];
+    for (const slot of WEAPON_SLOTS) {
+      const weapon = weapons[slot];
+      if (!weapon) continue;
+      headings.push(entries.length);
+      entries.push(line("game.weapons_menu.heading", { slot, weapon: nameRef(`weapon.${weapon.id}.name`) }));
+      const range = weapon.minRange === 1 ? "simple" : weapon.minRange === weapon.maxRange ? "exact" : "span";
+      entries.push(line("game.weapons_menu.range", { range, min: weapon.minRange, max: weapon.maxRange }));
+      entries.push(line("game.weapons_menu.after_move", { afterMove: weapon.afterMove ? "yes" : "no" }));
+      const classes = Object.keys(content.classes);
+      const targets = classes.filter((classId) => (weapon.damage[classId] ?? 0) > 0);
+      for (const classId of targets) {
+        entries.push(line("game.weapons_menu.damage", { class: nameRef(`class.${classId}.name`), damage: weapon.damage[classId] }));
+      }
+      const untargetable = classes.filter((classId) => !targets.includes(classId));
+      if (untargetable.length > 0) {
+        entries.push(line("game.weapons_menu.no_target", { classes: untargetable.map((classId) => t(`class.${classId}.name`)) }));
+      }
+    }
+    const menu = { title: "game.weapons_menu.title", titleParams: { unit: unitName(unit) }, closable: true, entries };
+    pushScreen(makeHeadingMenuScreen(menu, headings, t));
   }
 
   // --- Touches, mode « explorer » --------------------------------------------
@@ -983,9 +1033,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // dans l'ordre chronologique, rendue par historyText. Les en-têtes de tour
   // sont des lignes en lecture seule ; Entrée sur un évènement qui a une
   // case referme le menu et y amène le curseur. Tab et Maj+Tab vont à
-  // l'en-tête suivant ou précédent (HISTORY_BINDINGS), une navigation que
-  // lib/menu.js n'a pas : l'écran du menu est enveloppé ici, sans toucher au
-  // kit.
+  // l'en-tête suivant ou précédent (view/heading-menu.js).
   //   notice : dit avant le titre (l'annonce du tour qui commence) ;
   //   atStart : le curseur part de la première entrée (le début de ce qui
   //             s'est passé depuis son tour), sinon de la plus récente.
@@ -1014,41 +1062,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         return entry;
       }),
     };
-    const inner = makeMenuScreen(menu, t);
-    // La ligne d'une entrée, comme le menu la dit : son texte, puis sa
-    // position.
-    const line = () => {
-      const entry = menu.entries[menu.cursor];
-      const text = t(entry.label, entry.labelParams);
-      const position = formatMenuPosition(menu.cursor, menu.entries.length, t);
-      return position ? joinSentences(text, position) : text;
-    };
-    // L'en-tête suivant (delta 1) ou précédent (-1). Sans en-tête dans ce
-    // sens : le curseur ne bouge pas, son « block » et ligne étoilée, comme
-    // au bout d'un menu.
-    const jump = (delta) => {
-      const target = delta > 0 ? headings.find((i) => i > menu.cursor) : headings.findLast((i) => i < menu.cursor);
-      if (target === undefined) {
-        playMenuSound("block");
-        announceMenuLine(line(), true);
-        return;
-      }
-      menu.cursor = target;
-      announceMenuLine(line());
-    };
-    pushScreen({
-      ...inner,
-      onKeyDown(event) {
-        const action = resolveAction(HISTORY_BINDINGS, event.key, event.mods);
-        if (action) {
-          event.preventDefault();
-          jump(action === "nextHeading" ? 1 : -1);
-          return;
-        }
-        inner.onKeyDown(event);
-      },
-      helpSections: () => [...inner.helpSections(), { id: "history" }],
-    });
+    pushScreen(makeHeadingMenuScreen(menu, headings, t));
   }
 
   // --- Le contrat d'écran --------------------------------------------------------
