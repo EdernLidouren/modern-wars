@@ -41,7 +41,11 @@
 //                    neutralisations depuis, de 0 à `level` (la suivante
 //                    la fait monter), toujours 0 au niveau maximum
 //                    (doc/rules.md/"Niveaux et expérience").
-//   zones          : [{ x, y, type, faction, integrity, capture }], triées dans
+//   fog            : le brouillard de guerre est actif (doc/rules.md/
+//                    "Visibilité") : vrai ou faux, recopié de la carte. Ce
+//                    que chaque faction voit et sait s'en déduit
+//                    (core/visibility.js).
+//   zones          : [{ x, y, type, faction, integrity, capture, known }], triées dans
 //                    l'ordre de lecture (ligne par ligne du nord au sud,
 //                    d'ouest en est), une au plus par case. `type` : une
 //                    entrée de la table `zones` du contenu. `faction` : la
@@ -51,7 +55,12 @@
 //                    capture (doc/rules.md/"Capture"), 0 sans capture en
 //                    cours. Un quartier général (core/content.js) appartient
 //                    toujours à une faction : neutre, il serait devenu son
-//                    type de repli.
+//                    type de repli. `known` : ce que chaque faction sait de
+//                    son propriétaire, { <id de faction>: faction ou null },
+//                    une entrée par faction de la partie : le dernier
+//                    qu'elle a vu, toujours le vrai là où elle devrait le
+//                    savoir (core/visibility.js/refreshKnowledge). Une
+//                    faction citée peut avoir perdu depuis.
 //   history        : l'historique des évènements marquants, en-têtes de tour
 //                    comprises (core/history.js, qui en décrit la forme).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
@@ -70,6 +79,7 @@
 import { rejectUnknownFields } from "../lib/validate.js";
 import { RULES } from "../config/rules.js";
 import { findHistoryProblem } from "./history.js";
+import { refreshKnowledge, findKnowledgeProblem } from "./visibility.js";
 
 // Identifiant d'équipe : même écriture que les identifiants du contenu
 // (core/content.js), pour la même raison (valeur sauvegardée). Une équipe
@@ -88,8 +98,8 @@ function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "factions", "units", "zones", "history", "nextUnitId", "turn", "currentFaction"];
-const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture"];
+const STATE_FIELDS = ["terrain", "fog", "factions", "units", "zones", "history", "nextUnitId", "turn", "currentFaction"];
+const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture", "known"];
 // Une zone de carte : neutre si `faction` est absent.
 const MAP_ZONE_FIELDS = ["type", "x", "y", "faction"];
 const FACTION_FIELDS = ["id", "team", "controller", "defeated", "funds"];
@@ -146,8 +156,10 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   7 : chaque unité porte `captured` ;
 //   8 : chaque unité porte `number` ;
 //   9 : l'historique ;
-//  10 : chaque unité porte `level` et `experience`.
-export const STATE_VERSION = 10;
+//  10 : chaque unité porte `level` et `experience` ;
+//  11 : le brouillard (`fog`), et ce que chaque faction sait des zones
+//       (`known`).
+export const STATE_VERSION = 11;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -196,6 +208,14 @@ export function stateMigrations(content) {
     8: (data) => (isPlainObject(data) ? { ...data, history: [] } : data),
     // Avant les niveaux, aucune unité n'avait d'expérience.
     9: (data) => mapUnits(data, (unit) => ({ ...unit, level: 0, experience: 0 })),
+    // Avant le brouillard, chaque faction voyait tout : elle sait le vrai
+    // propriétaire de chaque zone.
+    10: (data) => {
+      if (!isPlainObject(data) || !Array.isArray(data.zones) || !Array.isArray(data.factions)) return data;
+      const ids = data.factions.map((faction) => faction?.id);
+      const zones = data.zones.map((zone) => (isPlainObject(zone) ? { ...zone, known: Object.fromEntries(ids.map((id) => [id, zone.faction])) } : zone));
+      return { ...data, fog: false, zones };
+    },
   };
 }
 
@@ -214,7 +234,7 @@ export function createGame(map, content, rules = RULES) {
     throw new Error(`Carte : ${message}`);
   };
   if (!isPlainObject(map)) fail("la carte est absente ou n'est pas un objet.");
-  rejectUnknownFields(map, ["terrain", "factions", "units", "zones"], "racine", fail);
+  rejectUnknownFields(map, ["terrain", "fog", "factions", "units", "zones"], "racine", fail);
   if (!Array.isArray(map.factions)) fail("factions absent ou n'est pas une liste.");
   if (!Array.isArray(map.units)) fail("units absent ou n'est pas une liste.");
   map.factions.forEach((faction, i) => {
@@ -235,8 +255,13 @@ export function createGame(map, content, rules = RULES) {
 
   // Une copie profonde : l'état ne partage rien avec la carte, qu'on peut
   // relancer autant de fois qu'on veut.
+  // Ce que chaque faction sait d'une zone au départ : la carte est connue de
+  // tous, propriétaires compris.
+  const knownAtStart = (faction) => Object.fromEntries(map.factions.map((other) => [other.id, faction]));
   const state = structuredClone({
     terrain: map.terrain,
+    // Sans brouillard si la carte ne le demande pas.
+    fog: map.fog ?? false,
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
     // défaut est son propre id.
     // Sans fonds : la première faction touche son revenu juste après, au
@@ -264,7 +289,15 @@ export function createGame(map, content, rules = RULES) {
     // l'ordre de lecture, quel que soit celui de la carte : une seule
     // écriture.
     zones: mapZones
-      .map((zone) => ({ x: zone.x, y: zone.y, type: zone.type, faction: zone.faction ?? null, integrity: MAX_INTEGRITY, capture: 0 }))
+      .map((zone) => ({
+        x: zone.x,
+        y: zone.y,
+        type: zone.type,
+        faction: zone.faction ?? null,
+        integrity: MAX_INTEGRITY,
+        capture: 0,
+        known: knownAtStart(zone.faction ?? null),
+      }))
       .sort((a, b) => a.y - b.y || a.x - b.x),
     // Le premier tour commence : ses en-têtes ouvrent l'historique.
     history: [
@@ -278,8 +311,9 @@ export function createGame(map, content, rules = RULES) {
   const problem = findStateProblem(state, content);
   if (problem) fail(problem);
   // Le premier tour commence : la première faction touche son revenu, comme
-  // au début de chacun de ses tours (core/turn.js).
-  return collectIncome(state, content, state.currentFaction, rules);
+  // au début de chacun de ses tours (core/turn.js). Ce que chacune sait des
+  // zones est déjà juste : elle les connaît toutes.
+  return collectIncome(refreshKnowledge(state, content), content, state.currentFaction, rules);
 }
 
 // Validation d'un état relu (sauvegarde, fichier importé : donnée SUSPECTE,
@@ -335,8 +369,10 @@ export function areAllied(state, factionA, factionB) {
   return teamOf(factionA) === teamOf(factionB);
 }
 
-// La zone en (x, y), ou null. Les zones se voient toujours, brouillard ou
-// non (doc/rules.md/"Visibilité") : pas de vue de faction ici.
+// La zone en (x, y), ou null, telle qu'elle EST. Une zone reste sur la
+// carte, brouillard ou non (doc/rules.md/"Visibilité"), mais son
+// propriétaire, une faction le sait par `known` (core/visibility.js) :
+// la vue d'une faction lit celui-là.
 export function zoneAt(state, x, y) {
   return state.zones.find((zone) => zone.x === x && zone.y === y) ?? null;
 }
@@ -408,6 +444,8 @@ function findStateProblem(state, content) {
       if (!isContentId(content.terrains, row[x])) return `terrain : « ${row[x]} » inconnu en x=${x}, y=${y}.`;
     }
   }
+
+  if (typeof state.fog !== "boolean") return "fog : doit être vrai ou faux.";
 
   // --- Factions : au moins deux équipes, sinon il n'y a personne à vaincre.
   const { factions } = state;
@@ -505,6 +543,16 @@ function findStateProblem(state, content) {
     if (!Number.isInteger(zone.capture) || zone.capture < 0 || zone.capture >= captureThreshold(zone)) {
       return `${where} : jauge de capture ${zone.capture} hors de 0 à ${captureThreshold(zone) - 1} (au seuil, la zone aurait été capturée).`;
     }
+    // Ce que savent les factions : une entrée par faction, une faction de la
+    // partie ou null. Qu'elles sachent juste où il le faut se vérifie plus
+    // bas, une fois les unités validées.
+    if (!isPlainObject(zone.known)) return `${where} : known doit être un objet.`;
+    const knownIds = Object.keys(zone.known);
+    if (knownIds.length !== factionIds.size || !knownIds.every((id) => factionIds.has(id))) {
+      return `${where} : known doit avoir une entrée par faction de la partie, et rien d'autre.`;
+    }
+    const wrong = knownIds.find((id) => zone.known[id] !== null && !factionIds.has(zone.known[id]));
+    if (wrong) return `${where} : la faction « ${wrong} » la croit à « ${zone.known[wrong]} », inconnue.`;
   }
 
   // --- Chaque unité sur un sol (terrain ou zone) que sa locomotion peut
@@ -528,6 +576,10 @@ function findStateProblem(state, content) {
     if (!unit || !content.units[unit.type].capture) return `${where} : une capture en cours sans unité qui capture sur la case.`;
     if (zone.faction !== null && teamOf(factions, zone.faction) === teamOf(factions, unit.faction)) return `${where} : une capture en cours par une unité alliée.`;
   }
+  // --- Ce que savent les factions (core/visibility.js).
+  const knowledgeProblem = findKnowledgeProblem(state, content);
+  if (knowledgeProblem) return knowledgeProblem;
+
   // --- Historique (core/history.js).
   const historyProblem = findHistoryProblem(state.history, { content, factionIds, width, height });
   if (historyProblem) return historyProblem;

@@ -163,10 +163,20 @@ mêmes noms ; ce point sera réévalué pendant les tests.
 
 - **Champ de vision** : chaque unité et chaque zone a une vision, qui dit quelles cases
   elle voit. Une unité a toujours au moins 1 de vision ; une zone peut avoir 0.
-- **Brouillard de guerre** (option de partie) : pour chaque faction, il masque les cases
-  hors du champ de vision de ses zones et unités. Une case masquée laisse voir son
-  terrain et sa zone, mais pas l'unité qui s'y trouverait. Les factions alliées
-  partagent leur vision.
+- **Brouillard de guerre** (option de partie, donnée par la carte pour l'instant) :
+  pour chaque faction, il masque les cases hors du champ de vision de ses zones et
+  unités. Une case masquée laisse voir son terrain et sa zone, mais pas l'unité qui s'y
+  trouverait. Les factions alliées partagent leur vision. Plus tard, d'autres effets
+  pourront s'y superposer (météo passagère, scénario).
+- **Portée** : une source voit les cases à sa vision ou moins, comptée en pas, sans
+  ligne de vue : rien ne masque une case à portée. Une zone ne voit que pour la faction
+  qui la contrôle et ses alliés ; une zone neutre ne voit pour personne.
+- **Propriétaire d'une zone dans le brouillard** : chaque faction retient le dernier
+  propriétaire qu'elle a vu à chaque zone, et c'est lui qu'elle entend. Elle apprend le
+  vrai quand elle voit la case, et toujours pour une zone de son équipe, ou qu'elle
+  croyait de son équipe : une faction sait ce qu'elle possède, et ce qu'elle vient de
+  perdre (ses revenus le trahiraient de toute façon). Au départ, toutes connaissent la
+  carte, propriétaires compris.
 - **Sans brouillard** : chaque faction voit toute la carte, et il n'y a pas de
   furtivité par le biais normal.
 - **Devenir furtive** : une unité qui termine son déplacement sur une case qui le lui

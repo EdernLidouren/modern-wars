@@ -98,12 +98,12 @@ export function bestWeapon(state, content, attacker, target, { riposte = false }
 export function forecast(state, content, attackerId, targetId) {
   const attacker = unitById(state, attackerId);
   const target = unitById(state, targetId);
-  if (!attacker || !target || !canAttack(state, attacker, target)) return null;
+  if (!attacker || !target || !canAttack(state, content, attacker, target)) return null;
   const hit = bestWeapon(state, content, attacker, target);
   if (!hit) return null;
   const lethal = hit.damage >= target.integrity;
   let riposte = null;
-  if (!lethal && visibleUnits(state, target.faction).includes(attacker)) {
+  if (!lethal && visibleUnits(state, content, target.faction).includes(attacker)) {
     const wounded = { ...target, integrity: target.integrity - hit.damage };
     const back = bestWeapon(state, content, wounded, attacker, { riposte: true });
     if (back) riposte = { slot: back.slot, damage: back.damage, lethal: back.damage >= attacker.integrity };
@@ -117,14 +117,14 @@ export function forecast(state, content, attackerId, targetId) {
 export function attackTargets(state, content, attackerId) {
   const attacker = unitById(state, attackerId);
   if (!attacker) return [];
-  return visibleUnits(state, attacker.faction).filter(
-    (target) => canAttack(state, attacker, target) && bestWeapon(state, content, attacker, target) !== null
+  return visibleUnits(state, content, attacker.faction).filter(
+    (target) => canAttack(state, content, attacker, target) && bestWeapon(state, content, attacker, target) !== null
   );
 }
 
 // Les conditions d'une attaque qui ne tiennent pas aux armes : la cible est
 // ennemie et visible de la faction de l'attaquant. (La furtivité s'ajoutera
 // ici.)
-function canAttack(state, attacker, target) {
-  return !areAllied(state, attacker.faction, target.faction) && visibleUnits(state, attacker.faction).includes(target);
+function canAttack(state, content, attacker, target) {
+  return !areAllied(state, attacker.faction, target.faction) && visibleUnits(state, content, attacker.faction).includes(target);
 }

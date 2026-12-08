@@ -65,3 +65,10 @@ mots. Leur sens générique :
 `assets/sounds/ui/` : `select`, `block`, `wrap`, `cancel`, `toggle`, `reset`, `refusal`,
 `save`. Leur rôle : `doc/accessibility.md`/"Les sons d'interface". Leurs crédits :
 `licences/sounds.md`.
+
+## Sons à fournir
+
+Des sons du jeu qui en empruntent un autre pour l'instant, en attendant le leur :
+
+- **case dans le brouillard**, au passage du curseur en explorant : `refusal` pour
+  l'instant (`doc/interface.md`/"Explorer la carte").

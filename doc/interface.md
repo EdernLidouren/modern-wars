@@ -14,11 +14,15 @@ Le mode par défaut, table `map`.
 - **Les flèches** déplacent le curseur d'une case. Chaque case se dit sur un seul
   modèle : d'abord ce qui l'occupe, puis « en » et la coordonnée, puis le terrain s'il
   reste à dire, et enfin où en est l'unité :
-  - case vide : « forêt en C - 4 » ;
+  - case vide : « forêt en C - 4 » ; dans le brouillard (`doc/rules.md`/"Visibilité"),
+    suivie du mot : « forêt en C - 4, brouillard ». Une case où l'on voit une unité est
+    toujours en vue ;
   - une zone remplace le terrain dans l'annonce, nommée par la couleur de sa faction ou
     neutre, avec son intégrité si elle est abîmée et la jauge d'une capture en cours :
     « ville rouge (60 %) en C - 4 », « port neutre en K - 4 », « infanterie verte en
-    C - 4, ville rouge, capture 100 sur 200 » ;
+    C - 4, ville rouge, capture 100 sur 200 ». Dans le brouillard, une zone se dit par
+    son seul nom, avec la dernière faction qu'on lui a vue, sans intégrité ni jauge, qui
+    changent sans qu'on le voie : « ville verte en C - 4, brouillard » ;
   - unité : « tank léger vert 3 en C - 4, forêt ». Son numéro suit sa couleur : il
     compte les unités de sa faction et de son type, et se dit toujours, même pour une
     unité seule de son type, pour que son nom ne change jamais ;
@@ -36,9 +40,11 @@ Le mode par défaut, table `map`.
   s'entend avant d'être coupé. Le même modèle sert partout, en visant une case, dans
   la liste des cibles et dans le menu de fin de tour. Seules comptent les unités que la
   faction qui joue voit (`core/visibility.js`).
-- **Une de ses unités qui ne peut plus agir** (tour fini ou passé) : en passant dessus,
-  le son de refus double l'annonce. L'information arrive même en parcourant vite la
-  carte sans écouter.
+- **Une de ses unités qui ne peut plus agir** (tour fini ou passé), ou **une case dans
+  le brouillard** : en passant dessus, le son de refus double l'annonce. L'information
+  arrive même en parcourant vite la carte sans écouter. (Le brouillard aura son propre
+  son : `doc/audio.md`.) En visant, le son de refus garde son seul sens : hors de
+  portée.
 - **Ctrl+flèche** : un saut de cinq cases dans ce sens (`config/interface.js`/
   `cursorJump`), arrêté au bord de la carte s'il est plus près. La case d'arrivée se
   dit comme après une flèche. Aussi en visant une case.
@@ -88,12 +94,14 @@ sans annonce, comme Entrée.
 - **F** : la faction et sa relation à celle qui joue : « Faction verte, ennemie. »,
   « Faction bleue, alliée. », « Faction rouge, à vos ordres. », « Sans faction. » pour
   une zone neutre. Une unité sur une zone d'une autre faction : l'unité, puis la zone
-  nommée par son type : « Faction rouge, à vos ordres. Ville : sans faction. »
+  nommée par son type : « Faction rouge, à vos ordres. Ville : sans faction. » Une zone
+  dans le brouillard : sa dernière faction connue.
 - **V** : l'intégrité, et la classe de l'unité, qui décide des dégâts qu'elle reçoit :
   « 77 % d'intégrité, classe tank. » ; une zone seule, « 100 % d'intégrité. » ; les
   deux, l'unité nommée par son seul type (la case l'a déjà nommée), la zone par sa
   couleur : « Infanterie 77 % d'intégrité, classe infanterie, port rouge 100 %
-  d'intégrité. »
+  d'intégrité. » Une zone dans le brouillard n'a pas d'intégrité connue : seule, le son
+  de refus.
 - **A** : les munitions de l'unité, « 2 sur 3 munitions. », ou « Aucune munition
   particulière. » pour une unité sans réserve : « aucune munition » laisserait croire à
   une réserve vide.
@@ -257,8 +265,9 @@ rouge 1 (70 %) en A - 2, quartier général rouge ». Le détail se lit dans l'h
 (voir « L'historique »), qui s'ouvre justement en début de tour. Même annonce à
 l'entrée en partie, à la reprise d'une sauvegarde et après un import.
 
-Le curseur reste où il était d'un tour à l'autre ; à l'entrée en partie, il part du coin
-A - 1. Avec l'option « Curseur sur la première unité en début de tour » (Options >
+Chaque faction retrouve le curseur là où elle l'avait laissé à la fin de son tour
+précédent ; à son premier tour, il part du coin A - 1. Sous le brouillard, le curseur
+laissé par l'une trahirait à l'autre où était son unité. Avec l'option « Curseur sur la première unité en début de tour » (Options >
 Partie, `turnStartCursor`, désactivée par défaut), il va sur la première unité en
 attente, dans l'ordre de lecture.
 

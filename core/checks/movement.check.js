@@ -140,7 +140,7 @@ export default function checkMovement(run) {
 
   run.section("vue de faction", () => {
     const state = game(["...."], [["soldier", "red", 0, 0], ["soldier", "green", 3, 0]]);
-    run("sans brouillard : chaque faction voit toutes les unités", 2, visibleUnits(state, "red").length);
+    run("sans brouillard : chaque faction voit toutes les unités", 2, visibleUnits(state, content, "red").length);
   });
 
   run.section("carte de test", () => {

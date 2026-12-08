@@ -34,6 +34,10 @@
 // (core/history.js) : déplacement, attaque et riposte, capture, recrutement,
 // élimination, et les en-têtes de chaque tour.
 //
+// Chaque geste qui change la carte finit par refreshKnowledge
+// (core/visibility.js) : c'est là que les factions voient, et apprennent qui
+// possède les zones qu'elles voient.
+//
 // La jauge de capture d'une zone se vide dès que l'unité qui capture n'est
 // plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
 // geste qui déplace ou retire une unité passe par dropAbandonedCaptures.
@@ -46,6 +50,7 @@ import { captureForecast } from "./capture.js";
 import { recruitOptions } from "./recruit.js";
 import { record, pruneHistory, unitRef, zoneRef, cellOf } from "./history.js";
 import { startTurnUpkeep } from "./upkeep.js";
+import { refreshKnowledge } from "./visibility.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
 // (core/movement.js). -> { state, status: "ok", path, stop, revealed,
@@ -82,7 +87,9 @@ export function moveUnit(state, content, unitId, x, y) {
   const moved = dropAbandonedCaptures(updateUnit(told, unitId, { x, y, status: "moved", passed: false }), content);
   // La faction qui joue a au moins cette unité : elle n'est jamais celle qui
   // perd ici.
-  const { state: next, defeated } = settleDefeats(moved, content);
+  const settled = settleDefeats(moved, content);
+  const next = refreshKnowledge(settled.state, content);
+  const { defeated } = settled;
   return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: [], defeated, winner: winningTeam(next) };
 }
 
@@ -190,6 +197,7 @@ export function attackUnit(state, content, attackerId, targetId) {
     defeated = inPlayOrder(state, [...defeated, ...passed.defeated]);
     turnEnded = { newRound: passed.newRound };
   }
+  next = refreshKnowledge(next, content);
   return { state: next, status: "ok", attack, riposte, defeated, winner: winningTeam(next), promoted, turnEnded };
 }
 
@@ -249,7 +257,8 @@ export function captureZone(state, content, unitId) {
   const taken = complete && type.headquarters ? [zone.faction] : [];
   const settled = settleDefeats(defeatFactions(next, content, taken), content);
   const defeated = inPlayOrder(state, [...taken, ...settled.defeated]);
-  return { state: settled.state, status: "ok", zone, progress, threshold, complete, defeated, winner: winningTeam(settled.state) };
+  const seen = refreshKnowledge(settled.state, content);
+  return { state: seen, status: "ok", zone, progress, threshold, complete, defeated, winner: winningTeam(seen) };
 }
 
 // La faction qui joue recrute une unité de type `unitType` sur sa zone en
@@ -293,7 +302,7 @@ export function recruitUnit(state, content, x, y, unitType) {
     nextUnitId: unitId + 1,
     factions: state.factions.map((faction) => (faction.id === state.currentFaction ? { ...faction, funds: faction.funds - option.cost } : faction)),
   };
-  return { state: next, status: "ok", unitId };
+  return { state: refreshKnowledge(next, content), status: "ok", unitId };
 }
 
 // La faction qui joue finit son tour : la suivante dans l'ordre de jeu, en
@@ -359,7 +368,7 @@ function passTurn(state, content, rules) {
   ];
   const next = { ...ended, units, history, currentFaction, turn };
   const paid = collectIncome(next, content, currentFaction, rules);
-  return { state: startTurnUpkeep(paid, content, currentFaction, rules), newRound, defeated: settled.defeated };
+  return { state: refreshKnowledge(startTurnUpkeep(paid, content, currentFaction, rules), content), newRound, defeated: settled.defeated };
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les

@@ -47,6 +47,7 @@ export default function checkGame(run) {
       "partie neuve : ids dans l'ordre de la carte, unités prêtes, indemnes et pleinement armées, tour 1, première faction",
       {
         terrain: smallMap().terrain,
+        fog: false,
         factions: [
           // La première faction a touché son revenu : son premier tour a commencé.
           { id: "red", team: "red", controller: "human", defeated: false, funds: 100 },
@@ -222,11 +223,12 @@ export default function checkGame(run) {
     run.same(
       "créées intactes, sans capture, dans l'ordre de lecture ; neutre sans faction",
       [
-        { x: 1, y: 0, type: "town", faction: "blue", integrity: 100, capture: 0 },
-        { x: 0, y: 1, type: "town", faction: null, integrity: 100, capture: 0 },
+        { x: 1, y: 0, type: "town", faction: "blue", integrity: 100, capture: 0, known: { red: "blue", blue: "blue" } },
+        { x: 0, y: 1, type: "town", faction: null, integrity: 100, capture: 0, known: { red: null, blue: null } },
       ],
       zoned.zones
     );
+    run("ce que savent les factions : la carte entière, propriétaires compris", true, validateGameState(zoned, content).success);
     run("valide", true, validateGameState(zoned, content).success);
     run("une zone par sa case", zoned.zones[1], zoneAt(zoned, 0, 1));
     run("aucune zone : null", null, zoneAt(zoned, 2, 0));
@@ -298,8 +300,12 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 9 : sans niveaux.
-    const v9 = structuredClone(fresh);
+    // Un état de la version 10 : sans brouillard. (Ses zones, sans `known`,
+    // sont vérifiées à part, plus bas : l'état neuf n'en a pas.)
+    const v10 = structuredClone(fresh);
+    delete v10.fog;
+    // Un état de la version 9 : sans niveaux non plus.
+    const v9 = structuredClone(v10);
     for (const unit of v9.units) {
       delete unit.level;
       delete unit.experience;
@@ -370,12 +376,27 @@ export default function checkGame(run) {
     run("8 -> 9 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v8, "history"));
     run("8 -> 9 : une donnée incomprise est rendue telle quelle", "x", migrations[8]("x"));
     const to10 = migrations[9](v9);
-    run.same("9 -> 10 : niveau 0, sans expérience", fresh, to10);
-    run("9 -> 10 : valide", true, validateGameState(to10, content).success);
+    run.same("9 -> 10 : niveau 0, sans expérience", v10, to10);
     run("9 -> 10 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v9.units[0], "level"));
     run("9 -> 10 : une donnée incomprise est rendue telle quelle", "x", migrations[9]("x"));
-    const all = migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))));
-    run.same("2 -> ... -> 10 : de bout en bout", empty(broke(fresh)), all);
+    const to11 = migrations[10](v10);
+    run.same("10 -> 11 : sans brouillard", fresh, to11);
+    run("10 -> 11 : valide", true, validateGameState(to11, content).success);
+    run("10 -> 11 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v10, "fog"));
+    run("10 -> 11 : une donnée incomprise est rendue telle quelle", "x", migrations[10]("x"));
+    // Des zones : chaque faction sait leur vrai propriétaire.
+    const zonedV10 = createGame({ ...smallMap(), zones: [{ type: "town", x: 1, y: 0, faction: "blue" }, { type: "town", x: 0, y: 1 }] }, content);
+    delete zonedV10.fog;
+    for (const zone of zonedV10.zones) delete zone.known;
+    const zonedTo11 = migrations[10](zonedV10);
+    run.same(
+      "10 -> 11 : chaque faction connaît le propriétaire de chaque zone",
+      [{ red: "blue", blue: "blue" }, { red: null, blue: null }],
+      zonedTo11.zones.map((zone) => zone.known)
+    );
+    run("10 -> 11 : des zones, valide", true, validateGameState(zonedTo11, content).success);
+    const all = migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))));
+    run.same("2 -> ... -> 11 : de bout en bout", empty(broke(fresh)), all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

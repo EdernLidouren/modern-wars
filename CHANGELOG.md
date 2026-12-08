@@ -134,6 +134,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   (« Offensif : global +10 %, tank +20 %. Défensif : global +5 %. »), Maj+B ouvre leur
   détail, source par source. Une unité et une zone sur la case : un menu de choix
   d'abord. Un malus prend le vrai signe moins.
+- Vision et brouillard de guerre, au choix de la carte (`fog`) : chaque faction voit ce
+  qui est à portée de ses unités, de ses zones et de celles de ses alliés, en pas, sans
+  ligne de vue. Une case dans le brouillard se dit suivie de « brouillard », avec le
+  son de refus en explorant ; on n'y voit pas les unités, et une zone s'y dit par la
+  dernière faction qu'on lui a vue. Chaque faction retrouve son propre curseur.
+  Sauvegarde en version 11, avec sa migration. Les cartes du jeu restent sans
+  brouillard jusqu'aux événements de déplacement.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

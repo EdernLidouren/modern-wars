@@ -26,7 +26,7 @@
   "game.bonus_menu.title": "Bonuses: {name}",
   "game.capture.progress": "Capture: {progress} of {threshold}.",
   "game.capture.taken": "{zone} at {coordinate} now belongs to the {faction}!",
-  "game.cell": "{ground} at {coordinate}",
+  "game.cell": "{ground} at {coordinate}{fog, select, yes {, fog} other {}}",
   "game.cell_occupied": "{unit} at {coordinate}, {ground}{status, select, moved {, moved} passed {, turn skipped} done {, done} other {}}",
   "game.defeated": "{faction} eliminated.",
   "game.end_turn.confirm": "Confirm end of turn",

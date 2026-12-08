@@ -158,7 +158,7 @@ export default function checkCapture(run) {
     run("deuxième capture : prise", true, second.complete);
     run.same(
       "la zone passe à la faction de l'unité, jauge vidée, intégrité gardée",
-      { x: 0, y: 0, type: "town", faction: "red", integrity: 100, capture: 0 },
+      { x: 0, y: 0, type: "town", faction: "red", integrity: 100, capture: 0, known: { red: "red", green: "red" } },
       zoneAt(second.state, 0, 0)
     );
     run("l'état reste valide", "valide", validity(second.state));
@@ -214,7 +214,7 @@ export default function checkCapture(run) {
     run("le bleu reste : pas de vainqueur", null, taken.winner);
     run.same(
       "le quartier général devient une ville du preneur",
-      { x: 0, y: 0, type: "town", faction: "red", integrity: 100, capture: 0 },
+      { x: 0, y: 0, type: "town", faction: "red", integrity: 100, capture: 0, known: { red: "red", green: "red", blue: "red" } },
       zoneAt(taken.state, 0, 0)
     );
     run("le compte rendu nomme le quartier général d'avant", "keep", taken.zone.type);

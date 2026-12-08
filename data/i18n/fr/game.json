@@ -26,7 +26,7 @@
   "game.bonus_menu.title": "Bonus : {name}",
   "game.capture.progress": "Capture : {progress} sur {threshold}.",
   "game.capture.taken": "{zone} en {coordinate} appartient désormais à la {faction} !",
-  "game.cell": "{ground} en {coordinate}",
+  "game.cell": "{ground} en {coordinate}{fog, select, yes {, brouillard} other {}}",
   "game.cell_occupied": "{unit} en {coordinate}, {ground}{status, select, moved {, déplacement fait} passed {, tour passé} done {, tour fini} other {}}",
   "game.defeated": "{faction} éliminée.",
   "game.end_turn.confirm": "Confirmer la fin de tour",

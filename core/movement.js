@@ -69,7 +69,7 @@ export function reachableCells(state, content, unitId, rules = RULES) {
   // Ce que la case contient, VU par la faction de l'unité : rien, une unité
   // qu'on traverse sans s'arrêter, ou un ennemi de la même couche qui bloque.
   const occupants = new Map();
-  for (const other of visibleUnits(state, unit.faction)) {
+  for (const other of visibleUnits(state, content, unit.faction)) {
     if (other.id === unit.id) continue;
     const blocks = !areAllied(state, unit.faction, other.faction) && layerOf(content, other.type) === layer;
     occupants.set(other.y * width + other.x, blocks ? "block" : "pass");

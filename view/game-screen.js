@@ -57,7 +57,7 @@ import { RULES } from "../config/rules.js";
 import { WEAPON_SLOTS, ALL_CLASSES } from "../core/content.js";
 import { unitBonuses, zoneBonuses, bonusCategories, BONUS_KINDS } from "../core/bonuses.js";
 import { INTERFACE } from "../config/interface.js";
-import { visibleUnits } from "../core/visibility.js";
+import { visibleUnits, canSee, knownFaction, unitVision, zoneVision } from "../core/visibility.js";
 import { reachableCells, movementLeft } from "../core/movement.js";
 import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
@@ -108,8 +108,8 @@ function coordinateOf(state, x, y) {
 
 // L'unité que la faction qui joue voit en (x, y), ou null. Toujours d'après
 // la vue de faction : une unité cachée ne s'annonce jamais.
-function unitAt(state, x, y) {
-  return visibleUnits(state, state.currentFaction).find((unit) => unit.x === x && unit.y === y) ?? null;
+function unitAt(state, content, x, y) {
+  return visibleUnits(state, content, state.currentFaction).find((unit) => unit.x === x && unit.y === y) ?? null;
 }
 
 // Où en est une unité, pour les annonces : « ready », « moved », « passed »
@@ -145,11 +145,27 @@ function zoneText(zone) {
   return t("game.zone_capture", { zone: text, progress: zone.capture, threshold: captureThreshold(zone) });
 }
 
-// Le sol de la case, tel qu'il se dit : la zone s'il y en a une (elle
-// remplace le terrain, doc/rules.md), sinon le terrain.
-function groundText(state, x, y) {
+// La zone en (x, y) telle que la faction qui joue la connaît, ou null : son
+// propriétaire est le dernier qu'elle a vu (core/visibility.js/
+// knownFaction), le vrai sur une case qu'elle voit.
+function knownZoneAt(state, x, y) {
   const zone = zoneAt(state, x, y);
-  return zone ? zoneText(zone) : t(`terrain.${state.terrain[y][x]}.name`);
+  return zone && { ...zone, faction: knownFaction(zone, state.currentFaction) };
+}
+
+// La faction qui joue voit-elle la case (x, y) ? Sans brouillard, toujours.
+function inSight(state, content, x, y) {
+  return canSee(state, content, state.currentFaction, x, y);
+}
+
+// Le sol de la case, tel qu'il se dit : la zone s'il y en a une (elle
+// remplace le terrain, doc/rules.md), sinon le terrain. Une zone dans le
+// brouillard se dit par son seul nom, sa dernière faction connue : son
+// intégrité et sa jauge de capture changent sans qu'on le voie.
+function groundText(state, content, x, y) {
+  const zone = knownZoneAt(state, x, y);
+  if (!zone) return t(`terrain.${state.terrain[y][x]}.name`);
+  return inSight(state, content, x, y) ? zoneText(zone) : zoneName(zone);
 }
 
 // Une case, sur un seul modèle : d'abord ce qui l'occupe, puis « en » et la
@@ -163,11 +179,13 @@ function groundText(state, x, y) {
 // unité adverse reste celui de la fin de son propre tour, il n'apprend rien.
 // Il vient en dernier : le son de refus signale déjà, dès l'arrivée sur la
 // case, une unité qui ne peut plus agir.
-function cellText(state, x, y) {
-  const ground = groundText(state, x, y);
+function cellText(state, content, x, y) {
+  const ground = groundText(state, content, x, y);
   const coordinate = coordinateOf(state, x, y);
-  const unit = unitAt(state, x, y);
-  if (!unit) return t("game.cell", { ground, coordinate });
+  const unit = unitAt(state, content, x, y);
+  // Une case occupée par une unité qu'on voit est toujours en vue : seule
+  // une case vide peut être dans le brouillard.
+  if (!unit) return t("game.cell", { ground, coordinate, fog: inSight(state, content, x, y) ? "no" : "yes" });
   const progress = unitProgress(unit);
   const status = unit.faction === state.currentFaction ? progress : "ready";
   return t("game.cell_occupied", { unit: withIntegrity(unitName(unit), unit), ground, coordinate, status });
@@ -305,12 +323,13 @@ function ammoInfo(content, unit) {
   return max === 0 ? t("game.info.no_ammo") : t("game.info.ammo", { ammo: unit.ammo, max });
 }
 
-// S : le champ de vision, de l'unité, de la zone, ou des deux.
-function visionInfo(content, unit, zone) {
-  if (!unit) return t("game.info.vision", { vision: content.zones[zone.type].vision });
-  const unitVision = content.units[unit.type].vision;
-  if (!zone) return t("game.info.vision", { vision: unitVision });
-  return t("game.info.vision_both", { unit: nameRef(`unit.${unit.type}.name`), unitVision, zone: zoneName(zone), zoneVision: content.zones[zone.type].vision });
+// S : le champ de vision, de l'unité, de la zone, ou des deux, tel que le
+// core le calcule (core/visibility.js).
+function visionInfo(state, content, unit, zone) {
+  if (!unit) return t("game.info.vision", { vision: zoneVision(state, content, zone) });
+  const ownVision = unitVision(state, content, unit);
+  if (!zone) return t("game.info.vision", { vision: ownVision });
+  return t("game.info.vision_both", { unit: nameRef(`unit.${unit.type}.name`), unitVision: ownVision, zone: zoneName(zone), zoneVision: zoneVision(state, content, zone) });
 }
 
 // D : « 3 sur 7 mouvement, chenilles, déplacement possible. » Le mouvement
@@ -501,7 +520,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   //            { kind: "move", unitId, cells } (les cases accessibles,
   //            core/movement.js) ou { kind: "attack", unitId, targetIds }
   //            (les unités attaquables, core/combat.js).
-  const ui = { game: null, cursor: { x: 0, y: 0 }, target: null };
+  // `cursors` : la case où chaque faction a laissé le curseur à la fin de son
+  // tour, et `cursorOwner` celle à qui est le curseur actuel. Chacune
+  // retrouve le sien : sous le brouillard, le curseur laissé par l'une
+  // trahirait à l'autre où était son unité.
+  const ui = { game: null, cursor: { x: 0, y: 0 }, cursors: {}, cursorOwner: null, target: null };
 
   // Phrase dite UNE fois avant l'annonce d'entrée, puis oubliée : le
   // résultat d'un geste fait depuis un menu qui vient de se refermer, qui
@@ -529,9 +552,14 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   }
 
   // Le curseur au début d'un tour : sur la première unité en attente si le
-  // joueur l'a choisi (et qu'il y en a une), sinon là où il était, ramené dans
-  // les limites de la carte (une partie importée peut être plus petite).
+  // joueur l'a choisi (et qu'il y en a une), sinon là où la faction qui joue
+  // l'avait laissé à la fin de son tour précédent (le coin A - 1 pour son
+  // premier), ramené dans les limites de la carte (une partie importée peut
+  // être plus petite).
   function placeCursorForTurn(state) {
+    if (ui.cursorOwner !== null) ui.cursors[ui.cursorOwner] = ui.cursor;
+    ui.cursor = ui.cursors[state.currentFaction] ?? { x: 0, y: 0 };
+    ui.cursorOwner = state.currentFaction;
     const first = waitingUnits(state)[0];
     if (first && pref("turnStartCursor")) {
       ui.cursor = { x: first.x, y: first.y };
@@ -558,7 +586,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // Ce que dit la case du curseur dans le mode courant.
   function currentLine(state) {
     const { x, y } = ui.cursor;
-    const base = cellText(state, x, y);
+    const base = cellText(state, content, x, y);
     if (!ui.target) return base;
     if (ui.target.kind === "attack") {
       const target = attackTargetAt(state, x, y);
@@ -578,7 +606,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
   // L'unité attaquable en (x, y) de l'attaque en cours, ou null.
   function attackTargetAt(state, x, y) {
-    const unit = unitAt(state, x, y);
+    const unit = unitAt(state, content, x, y);
     return unit && ui.target.targetIds.includes(unit.id) ? unit : null;
   }
 
@@ -589,7 +617,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   function forecastText(state, target) {
     const plan = forecast(state, content, ui.target.unitId, target.id);
     return t("game.attack.forecast", {
-      cell: cellText(state, target.x, target.y),
+      cell: cellText(state, content, target.x, target.y),
       damage: plan.damage,
       lethal: plan.lethal ? "yes" : "no",
       riposte: plan.riposte ? "some" : "none",
@@ -714,8 +742,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // ici : le son de refus seul.
   function onInfoAction(action, state) {
     const { x, y } = ui.cursor;
-    const unit = unitAt(state, x, y);
-    const zone = zoneAt(state, x, y);
+    const unit = unitAt(state, content, x, y);
+    // La zone telle que la faction la connaît ; dans le brouillard, ce qui
+    // change sans qu'on le voie (l'intégrité) ne se dit pas.
+    const zone = knownZoneAt(state, x, y);
+    const zoneInSight = zone && inSight(state, content, x, y) ? zone : null;
     if (action === "weaponsMenu") {
       openWeaponsMenu(unit);
       return;
@@ -729,8 +760,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       turnInfo: () => turnText(state),
       funds: () => fundsText(state, content),
       faction: () => (unit || zone ? factionInfo(state, unit, zone) : null),
-      integrity: () => (unit || zone ? integrityInfo(content, unit, zone) : null),
-      vision: () => (unit || zone ? visionInfo(content, unit, zone) : null),
+      integrity: () => (unit || zoneInSight ? integrityInfo(content, unit, zoneInSight) : null),
+      vision: () => (unit || zone ? visionInfo(state, content, unit, zone) : null),
       ammo: () => ammoInfo(content, unit),
       movement: () => movementInfo(state, content, unit),
       level: () => levelInfo(unit),
@@ -857,7 +888,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   function onMapAction(action, state) {
     if (action === "act") {
       const { x, y } = ui.cursor;
-      const unit = unitAt(state, x, y);
+      const unit = unitAt(state, content, x, y);
       if (!unit || unit.faction !== state.currentFaction) {
         // Sa zone de recrutement, libre : le menu de recrutement. Occupée
         // par une unité alliée ou ennemie : le refus, dit.
@@ -1155,7 +1186,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       labelParams: {
         unit: withIntegrity(numbered(t(`unit.${unit.type}.name`), unit), unit),
         coordinate: coordinateOf(state, unit.x, unit.y),
-        ground: groundText(state, unit.x, unit.y),
+        ground: groundText(state, content, unit.x, unit.y),
         status: unitProgress(unit),
       },
       onActivate: () => {
@@ -1254,6 +1285,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         ui.game = state;
         ui.target = null;
         ui.cursor = { x: 0, y: 0 };
+        ui.cursors = {};
+        ui.cursorOwner = null;
         placeCursorForTurn(state);
         turnPending = true;
       }
@@ -1309,9 +1342,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
           return;
         }
         ui.cursor = { x, y };
-        // Le son de refus double le texte : hors de portée en visant ; sur une
-        // de ses unités qui ne peut plus agir en explorant.
-        if (ui.target ? !isAimable(state, x, y) : isSpentOwnUnit(state, unitAt(state, x, y))) playMenuSound("refusal");
+        // Le son de refus double le texte : hors de portée en visant ; en
+        // explorant, sur une de ses unités qui ne peut plus agir, ou sur une
+        // case dans le brouillard (un son à lui viendra).
+        const refused = ui.target
+          ? !isAimable(state, x, y)
+          : isSpentOwnUnit(state, unitAt(state, content, x, y)) || !inSight(state, content, x, y);
+        if (refused) playMenuSound("refusal");
         announce(currentLine(state), { assertive: true });
         return;
       }
