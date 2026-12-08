@@ -16,10 +16,11 @@
 //                    dans les annonces (« infanterie rouge »). Même `team` =
 //                    alliées. `controller` : qui la pilote (CONTROLLERS
 //                    ci-dessous).
-//   units          : [{ id, type, faction, x, y, status }], triées par id
-//                    croissant. x = colonne (0 à l'ouest), y = ligne (0 au
-//                    nord). `status` : où en est l'unité dans le tour de sa
-//                    faction (UNIT_STATUSES ci-dessous).
+//   units          : [{ id, type, faction, x, y, status, passed }], triées
+//                    par id croissant. x = colonne (0 à l'ouest), y = ligne
+//                    (0 au nord). `status` : où en est l'unité dans le tour
+//                    de sa faction (UNIT_STATUSES ci-dessous). `passed` : le
+//                    joueur a passé son tour (voir UNIT_STATUSES).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -64,16 +65,46 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status"];
+const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status", "passed"];
 
 // Où en est une unité dans le tour de sa faction (doc/rules.md/"Plateau,
 // actions et déplacements") — UN champ plutôt que deux booléens « a bougé »
 // et « a agi », pour qu'aucune combinaison absurde ne soit écrivable :
 //   ready : peut se déplacer puis agir ;
 //   moved : s'est déplacée, peut encore agir, plus se déplacer ;
-//   done  : a fini son tour (action faite, attente, ou recrutée ce tour).
+//   done  : a fini son tour (une action qui y met fin, ou recrutée ce tour).
 // Remis à « ready » pour toutes les unités d'une faction au début de son tour.
+//
+// `passed` dit autre chose : le joueur a mis l'unité de côté (« passer le
+// tour », doc/rules.md). Aucun effet sur les règles : elle ne compte plus
+// parmi les unités qui peuvent agir, mais garde ce que son statut lui permet,
+// et le premier geste qu'elle fait efface la marque. Une unité au tour fini
+// n'a plus rien à mettre de côté : `passed` y est toujours faux, sans quoi un
+// même état aurait deux écritures.
 const UNIT_STATUSES = ["ready", "moved", "done"];
+
+// --- Version de l'état sauvegardé ----------------------------------------------
+
+// Version de la FORME de l'état (doc/save.md/"Changer la forme de l'état"),
+// écrite avec chaque sauvegarde (view/save-storage.js) :
+//   1 : le plateau de démonstration du kit (curseur et cases marquées) ;
+//   2 : la partie ;
+//   3 : chaque unité porte `passed`.
+export const STATE_VERSION = 3;
+
+// STATE_MIGRATIONS[n] : un état de la version n -> le même état dans la
+// version n + 1. La donnée reçue n'est pas encore validée : une migration ne
+// suppose rien de sa forme, et rend telle quelle une donnée qu'elle ne
+// comprend pas (la validation qui suit la refusera).
+// Aucune migration de 1 vers 2 : un plateau de démonstration ne devient pas
+// une partie, et une sauvegarde de la version 1 est refusée.
+export const STATE_MIGRATIONS = {
+  // Personne n'avait encore passé son tour.
+  2: (data) => {
+    if (!isPlainObject(data) || !Array.isArray(data.units)) return data;
+    return { ...data, units: data.units.map((unit) => (isPlainObject(unit) ? { ...unit, passed: false } : unit)) };
+  },
+};
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte ;
@@ -107,7 +138,7 @@ export function createGame(map, content) {
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
     // défaut est son propre id.
     factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human" })),
-    units: map.units.map((unit, i) => ({ id: i + 1, type: unit.type, faction: unit.faction, x: unit.x, y: unit.y, status: "ready" })),
+    units: map.units.map((unit, i) => ({ id: i + 1, type: unit.type, faction: unit.faction, x: unit.x, y: unit.y, status: "ready", passed: false })),
     nextUnitId: map.units.length + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
@@ -200,6 +231,8 @@ function findStateProblem(state, content) {
     if (!isContentId(content.units, unit.type)) return `${where} : type « ${unit.type} » inconnu.`;
     if (!factionIds.has(unit.faction)) return `${where} : faction « ${unit.faction} » inconnue.`;
     if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
+    if (typeof unit.passed !== "boolean") return `${where} : passed doit être vrai ou faux.`;
+    if (unit.passed && unit.status === "done") return `${where} : une unité au tour fini ne peut pas avoir passé son tour.`;
     if (!Number.isInteger(unit.x) || !Number.isInteger(unit.y) || unit.x < 0 || unit.y < 0 || unit.x >= width || unit.y >= height) {
       return `${where} : position x=${unit.x}, y=${unit.y} hors du plateau.`;
     }

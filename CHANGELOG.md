@@ -23,15 +23,18 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Cases accessibles et chemin suivi : coûts de terrain, traversée des unités amies,
   alliées et ennemies selon la couche, départage déterministe des chemins à coût égal.
   Calculés d'après la vue de faction, qui voit tout tant qu'il n'y a pas de brouillard.
-- Gestes du tour : déplacer une unité, la faire attendre, finir le tour (faction
+- Gestes du tour : déplacer une unité, lui faire passer son tour, finir le tour (faction
   suivante, nouveau tour global après la dernière, unités remises prêtes). Chaque
   refus est nommé.
 - L'écran de partie remplace le plateau de démonstration : la carte de test, jouée à
   deux sur le même clavier. Le curseur dit l'unité, le terrain et la coordonnée ;
-  Entrée sur une de ses unités ouvre ses actions (déplacer, attendre) ; le choix de
+  Entrée sur une de ses unités ouvre ses actions (déplacer, passer le tour) ; le choix de
   la destination dit le coût de chaque case, ou « hors de portée » avec le son de
   refus. Chaque tour s'annonce avec son numéro, la faction et son pilote. « Finir le
   tour » est dans le menu pause, avec confirmation s'il reste des unités qui peuvent
   agir.
 - La sauvegarde porte désormais la partie (version 2) ; une sauvegarde du plateau de
   démonstration est refusée.
+- « Passer le tour » remplace « Attendre » : avant ou après un déplacement, l'unité est
+  mise de côté (elle ne compte plus parmi celles qui peuvent agir), mais Entrée sur
+  elle permet de changer d'avis. Sauvegarde en version 3, avec sa migration.

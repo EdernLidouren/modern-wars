@@ -4,32 +4,22 @@
 // réglages). La forme et la validation de l'état restent dans le core ; ce
 // module ne fait que les relier au disque et au son.
 //
-// Monter la forme de l'état : SAVE_VERSION + 1, et une migration dans
-// MIGRATIONS (doc/save.md/"Changer la forme de l'état").
+// La version de la forme de l'état et ses migrations vivent avec l'état, dans
+// le core (core/game.js/STATE_VERSION, STATE_MIGRATIONS), où elles se
+// vérifient au terminal (doc/save.md/"Changer la forme de l'état").
 
 import { createSaveStore } from "../lib/save-store.js";
-import { validateGameState } from "../core/game.js";
+import { validateGameState, STATE_VERSION, STATE_MIGRATIONS } from "../core/game.js";
 import { CONTENT } from "../data/content/index.js";
 import { playInterfaceSound } from "./menu-sounds.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
-
-// Version de la FORME de l'état sauvegardé.
-//   1 : le plateau de démonstration du kit (curseur et cases marquées) ;
-//   2 : la partie (core/game.js, doc/maps.md/"L'état de partie").
-const SAVE_VERSION = 2;
-
-// MIGRATIONS[n] : état de la version n -> état de la version n + 1.
-// Aucune de 1 vers 2 : un plateau de démonstration ne devient pas une
-// partie. Une sauvegarde de la version 1 est donc refusée (raison
-// « version ») ; le jeu n'était pas publié, personne n'en a.
-const MIGRATIONS = {};
 
 const store = createSaveStore({
   // Changer storageKey ou obfuscationKey rend illisibles toutes les
   // sauvegardes existantes : à fixer une fois, en créant le projet.
   storageKey: "modern-wars-save",
-  version: SAVE_VERSION,
-  migrations: MIGRATIONS,
+  version: STATE_VERSION,
+  migrations: STATE_MIGRATIONS,
   // La validation reçoit le contenu du jeu : un état qui cite une unité ou un
   // terrain inconnu est refusé.
   validate: (data) => validateGameState(data, CONTENT),

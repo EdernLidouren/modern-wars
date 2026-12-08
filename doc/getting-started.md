@@ -45,8 +45,8 @@ Dans `core/`, jamais dans la vue. `core/turn.js` montre la forme :
 - l'état est un objet PLAT et sérialisable, qui EST la sauvegarde ;
 - chaque geste du joueur est une TRANSACTION pure, `(état, ...) -> résultat` : le
   nouvel état, ou un REFUS (le même état, et un statut qui dit pourquoi) ;
-  `waitUnit` rend `{ state, status }`, `status: "already_done"` pour une unité qui a
-  déjà fini son tour ;
+  `passUnit` rend `{ state, status }`, `status: "already_passed"` pour une unité qui
+  a déjà passé son tour ;
 - le core ne touche ni au DOM, ni à l'audio, ni au navigateur : il se vérifie au
   terminal (`core/checks/turn.check.js`) ;
 - l'aléa passe par un PRNG seedé (`lib/rng.js`), dont la graine fait partie de l'état :

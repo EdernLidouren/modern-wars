@@ -1,11 +1,12 @@
 {
   "game.action.move": "Déplacer",
-  "game.action.wait": "Attendre",
+  "game.action.pass": "Passer le tour",
   "game.cell": "{terrain}, {coordinate}",
   "game.cell_occupied": "{unit}, {terrain}, {coordinate}",
   "game.move_cancelled": "Déplacement annulé.",
   "game.moved": "Arrivée en {coordinate}.",
-  "game.no_action": "{unit} a fini son tour.",
+  "game.no_action": "{unit} {status, select, passed {a passé son tour} other {a fini son tour}}.",
+  "game.passed": "{unit} passe son tour.",
   "game.stayed": "Sur place.",
   "game.target.cost": "{cell}, {cost, plural, one {# point} other {# points}}",
   "game.target.out_of_range": "{cell}, hors de portée",
@@ -13,6 +14,5 @@
   "game.target.refused": "Hors de portée.",
   "game.target.stay": "{cell}, sur place",
   "game.turn_start": "Tour {turn}, {faction}, {controller, select, computer {ordinateur} other {joueur}}.",
-  "game.unit_status": "{unit}, {status, select, moved {déplacement fait} other {tour fini}}",
-  "game.waited": "{unit} attend."
+  "game.unit_status": "{unit}, {status, select, moved {déplacement fait} passed {tour passé} other {tour fini}}"
 }

@@ -15,13 +15,14 @@ Le mode par défaut, table `map`.
   s'il y en a une, puis le terrain, puis la coordonnée (« tank léger vert, forêt,
   C - 4 », ou « forêt, C - 4 »). Une unité de la faction qui joue qui a déjà servi dit
   aussi où elle en est : « infanterie rouge, déplacement fait », « infanterie rouge,
-  tour fini ». Seules comptent les unités que la faction qui joue voit
-  (`core/visibility.js`).
+  tour passé », « infanterie rouge, tour fini ». Seules comptent les unités que la
+  faction qui joue voit (`core/visibility.js`).
 - **Le bord** de la carte : son `block`, et la case redite précédée d'une étoile.
 - **Entrée** (ou Espace) :
   - sur une unité de la faction qui joue : le menu de ses actions ;
-  - sur une unité de cette faction qui a fini son tour : « infanterie rouge a fini son
-    tour. », avec le son de refus ;
+  - sur une unité de cette faction qui n'a plus rien à faire : « Infanterie rouge a
+    fini son tour. » (ou « a passé son tour. » si elle s'est déplacée avant de le
+    passer), avec le son de refus ;
   - ailleurs (case vide, unité adverse ou alliée) : rien, son `block` et case redite
     étoilée.
 - **Retour arrière** : le tour, la faction, puis la case.
@@ -31,9 +32,14 @@ Le mode par défaut, table `map`.
 
 Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les actions que le
 core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
-« Déplacer » si une case autre que la sienne lui est accessible, puis « Attendre ».
-Choisir une action la joue, et le menu se referme sur son résultat (« Infanterie rouge
-attend. », puis la case). Échap le referme sans rien faire.
+« Déplacer » si une case autre que la sienne lui est accessible, puis « Passer le
+tour », avant comme après le déplacement. Choisir une action la joue, et le menu se
+referme sur son résultat (« Infanterie rouge passe son tour. », puis la case). Échap le
+referme sans rien faire.
+
+Une unité qui a passé son tour ne compte plus parmi celles qui peuvent agir, mais
+Entrée sur elle rouvre son menu, sans « Passer le tour » : le joueur peut changer
+d'avis, et la déplacer efface la marque.
 
 ## Viser une case
 
@@ -61,8 +67,9 @@ Hélicoptère vert, plaine, J - 6 ». Le curseur se place sur la première unit�
 faction, dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en est). Même
 annonce à l'entrée en partie, à la reprise d'une sauvegarde et après un import.
 
-« Finir le tour » est dans le menu pause. S'il reste des unités qui peuvent agir, une
-confirmation le dit d'abord (« 3 unités peuvent encore agir. Finir le tour ? »).
+« Finir le tour » est dans le menu pause. S'il reste des unités qui peuvent agir (ni
+fini ni passé leur tour), une confirmation le dit d'abord (« 3 unités peuvent encore
+agir. Finir le tour ? »).
 
 ## Ce qui n'est pas sauvegardé
 

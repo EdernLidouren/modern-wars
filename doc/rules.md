@@ -117,6 +117,13 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   sans se déplacer.
 - **Pas d'annulation** : un déplacement ne s'annule pas. Le trajet automatique et
   l'absence d'annulation empêchent tout abus du brouillard et des embuscades.
+- **Passer le tour** : tant qu'une unité n'a pas fait d'action qui met fin à son tour
+  (attaque, capacité spéciale, embuscade subie...), son joueur peut lui faire passer
+  son tour, avant ou après son déplacement. Ce n'est pas une action et cela n'a aucun
+  effet sur les règles : l'unité ne compte simplement plus parmi celles qui peuvent
+  encore agir. Le joueur peut changer d'avis : elle garde tout ce qui lui restait
+  (se déplacer si elle ne l'a pas fait, agir), et son prochain geste efface la marque.
+  Toutes les marques s'effacent au début du tour de sa faction.
 - **Confirmation** : une option du joueur ajoute une étape qui annonce la destination
   et le coût avant de valider. Aucune information cachée n'est révélée avant la
   validation.
@@ -222,7 +229,7 @@ de suite ; le message commence par le nom de l'événement.
 - **Aptitudes de base** : capture, transport, réapprovisionnement. Ce sont des
   propriétés déclarées dans les données de l'unité, pas des capacités spéciales.
 - **Actions** : elles découlent des armes et des aptitudes (attaquer, capturer,
-  embarquer, débarquer une unité transportée, attendre).
+  embarquer, débarquer une unité transportée).
 
 
 ## Les zones
@@ -495,7 +502,7 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
 - **Furtivité** : « pas d'ennemi adjacent » est un invariant, vérifié après chaque
   transaction, quelle que soit la façon dont l'adjacence est apparue.
 - **Règles réglables** : lues dans `config/rules.js` (à créer), une valeur par règle.
-- **Gestes du tour** : `core/turn.js` (`moveUnit`, `waitUnit`, `endTurn`), des
+- **Gestes du tour** : `core/turn.js` (`moveUnit`, `passUnit`, `endTurn`), des
   transactions qui rendent le nouvel état ou un refus nommé. `availableActions` dit
   ce qu'une unité peut faire maintenant, dans l'ordre où le proposer : l'interface en
   fait son menu, l'IA s'en servira ; une action proposée est toujours acceptée par sa

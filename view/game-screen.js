@@ -13,7 +13,7 @@
 //            la case (son statut si elle est de la faction qui joue et a déjà
 //            servi), le terrain et la coordonnée. Entrée sur une unité de la
 //            faction qui joue ouvre le menu de ses actions ; sur une unité qui
-//            a fini son tour, le dit ; ailleurs, ne fait rien (son « block »,
+//            n'a plus rien à faire, le dit ; ailleurs, ne fait rien (son « block »,
 //            ligne étoilée). Échap ouvre le menu pause, qui porte « Finir le
 //            tour ».
 //   target : viser une case, ici la destination d'un déplacement. Chaque case
@@ -36,7 +36,7 @@ import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
 import { unitById } from "../core/game.js";
 import { visibleUnits } from "../core/visibility.js";
 import { reachableCells } from "../core/movement.js";
-import { moveUnit, waitUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { moveUnit, passUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { MAP_BINDINGS, TARGET_BINDINGS } from "./input.js";
 import { playMenuSound } from "./menu-sounds.js";
 
@@ -70,14 +70,22 @@ function unitAt(state, x, y) {
   return visibleUnits(state, state.currentFaction).find((unit) => unit.x === x && unit.y === y) ?? null;
 }
 
+// Où en est une unité, pour les annonces : « ready », « moved », « passed »
+// ou « done ». Le tour passé l'emporte sur le déplacement : c'est ce que le
+// joueur a décidé en dernier.
+function unitProgress(unit) {
+  return unit.passed ? "passed" : unit.status;
+}
+
 // L'unité telle que la case la dit : son nom, et, pour une unité de la
 // faction qui joue qui a déjà servi, où elle en est (« déplacement fait »,
-// « tour fini »). Le statut d'une unité adverse ne dit rien d'utile : il
-// reste celui de la fin de son propre tour.
+// « tour passé », « tour fini »). Le statut d'une unité adverse ne dit rien
+// d'utile : il reste celui de la fin de son propre tour.
 function unitText(state, unit) {
   const name = unitName(unit);
-  if (unit.faction !== state.currentFaction || unit.status === "ready") return name;
-  return t("game.unit_status", { unit: name, status: unit.status });
+  const progress = unitProgress(unit);
+  if (unit.faction !== state.currentFaction || progress === "ready") return name;
+  return t("game.unit_status", { unit: name, status: progress });
 }
 
 // « tank léger vert, forêt, C - 4 », ou « forêt, C - 4 » sans unité.
@@ -161,7 +169,15 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
   // propose, dans son ordre. Chaque entrée fait son geste PUIS referme le
   // menu : l'écran révélé annonce alors le résultat (notice), sans être
   // écrasé. `menuNotice` : dit avant le titre du menu (« Arrivée en C - 4. »).
+  // Sans action à proposer (une unité qui a passé son tour après s'être
+  // déplacée) : pas de menu vide, l'écran dit que l'unité n'a plus rien à
+  // faire.
   function openActionMenu(unit, actions, menuNotice = null) {
+    if (actions.length === 0) {
+      const text = t("game.no_action", { unit: unitName(unit), status: unitProgress(unit) });
+      announce(menuNotice ? joinSentences(menuNotice, text) : text, { assertive: true });
+      return;
+    }
     const menu = {
       title: `faction.${unit.faction}.member`,
       titleParams: { noun: nameRef(`unit.${unit.type}.name`) },
@@ -187,12 +203,12 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
       ui.target = { unitId, cells: reachableCells(state, content, unitId) };
       notice = t("game.target.prompt");
     },
-    wait(unitId) {
+    pass(unitId) {
       const state = getSession();
-      const result = waitUnit(state, unitId);
+      const result = passUnit(state, unitId);
       if (result.status !== "ok") return refuseUnexpected(result.status);
       commit(result.state);
-      notice = t("game.waited", { unit: unitName(unitById(result.state, unitId)) });
+      notice = t("game.passed", { unit: unitName(unitById(result.state, unitId)) });
     },
   };
 
@@ -216,11 +232,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
         return;
       }
       const actions = availableActions(state, content, unit.id);
-      if (actions.length === 0) {
-        playMenuSound("refusal");
-        announce(t("game.no_action", { unit: unitName(unit) }), { assertive: true });
-        return;
-      }
+      // Plus rien à faire : le son de refus double la phrase.
+      if (actions.length === 0) playMenuSound("refusal");
       openActionMenu(unit, actions);
       return;
     }

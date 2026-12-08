@@ -1,4 +1,5 @@
-// LES GESTES DU TOUR — déplacer une unité, la faire attendre, finir le tour ;
+// LES GESTES DU TOUR — déplacer une unité, lui faire passer son tour, finir
+// le tour ;
 // et ce qu'une unité peut encore faire (availableActions), que l'interface et
 // l'IA proposent sans en refaire les règles.
 // Des TRANSACTIONS pures (CLAUDE.md/"Architecture") : chacune prend l'état et
@@ -12,6 +13,7 @@
 //   not_your_turn : l'unité n'est pas de la faction qui joue ;
 //   cannot_move   : l'unité s'est déjà déplacée ou a fini son tour ;
 //   already_done  : l'unité a déjà fini son tour ;
+//   already_passed: l'unité a déjà passé son tour ;
 //   same_cell     : la destination est la case de départ (rester sur place
 //                   n'est pas un déplacement : la vue passe directement à
 //                   l'action, et l'unité garde ses armes « hors
@@ -43,22 +45,30 @@ export function moveUnit(state, content, unitId, x, y) {
   const destination = reachableCells(state, content, unitId).find((cell) => cell.x === x && cell.y === y);
   if (!destination) return { state, status: "unreachable" };
 
-  const next = updateUnit(state, unitId, { x, y, status: "moved" });
+  // Déplacer une unité qui avait passé son tour, c'est changer d'avis : la
+  // marque s'efface.
+  const next = updateUnit(state, unitId, { x, y, status: "moved", passed: false });
   return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: [] };
 }
 
-// L'unité `unitId` termine son tour sans agir (l'action « attendre »), après
-// un déplacement ou sur place. -> { state, status }.
-export function waitUnit(state, unitId) {
+// L'unité `unitId` passe son tour (doc/rules.md/"Plateau, actions et
+// déplacements") : avant
+// ou après un déplacement, tant qu'elle n'a pas fini son tour. Ce n'est PAS
+// une action : elle garde ce que son statut lui permet (se déplacer si elle
+// ne l'a pas fait, agir), mais ne compte plus parmi les unités qui peuvent
+// agir (unitsAbleToAct). Son prochain geste efface la marque.
+// -> { state, status }.
+export function passUnit(state, unitId) {
   const unit = unitById(state, unitId);
   if (!unit) return { state, status: "unknown_unit" };
   if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
   if (unit.status === "done") return { state, status: "already_done" };
-  return { state: updateUnit(state, unitId, { status: "done" }), status: "ok" };
+  if (unit.passed) return { state, status: "already_passed" };
+  return { state: updateUnit(state, unitId, { passed: true }), status: "ok" };
 }
 
 // La faction qui joue finit son tour : la suivante dans l'ordre de jeu prend
-// la main, et ses unités redeviennent prêtes. Après la dernière faction, un
+// la main, et ses unités redeviennent prêtes, sans marque de tour passé. Après la dernière faction, un
 // nouveau tour global commence. Toujours accepté, même s'il reste des unités
 // prêtes : c'est au joueur de décider (la vue peut demander confirmation).
 // -> { state, status: "ok", newRound } (newRound : un nouveau tour global
@@ -72,7 +82,9 @@ export function endTurn(state) {
   const nextIndex = (index + 1) % state.factions.length;
   const newRound = nextIndex === 0;
   const currentFaction = state.factions[nextIndex].id;
-  const units = state.units.map((unit) => (unit.faction === currentFaction && unit.status !== "ready" ? { ...unit, status: "ready" } : unit));
+  const units = state.units.map((unit) =>
+    unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit
+  );
   return {
     state: { ...state, units, currentFaction, turn: newRound ? state.turn + 1 : state.turn },
     status: "ok",
@@ -81,11 +93,14 @@ export function endTurn(state) {
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
-// proposer : -> ["move", "wait"], ou une partie de cette liste, ou [] (unité
+// proposer : -> ["move", "pass"], ou une partie de cette liste, ou [] (unité
 // inconnue, d'une autre faction que celle qui joue, ou qui a fini son tour).
 //   move : se déplacer, si l'unité est prête et qu'au moins une case autre
 //          que la sienne lui est accessible ;
-//   wait : finir son tour sans agir, tant qu'elle ne l'a pas fini.
+//   pass : passer son tour, si elle ne l'a pas déjà passé. Toujours en
+//          dernier : c'est le choix de ne rien faire.
+// Une unité qui a passé son tour garde ses autres actions : le joueur peut
+// changer d'avis.
 // Chaque action ajoutée par une étape (attaquer, capturer...) prend sa place
 // ici, avec sa condition. La vue en fait un menu ; une action proposée ici
 // doit toujours être acceptée par sa transaction.
@@ -96,14 +111,14 @@ export function availableActions(state, content, unitId) {
   // La case de départ est toujours accessible (coût 0) : il faut en trouver
   // une SECONDE pour qu'il y ait un déplacement possible.
   if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
-  actions.push("wait");
+  if (!unit.passed) actions.push("pass");
   return actions;
 }
 
-// Les unités de la faction qui joue qui n'ont pas fini leur tour, dans
-// l'ordre des ids : ce qui reste à jouer avant de finir le tour.
+// Les unités de la faction qui joue qui n'ont ni fini ni passé leur tour,
+// dans l'ordre des ids : ce qui reste à jouer avant de finir le tour.
 export function unitsAbleToAct(state) {
-  return state.units.filter((unit) => unit.faction === state.currentFaction && unit.status !== "done");
+  return state.units.filter((unit) => unit.faction === state.currentFaction && unit.status !== "done" && !unit.passed);
 }
 
 // Un nouvel état où l'unité `unitId` a reçu les champs de `changes` ; les

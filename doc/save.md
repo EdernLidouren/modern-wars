@@ -99,13 +99,16 @@ L'import d'une partie valide le fichier AVANT toute confirmation, puis :
 Une partie déjà sauvegardée par un joueur garde la forme de sa version. Changer cette
 forme (un champ renommé, ajouté, restructuré) :
 
-1. monter `SAVE_VERSION` dans `view/save-storage.js` ;
-2. ajouter la migration de l'ancienne version vers la nouvelle dans `MIGRATIONS` :
-   `MIGRATIONS[1] = (data) => ({ ...data, turn: 0 })` lit un état de la version 1 et
-   rend un état de la version 2 ;
+1. monter `STATE_VERSION` dans `core/game.js`, à côté de la forme de l'état ;
+2. ajouter la migration de l'ancienne version vers la nouvelle dans
+   `STATE_MIGRATIONS` : `STATE_MIGRATIONS[2]` lit un état de la version 2 et rend
+   un état de la version 3 (chaque unité reçoit `passed: false`). Elle reçoit une
+   donnée pas encore validée : elle ne suppose rien de sa forme ;
 3. adapter la validation du core à la nouvelle forme ;
-4. une vérification qui relit un état de l'ancienne version (sur le modèle de
-   `lib/checks/save-store.check.js`, section « migrations »).
+4. une vérification qui migre un état de l'ancienne version et le valide
+   (`core/checks/game.check.js`, section « migrations de la sauvegarde »).
+
+`view/save-storage.js` branche cette version et ces migrations sur le magasin.
 
 Jamais une étape sautée : une sauvegarde de la version 1 passe par 2 puis 3. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.
@@ -113,7 +116,8 @@ migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.
 Pendant le développement, avant toute version publiée, il suffit de lancer une nouvelle
 partie : pas de migration à écrire pour ses propres sauvegardes de test. La version 2
 (la partie) a ainsi remplacé la version 1 (le plateau de démonstration du kit) sans
-migration : une sauvegarde de la version 1 est refusée.
+migration : une sauvegarde de la version 1 est refusée. Une migration qui tient en
+une ligne s'écrit quand même : elle garde les parties de test en cours.
 
 Renommer un contenu (un id d'unité, une clé de texte) cité dans l'état sauvegardé est
 aussi un changement de forme : sans migration, une ancienne partie citerait un contenu

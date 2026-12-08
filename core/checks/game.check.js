@@ -3,7 +3,7 @@
 // refus, sérialisabilité ; puis les VRAIES cartes du jeu (data/maps/).
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
 
-import { createGame, validateGameState } from "../game.js";
+import { createGame, validateGameState, STATE_VERSION, STATE_MIGRATIONS } from "../game.js";
 import { validateContent } from "../content.js";
 import { throws, auditNonSerializable } from "../../lib/check.js";
 import { MAPS } from "../../data/maps/index.js";
@@ -47,9 +47,9 @@ export default function checkGame(run) {
           { id: "blue", team: "blue", controller: "human" },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready" },
-          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready" },
-          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready" },
+          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready", passed: false },
+          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready", passed: false },
+          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready", passed: false },
         ],
         nextUnitId: 4,
         turn: 1,
@@ -131,11 +131,32 @@ export default function checkGame(run) {
     invalid("unité sans position", (state) => delete state.units[0].x);
     invalid("statut d'unité inconnu", (state) => (state.units[0].status = "sleeping"));
     invalid("statut d'unité absent", (state) => delete state.units[0].status);
+    invalid("marque de tour passé absente", (state) => delete state.units[0].passed);
+    invalid("marque de tour passé qui n'est pas vrai ou faux", (state) => (state.units[0].passed = 1));
+    invalid("tour passé sur une unité au tour fini", (state) => {
+      state.units[0].status = "done";
+      state.units[0].passed = true;
+    });
     invalid("deux unités sur la même case", (state) => {
       state.units[2].x = 0;
       state.units[2].y = 0;
     });
     invalid("unité sur un terrain impraticable", (state) => (state.units[0].x = 2));
+  });
+
+  run.section("migrations de la sauvegarde", () => {
+    // Chaque version a sa migration vers la suivante, sauf la 1 (le plateau
+    // de démonstration), qui n'en a pas.
+    const versions = Object.keys(STATE_MIGRATIONS).map(Number).sort((a, b) => a - b);
+    run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
+    // Un état de la version 2 : sans `passed`.
+    const v2 = structuredClone(fresh);
+    for (const unit of v2.units) delete unit.passed;
+    const migrated = STATE_MIGRATIONS[2](v2);
+    run.same("2 -> 3 : un état neuf de la version 2 devient l'état neuf de la version 3", fresh, migrated);
+    run("2 -> 3 : valide", true, validateGameState(migrated, content).success);
+    run("2 -> 3 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v2.units[0], "passed"));
+    run("2 -> 3 : une donnée incomprise est rendue telle quelle", "x", STATE_MIGRATIONS[2]("x"));
   });
 
   run.section("cartes du jeu", () => {
