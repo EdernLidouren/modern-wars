@@ -3,19 +3,10 @@
     "class": "ship",
     "locomotion": "ship",
     "movement": 5,
+    "vision": 4,
     "ammo": 6,
     "weapons": {
-      "primary": {
-        "minRange": 2,
-        "maxRange": 4,
-        "ammoCost": 1,
-        "afterMove": false,
-        "damage": {
-          "infantry": 70,
-          "tank": 60,
-          "ship": 50
-        }
-      }
+      "primary": "naval_cannon"
     },
     "cost": 1000
   },
@@ -23,30 +14,11 @@
     "class": "helicopter",
     "locomotion": "helicopter",
     "movement": 6,
+    "vision": 3,
     "ammo": 6,
     "weapons": {
-      "primary": {
-        "minRange": 1,
-        "maxRange": 1,
-        "ammoCost": 1,
-        "afterMove": true,
-        "damage": {
-          "tank": 60,
-          "ship": 40,
-          "infantry": 45
-        }
-      },
-      "secondary": {
-        "minRange": 1,
-        "maxRange": 1,
-        "ammoCost": 0,
-        "afterMove": true,
-        "damage": {
-          "infantry": 60,
-          "tank": 10,
-          "helicopter": 55
-        }
-      }
+      "primary": "air_missiles",
+      "secondary": "heavy_machine_gun"
     },
     "cost": 800
   },
@@ -54,19 +26,10 @@
     "class": "infantry",
     "locomotion": "infantry",
     "movement": 3,
+    "vision": 2,
     "capture": true,
     "weapons": {
-      "secondary": {
-        "minRange": 1,
-        "maxRange": 1,
-        "ammoCost": 0,
-        "afterMove": true,
-        "damage": {
-          "infantry": 55,
-          "tank": 15,
-          "helicopter": 10
-        }
-      }
+      "secondary": "rifle"
     },
     "cost": 150
   },
@@ -74,30 +37,11 @@
     "class": "tank",
     "locomotion": "tank",
     "movement": 6,
+    "vision": 3,
     "ammo": 6,
     "weapons": {
-      "primary": {
-        "minRange": 1,
-        "maxRange": 1,
-        "ammoCost": 1,
-        "afterMove": true,
-        "damage": {
-          "infantry": 50,
-          "tank": 55,
-          "ship": 15
-        }
-      },
-      "secondary": {
-        "minRange": 1,
-        "maxRange": 1,
-        "ammoCost": 0,
-        "afterMove": true,
-        "damage": {
-          "infantry": 70,
-          "tank": 10,
-          "helicopter": 10
-        }
-      }
+      "primary": "light_cannon",
+      "secondary": "light_machine_gun"
     },
     "cost": 600
   }

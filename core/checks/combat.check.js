@@ -11,8 +11,9 @@ import { createGame, unitById } from "../game.js";
 import { validateContent } from "../content.js";
 
 // Un contenu à part, aux valeurs choisies pour les cas à vérifier.
-// Raccourci : une arme au contact, utilisable après un déplacement.
-const melee = (ammoCost, damage) => ({ minRange: 1, maxRange: 1, ammoCost, afterMove: true, damage });
+// Raccourci : une arme au contact, utilisable après un déplacement. Son coût
+// en munitions vient de l'emplacement où une unité la porte.
+const melee = (damage) => ({ minRange: 1, maxRange: 1, afterMove: true, damage });
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
   classes: { troop: {}, armor: {}, copter: {} },
@@ -22,6 +23,16 @@ const content = validateContent({
     forest: { moveCosts: { foot: 1, tread: 2, rotor: 1 }, cover: 30 },
   },
   zones: { bunker: { moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 50 } },
+  weapons: {
+    cannon: melee({ armor: 60, troop: 40 }),
+    rifle: melee({ troop: 40, copter: 20 }),
+    treads: melee({ troop: 50, armor: 30 }),
+    shell: { minRange: 2, maxRange: 3, afterMove: false, damage: { troop: 50, armor: 50 } },
+    flak: melee({ copter: 75 }),
+    missile: melee({ armor: 45 }),
+    pistol: melee({ troop: 30 }),
+    knife: melee({ troop: 40 }),
+  },
   units: {
     // Deux armes : la principale contre les blindés, à égalité avec la
     // secondaire contre l'infanterie.
@@ -30,25 +41,26 @@ const content = validateContent({
       locomotion: "foot",
       movement: 3,
       ammo: 2,
-      weapons: { primary: melee(1, { armor: 60, troop: 40 }), secondary: melee(0, { troop: 40, copter: 20 }) },
+      weapons: { primary: "cannon", secondary: "rifle" },
     },
-    tank: { class: "armor", locomotion: "tread", movement: 3, weapons: { secondary: melee(0, { troop: 50, armor: 30 }) } },
+    tank: { class: "armor", locomotion: "tread", movement: 3, weapons: { secondary: "treads" } },
     // Tir à distance, pas après un déplacement.
     artillery: {
       class: "armor",
       locomotion: "tread",
       movement: 3,
       ammo: 3,
-      weapons: { primary: { minRange: 2, maxRange: 3, ammoCost: 1, afterMove: false, damage: { troop: 50, armor: 50 } } },
+      weapons: { primary: "shell" },
     },
     // L'exemple de doc/rules.md/"Combat" : le tank antiaérien et
     // l'hélicoptère (dont le bonus de défense tient lieu du niveau 3).
-    aa: { class: "armor", locomotion: "tread", movement: 3, ammo: 2, attackBonus: { copter: 10 }, weapons: { primary: melee(1, { copter: 75 }) } },
-    copter: { class: "copter", locomotion: "rotor", movement: 3, ammo: 1, defenseBonus: { all: 20 }, weapons: { primary: melee(1, { armor: 45 }) } },
-    // Deux armes identiques et gratuites : la principale l'emporte.
-    twin: { class: "troop", locomotion: "foot", movement: 3, weapons: { primary: melee(0, { troop: 30 }), secondary: melee(0, { troop: 30 }) } },
+    aa: { class: "armor", locomotion: "tread", movement: 3, ammo: 2, attackBonus: { copter: 10 }, weapons: { primary: "flak" } },
+    copter: { class: "copter", locomotion: "rotor", movement: 3, ammo: 1, defenseBonus: { all: 20 }, weapons: { primary: "missile" } },
+    // La même arme aux deux emplacements : la secondaire, gratuite,
+    // l'emporte à égalité.
+    twin: { class: "troop", locomotion: "foot", movement: 3, ammo: 1, weapons: { primary: "pistol", secondary: "pistol" } },
     // Les bornes de la formule.
-    weak: { class: "troop", locomotion: "foot", movement: 3, attackBonus: { all: -150 }, weapons: { secondary: melee(0, { troop: 40 }) } },
+    weak: { class: "troop", locomotion: "foot", movement: 3, attackBonus: { all: -150 }, weapons: { secondary: "knife" } },
     fortress: { class: "armor", locomotion: "tread", movement: 3, defenseBonus: { all: 150 } },
     frail: { class: "troop", locomotion: "foot", movement: 3, defenseBonus: { all: -50 } },
   },
@@ -142,7 +154,8 @@ export default function checkCombat(run) {
     };
     run.same("la plus forte : la principale contre un blindé", { slot: "primary", damage: 60 }, pick(gunner, tank));
     run.same("égalité stricte : celle qui ne coûte pas de munitions", { slot: "secondary", damage: 40 }, pick(gunner, foe));
-    run.same("égalité, toutes deux gratuites : la principale", { slot: "primary", damage: 30 }, pick(twin, twinFoe));
+    run.same("la même arme aux deux emplacements : la secondaire, gratuite", { slot: "secondary", damage: 30 }, pick(twin, twinFoe));
+    run.same("son coût en munitions vient de l'emplacement", [1, 0], [content.units.twin.weapons.primary.ammoCost, content.units.twin.weapons.secondary.ammoCost]);
     run("sans munitions, et sans autre arme qui vise sa classe : aucune", null, pick({ ...gunner, ammo: 0 }, tank));
     run.same("sans munitions : l'arme gratuite reste", { slot: "secondary", damage: 40 }, pick({ ...gunner, ammo: 0 }, foe));
     run("hors de portée : aucune", null, pick(gunner, twinFoe));

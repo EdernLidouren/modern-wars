@@ -221,10 +221,12 @@ de suite ; le message commence par le nom de l'événement.
 - **Bonus et malus** : d'attaque et de défense, globaux ou propres à une classe adverse,
   intrinsèques ou donnés par le niveau. Par exemple, le tank antiaérien a un bonus de
   défense de 60 % contre les hélicoptères.
-- **Munitions** : une seule jauge par unité, comme une réserve de mana. Chaque arme a un
-  coût en munitions, prélevé sur cette jauge à chaque tir. Par convention, l'arme
-  principale coûte 1 et l'arme secondaire 0. Sans munitions suffisantes, l'unité se
-  rabat sur une autre arme utilisable, s'il y en a une.
+- **Munitions** : une seule jauge par unité, comme une réserve de mana. Chaque tir de
+  l'arme principale en prélève 1, l'arme secondaire n'en prélève aucune : c'est
+  l'emplacement qui décide, jamais l'arme elle-même. Le joueur sait ainsi, sans rien
+  lire de plus, ce qu'une arme principale consomme. Une unité qui a une arme principale
+  a donc au moins une munition. Sans munitions, l'unité se rabat sur une autre arme
+  utilisable, s'il y en a une.
 - **Matériaux** : certaines unités ont des points de matériaux. Dans le jeu de base,
   c'est une simple valeur stockée, sans usage ; elle servira aux capacités spéciales des
   extensions. Sauf mention contraire, elle ne se restaure pas.

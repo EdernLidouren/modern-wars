@@ -14,6 +14,10 @@ const content = validateContent({
   locomotions: { foot: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: {}, cover: 0 } },
   zones: {},
+  weapons: {
+    cannon: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 60 } },
+    rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 30 } },
+  },
   units: {
     soldier: { class: "troop", locomotion: "foot", movement: 2 },
     // Une arme principale qui coûte sa seule munition, une secondaire
@@ -23,10 +27,7 @@ const content = validateContent({
       locomotion: "foot",
       movement: 2,
       ammo: 1,
-      weapons: {
-        primary: { minRange: 1, maxRange: 1, ammoCost: 1, afterMove: true, damage: { troop: 60 } },
-        secondary: { minRange: 1, maxRange: 1, ammoCost: 0, afterMove: true, damage: { troop: 30 } },
-      },
+      weapons: { primary: "cannon", secondary: "rifle" },
     },
   },
 });

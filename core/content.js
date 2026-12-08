@@ -8,7 +8,7 @@
 // jeu peut un jour charger un autre contenu (extension, mod) sans toucher aux
 // règles (CLAUDE.md/"Architecture").
 //
-// Format (détaillé dans doc/content.md) — six tables, chacune un objet
+// Format (détaillé dans doc/content.md) — sept tables, chacune un objet
 // { id: entrée } :
 //   factions    : {} — la PALETTE des factions possibles, une couleur par
 //                 entrée (rouge, vert...). Une carte y choisit ses factions.
@@ -24,7 +24,7 @@
 //                 traversée") ; `cover` réduit les dégâts subis par une
 //                 unité de surface (doc/rules.md/"Combat").
 //   zones       : { moveCosts, cover, production?, headquarters?, fallback?,
-//                   recruits? }
+//                   recruits?, vision? }
 //                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
 //                 coûts de mouvement et la couverture (doc/rules.md/"Plateau,
@@ -41,20 +41,30 @@
 //                 zone recrute (doc/rules.md/"Recrutement"), sans doublon,
 //                 chacun avec un coût et une locomotion qui peut occuper la
 //                 zone ([] par défaut : une zone qui ne recrute pas).
+//                 `vision` : son champ de vision en cases, entier >= 0 (1
+//                 par défaut).
+//   weapons     : { minRange, maxRange : entiers, 1 <= minRange <= maxRange ;
+//                   afterMove : vrai si l'arme tire après un déplacement ;
+//                   damage : { <classe>: dégâts de base entiers >= 0 } — une
+//                   classe absente ou à 0 ne peut pas être visée }
+//                 — les armes, nommées (`weapon.<id>.name`) et partagées : une
+//                 unité les cite par leur identifiant.
 //   units       : { class, locomotion, movement: entier >= 1,
+//                   vision?: champ de vision en cases, entier >= 1 (1 par
+//                   défaut),
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
 //                   ammo?: réserve de munitions, entier >= 0 (0 par défaut),
 //                   cost?: coût de recrutement en fonds de guerre, entier
 //                   >= 0 (null par défaut : une unité qu'aucune zone ne
 //                   recrute),
-//                   weapons?: { primary?: <arme>, secondary?: <arme> },
+//                   weapons?: { primary?: <id d'arme>, secondary?: <id d'arme> },
 //                   attackBonus?: <bonus>, defenseBonus?: <bonus> }
-//     <arme>  : { minRange, maxRange : entiers, 1 <= minRange <= maxRange ;
-//                 ammoCost : entier >= 0, au plus la réserve de l'unité ;
-//                 afterMove : vrai si l'arme tire après un déplacement ;
-//                 damage : { <classe>: dégâts de base entiers >= 0 } — une
-//                 classe absente ou à 0 ne peut pas être visée }
+//                 Dans le registre, chaque emplacement porte l'arme RÉSOLUE,
+//                 recopiée de la table `weapons` avec son `id` et son
+//                 `ammoCost`, que l'EMPLACEMENT décide (SLOT_AMMO_COSTS) :
+//                 l'arme elle-même ne le dit jamais. Une unité qui a une arme
+//                 principale a donc au moins une munition.
 //     <bonus> : { all?: n, <classe>?: n } — des pourcentages entiers, négatifs
 //               pour un malus : `all` vaut contre toute classe, une classe
 //               contre elle seule (la cible pour l'attaque, l'attaquant pour
@@ -85,11 +95,17 @@ const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 // Les tables attendues, dans l'ordre où elles se valident (une table ne
 // cite que des tables validées AVANT elle).
-const TABLES = ["factions", "classes", "locomotions", "terrains", "zones", "units"];
+const TABLES = ["factions", "classes", "locomotions", "terrains", "zones", "weapons", "units"];
 
 // Les emplacements d'arme d'une unité, dans l'ordre de préférence quand deux
 // armes font jeu égal (doc/rules.md/"Combat", choix de l'arme).
 export const WEAPON_SLOTS = ["primary", "secondary"];
+
+// Les munitions prélevées à chaque tir, selon l'EMPLACEMENT de l'arme
+// (doc/rules.md/"Les unités") : la principale coûte 1, la secondaire rien.
+// Une règle du système, pas une donnée d'arme : le joueur sait qu'une arme
+// principale consomme, quelle qu'elle soit.
+const SLOT_AMMO_COSTS = { primary: 1, secondary: 0 };
 
 // La clé d'un bonus qui vaut contre toute classe : jamais un identifiant de
 // classe, pour qu'aucune clé ne soit ambiguë.
@@ -140,14 +156,15 @@ export function validateContent(raw) {
   const zones = {};
   for (const [id, entry] of Object.entries(raw.zones)) {
     const where = `zones.${id}`;
-    const { production = 0, headquarters = false, fallback = null, recruits = [], ...ground } = entry;
+    const { production = 0, headquarters = false, fallback = null, recruits = [], vision = 1, ...ground } = entry;
     if (!Number.isInteger(production) || production < 0) fail(`${where} : production doit être un entier >= 0.`);
     if (typeof headquarters !== "boolean") fail(`${where} : headquarters doit être vrai ou faux.`);
     if (headquarters && fallback === null) fail(`${where} : un quartier général nomme dans fallback le type de zone qu'il devient.`);
     if (!headquarters && fallback !== null) fail(`${where} : seul un quartier général a un fallback.`);
     if (!Array.isArray(recruits)) fail(`${where} : recruits doit être une liste de types d'unité.`);
+    if (!Number.isInteger(vision) || vision < 0) fail(`${where} : vision doit être un entier >= 0.`);
     // Les types recrutés se vérifient une fois les unités lues (plus bas).
-    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback, recruits: [...recruits] };
+    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback, recruits: [...recruits], vision };
   }
   // Le type de repli d'un quartier général, une fois toutes les zones lues.
   for (const [id, zone] of Object.entries(zones)) {
@@ -156,13 +173,18 @@ export function validateContent(raw) {
     if (zones[zone.fallback].headquarters) fail(`zones.${id} : fallback « ${zone.fallback} » est lui-même un quartier général.`);
   }
 
+  const weapons = {};
+  for (const [id, entry] of Object.entries(raw.weapons)) weapons[id] = validateWeapon(entry, `weapons.${id}`, classes, fail);
+
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "capture", "ammo", "cost", "weapons", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "ammo", "cost", "weapons", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(classes, entry.class)) fail(`${where} : classe « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
+    const vision = entry.vision ?? 1;
+    if (!Number.isInteger(vision) || vision < 1) fail(`${where} : vision doit être un entier >= 1.`);
     const capture = entry.capture ?? false;
     if (typeof capture !== "boolean") fail(`${where} : capture doit être vrai ou faux.`);
     const ammo = entry.ammo ?? 0;
@@ -172,18 +194,24 @@ export function validateContent(raw) {
     const rawWeapons = entry.weapons ?? {};
     if (!isPlainObject(rawWeapons)) fail(`${where} : weapons n'est pas un objet.`);
     rejectUnknownFields(rawWeapons, WEAPON_SLOTS, `${where}.weapons`, fail);
-    const weapons = {};
+    const armament = {};
     for (const slot of WEAPON_SLOTS) {
-      if (rawWeapons[slot] !== undefined) weapons[slot] = validateWeapon(rawWeapons[slot], `${where}.weapons.${slot}`, classes, ammo, fail);
+      const weaponId = rawWeapons[slot];
+      if (weaponId === undefined) continue;
+      if (typeof weaponId !== "string" || !Object.hasOwn(weapons, weaponId)) fail(`${where}.weapons.${slot} : « ${weaponId} » n'est pas une arme.`);
+      const ammoCost = SLOT_AMMO_COSTS[slot];
+      if (ammoCost > ammo) fail(`${where}.weapons.${slot} : un tir coûte ${ammoCost} munition(s), au-delà de la réserve de l'unité (${ammo}) : l'arme ne tirerait jamais.`);
+      armament[slot] = { id: weaponId, ammoCost, ...weapons[weaponId] };
     }
     units[id] = {
       class: entry.class,
       locomotion: entry.locomotion,
       movement: entry.movement,
+      vision,
       capture,
       ammo,
       cost,
-      weapons,
+      weapons: armament,
       attackBonus: validateBonus(entry.attackBonus ?? {}, `${where}.attackBonus`, classes, fail),
       defenseBonus: validateBonus(entry.defenseBonus ?? {}, `${where}.defenseBonus`, classes, fail),
     };
@@ -201,7 +229,7 @@ export function validateContent(raw) {
     if (new Set(zone.recruits).size !== zone.recruits.length) fail(`${where} : un type en double.`);
   }
 
-  return deepFreeze({ factions, classes, locomotions, terrains, zones, units });
+  return deepFreeze({ factions, classes, locomotions, terrains, zones, weapons, units });
 }
 
 // Le SOL d'une case, terrain ou zone (voir l'en-tête) : ses coûts de
@@ -219,15 +247,11 @@ function validateGround(entry, where, locomotions, fail) {
   return { moveCosts, cover: entry.cover };
 }
 
-// Une arme (voir l'en-tête), validée et recopiée. `ammo` : la réserve de
-// l'unité, qu'un tir ne peut pas dépasser (l'arme ne tirerait jamais).
-function validateWeapon(raw, where, classes, ammo, fail) {
-  if (!isPlainObject(raw)) fail(`${where} : l'arme n'est pas un objet.`);
-  rejectUnknownFields(raw, ["minRange", "maxRange", "ammoCost", "afterMove", "damage"], where, fail);
+// Une arme de la table `weapons` (voir l'en-tête), validée et recopiée.
+function validateWeapon(raw, where, classes, fail) {
+  rejectUnknownFields(raw, ["minRange", "maxRange", "afterMove", "damage"], where, fail);
   if (!Number.isInteger(raw.minRange) || raw.minRange < 1) fail(`${where} : minRange doit être un entier >= 1.`);
   if (!Number.isInteger(raw.maxRange) || raw.maxRange < raw.minRange) fail(`${where} : maxRange doit être un entier >= minRange.`);
-  if (!Number.isInteger(raw.ammoCost) || raw.ammoCost < 0) fail(`${where} : ammoCost doit être un entier >= 0.`);
-  if (raw.ammoCost > ammo) fail(`${where} : ammoCost (${raw.ammoCost}) dépasse la réserve de l'unité (${ammo}) : l'arme ne tirerait jamais.`);
   if (typeof raw.afterMove !== "boolean") fail(`${where} : afterMove doit être vrai ou faux.`);
   if (!isPlainObject(raw.damage)) fail(`${where} : damage absent ou n'est pas un objet.`);
   const damage = {};
@@ -236,7 +260,7 @@ function validateWeapon(raw, where, classes, ammo, fail) {
     if (!Number.isInteger(value) || value < 0) fail(`${where}.damage.${classId} : les dégâts doivent être un entier >= 0.`);
     damage[classId] = value;
   }
-  return { minRange: raw.minRange, maxRange: raw.maxRange, ammoCost: raw.ammoCost, afterMove: raw.afterMove, damage };
+  return { minRange: raw.minRange, maxRange: raw.maxRange, afterMove: raw.afterMove, damage };
 }
 
 // Un bonus (voir l'en-tête), validé et recopié.

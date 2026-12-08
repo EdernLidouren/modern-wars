@@ -25,6 +25,10 @@ const content = validateContent({
     keep: { moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 20, headquarters: true, fallback: "town" },
     camp: { moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"] },
   },
+  weapons: {
+    rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 10 } },
+    cannon: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 100 } },
+  },
   units: {
     grunt: {
       class: "troop",
@@ -32,13 +36,13 @@ const content = validateContent({
       movement: 3,
       capture: true,
       cost: 100,
-      weapons: { secondary: { minRange: 1, maxRange: 1, ammoCost: 0, afterMove: true, damage: { troop: 10 } } },
+      weapons: { secondary: "rifle" },
     },
     tank: {
       class: "armor",
       locomotion: "tread",
       movement: 3,
-      weapons: { secondary: { minRange: 1, maxRange: 1, ammoCost: 0, afterMove: true, damage: { troop: 100 } } },
+      weapons: { secondary: "cannon" },
     },
   },
 });

@@ -1,6 +1,6 @@
 # Le contenu du jeu
 
-Les entités du jeu (factions, classes, terrains, locomotions, unités, plus tard zones) sont des
+Les entités du jeu (factions, classes, locomotions, terrains, zones, armes, unités) sont des
 DONNÉES, jamais du code : on ajoute une unité ou on change un coût de mouvement sans
 toucher aux règles. Les règles qui s'en servent : `doc/rules.md`.
 
@@ -12,6 +12,8 @@ data/content/
   classes.json
   locomotions.json
   terrains.json
+  zones.json
+  weapons.json
   units.json
   index.js           # charge les tables (fetch), les fait valider, exporte CONTENT
 core/content.js      # validateContent : la validation et le registre
@@ -48,24 +50,32 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 | `locomotions` | `layer` | `surface` ou `air` : la couche (traversée, embuscade) |
 | `terrains` | `moveCosts` | `{ <locomotion>: coût }`, coût entier d'au moins 1 ; une locomotion absente ne peut ni traverser ni occuper le terrain |
 | `terrains` | `cover` | la couverture, un pourcentage entier de 0 à 100 : réduit les dégâts subis par une unité de surface, jamais aérienne |
-| `zones` | `moveCosts`, `cover`, `production`, `headquarters`, `fallback` | les types de zone (ville, base...), aux mêmes champs que les terrains : une zone REMPLACE le terrain de sa case pour les coûts de mouvement et la couverture. `production` (facultatif, 0 par défaut) : un entier à partir de 0, versé aux fonds de la faction qui la contrôle à chaque début de tour. `headquarters` (facultatif, faux par défaut) : un quartier général, dont la capture élimine sa faction ; il nomme alors dans `fallback` le type de zone qu'il devient, pris ou à la défaite de sa faction, un type qui n'est pas lui-même un quartier général (`"fallback": "city"`). Toute autre zone n'a pas de `fallback`. `recruits` (facultatif, aucun par défaut) : les types d'unité que la zone recrute, une fois chacun, qui ont un coût et une locomotion qui peut se tenir sur la zone, où ils apparaissent. Le prix modifié par une zone viendra quand une zone en aura besoin. Les autres champs d'une zone (recrutement, classe...) viendront avec les règles qui s'en servent. |
+| `zones` | `moveCosts`, `cover`, `production`, `headquarters`, `fallback` | les types de zone (ville, base...), aux mêmes champs que les terrains : une zone REMPLACE le terrain de sa case pour les coûts de mouvement et la couverture. `production` (facultatif, 0 par défaut) : un entier à partir de 0, versé aux fonds de la faction qui la contrôle à chaque début de tour. `headquarters` (facultatif, faux par défaut) : un quartier général, dont la capture élimine sa faction ; il nomme alors dans `fallback` le type de zone qu'il devient, pris ou à la défaite de sa faction, un type qui n'est pas lui-même un quartier général (`"fallback": "city"`). Toute autre zone n'a pas de `fallback`. `recruits` (facultatif, aucun par défaut) : les types d'unité que la zone recrute, une fois chacun, qui ont un coût et une locomotion qui peut se tenir sur la zone, où ils apparaissent. `vision` (facultatif, 1 par défaut) : son champ de vision en cases, entier à partir de 0. Le prix modifié par une zone viendra quand une zone en aura besoin. Les autres champs d'une zone (recrutement, classe...) viendront avec les règles qui s'en servent. |
 | `units` | `class` | une classe de la table `classes` |
 | `units` | `locomotion` | une locomotion de la table `locomotions` |
+| `weapons` | `minRange`, `maxRange`, `afterMove`, `damage` | les armes, partagées entre les unités qui les portent (voir ci-dessous) |
 | `units` | `movement` | points de mouvement par tour, entier d'au moins 1 |
+| `units` | `vision` | facultatif, 1 par défaut : son champ de vision en cases, entier d'au moins 1 |
 | `units` | `capture` | facultatif, `false` par défaut : l'unité capture les zones, et peut donc traverser une zone ennemie et s'y arrêter (`doc/rules.md`/"Empilement et traversée") |
-| `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes |
+| `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes ; au moins 1 pour une unité qui a une arme principale |
 | `units` | `cost` | facultatif, `null` par défaut : le coût de recrutement en fonds de guerre, entier d'au moins 0. Sans coût, aucune zone ne peut recruter l'unité. |
-| `units` | `weapons` | facultatif, aucune par défaut : `{ primary?, secondary? }`, chaque arme `{ minRange, maxRange, ammoCost, afterMove, damage }` (voir ci-dessous) |
+| `units` | `weapons` | facultatif, aucune par défaut : `{ primary?, secondary? }`, l'identifiant d'une arme de la table `weapons` à chaque emplacement (`{ "primary": "light_cannon", "secondary": "light_machine_gun" }`) |
 | `units` | `attackBonus`, `defenseBonus` | facultatifs, aucun par défaut : `{ all?: n, <classe>?: n }`, des pourcentages entiers, négatifs pour un malus. `all` vaut contre toute classe ; une classe, contre elle seule : la classe de la cible pour l'attaque, celle de l'attaquant pour la défense. |
 
-Une arme :
+Une arme, dans la table `weapons` :
 
 | Champ | Valeur |
 |---|---|
 | `minRange`, `maxRange` | la portée en cases, `1 <= minRange <= maxRange` |
-| `ammoCost` | les munitions prélevées à chaque tir, au plus la réserve de l'unité (sinon l'arme ne tirerait jamais, et le chargement échoue) |
 | `afterMove` | `true` si l'arme tire après un déplacement de l'unité |
 | `damage` | `{ <classe>: dégâts de base }`, entiers d'au moins 0 ; une classe absente ou à 0 ne peut pas être visée |
+
+Une arme ne dit pas ce qu'elle coûte en munitions : c'est l'emplacement où une unité la
+porte qui le décide (`core/content.js`/`SLOT_AMMO_COSTS`, `doc/rules.md`/"Les unités") :
+1 pour la principale, 0 pour la secondaire. La même arme peut ainsi être principale
+sur une unité et secondaire sur une autre. Une arme se nomme par `weapon.<id>.name`.
+Dans le registre validé, chaque emplacement d'une unité porte l'arme résolue,
+recopiée de la table, avec son `id` et son `ammoCost`.
 
 Exemple réel (`data/content/terrains.json`) : la forêt coûte 1 à l'infanterie et à
 l'hélicoptère, 2 au tank, et ne figure pas dans les coûts du navire, qui ne peut donc
@@ -87,7 +97,7 @@ chercher. Une table nouvelle (zones...) amène son fichier de textes dans chaque
 langue, et son nom dans `DOMAINS` (`data/i18n/index.js`).
 
 Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom de la
-table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `zone.`, `unit.`. Ses autres textes (une
+table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `zone.`, `weapon.`, `unit.`. Ses autres textes (une
 description...) viendront sous le même `<préfixe>.<id>.`. Un nom s'écrit en minuscules
 (`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
 genre...) s'ajoutent quand un gabarit en a besoin. Le domaine `content` des

@@ -1,0 +1,8 @@
+{
+  "weapon.air_missiles.name": { "base": "missiles air-sol", "gender": "m" },
+  "weapon.heavy_machine_gun.name": { "base": "mitrailleuse lourde", "gender": "f" },
+  "weapon.light_cannon.name": { "base": "canon léger", "gender": "m" },
+  "weapon.light_machine_gun.name": { "base": "mitrailleuse légère", "gender": "f" },
+  "weapon.naval_cannon.name": { "base": "canon naval", "gender": "m" },
+  "weapon.rifle.name": { "base": "fusil", "gender": "m" }
+}

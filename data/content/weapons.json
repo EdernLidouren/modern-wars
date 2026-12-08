@@ -1,0 +1,62 @@
+{
+  "air_missiles": {
+    "minRange": 1,
+    "maxRange": 1,
+    "afterMove": true,
+    "damage": {
+      "tank": 60,
+      "ship": 40,
+      "infantry": 45
+    }
+  },
+  "heavy_machine_gun": {
+    "minRange": 1,
+    "maxRange": 1,
+    "afterMove": true,
+    "damage": {
+      "infantry": 60,
+      "tank": 10,
+      "helicopter": 55
+    }
+  },
+  "light_cannon": {
+    "minRange": 1,
+    "maxRange": 1,
+    "afterMove": true,
+    "damage": {
+      "infantry": 50,
+      "tank": 55,
+      "ship": 15
+    }
+  },
+  "light_machine_gun": {
+    "minRange": 1,
+    "maxRange": 1,
+    "afterMove": true,
+    "damage": {
+      "infantry": 70,
+      "tank": 10,
+      "helicopter": 10
+    }
+  },
+  "naval_cannon": {
+    "minRange": 2,
+    "maxRange": 4,
+    "afterMove": false,
+    "damage": {
+      "infantry": 70,
+      "tank": 60,
+      "ship": 50
+    }
+  },
+  "rifle": {
+    "minRange": 1,
+    "maxRange": 1,
+    "afterMove": true,
+    "damage": {
+      "infantry": 55,
+      "tank": 15,
+      "helicopter": 10
+    }
+  }
+}

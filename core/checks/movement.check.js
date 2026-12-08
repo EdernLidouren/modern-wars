@@ -28,6 +28,7 @@ const content = validateContent({
   // Une ville : 2 pour l'infanterie (là où le champ coûte 1), impraticable
   // pour les chenilles.
   zones: { town: { moveCosts: { foot: 2, rotor: 1 }, cover: 20 } },
+  weapons: {},
   units: {
     soldier: { class: "troop", locomotion: "foot", movement: 3 },
     walker: { class: "troop", locomotion: "foot", movement: 7 },

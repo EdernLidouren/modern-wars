@@ -21,6 +21,7 @@ const content = validateContent({
     camp: { moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt", "tank"] },
     town: { moveCosts: { foot: 1, tread: 1 }, cover: 0 },
   },
+  weapons: { cannon: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 50 } } },
   units: {
     grunt: { class: "troop", locomotion: "foot", movement: 3, capture: true, cost: 100 },
     tank: {
@@ -29,7 +30,7 @@ const content = validateContent({
       movement: 3,
       ammo: 2,
       cost: 300,
-      weapons: { primary: { minRange: 1, maxRange: 1, ammoCost: 1, afterMove: true, damage: { troop: 50 } } },
+      weapons: { primary: "cannon" },
     },
   },
 });

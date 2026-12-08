@@ -11,7 +11,7 @@ import { CONTENT } from "../../data/content/index.js";
 import { LOCALE_TABLES, GRAMMAR, t, nameRef, setLocale, getLocale, setI18nWarningHandler } from "../../data/i18n/index.js";
 
 // Le plus petit contenu complet : une locomotion de chaque couche, deux
-// terrains, une unité armée et une sans arme. Chaque cas de refus en dérive
+// terrains, deux armes, une unité armée et une sans arme. Chaque cas de refus en dérive
 // par une seule retouche.
 function minimal() {
   return {
@@ -20,6 +20,10 @@ function minimal() {
     locomotions: { foot: { layer: "surface" }, rotor: { layer: "air" } },
     terrains: { field: { moveCosts: { foot: 1, rotor: 1 }, cover: 10 }, cliff: { moveCosts: {}, cover: 0 } },
     zones: { town: { moveCosts: { foot: 1 }, cover: 20 } },
+    weapons: {
+      mortar: { minRange: 2, maxRange: 3, afterMove: false, damage: { troop: 50, rover: 0 } },
+      rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 20 } },
+    },
     units: {
       scout: { class: "troop", locomotion: "foot", movement: 3 },
       gunner: {
@@ -27,10 +31,8 @@ function minimal() {
         locomotion: "foot",
         movement: 2,
         ammo: 3,
-        weapons: {
-          primary: { minRange: 2, maxRange: 3, ammoCost: 1, afterMove: false, damage: { troop: 50, rover: 0 } },
-          secondary: { minRange: 1, maxRange: 1, ammoCost: 0, afterMove: true, damage: { troop: 20 } },
-        },
+        vision: 2,
+        weapons: { primary: "mortar", secondary: "rifle" },
         attackBonus: { all: 5, troop: -10 },
         defenseBonus: { rover: 20 },
       },
@@ -43,9 +45,16 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { capture: false, ammo: 0, cost: null, weapons: {}, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { vision: 1, capture: false, ammo: 0, cost: null, weapons: {}, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.capture = false;
     expected.units.gunner.cost = null;
+    // Chaque arme d'une unité est résolue depuis la table, son coût en
+    // munitions décidé par l'emplacement.
+    expected.units.gunner.weapons = {
+      primary: { id: "mortar", ammoCost: 1, ...expected.weapons.mortar },
+      secondary: { id: "rifle", ammoCost: 0, ...expected.weapons.rifle },
+    };
+    expected.zones.town.vision = 1;
     expected.zones.town.production = 0;
     expected.zones.town.headquarters = false;
     expected.zones.town.fallback = null;
@@ -70,7 +79,7 @@ export default function checkContent(run) {
     };
     run("refusé : rien", true, throws(() => validateContent(null)));
     refused("table absente", (raw) => delete raw.units);
-    refused("table inconnue à la racine", (raw) => (raw.weapons = {}));
+    refused("table inconnue à la racine", (raw) => (raw.spells = {}));
     refused("table en tableau", (raw) => (raw.units = []));
     refused("identifiant en majuscules", (raw) => (raw.units.Scout = raw.units.scout));
     refused("identifiant à tiret", (raw) => (raw.units["light-tank"] = raw.units.scout));
@@ -144,15 +153,22 @@ export default function checkContent(run) {
     refused("unité sans classe", (raw) => delete raw.units.scout.class);
     refused("unité d'une classe inconnue", (raw) => (raw.units.scout.class = "dragon"));
     refused("munitions négatives", (raw) => (raw.units.gunner.ammo = -1));
-    refused("emplacement d'arme inconnu", (raw) => (raw.units.gunner.weapons.tertiary = raw.units.gunner.weapons.secondary));
-    refused("portée minimale nulle", (raw) => (raw.units.gunner.weapons.secondary.minRange = 0));
-    refused("portée maximale sous la minimale", (raw) => (raw.units.gunner.weapons.primary.maxRange = 1));
-    refused("arme plus chère que la réserve", (raw) => (raw.units.gunner.weapons.primary.ammoCost = 4));
-    refused("arme qui coûte sans réserve", (raw) => (raw.units.scout.weapons = { primary: { minRange: 1, maxRange: 1, ammoCost: 1, afterMove: true, damage: {} } }));
-    refused("tir après déplacement non booléen", (raw) => (raw.units.gunner.weapons.primary.afterMove = 1));
-    refused("dégâts contre une classe inconnue", (raw) => (raw.units.gunner.weapons.primary.damage.dragon = 10));
-    refused("dégâts négatifs", (raw) => (raw.units.gunner.weapons.primary.damage.troop = -5));
-    refused("arme sans table de dégâts", (raw) => delete raw.units.gunner.weapons.primary.damage);
+    refused("emplacement d'arme inconnu", (raw) => (raw.units.gunner.weapons.tertiary = "rifle"));
+    refused("arme inconnue", (raw) => (raw.units.gunner.weapons.secondary = "laser"));
+    refused("arme écrite en place, pas citée", (raw) => (raw.units.gunner.weapons.secondary = raw.weapons.rifle));
+    refused("arme principale sans réserve de munitions", (raw) => (raw.units.scout.weapons = { primary: "rifle" }));
+    run("arme secondaire sans réserve : permise", 0, validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, weapons: { secondary: "rifle" } } } }).units.scout.weapons.secondary.ammoCost);
+    refused("coût en munitions écrit dans l'arme", (raw) => (raw.weapons.rifle.ammoCost = 0));
+    refused("portée minimale nulle", (raw) => (raw.weapons.rifle.minRange = 0));
+    refused("portée maximale sous la minimale", (raw) => (raw.weapons.mortar.maxRange = 1));
+    refused("tir après déplacement non booléen", (raw) => (raw.weapons.mortar.afterMove = 1));
+    refused("dégâts contre une classe inconnue", (raw) => (raw.weapons.mortar.damage.dragon = 10));
+    refused("dégâts négatifs", (raw) => (raw.weapons.mortar.damage.troop = -5));
+    refused("arme sans table de dégâts", (raw) => delete raw.weapons.mortar.damage);
+    refused("vision d'unité nulle", (raw) => (raw.units.scout.vision = 0));
+    refused("vision d'unité non entière", (raw) => (raw.units.scout.vision = 1.5));
+    run("vision de zone nulle : permise", 0, validateContent({ ...minimal(), zones: { town: { moveCosts: { foot: 1 }, cover: 20, vision: 0 } } }).zones.town.vision);
+    refused("vision de zone négative", (raw) => (raw.zones.town.vision = -1));
     refused("bonus contre une classe inconnue", (raw) => (raw.units.gunner.attackBonus.dragon = 10));
     refused("bonus non entier", (raw) => (raw.units.gunner.defenseBonus.rover = 0.5));
   });
@@ -163,7 +179,7 @@ export default function checkContent(run) {
     run("chargé : au moins une unité", true, Object.keys(CONTENT.units).length > 0);
     // Chaque entrée a son nom dans chaque langue : `<préfixe>.<id>.name`
     // (doc/content.md/"Noms traduits").
-    const PREFIXES = { factions: "faction", classes: "class", locomotions: "locomotion", terrains: "terrain", zones: "zone", units: "unit" };
+    const PREFIXES = { factions: "faction", classes: "class", locomotions: "locomotion", terrains: "terrain", zones: "zone", weapons: "weapon", units: "unit" };
     const missing = [];
     for (const [table, prefix] of Object.entries(PREFIXES)) {
       for (const id of Object.keys(CONTENT[table])) {

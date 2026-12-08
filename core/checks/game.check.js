@@ -16,6 +16,7 @@ const content = validateContent({
   locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: { hull: 1 }, cover: 0 } },
   zones: { town: { moveCosts: { foot: 1 }, cover: 20, production: 30 }, dock: { moveCosts: { foot: 1, hull: 1 }, cover: 0 } },
+  weapons: {},
   // L'éclaireur capture ; le bateau, non.
   units: { scout: { class: "troop", locomotion: "foot", movement: 3, capture: true }, boat: { class: "troop", locomotion: "hull", movement: 4, ammo: 3 } },
 });
