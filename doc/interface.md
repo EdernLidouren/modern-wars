@@ -15,11 +15,16 @@ Le mode par défaut, table `map`.
   modèle : d'abord ce qui l'occupe, puis « en » et la coordonnée, puis le terrain s'il
   reste à dire, et enfin où en est l'unité :
   - case vide : « forêt en C - 4 » ;
+  - une zone remplace le terrain dans l'annonce, nommée par la couleur de sa faction ou
+    neutre, avec son intégrité si elle est abîmée et la jauge d'une capture en cours :
+    « ville rouge (60 %) en C - 4 », « port neutre en K - 4 », « infanterie verte en
+    C - 4, ville rouge, capture 100 sur 200 » ;
   - unité : « tank léger vert en C - 4, forêt » ;
   - unité abîmée : son intégrité entre parenthèses, que le lecteur d'écran lit d'un
     trait, sans pause : « tank léger vert (70 %) en C - 4, forêt ». Celle d'une unité
-    indemne se tait, sauf si l'option « Taire l'intégrité des unités indemnes »
-    (Options > Partie, `omitFullIntegrity`, activée par défaut) est désactivée ;
+    ou d'une zone indemne se tait, sauf si l'option « Taire l'intégrité des unités et
+    des zones indemnes » (Options > Partie, `omitFullIntegrity`, activée par défaut)
+    est désactivée ;
   - unité de la faction qui joue qui a déjà servi : où elle en est, en dernier
     (« infanterie rouge en A - 1, plaine, déplacement fait », « ..., tour passé »,
     « ..., tour fini »). Le son de refus signale déjà, dès l'arrivée sur la case, une

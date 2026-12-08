@@ -103,17 +103,18 @@ export default function checkI18nContent(run) {
     run("en : turn start", "Turn 2, green faction, player.", render("en", "game.turn_start", { turn: 2, faction: "green faction", controller: "human" }));
     run("fr : case visée, 1 point", "plaine en B - 3, 1 point", render("fr", "game.target.cost", { cell: "plaine en B - 3", cost: 1 }));
     run("en : case visée, 2 points", "plain at B - 3, 2 points", render("en", "game.target.cost", { cell: "plain at B - 3", cost: 2 }));
-    run("fr : case vide", "forêt en C - 4", render("fr", "game.cell", { terrain: "forêt", coordinate: "C - 4" }));
-    run("fr : case occupée, unité prête", "tank léger vert en C - 4, forêt", render("fr", "game.cell_occupied", { unit: "tank léger vert", coordinate: "C - 4", terrain: "forêt", status: "ready" }));
-    run("fr : case occupée, unité au tour fini", "infanterie rouge en A - 1, plaine, tour fini", render("fr", "game.cell_occupied", { unit: "infanterie rouge", coordinate: "A - 1", terrain: "plaine", status: "done" }));
-    run("en : occupied cell, turn skipped", "red infantry at A - 1, plain, turn skipped", render("en", "game.cell_occupied", { unit: "red infantry", coordinate: "A - 1", terrain: "plain", status: "passed" }));
+    run("fr : case vide", "forêt en C - 4", render("fr", "game.cell", { ground: "forêt", coordinate: "C - 4" }));
+    run("fr : case occupée, unité prête", "tank léger vert en C - 4, forêt", render("fr", "game.cell_occupied", { unit: "tank léger vert", coordinate: "C - 4", ground: "forêt", status: "ready" }));
+    run("fr : case occupée, unité au tour fini", "infanterie rouge en A - 1, plaine, tour fini", render("fr", "game.cell_occupied", { unit: "infanterie rouge", coordinate: "A - 1", ground: "plaine", status: "done" }));
+    run("en : occupied cell, turn skipped", "red infantry at A - 1, plain, turn skipped", render("en", "game.cell_occupied", { unit: "red infantry", coordinate: "A - 1", ground: "plain", status: "passed" }));
     run("fr : intégrité, sans coupure", `tank léger vert (70${NBSP}%)`, render("fr", "game.unit_integrity", { unit: "tank léger vert", integrity: 70 }));
     run("en : integrity", "green light tank (70%)", render("en", "game.unit_integrity", { unit: "green light tank", integrity: 70 }));
+    run("fr : capture en cours", "ville rouge, capture 120 sur 200", render("fr", "game.zone_capture", { zone: "ville rouge", progress: 120, threshold: 200 }));
     run("fr : fin de tour, 2 unités", `Finir votre tour${NNBSP}? 2 unités peuvent encore agir.`, render("fr", "game.end_turn.question", { count: 2 }));
     run("en : end turn, 1 unit", "End your turn? One unit can still act.", render("en", "game.end_turn.question", { count: 1 }));
-    run("fr : unité en attente, déplacée", "infanterie rouge en D - 7, plaine, déplacement fait", render("fr", "game.end_turn.unit", { unit: "infanterie rouge", coordinate: "D - 7", terrain: "plaine", status: "moved" }));
+    run("fr : unité en attente, déplacée", "infanterie rouge en D - 7, plaine, déplacement fait", render("fr", "game.end_turn.unit", { unit: "infanterie rouge", coordinate: "D - 7", ground: "plaine", status: "moved" }));
     run("fr : nom d'unité seul, sans couleur", "tank léger", render("fr", "unit.light_tank.name"));
-    run("en : waiting unit, ready", "red infantry at D - 7, plain", render("en", "game.end_turn.unit", { unit: "red infantry", coordinate: "D - 7", terrain: "plain", status: "ready" }));
+    run("en : waiting unit, ready", "red infantry at D - 7, plain", render("en", "game.end_turn.unit", { unit: "red infantry", coordinate: "D - 7", ground: "plain", status: "ready" }));
   } finally {
     setLocale(previousLocale);
   }

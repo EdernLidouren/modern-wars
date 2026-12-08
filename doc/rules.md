@@ -504,7 +504,13 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
   annonce d'après ce résultat.
 - **Furtivité** : « pas d'ennemi adjacent » est un invariant, vérifié après chaque
   transaction, quelle que soit la façon dont l'adjacence est apparue.
-- **Règles réglables** : lues dans `config/rules.js` (à créer), une valeur par règle.
+- **Règles réglables** : lues dans `config/rules.js`, une valeur par règle. Le calcul
+  qui en dépend la reçoit en paramètre, la valeur du jeu par défaut : ses
+  vérifications passent les leurs, pour éprouver la règle dans les deux sens
+  (`core/movement.js`/`reachableCells`).
+- **Sol d'une case** : `core/game.js`/`groundAt` rend la zone de la case s'il y en a
+  une, sinon son terrain. Coûts de mouvement et couverture se lisent toujours sur
+  lui.
 - **Gestes du tour** : `core/turn.js` (`moveUnit`, `passUnit`, `attackUnit`,
   `endTurn`), des transactions qui rendent le nouvel état ou un refus nommé. Une
   partie gagnée (`core/game.js`/`winningTeam`) les refuse toutes.

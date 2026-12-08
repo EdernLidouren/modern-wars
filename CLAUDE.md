@@ -112,7 +112,7 @@ lib/                    # portable : écrans, boucle, annonces, audio, entrée, 
   checks/
 core/                   # règles du jeu, headless
   checks/               # vérifications du core, et point d'entrée de TOUTES (index.js)
-config/                 # valeurs pures et préférences
+config/                 # valeurs pures, préférences et règles réglables
 data/i18n/              # fr/ et en/ : un JSON par domaine, MÊMES noms des deux côtés
 view/                   # présentation : écrans, menus/, sons d'interface, sauvegarde
 ```

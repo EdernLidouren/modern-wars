@@ -8,7 +8,7 @@
 // jeu peut un jour charger un autre contenu (extension, mod) sans toucher aux
 // règles (CLAUDE.md/"Architecture").
 //
-// Format (détaillé dans doc/content.md) — cinq tables, chacune un objet
+// Format (détaillé dans doc/content.md) — six tables, chacune un objet
 // { id: entrée } :
 //   factions    : {} — la PALETTE des factions possibles, une couleur par
 //                 entrée (rouge, vert...). Une carte y choisit ses factions.
@@ -23,7 +23,14 @@
 //                 ni occuper ce terrain (doc/rules.md/"Empilement et
 //                 traversée") ; `cover` réduit les dégâts subis par une
 //                 unité de surface (doc/rules.md/"Combat").
+//   zones       : { moveCosts, cover } — les types de zone (ville, base...),
+//                 qui REMPLACENT le terrain de leur case pour les coûts de
+//                 mouvement et la couverture (doc/rules.md/"Plateau, actions
+//                 et déplacements") ; mêmes champs, mêmes règles que les
+//                 terrains.
 //   units       : { class, locomotion, movement: entier >= 1,
+//                   capture?: vrai si l'unité capture les zones (faux par
+//                   défaut),
 //                   ammo?: réserve de munitions, entier >= 0 (0 par défaut),
 //                   weapons?: { primary?: <arme>, secondary?: <arme> },
 //                   attackBonus?: <bonus>, defenseBonus?: <bonus> }
@@ -62,7 +69,7 @@ const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 // Les tables attendues, dans l'ordre où elles se valident (une table ne
 // cite que des tables validées AVANT elle).
-const TABLES = ["factions", "classes", "locomotions", "terrains", "units"];
+const TABLES = ["factions", "classes", "locomotions", "terrains", "zones", "units"];
 
 // Les emplacements d'arme d'une unité, dans l'ordre de préférence quand deux
 // armes font jeu égal (doc/rules.md/"Combat", choix de l'arme).
@@ -113,27 +120,19 @@ export function validateContent(raw) {
   }
 
   const terrains = {};
-  for (const [id, entry] of Object.entries(raw.terrains)) {
-    const where = `terrains.${id}`;
-    rejectUnknownFields(entry, ["moveCosts", "cover"], where, fail);
-    if (!Number.isInteger(entry.cover) || entry.cover < 0 || entry.cover > 100) fail(`${where} : cover doit être un pourcentage entier de 0 à 100.`);
-    if (!isPlainObject(entry.moveCosts)) fail(`${where} : moveCosts absent ou n'est pas un objet.`);
-    const moveCosts = {};
-    for (const [locomotion, cost] of Object.entries(entry.moveCosts)) {
-      if (!Object.hasOwn(locomotions, locomotion)) fail(`${where}.moveCosts : locomotion « ${locomotion} » inconnue.`);
-      if (!Number.isInteger(cost) || cost < 1) fail(`${where}.moveCosts.${locomotion} : le coût doit être un entier >= 1 (absent = impraticable).`);
-      moveCosts[locomotion] = cost;
-    }
-    terrains[id] = { moveCosts, cover: entry.cover };
-  }
+  for (const [id, entry] of Object.entries(raw.terrains)) terrains[id] = validateGround(entry, `terrains.${id}`, locomotions, fail);
+  const zones = {};
+  for (const [id, entry] of Object.entries(raw.zones)) zones[id] = validateGround(entry, `zones.${id}`, locomotions, fail);
 
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "ammo", "weapons", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "capture", "ammo", "weapons", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(classes, entry.class)) fail(`${where} : classe « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
+    const capture = entry.capture ?? false;
+    if (typeof capture !== "boolean") fail(`${where} : capture doit être vrai ou faux.`);
     const ammo = entry.ammo ?? 0;
     if (!Number.isInteger(ammo) || ammo < 0) fail(`${where} : ammo doit être un entier >= 0.`);
     const rawWeapons = entry.weapons ?? {};
@@ -147,6 +146,7 @@ export function validateContent(raw) {
       class: entry.class,
       locomotion: entry.locomotion,
       movement: entry.movement,
+      capture,
       ammo,
       weapons,
       attackBonus: validateBonus(entry.attackBonus ?? {}, `${where}.attackBonus`, classes, fail),
@@ -154,7 +154,22 @@ export function validateContent(raw) {
     };
   }
 
-  return deepFreeze({ factions, classes, locomotions, terrains, units });
+  return deepFreeze({ factions, classes, locomotions, terrains, zones, units });
+}
+
+// Le SOL d'une case, terrain ou zone (voir l'en-tête) : ses coûts de
+// mouvement et sa couverture, validés et recopiés.
+function validateGround(entry, where, locomotions, fail) {
+  rejectUnknownFields(entry, ["moveCosts", "cover"], where, fail);
+  if (!Number.isInteger(entry.cover) || entry.cover < 0 || entry.cover > 100) fail(`${where} : cover doit être un pourcentage entier de 0 à 100.`);
+  if (!isPlainObject(entry.moveCosts)) fail(`${where} : moveCosts absent ou n'est pas un objet.`);
+  const moveCosts = {};
+  for (const [locomotion, cost] of Object.entries(entry.moveCosts)) {
+    if (!Object.hasOwn(locomotions, locomotion)) fail(`${where}.moveCosts : locomotion « ${locomotion} » inconnue.`);
+    if (!Number.isInteger(cost) || cost < 1) fail(`${where}.moveCosts.${locomotion} : le coût doit être un entier >= 1 (absent = impraticable).`);
+    moveCosts[locomotion] = cost;
+  }
+  return { moveCosts, cover: entry.cover };
 }
 
 // Une arme (voir l'en-tête), validée et recopiée. `ammo` : la réserve de
@@ -203,10 +218,11 @@ export function layerOf(content, unitType) {
   return content.locomotions[content.units[unitType].locomotion].layer;
 }
 
-// Le coût, en points de mouvement, pour qu'un type d'unité ENTRE sur un
-// terrain ; null si le terrain lui est impraticable.
-export function moveCost(content, unitType, terrainId) {
-  const cost = content.terrains[terrainId].moveCosts[content.units[unitType].locomotion];
+// Le coût, en points de mouvement, pour qu'un type d'unité ENTRE sur un sol
+// (une entrée de `terrains` ou de `zones`, voir core/game.js/groundAt) ;
+// null si le sol lui est impraticable.
+export function moveCost(content, unitType, ground) {
+  const cost = ground.moveCosts[content.units[unitType].locomotion];
   return cost ?? null;
 }
 

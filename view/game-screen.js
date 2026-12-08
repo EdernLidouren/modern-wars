@@ -52,7 +52,7 @@ import { makeMenuScreen, announceMenuLine } from "../lib/menu.js";
 import { formatCoordinate } from "../lib/coordinate-label.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
-import { unitById, MAX_INTEGRITY } from "../core/game.js";
+import { unitById, zoneAt, captureThreshold, MAX_INTEGRITY } from "../core/game.js";
 import { visibleUnits } from "../core/visibility.js";
 import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
@@ -97,34 +97,54 @@ function unitProgress(unit) {
   return unit.passed ? "passed" : unit.status;
 }
 
-// Le nom d'une unité suivi de son intégrité entre parenthèses : « tank léger
-// vert (70 %) ». Des parenthèses plutôt qu'une virgule : le lecteur d'écran
-// les lit d'un trait, sans pause. L'intégrité d'une unité indemne se tait si
-// le joueur l'a choisi (préférence omitFullIntegrity). `name` : le nom déjà
-// composé (avec ou sans couleur de faction).
-function withIntegrity(name, unit) {
-  if (unit.integrity === MAX_INTEGRITY && pref("omitFullIntegrity")) return name;
-  return t("game.unit_integrity", { unit: name, integrity: unit.integrity });
+// Le nom d'une unité ou d'une zone suivi de son intégrité entre parenthèses :
+// « tank léger vert (70 %) ». Des parenthèses plutôt qu'une virgule : le
+// lecteur d'écran les lit d'un trait, sans pause. L'intégrité pleine se tait
+// si le joueur l'a choisi (préférence omitFullIntegrity). `name` : le nom
+// déjà composé (avec ou sans couleur de faction) ; `thing` : l'unité ou la
+// zone.
+function withIntegrity(name, thing) {
+  if (thing.integrity === MAX_INTEGRITY && pref("omitFullIntegrity")) return name;
+  return t("game.unit_integrity", { unit: name, integrity: thing.integrity });
+}
+
+// Une zone telle que la case la dit : nommée par la couleur de sa faction
+// (« ville rouge ») ou neutre (« port neutre »), son intégrité, et la jauge
+// d'une capture en cours (« base verte (60 %), capture 120 sur 160 »).
+function zoneText(zone) {
+  const noun = nameRef(`zone.${zone.type}.name`);
+  const name = zone.faction === null ? t("zone.neutral", { noun }) : t(`faction.${zone.faction}.member`, { noun });
+  const text = withIntegrity(name, zone);
+  if (zone.capture === 0) return text;
+  return t("game.zone_capture", { zone: text, progress: zone.capture, threshold: captureThreshold(zone) });
+}
+
+// Le sol de la case, tel qu'il se dit : la zone s'il y en a une (elle
+// remplace le terrain, doc/rules.md), sinon le terrain.
+function groundText(state, x, y) {
+  const zone = zoneAt(state, x, y);
+  return zone ? zoneText(zone) : t(`terrain.${state.terrain[y][x]}.name`);
 }
 
 // Une case, sur un seul modèle : d'abord ce qui l'occupe, puis « en » et la
-// coordonnée, puis le terrain s'il reste à dire, et enfin où en est l'unité.
-//   « forêt en C - 4 » ;
+// coordonnée, puis le sol (zone ou terrain) s'il reste à dire, et enfin où en
+// est l'unité.
+//   « forêt en C - 4 », « ville rouge (60 %) en C - 4 » ;
 //   « tank léger vert (70 %) en C - 4, forêt » ;
-//   « infanterie rouge en A - 1, plaine, tour fini ».
+//   « infanterie rouge en A - 1, ville verte, capture 100 sur 200, tour fini ».
 // Le statut (« déplacement fait », « tour passé », « tour fini ») n'est dit
 // que pour une unité de la faction qui joue qui a déjà servi : celui d'une
 // unité adverse reste celui de la fin de son propre tour, il n'apprend rien.
 // Il vient en dernier : le son de refus signale déjà, dès l'arrivée sur la
 // case, une unité qui ne peut plus agir.
 function cellText(state, x, y) {
-  const terrain = t(`terrain.${state.terrain[y][x]}.name`);
+  const ground = groundText(state, x, y);
   const coordinate = coordinateOf(state, x, y);
   const unit = unitAt(state, x, y);
-  if (!unit) return t("game.cell", { terrain, coordinate });
+  if (!unit) return t("game.cell", { ground, coordinate });
   const progress = unitProgress(unit);
   const status = unit.faction === state.currentFaction ? progress : "ready";
-  return t("game.cell_occupied", { unit: withIntegrity(unitName(unit), unit), terrain, coordinate, status });
+  return t("game.cell_occupied", { unit: withIntegrity(unitName(unit), unit), ground, coordinate, status });
 }
 
 // L'ordre de lecture : ligne par ligne du nord au sud, d'ouest en est.
@@ -561,7 +581,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       labelParams: {
         unit: withIntegrity(t(`unit.${unit.type}.name`), unit),
         coordinate: coordinateOf(state, unit.x, unit.y),
-        terrain: t(`terrain.${state.terrain[unit.y][unit.x]}.name`),
+        ground: groundText(state, unit.x, unit.y),
         status: unitProgress(unit),
       },
       onActivate: () => {

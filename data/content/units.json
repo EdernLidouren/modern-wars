@@ -52,6 +52,7 @@
     "class": "infantry",
     "locomotion": "infantry",
     "movement": 3,
+    "capture": true,
     "weapons": {
       "secondary": {
         "minRange": 1,

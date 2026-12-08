@@ -48,9 +48,11 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 | `locomotions` | `layer` | `surface` ou `air` : la couche (traversée, embuscade) |
 | `terrains` | `moveCosts` | `{ <locomotion>: coût }`, coût entier d'au moins 1 ; une locomotion absente ne peut ni traverser ni occuper le terrain |
 | `terrains` | `cover` | la couverture, un pourcentage entier de 0 à 100 : réduit les dégâts subis par une unité de surface, jamais aérienne |
+| `zones` | `moveCosts`, `cover` | les types de zone (ville, base...), aux mêmes champs que les terrains : une zone REMPLACE le terrain de sa case pour les coûts de mouvement et la couverture. Les autres champs d'une zone (production, recrutement, classe...) viendront avec les règles qui s'en servent. |
 | `units` | `class` | une classe de la table `classes` |
 | `units` | `locomotion` | une locomotion de la table `locomotions` |
 | `units` | `movement` | points de mouvement par tour, entier d'au moins 1 |
+| `units` | `capture` | facultatif, `false` par défaut : l'unité capture les zones, et peut donc traverser une zone ennemie et s'y arrêter (`doc/rules.md`/"Empilement et traversée") |
 | `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes |
 | `units` | `weapons` | facultatif, aucune par défaut : `{ primary?, secondary? }`, chaque arme `{ minRange, maxRange, ammoCost, afterMove, damage }` (voir ci-dessous) |
 | `units` | `attackBonus`, `defenseBonus` | facultatifs, aucun par défaut : `{ all?: n, <classe>?: n }`, des pourcentages entiers, négatifs pour un malus. `all` vaut contre toute classe ; une classe, contre elle seule : la classe de la cible pour l'attaque, celle de l'attaquant pour la défense. |
@@ -84,7 +86,7 @@ chercher. Une table nouvelle (zones...) amène son fichier de textes dans chaque
 langue, et son nom dans `DOMAINS` (`data/i18n/index.js`).
 
 Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom de la
-table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `unit.`. Ses autres textes (une
+table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `zone.`, `unit.`. Ses autres textes (une
 description...) viendront sous le même `<préfixe>.<id>.`. Un nom s'écrit en minuscules
 (`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
 genre...) s'ajoutent quand un gabarit en a besoin. Le domaine `content` des
@@ -106,7 +108,10 @@ t("faction.green.member", { noun: nameRef("unit.light_tank.name") })
 // fr -> "tank léger vert"   en -> "green light tank"
 ```
 
-Le genre doit donc être déclaré pour chaque nom d'unité (et de zone) dans les langues
+Une zone neutre se nomme par `zone.neutral` (« {noun} neutre », “neutral {noun}”) :
+« port neutre ».
+
+Le genre doit donc être déclaré pour chaque nom d'unité et de zone dans les langues
 qui en ont : `"unit.infantry.name": { "base": "infanterie", "gender": "f" }`. Un genre
 oublié ne se remarque pas au rendu (le masculin sert de repli) : le domaine `content`
 le signale.
@@ -122,7 +127,8 @@ le signale.
 ## Le contenu de test
 
 En attendant les fiches définitives, un petit jeu d'entités sert aux premiers tests :
-plaine, forêt, route, montagne, mer ; infanterie, tank léger, hélicoptère, corvette.
+plaine, forêt, route, montagne, mer ; ville, base, port, aéroport, quartier général ;
+infanterie (qui capture), tank léger, hélicoptère, corvette.
 Ses valeurs sont provisoires, armes comprises : de quoi vérifier que le combat
 fonctionne (un fusil pour l'infanterie, deux armes pour le tank et l'hélicoptère, un
 canon à distance pour la corvette, qui ne tire pas après un déplacement), sans rien

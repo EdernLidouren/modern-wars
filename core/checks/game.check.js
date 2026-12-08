@@ -3,7 +3,7 @@
 // refus, sérialisabilité ; puis les VRAIES cartes du jeu (data/maps/).
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
 
-import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY } from "../game.js";
+import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold } from "../game.js";
 import { validateContent } from "../content.js";
 import { throws, auditNonSerializable } from "../../lib/check.js";
 import { MAPS } from "../../data/maps/index.js";
@@ -15,7 +15,9 @@ const content = validateContent({
   classes: { troop: {} },
   locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: { hull: 1 }, cover: 0 } },
-  units: { scout: { class: "troop", locomotion: "foot", movement: 3 }, boat: { class: "troop", locomotion: "hull", movement: 4, ammo: 3 } },
+  zones: { town: { moveCosts: { foot: 1 }, cover: 20 }, dock: { moveCosts: { foot: 1, hull: 1 }, cover: 0 } },
+  // L'éclaireur capture ; le bateau, non.
+  units: { scout: { class: "troop", locomotion: "foot", movement: 3, capture: true }, boat: { class: "troop", locomotion: "hull", movement: 4, ammo: 3 } },
 });
 
 // Une carte de 3 sur 2 : de l'eau à l'est, un éclaireur par faction, un
@@ -52,6 +54,7 @@ export default function checkGame(run) {
           { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready", passed: false, integrity: 100, ammo: 3 },
           { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready", passed: false, integrity: 100, ammo: 0 },
         ],
+        zones: [],
         nextUnitId: 4,
         turn: 1,
         currentFaction: "red",
@@ -163,14 +166,91 @@ export default function checkGame(run) {
     run("valide : abîmée, à court de munitions, une faction qui ne joue pas a perdu, sans unité", true, validateGameState(damaged, content).success);
   });
 
+  run.section("zones", () => {
+    // La petite carte, avec une ville bleue en (1, 0) et une ville neutre en
+    // (0, 1), données dans le désordre.
+    const zonedMap = () => ({
+      ...smallMap(),
+      zones: [
+        { type: "town", x: 0, y: 1 },
+        { type: "town", x: 1, y: 0, faction: "blue" },
+      ],
+    });
+    const zoned = createGame(zonedMap(), content);
+    run.same(
+      "créées intactes, sans capture, dans l'ordre de lecture ; neutre sans faction",
+      [
+        { x: 1, y: 0, type: "town", faction: "blue", integrity: 100, capture: 0 },
+        { x: 0, y: 1, type: "town", faction: null, integrity: 100, capture: 0 },
+      ],
+      zoned.zones
+    );
+    run("valide", true, validateGameState(zoned, content).success);
+    run("une zone par sa case", zoned.zones[1], zoneAt(zoned, 0, 1));
+    run("aucune zone : null", null, zoneAt(zoned, 2, 0));
+    run("le sol d'une zone : la zone", content.zones.town, groundAt(zoned, content, 1, 0));
+    run("le sol sans zone : le terrain", content.terrains.water, groundAt(zoned, content, 2, 0));
+    run("seuil de capture : 100 plus l'intégrité", 160, captureThreshold({ integrity: 60 }));
+
+    const refused = (label, edit) => {
+      const map = zonedMap();
+      edit(map);
+      run(`carte refusée : ${label}`, true, throws(() => createGame(map, content)));
+    };
+    refused("zones qui ne sont pas une liste", (map) => (map.zones = {}));
+    refused("zone d'un type inconnu", (map) => (map.zones[0].type = "castle"));
+    refused("zone hors du plateau", (map) => (map.zones[0].x = 3));
+    refused("deux zones sur la même case", (map) => map.zones.push({ type: "town", x: 0, y: 1, faction: "red" }));
+    refused("zone d'une faction absente de la carte", (map) => (map.zones[1].faction = "green"));
+    refused("zone avec un champ inconnu", (map) => (map.zones[0].integrity = 50));
+    refused("unité sur une zone impraticable pour elle", (map) => map.zones.push({ type: "town", x: 2, y: 1 }));
+    refused("unité qui ne capture pas, arrêtée sur une zone ennemie", (map) => map.zones.push({ type: "dock", x: 2, y: 1, faction: "blue" }));
+    run("acceptée : une unité qui capture, sur une zone ennemie", true, !throws(() => createGame({ ...zonedMap(), zones: [{ type: "town", x: 0, y: 0, faction: "blue" }] }, content)));
+
+    const invalid = (label, edit) => {
+      const state = structuredClone(zoned);
+      edit(state);
+      run(`refusé : ${label}`, "invalid", validateGameState(state, content).reason);
+    };
+    invalid("zones hors de l'ordre de lecture", (state) => state.zones.reverse());
+    invalid("intégrité au-dessus du maximum", (state) => (state.zones[0].integrity = 101));
+    invalid("intégrité négative", (state) => (state.zones[0].integrity = -1));
+    invalid("faction absente", (state) => delete state.zones[0].faction);
+    invalid("jauge de capture au seuil : la zone aurait été capturée", (state) => {
+      state.units[0].x = 1;
+      state.zones[0].capture = 200;
+    });
+    invalid("capture en cours sans unité sur la case", (state) => (state.zones[0].capture = 50));
+    invalid("capture en cours par une unité alliée", (state) => {
+      state.units[0].x = 1;
+      state.zones[0].faction = "red";
+      state.zones[0].capture = 50;
+    });
+    invalid("capture en cours par une unité qui ne capture pas", (state) => {
+      state.zones.push({ x: 2, y: 1, type: "dock", faction: null, integrity: 100, capture: 10 });
+    });
+    invalid("zone d'une faction qui a perdu", (state) => {
+      state.units.pop();
+      state.factions[1].defeated = true;
+    });
+    const capturing = structuredClone(zoned);
+    capturing.units[0].x = 1;
+    capturing.zones[0].capture = 199;
+    capturing.zones[1].integrity = 0;
+    run("valide : une capture en cours sous le seuil, une zone rasée", true, validateGameState(capturing, content).success);
+  });
+
   run.section("migrations de la sauvegarde", () => {
     // Chaque version a sa migration vers la suivante, sauf la 1 (le plateau
     // de démonstration), qui n'en a pas.
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
+    // Un état de la version 4 : sans zones.
+    const v4 = structuredClone(fresh);
+    delete v4.zones;
     // Un état de la version 3 : sans intégrité, munitions ni défaite.
-    const v3 = structuredClone(fresh);
+    const v3 = structuredClone(v4);
     for (const unit of v3.units) {
       delete unit.integrity;
       delete unit.ammo;
@@ -184,11 +264,15 @@ export default function checkGame(run) {
     run("2 -> 3 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v2.units[0], "passed"));
     run("2 -> 3 : une donnée incomprise est rendue telle quelle", "x", migrations[2]("x"));
     const to4 = migrations[3](v3);
-    run.same("3 -> 4 : un état neuf de la version 3 devient l'état neuf de la version 4, munitions du contenu", fresh, to4);
-    run("3 -> 4 : valide", true, validateGameState(to4, content).success);
+    run.same("3 -> 4 : un état neuf de la version 3 devient l'état neuf de la version 4, munitions du contenu", v4, to4);
     run("3 -> 4 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v3.units[0], "integrity"));
     run("3 -> 4 : une donnée incomprise est rendue telle quelle", "x", migrations[3]("x"));
-    run.same("2 -> 3 -> 4 : de bout en bout", fresh, migrations[3](migrations[2](v2)));
+    const to5 = migrations[4](v4);
+    run.same("4 -> 5 : sans zones", fresh, to5);
+    run("4 -> 5 : valide", true, validateGameState(to5, content).success);
+    run("4 -> 5 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v4, "zones"));
+    run("4 -> 5 : une donnée incomprise est rendue telle quelle", "x", migrations[4]("x"));
+    run.same("2 -> 3 -> 4 -> 5 : de bout en bout", fresh, migrations[4](migrations[3](migrations[2](v2))));
   });
 
   run.section("cartes du jeu", () => {

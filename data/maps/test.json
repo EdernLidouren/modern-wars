@@ -19,5 +19,17 @@
     { "type": "light_tank", "faction": "green", "x": 8, "y": 6 },
     { "type": "helicopter", "faction": "green", "x": 9, "y": 5 },
     { "type": "corvette", "faction": "green", "x": 11, "y": 7 }
+  ],
+  "zones": [
+    { "type": "headquarters", "faction": "red", "x": 0, "y": 1 },
+    { "type": "base", "faction": "red", "x": 2, "y": 0 },
+    { "type": "city", "faction": "red", "x": 3, "y": 2 },
+    { "type": "city", "x": 5, "y": 3 },
+    { "type": "port", "x": 10, "y": 3 },
+    { "type": "city", "x": 6, "y": 4 },
+    { "type": "airport", "x": 4, "y": 5 },
+    { "type": "city", "faction": "green", "x": 8, "y": 5 },
+    { "type": "headquarters", "faction": "green", "x": 9, "y": 6 },
+    { "type": "base", "faction": "green", "x": 8, "y": 7 }
   ]
 }

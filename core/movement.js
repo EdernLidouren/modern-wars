@@ -5,12 +5,16 @@
 //
 // Règles appliquées (doc/rules.md) :
 //   - quatre voisines par case, jamais en diagonale ;
-//   - entrer sur une case coûte le coût de son terrain pour la locomotion de
-//     l'unité ; un terrain sans coût est impraticable ; la case de départ ne
-//     compte pas ;
+//   - entrer sur une case coûte le coût de son sol (sa zone s'il y en a une,
+//     sinon son terrain) pour la locomotion de l'unité ; un sol sans coût est
+//     impraticable ; la case de départ ne compte pas ;
 //   - une unité de sa faction ou alliée se traverse, sans s'y arrêter ;
 //   - une unité ennemie bloque la traversée pour les unités de SA couche
 //     seulement ; aucune case occupée ne peut être une destination ;
+//   - une zone ennemie : l'unité qui capture la traverse et s'y arrête ;
+//     l'unité aérienne la survole sans s'y arrêter ; l'unité de surface ne la
+//     traverse pas (règle réglable enemyZonesBlock, config/rules.js : si elle
+//     est désactivée, elle la traverse sans s'y arrêter) ;
 //   - le chemin suivi est le moins coûteux ; à coût égal, celui qui change le
 //     moins souvent de direction ; à égalité encore, le premier dans l'ordre
 //     nord, est, sud, ouest, comparé pas à pas.
@@ -18,8 +22,9 @@
 // Le même calcul sert au joueur et à l'IA.
 
 import { layerOf, moveCost } from "./content.js";
-import { unitById, areAllied } from "./game.js";
+import { unitById, areAllied, groundAt } from "./game.js";
 import { visibleUnits } from "./visibility.js";
+import { RULES } from "../config/rules.js";
 
 // Les directions, DANS L'ORDRE DU DÉPARTAGE : leur index est leur rang
 // (nord 0, est 1, sud 2, ouest 3). y croît vers le sud.
@@ -38,7 +43,9 @@ const DIRECTIONS = [
 // c'est ne pas bouger.
 // N'examine pas si l'unité a encore le droit de bouger : c'est l'affaire de
 // la transaction de déplacement.
-export function reachableCells(state, content, unitId) {
+// `rules` : les règles réglables, celles du jeu par défaut ; les
+// vérifications passent les leurs.
+export function reachableCells(state, content, unitId, rules = RULES) {
   const unit = unitById(state, unitId);
   const width = state.terrain[0].length;
   const height = state.terrain.length;
@@ -52,6 +59,16 @@ export function reachableCells(state, content, unitId) {
     if (other.id === unit.id) continue;
     const blocks = !areAllied(state, unit.faction, other.faction) && layerOf(content, other.type) === layer;
     occupants.set(other.y * width + other.x, blocks ? "block" : "pass");
+  }
+
+  // Les zones ennemies : celles où l'unité ne peut pas s'arrêter (« pass »),
+  // ou pas même passer (« block »). Une unité qui capture n'en a aucune.
+  const capturer = content.units[unit.type].capture;
+  const enemyZones = new Map();
+  for (const zone of state.zones) {
+    if (capturer || zone.faction === null || areAllied(state, unit.faction, zone.faction)) continue;
+    const blocks = layer === "surface" && rules.enemyZonesBlock;
+    enemyZones.set(zone.y * width + zone.x, blocks ? "block" : "pass");
   }
 
   // Dijkstra sur les ÉTATS (case, dernière direction) : le nombre de
@@ -87,8 +104,8 @@ export function reachableCells(state, content, unitId) {
       const ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) return;
       const cell = ny * width + nx;
-      if (occupants.get(cell) === "block") return;
-      const step = moveCost(content, unit.type, state.terrain[ny][nx]);
+      if (occupants.get(cell) === "block" || enemyZones.get(cell) === "block") return;
+      const step = moveCost(content, unit.type, groundAt(state, content, nx, ny));
       if (step === null || current.cost + step > budget) return;
       const label = {
         cell,
@@ -109,11 +126,11 @@ export function reachableCells(state, content, unitId) {
   }
 
   // Par case : le meilleur des états qui y arrivent. Une case occupée (par
-  // qui que ce soit d'autre) se traverse peut-être, mais n'est jamais une
-  // destination.
+  // qui que ce soit d'autre), ou une zone ennemie, se traverse peut-être,
+  // mais n'est jamais une destination.
   const byCell = new Map();
   for (const label of best.values()) {
-    if (occupants.has(label.cell)) continue;
+    if (occupants.has(label.cell) || enemyZones.has(label.cell)) continue;
     const known = byCell.get(label.cell);
     if (known === undefined || compareLabels(label, known) < 0) byCell.set(label.cell, label);
   }

@@ -8,7 +8,7 @@
 // dégâts ne sont arrondis qu'une fois, à la fin, et la prévision dit
 // exactement ce que l'attaque fera.
 
-import { unitById, areAllied, MAX_INTEGRITY } from "./game.js";
+import { unitById, areAllied, groundAt, MAX_INTEGRITY } from "./game.js";
 import { WEAPON_SLOTS, bonusAgainst, layerOf } from "./content.js";
 import { visibleUnits } from "./visibility.js";
 
@@ -33,8 +33,8 @@ export function inWeaponRange(content, unit, x, y) {
 // l'entier le plus proche, 0,5 vers le haut.
 //   attaque : ses bonus contre la classe de la cible ; le facteur (1 + attaque)
 //             ne descend pas sous 0 ;
-//   défense : la couverture du terrain de la cible (unités de surface
-//             seulement), plus ses bonus contre la classe de l'attaquant ;
+//   défense : la couverture du sol de la cible, sa zone ou son terrain
+//             (unités de surface seulement), plus ses bonus contre la classe de l'attaquant ;
 //             bornée de 0 à 100 %.
 // Tous les termes sont des pourcentages entiers : le produit se fait sur des
 // entiers, divisé une seule fois.
@@ -43,7 +43,7 @@ export function damageOf(state, content, attacker, target, weapon) {
   const targetType = content.units[target.type];
   const base = weapon.damage[targetType.class] ?? 0;
   const attack = Math.max(0, 100 + bonusAgainst(attackerType.attackBonus, targetType.class));
-  const cover = layerOf(content, target.type) === "surface" ? content.terrains[state.terrain[target.y][target.x]].cover : 0;
+  const cover = layerOf(content, target.type) === "surface" ? groundAt(state, content, target.x, target.y).cover : 0;
   const defense = Math.min(100, Math.max(0, cover + bonusAgainst(targetType.defenseBonus, attackerType.class)));
   const numerator = base * attacker.integrity * attack * (100 - defense);
   const denominator = MAX_INTEGRITY * 100 * 100;

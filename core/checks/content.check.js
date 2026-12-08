@@ -19,6 +19,7 @@ function minimal() {
     classes: { troop: {}, rover: {} },
     locomotions: { foot: { layer: "surface" }, rotor: { layer: "air" } },
     terrains: { field: { moveCosts: { foot: 1, rotor: 1 }, cover: 10 }, cliff: { moveCosts: {}, cover: 0 } },
+    zones: { town: { moveCosts: { foot: 1 }, cover: 20 } },
     units: {
       scout: { class: "troop", locomotion: "foot", movement: 3 },
       gunner: {
@@ -42,7 +43,8 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { ammo: 0, weapons: {}, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { capture: false, ammo: 0, weapons: {}, attackBonus: {}, defenseBonus: {} });
+    expected.units.gunner.capture = false;
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
     run("bonus total contre une classe : toute classe + la sienne", -5, bonusAgainst(content.units.gunner.attackBonus, "troop"));
     run("bonus total contre une classe sans bonus propre", 5, bonusAgainst(content.units.gunner.attackBonus, "rover"));
@@ -83,6 +85,11 @@ export default function checkContent(run) {
     refused("classe nommée « all », réservée aux bonus", (raw) => (raw.classes.all = {}));
     refused("classe avec un champ", (raw) => (raw.classes.troop.armor = 1));
     refused("terrain sans couverture", (raw) => delete raw.terrains.field.cover);
+    refused("zone sans couverture", (raw) => delete raw.zones.town.cover);
+    refused("zone sans moveCosts", (raw) => delete raw.zones.town.moveCosts);
+    refused("coût de zone d'une locomotion inconnue", (raw) => (raw.zones.town.moveCosts.wheels = 1));
+    refused("zone avec un champ inconnu", (raw) => (raw.zones.town.production = 100));
+    refused("aptitude de capture non booléenne", (raw) => (raw.units.scout.capture = 1));
     refused("couverture au-delà de 100", (raw) => (raw.terrains.field.cover = 101));
     refused("couverture négative", (raw) => (raw.terrains.field.cover = -1));
     refused("unité sans classe", (raw) => delete raw.units.scout.class);
@@ -107,7 +114,7 @@ export default function checkContent(run) {
     run("chargé : au moins une unité", true, Object.keys(CONTENT.units).length > 0);
     // Chaque entrée a son nom dans chaque langue : `<préfixe>.<id>.name`
     // (doc/content.md/"Noms traduits").
-    const PREFIXES = { factions: "faction", classes: "class", locomotions: "locomotion", terrains: "terrain", units: "unit" };
+    const PREFIXES = { factions: "faction", classes: "class", locomotions: "locomotion", terrains: "terrain", zones: "zone", units: "unit" };
     const missing = [];
     for (const [table, prefix] of Object.entries(PREFIXES)) {
       for (const id of Object.keys(CONTENT[table])) {
@@ -126,18 +133,20 @@ export default function checkContent(run) {
     run.same("noms traduits : aucun manquant", [], missing);
   });
 
-  run.section("noms des unités d'une faction", () => {
+  run.section("noms des unités et des zones d'une faction", () => {
     // Le genre manquant ne se remarque pas au rendu (repli sur « other », le
-    // masculin) : chaque nom d'unité le déclare, dans chaque langue dont la
-    // grammaire connaît le genre (data/i18n/grammar.json).
+    // masculin) : chaque nom d'unité et de zone le déclare, dans chaque
+    // langue dont la grammaire connaît le genre (data/i18n/grammar.json).
     const genderless = [];
     for (const [locale, texts] of Object.entries(LOCALE_TABLES)) {
       if (!GRAMMAR[locale]?.attributes?.gender) continue;
-      for (const id of Object.keys(CONTENT.units)) {
-        if (texts[`unit.${id}.name`]?.gender === undefined) genderless.push(`${locale} : unit.${id}.name`);
+      for (const [table, prefix] of [["units", "unit"], ["zones", "zone"]]) {
+        for (const id of Object.keys(CONTENT[table])) {
+          if (texts[`${prefix}.${id}.name`]?.gender === undefined) genderless.push(`${locale} : ${prefix}.${id}.name`);
+        }
       }
     }
-    run.same("noms d'unité : genre déclaré", [], genderless);
+    run.same("noms d'unité et de zone : genre déclaré", [], genderless);
     // Chaque couleur avec chaque unité, dans chaque langue, sans un seul
     // avertissement de rendu : en français, la couleur s'accorde au genre du
     // nom, qui doit donc être déclaré.
@@ -149,15 +158,20 @@ export default function checkContent(run) {
         setLocale(locale);
         for (const faction of Object.keys(CONTENT.factions)) {
           for (const unit of Object.keys(CONTENT.units)) t(`faction.${faction}.member`, { noun: nameRef(`unit.${unit}.name`) });
+          for (const zone of Object.keys(CONTENT.zones)) t(`faction.${faction}.member`, { noun: nameRef(`zone.${zone}.name`) });
         }
+        for (const zone of Object.keys(CONTENT.zones)) t("zone.neutral", { noun: nameRef(`zone.${zone}.name`) });
       }
       run.same("toutes les combinaisons : aucun avertissement", [], warnings);
       setLocale("fr");
       run("fr : accord au féminin", "infanterie verte", t("faction.green.member", { noun: nameRef("unit.infantry.name") }));
       run("fr : accord au masculin", "tank léger vert", t("faction.green.member", { noun: nameRef("unit.light_tank.name") }));
       run("fr : nom de faction", "faction verte", t("faction.green.name"));
+      run("fr : zone d'une faction, au féminin", "ville verte", t("faction.green.member", { noun: nameRef("zone.city.name") }));
+      run("fr : zone neutre", "quartier général neutre", t("zone.neutral", { noun: nameRef("zone.headquarters.name") }));
       setLocale("en");
       run("en : couleur devant le nom", "green light tank", t("faction.green.member", { noun: nameRef("unit.light_tank.name") }));
+      run("en : neutral zone", "neutral port", t("zone.neutral", { noun: nameRef("zone.port.name") }));
     } finally {
       // Retour au gestionnaire par défaut de lib/i18n.js (la console).
       setI18nWarningHandler((message) => console.warn(`i18n: ${message}`));

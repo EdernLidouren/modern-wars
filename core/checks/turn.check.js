@@ -13,6 +13,7 @@ const content = validateContent({
   classes: { troop: {} },
   locomotions: { foot: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: {}, cover: 0 } },
+  zones: {},
   units: {
     soldier: { class: "troop", locomotion: "foot", movement: 2 },
     // Une arme principale qui coûte sa seule munition, une secondaire

@@ -21,6 +21,7 @@ const content = validateContent({
     field: { moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 0 },
     forest: { moveCosts: { foot: 1, tread: 2, rotor: 1 }, cover: 30 },
   },
+  zones: { bunker: { moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 50 } },
   units: {
     // Deux armes : la principale contre les blindés, à égalité avec la
     // secondaire contre l'infanterie.
@@ -112,6 +113,8 @@ export default function checkCombat(run) {
     const dmg = (attacker, target, weapon = secondary) => damageOf(state, content, attacker, target, weapon);
     run("indemne, sans couverture ni bonus : les dégâts de base", 40, dmg(gunner, onField));
     run("couverture de la forêt : 30 % de moins", 28, dmg(gunner, inForest));
+    const bunkered = { ...state, zones: [{ x: 3, y: 0, type: "bunker", faction: null, integrity: 100, capture: 0 }] };
+    run("couverture d'une zone : elle remplace celle du terrain", 20, damageOf(bunkered, content, gunner, onField, secondary));
     run("une unité aérienne ne profite pas de la couverture : 20 × 0,80 (son bonus de défense)", 16, dmg(gunner, { ...copter, x: 2, y: 0 }));
     const half = { damage: { troop: 25 } };
     run("arrondi : 12,5 vers le haut", 13, dmg({ ...gunner, integrity: 50 }, onField, half));

@@ -1,0 +1,23 @@
+{
+  "zone.airport.name": {
+    "base": "aéroport",
+    "gender": "m"
+  },
+  "zone.base.name": {
+    "base": "base",
+    "gender": "f"
+  },
+  "zone.city.name": {
+    "base": "ville",
+    "gender": "f"
+  },
+  "zone.headquarters.name": {
+    "base": "quartier général",
+    "gender": "m"
+  },
+  "zone.neutral": "{noun} neutre",
+  "zone.port.name": {
+    "base": "port",
+    "gender": "m"
+  }
+}

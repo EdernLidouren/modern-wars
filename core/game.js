@@ -26,6 +26,15 @@
 //                    UNIT_STATUSES). `integrity` : de 1 à MAX_INTEGRITY ; à 0,
 //                    l'unité est retirée de la partie. `ammo` : ses munitions,
 //                    de 0 à la réserve de son type (core/content.js).
+//   zones          : [{ x, y, type, faction, integrity, capture }], triées dans
+//                    l'ordre de lecture (ligne par ligne du nord au sud,
+//                    d'ouest en est), une au plus par case. `type` : une
+//                    entrée de la table `zones` du contenu. `faction` : la
+//                    faction qui la contrôle, ou null pour une zone neutre.
+//                    `integrity` : de 0 à MAX_INTEGRITY (une zone rasée
+//                    reste sur la carte, à 0). `capture` : la jauge de
+//                    capture (doc/rules.md/"Capture"), 0 sans capture en
+//                    cours.
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -58,7 +67,10 @@ function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "factions", "units", "nextUnitId", "turn", "currentFaction"];
+const STATE_FIELDS = ["terrain", "factions", "units", "zones", "nextUnitId", "turn", "currentFaction"];
+const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture"];
+// Une zone de carte : neutre si `faction` est absent.
+const MAP_ZONE_FIELDS = ["type", "x", "y", "faction"];
 const FACTION_FIELDS = ["id", "team", "controller", "defeated"];
 // Une carte ne dit pas qui pilote ses factions : c'est un choix de la partie.
 const MAP_FACTION_FIELDS = ["id", "team"];
@@ -99,8 +111,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   1 : le plateau de démonstration du kit (curseur et cases marquées) ;
 //   2 : la partie ;
 //   3 : chaque unité porte `passed` ;
-//   4 : chaque unité porte `integrity` et `ammo`, chaque faction `defeated`.
-export const STATE_VERSION = 4;
+//   4 : chaque unité porte `integrity` et `ammo`, chaque faction `defeated` ;
+//   5 : les zones.
+export const STATE_VERSION = 5;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -131,6 +144,8 @@ export function stateMigrations(content) {
       if (!isPlainObject(armed) || !Array.isArray(armed.factions)) return armed;
       return { ...armed, factions: armed.factions.map((faction) => (isPlainObject(faction) ? { ...faction, defeated: false } : faction)) };
     },
+    // Avant les zones, aucune carte n'en avait.
+    4: (data) => (isPlainObject(data) ? { ...data, zones: [] } : data),
   };
 }
 
@@ -147,7 +162,7 @@ export function createGame(map, content) {
     throw new Error(`Carte : ${message}`);
   };
   if (!isPlainObject(map)) fail("la carte est absente ou n'est pas un objet.");
-  rejectUnknownFields(map, ["terrain", "factions", "units"], "racine", fail);
+  rejectUnknownFields(map, ["terrain", "factions", "units", "zones"], "racine", fail);
   if (!Array.isArray(map.factions)) fail("factions absent ou n'est pas une liste.");
   if (!Array.isArray(map.units)) fail("units absent ou n'est pas une liste.");
   map.factions.forEach((faction, i) => {
@@ -157,6 +172,13 @@ export function createGame(map, content) {
   map.units.forEach((unit, i) => {
     if (!isPlainObject(unit)) fail(`units[${i}] n'est pas un objet.`);
     rejectUnknownFields(unit, ["type", "faction", "x", "y"], `units[${i}]`, fail);
+  });
+  // Les zones sont facultatives : une carte n'en a pas forcément.
+  const mapZones = map.zones ?? [];
+  if (!Array.isArray(mapZones)) fail("zones n'est pas une liste.");
+  mapZones.forEach((zone, i) => {
+    if (!isPlainObject(zone)) fail(`zones[${i}] n'est pas un objet.`);
+    rejectUnknownFields(zone, MAP_ZONE_FIELDS, `zones[${i}]`, fail);
   });
 
   // Une copie profonde : l'état ne partage rien avec la carte, qu'on peut
@@ -179,6 +201,12 @@ export function createGame(map, content) {
       integrity: MAX_INTEGRITY,
       ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
     })),
+    // Intactes, sans capture en cours (doc/rules.md/"Les zones"), dans
+    // l'ordre de lecture, quel que soit celui de la carte : une seule
+    // écriture.
+    zones: mapZones
+      .map((zone) => ({ x: zone.x, y: zone.y, type: zone.type, faction: zone.faction ?? null, integrity: MAX_INTEGRITY, capture: 0 }))
+      .sort((a, b) => a.y - b.y || a.x - b.x),
     nextUnitId: map.units.length + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
@@ -213,6 +241,27 @@ export function unitById(state, id) {
 export function areAllied(state, factionA, factionB) {
   const teamOf = (id) => state.factions.find((faction) => faction.id === id)?.team;
   return teamOf(factionA) === teamOf(factionB);
+}
+
+// La zone en (x, y), ou null. Les zones se voient toujours, brouillard ou
+// non (doc/rules.md/"Visibilité") : pas de vue de faction ici.
+export function zoneAt(state, x, y) {
+  return state.zones.find((zone) => zone.x === x && zone.y === y) ?? null;
+}
+
+// Le SOL de la case (x, y) : la zone s'il y en a une, qui remplace le terrain
+// pour les coûts de mouvement et la couverture, sinon le terrain
+// (doc/rules.md/"Plateau, actions et déplacements"). -> une entrée du
+// contenu, { moveCosts, cover }.
+export function groundAt(state, content, x, y) {
+  const zone = zoneAt(state, x, y);
+  return zone ? content.zones[zone.type] : content.terrains[state.terrain[y][x]];
+}
+
+// Le seuil de capture d'une zone : 100 plus son intégrité actuelle
+// (doc/rules.md/"Capture"). Il suit l'intégrité à chaque instant.
+export function captureThreshold(zone) {
+  return 100 + zone.integrity;
 }
 
 // L'équipe gagnante, ou null tant que la partie continue : une partie est
@@ -294,21 +343,72 @@ function findStateProblem(state, content) {
     const cell = unit.y * width + unit.x;
     if (occupied.has(cell)) return `${where} : la case x=${unit.x}, y=${unit.y} est déjà occupée.`;
     occupied.add(cell);
-    const locomotion = content.units[unit.type].locomotion;
-    const terrainId = terrain[unit.y][unit.x];
-    if (!Object.hasOwn(content.terrains[terrainId].moveCosts, locomotion)) {
-      return `${where} : le terrain « ${terrainId} » est impraticable pour la locomotion « ${locomotion} ».`;
-    }
   }
   if (!Number.isInteger(state.nextUnitId) || state.nextUnitId <= previousId) {
     return `nextUnitId : ${state.nextUnitId} doit être un entier supérieur à tous les ids d'unité.`;
   }
 
+  // --- Zones : triées dans l'ordre de lecture (donc une au plus par case),
+  // sur le plateau, d'un type connu, neutres ou à une faction encore en jeu
+  // (celles d'une faction vaincue sont redevenues neutres).
+  const { zones } = state;
+  if (!Array.isArray(zones)) return "zones : ce doit être une liste.";
+  let previousCell = -1;
+  for (const [i, zone] of zones.entries()) {
+    if (!isPlainObject(zone)) return `zones[${i}] n'est pas un objet.`;
+    const extra = Object.keys(zone).filter((field) => !ZONE_FIELDS.includes(field));
+    if (extra.length > 0) return `zones[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
+    if (!Number.isInteger(zone.x) || !Number.isInteger(zone.y) || zone.x < 0 || zone.y < 0 || zone.x >= width || zone.y >= height) {
+      return `zones[${i}] : position x=${zone.x}, y=${zone.y} hors du plateau.`;
+    }
+    const where = `zone en x=${zone.x}, y=${zone.y}`;
+    const cell = zone.y * width + zone.x;
+    if (cell <= previousCell) return `${where} : zones hors de l'ordre de lecture, ou deux zones sur la même case.`;
+    previousCell = cell;
+    if (!isContentId(content.zones, zone.type)) return `${where} : type « ${zone.type} » inconnu.`;
+    if (zone.faction !== null) {
+      if (!factionIds.has(zone.faction)) return `${where} : faction « ${zone.faction} » inconnue.`;
+      if (factions.find((faction) => faction.id === zone.faction).defeated) return `${where} : sa faction « ${zone.faction} » a perdu, ses zones sont neutres.`;
+    }
+    if (!Number.isInteger(zone.integrity) || zone.integrity < 0 || zone.integrity > MAX_INTEGRITY) {
+      return `${where} : intégrité ${zone.integrity} hors de 0 à ${MAX_INTEGRITY}.`;
+    }
+    if (!Number.isInteger(zone.capture) || zone.capture < 0 || zone.capture >= captureThreshold(zone)) {
+      return `${where} : jauge de capture ${zone.capture} hors de 0 à ${captureThreshold(zone) - 1} (au seuil, la zone aurait été capturée).`;
+    }
+  }
+
+  // --- Chaque unité sur un sol (terrain ou zone) que sa locomotion peut
+  // occuper, et jamais arrêtée sur une zone ennemie si elle ne capture pas
+  // (doc/rules.md/"Empilement et traversée"). Une capture en cours demande
+  // sur la case une unité qui capture, ennemie de la zone.
+  for (const unit of units) {
+    const where = `unité ${unit.id}`;
+    const locomotion = content.units[unit.type].locomotion;
+    const zone = zones.find((z) => z.x === unit.x && z.y === unit.y);
+    const ground = zone ? `la zone « ${zone.type} »` : `le terrain « ${terrain[unit.y][unit.x]} »`;
+    const { moveCosts } = zone ? content.zones[zone.type] : content.terrains[terrain[unit.y][unit.x]];
+    if (!Object.hasOwn(moveCosts, locomotion)) return `${where} : ${ground} est impraticable pour la locomotion « ${locomotion} ».`;
+    const enemyZone = zone && zone.faction !== null && teamOf(factions, zone.faction) !== teamOf(factions, unit.faction);
+    if (enemyZone && !content.units[unit.type].capture) return `${where} : arrêtée sur ${ground} ennemie, sans capturer.`;
+  }
+  for (const zone of zones) {
+    if (zone.capture === 0) continue;
+    const unit = units.find((u) => u.x === zone.x && u.y === zone.y);
+    const where = `zone en x=${zone.x}, y=${zone.y}`;
+    if (!unit || !content.units[unit.type].capture) return `${where} : une capture en cours sans unité qui capture sur la case.`;
+    if (zone.faction !== null && teamOf(factions, zone.faction) === teamOf(factions, unit.faction)) return `${where} : une capture en cours par une unité alliée.`;
+  }
   // --- Tour.
   if (!Number.isInteger(state.turn) || state.turn < 1) return `turn : ${state.turn} doit être un entier >= 1.`;
   if (!factionIds.has(state.currentFaction)) return `currentFaction : « ${state.currentFaction} » n'est pas une faction de la partie.`;
   if (factions.find((faction) => faction.id === state.currentFaction).defeated) return `currentFaction : « ${state.currentFaction} » a perdu, elle ne joue plus.`;
   return null;
+}
+
+// L'équipe d'une faction, dans une liste de factions déjà validée.
+function teamOf(factions, factionId) {
+  return factions.find((faction) => faction.id === factionId).team;
 }
 
 // Objet littéral (ni tableau, ni null).

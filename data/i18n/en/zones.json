@@ -1,0 +1,8 @@
+{
+  "zone.airport.name": "airport",
+  "zone.base.name": "base",
+  "zone.city.name": "city",
+  "zone.headquarters.name": "headquarters",
+  "zone.neutral": "neutral {noun}",
+  "zone.port.name": "port"
+}

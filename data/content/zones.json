@@ -1,0 +1,43 @@
+{
+  "airport": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "tank": 1
+    },
+    "cover": 20
+  },
+  "base": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "tank": 1
+    },
+    "cover": 30
+  },
+  "city": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "tank": 1
+    },
+    "cover": 20
+  },
+  "headquarters": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "tank": 1
+    },
+    "cover": 40
+  },
+  "port": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "ship": 1,
+      "tank": 1
+    },
+    "cover": 20
+  }
+}

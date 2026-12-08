@@ -15,13 +15,14 @@ data/maps/
   index.js      # charge les cartes (fetch), les valide, exporte MAPS
 ```
 
-Une carte est un objet à trois champs, tous obligatoires :
+Une carte est un objet à trois champs obligatoires, et un facultatif :
 
 | Champ | Valeur |
 |---|---|
 | `terrain` | les lignes de la grille, du nord au sud ; chaque ligne, d'ouest en est, un identifiant de terrain par case. Toutes les lignes ont la même longueur. |
 | `factions` | les factions, dans l'ordre de jeu : `{ id }` ou `{ id, team }`. `id` est une couleur de la palette (`data/content/factions.json`, voir `doc/content.md`), qui nomme la faction et ses unités. Sans `team`, la faction fait équipe seule. Au moins deux équipes. |
 | `units` | les unités de départ : `{ type, faction, x, y }`, `x` la colonne (0 à l'ouest), `y` la ligne (0 au nord) |
+| `zones` | facultatif : les zones, `{ type, x, y }` pour une zone neutre, `{ type, x, y, faction }` pour une zone contrôlée. Une zone au plus par case ; une unité qui ne capture pas ne commence jamais sur une zone ennemie. |
 
 La taille du plateau se déduit de la grille : elle n'est écrite nulle part ailleurs.
 Les identifiants d'équipe s'écrivent comme ceux du contenu (minuscules, chiffres,
@@ -53,6 +54,7 @@ sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 | `terrain` | la grille de la carte, recopiée : une partie ne dépend jamais du fichier de sa carte, qui peut changer ou disparaître |
 | `factions` | `{ id, team, controller, defeated }` dans l'ordre de jeu, l'équipe toujours écrite ; `controller` dit qui pilote la faction : `human` (au clavier) pour l'instant, `computer` arrivera avec l'IA. Une carte ne le dit pas : c'est un choix de la partie, et toute partie neuve est pour l'instant jouée au clavier par toutes ses factions. `defeated` : la faction a perdu (`doc/rules.md`/"Victoire et défaite"), elle ne joue plus, jusqu'à la fin de la partie. |
 | `units` | `{ id, type, faction, x, y, status, passed, integrity, ammo }`, triées par `id` ; `status` dit où en est l'unité dans le tour de sa faction : `ready` (peut se déplacer puis agir), `moved` (s'est déplacée, peut encore agir), `done` (a fini son tour). `passed` : son joueur lui a fait passer son tour (`doc/rules.md`/"Plateau, actions et déplacements"), toujours faux pour une unité au statut `done`. Toutes les unités d'une faction redeviennent `ready`, sans marque, au début de son tour. `integrity` : de 1 à 100 (100 : indemne, l'état de toute unité neuve) ; à 0, l'unité est retirée de la partie, jamais gardée à 0. `ammo` : ses munitions, de 0 à la réserve de son type (`doc/content.md`), pleine à la création. |
+| `zones` | `{ x, y, type, faction, integrity, capture }`, triées dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en est) : une au plus par case. `faction` : celle qui la contrôle, ou `null` pour une zone neutre, jamais une faction qui a perdu. `integrity` : de 0 à 100, 100 à la création ; une zone rasée reste sur la carte, à 0. `capture` : la jauge de capture, 0 sans capture en cours, toujours sous le seuil (100 plus l'intégrité) ; une capture en cours demande, sur la case, une unité qui capture, ennemie de la zone. |
 | `nextUnitId` | le prochain id d'unité |
 | `turn` | le tour global, à partir de 1 |
 | `currentFaction` | l'id de la faction qui joue, jamais une faction qui a perdu |
@@ -65,8 +67,9 @@ sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 - **Une seule écriture** : unités triées, aucun champ facultatif. Deux états égaux se
   comparent tels quels.
 - **Invariants vérifiés** : grille rectangulaire de terrains connus, au moins deux
-  équipes, une unité au plus par case, chaque unité sur un terrain praticable pour sa
-  locomotion, `nextUnitId` au-dessus de tous les ids.
+  équipes, une unité au plus par case, une zone au plus par case, chaque unité sur un
+  sol (zone ou terrain) praticable pour sa locomotion, jamais arrêtée sur une zone
+  ennemie si elle ne capture pas, `nextUnitId` au-dessus de tous les ids.
 
 **Relecture** : `core/game.js`/`validateGameState` refuse en bloc un état faux
 (`{ success: false, reason: "invalid", detail }`, `detail` nommant la faute pour le

@@ -7,7 +7,7 @@
 
 import { reachableCells } from "../movement.js";
 import { visibleUnits } from "../visibility.js";
-import { createGame } from "../game.js";
+import { createGame, groundAt } from "../game.js";
 import { validateContent, moveCost } from "../content.js";
 import { auditNonSerializable } from "../../lib/check.js";
 import { CONTENT } from "../../data/content/index.js";
@@ -25,26 +25,31 @@ const content = validateContent({
     swamp: { moveCosts: { foot: 3, rotor: 1 }, cover: 0 },
     water: { moveCosts: { rotor: 1 }, cover: 0 },
   },
+  // Une ville : 2 pour l'infanterie (là où le champ coûte 1), impraticable
+  // pour les chenilles.
+  zones: { town: { moveCosts: { foot: 2, rotor: 1 }, cover: 20 } },
   units: {
     soldier: { class: "troop", locomotion: "foot", movement: 3 },
     walker: { class: "troop", locomotion: "foot", movement: 7 },
     tank: { class: "troop", locomotion: "tread", movement: 3 },
     copter: { class: "troop", locomotion: "rotor", movement: 3 },
+    grunt: { class: "troop", locomotion: "foot", movement: 3, capture: true },
   },
 });
 
 // Lettres des grilles de test.
 const TERRAIN = { ".": "field", w: "wood", s: "swamp", "~": "water" };
 
-// Une partie depuis une grille en lettres (« ..~ ») et une liste d'unités
-// [type, faction, x, y]. Le rouge et le vert sont ennemis ; le bleu est
-// l'allié du rouge.
-function game(rows, units) {
+// Une partie depuis une grille en lettres (« ..~ »), une liste d'unités
+// [type, faction, x, y] et une liste de villes [faction ou null, x, y]. Le
+// rouge et le vert sont ennemis ; le bleu est l'allié du rouge.
+function game(rows, units, towns = []) {
   return createGame(
     {
       terrain: rows.map((row) => [...row].map((letter) => TERRAIN[letter])),
       factions: [{ id: "red", team: "west" }, { id: "green" }, { id: "blue", team: "west" }],
       units: units.map(([type, faction, x, y]) => ({ type, faction, x, y })),
+      zones: towns.map(([faction, x, y]) => ({ type: "town", x, y, ...(faction ? { faction } : {}) })),
     },
     content
   );
@@ -109,6 +114,29 @@ export default function checkMovement(run) {
     run.same("déterministe : même situation, même résultat", swamp, again);
   });
 
+  run.section("zones", () => {
+    const line = (unitType, towns, rules) => reachableCells(game(["....."], [[unitType, "red", 0, 0]], towns), content, 1, rules);
+    const at = (reach, x) => reach.find((cell) => cell.x === x && cell.y === 0) ?? null;
+    // Une ville neutre en 1 : elle remplace le champ, et coûte 2.
+    run("le coût de la zone remplace celui du terrain", 2, at(line("soldier", [[null, 1, 0]]), 1).cost);
+    run("au-delà : 2 + 1", 3, at(line("soldier", [[null, 1, 0]]), 2).cost);
+    run("une zone impraticable pour la locomotion : ni traversée ni arrêt", null, at(line("tank", [[null, 1, 0]]), 2));
+    run("zone alliée : traversée et arrêt", true, at(line("soldier", [["blue", 1, 0]]), 1) !== null);
+    // Une ville VERTE (ennemie) en 1.
+    const enemy = [["green", 1, 0]];
+    run("zone ennemie, unité de surface : pas d'arrêt", null, at(line("soldier", enemy), 1));
+    run("zone ennemie, unité de surface : pas de traversée", null, at(line("soldier", enemy), 2));
+    run("zone ennemie, unité qui capture : arrêt", 2, at(line("grunt", enemy), 1).cost);
+    run("zone ennemie, unité qui capture : traversée", 3, at(line("grunt", enemy), 2).cost);
+    run("zone ennemie, unité aérienne : pas d'arrêt", null, at(line("copter", enemy), 1));
+    run("zone ennemie, unité aérienne : survol", 2, at(line("copter", enemy), 2).cost);
+    // La règle réglable, désactivée : la surface traverse, sans s'arrêter.
+    const open = { enemyZonesBlock: false };
+    run("règle désactivée : traversée", 3, at(line("soldier", enemy, open), 2).cost);
+    run("règle désactivée : toujours pas d'arrêt", null, at(line("soldier", enemy, open), 1));
+    run("règle activée, explicitement : pas de traversée", null, at(line("soldier", enemy, { enemyZonesBlock: true }), 2));
+  });
+
   run.section("vue de faction", () => {
     const state = game(["...."], [["soldier", "red", 0, 0], ["soldier", "green", 3, 0]]);
     run("sans brouillard : chaque faction voit toutes les unités", 2, visibleUnits(state, "red").length);
@@ -136,7 +164,7 @@ export default function checkMovement(run) {
           let cost = 0;
           for (const step of cell.path) {
             if (Math.abs(step.x - x) + Math.abs(step.y - y) !== 1) problems.push(`${at} : pas non adjacent`);
-            cost += moveCost(CONTENT, unit.type, state.terrain[step.y][step.x]) ?? Infinity;
+            cost += moveCost(CONTENT, unit.type, groundAt(state, CONTENT, step.x, step.y)) ?? Infinity;
             x = step.x;
             y = step.y;
           }
