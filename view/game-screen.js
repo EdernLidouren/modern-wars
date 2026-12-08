@@ -374,13 +374,14 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
   // Le menu de fin de tour : la question et le nombre d'unités en attente (en
   // lecture seule : le curseur s'y ouvre, un Entrée trop rapide ne fait
   // rien), une entrée par unité en attente, qui referme tout et y mène le
-  // curseur, puis « Confirmer la fin de tour ».
+  // curseur, puis « Confirmer la fin de tour ». Les unités y sont nommées
+  // sans leur couleur : toutes sont de la faction qui joue.
   function openEndTurnMenu(waiting) {
     const state = getSession();
     const unitEntry = (unit) => ({
       label: "game.end_turn.unit",
       labelParams: {
-        unit: unitName(unit),
+        unit: t(`unit.${unit.type}.name`),
         coordinate: coordinateOf(state, unit.x, unit.y),
         terrain: t(`terrain.${state.terrain[unit.y][unit.x]}.name`),
         status: unitProgress(unit),

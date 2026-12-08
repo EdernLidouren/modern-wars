@@ -107,6 +107,7 @@ export default function checkI18nContent(run) {
     run("fr : fin de tour, 2 unités", `Finir votre tour${NNBSP}? 2 unités peuvent encore agir.`, render("fr", "game.end_turn.question", { count: 2 }));
     run("en : end turn, 1 unit", "End your turn? One unit can still act.", render("en", "game.end_turn.question", { count: 1 }));
     run("fr : unité en attente, déplacée", "infanterie rouge en D - 7, plaine, déplacement fait", render("fr", "game.end_turn.unit", { unit: "infanterie rouge", coordinate: "D - 7", terrain: "plaine", status: "moved" }));
+    run("fr : nom d'unité seul, sans couleur", "tank léger", render("fr", "unit.light_tank.name"));
     run("en : waiting unit, ready", "red infantry at D - 7, plain", render("en", "game.end_turn.unit", { unit: "red infantry", coordinate: "D - 7", terrain: "plain", status: "ready" }));
   } finally {
     setLocale(previousLocale);

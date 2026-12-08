@@ -91,8 +91,9 @@ unités en attente, le menu de fin de tour s'ouvre :
 
 - titre « Fin du tour », le curseur sur une première ligne en lecture seule : « Finir
   votre tour ? 3 unités peuvent encore agir. » Un Entrée trop rapide n'y fait rien ;
-- une entrée par unité en attente, dans l'ordre de lecture : « Infanterie rouge en
-  A - 1, plaine », suivie de « déplacement fait » si elle a bougé. Entrée referme tout
+- une entrée par unité en attente, dans l'ordre de lecture : « Infanterie en A - 1,
+  plaine », suivie de « déplacement fait » si elle a bougé. Sans la couleur : toutes
+  sont de la faction qui joue. Entrée referme tout
   (et le menu pause s'il était ouvert) et amène le curseur sur l'unité ;
 - « Confirmer la fin de tour », tout en bas.
 
