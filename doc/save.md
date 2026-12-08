@@ -102,16 +102,21 @@ forme (un champ renommé, ajouté, restructuré) :
 
 1. monter `STATE_VERSION` dans `core/game.js`, à côté de la forme de l'état ;
 2. ajouter la migration de l'ancienne version vers la nouvelle dans
-   `STATE_MIGRATIONS` : `STATE_MIGRATIONS[2]` lit un état de la version 2 et rend
-   un état de la version 3 (chaque unité reçoit `passed: false`). Elle reçoit une
-   donnée pas encore validée : elle ne suppose rien de sa forme ;
+   `stateMigrations(content)` : sa clé 2 lit un état de la version 2 et rend un état
+   de la version 3 (chaque unité reçoit `passed: false`). Le contenu est fourni,
+   comme partout dans le core : la migration 3 -> 4 y lit la réserve de munitions de
+   chaque type d'unité. Elle reçoit une donnée pas encore validée : elle ne suppose
+   rien de sa forme ;
 3. adapter la validation du core à la nouvelle forme ;
 4. une vérification qui migre un état de l'ancienne version et le valide
    (`core/checks/game.check.js`, section « migrations de la sauvegarde »).
 
 `view/save-storage.js` branche cette version et ces migrations sur le magasin.
 
-Jamais une étape sautée : une sauvegarde de la version 1 passe par 2 puis 3. Une
+Versions : 1, le plateau de démonstration du kit ; 2, la partie ; 3, la marque de tour
+passé (`passed`) ; 4, l'intégrité et les munitions des unités, la défaite des factions.
+
+Jamais une étape sautée : une sauvegarde de la version 2 passe par 3 puis 4. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.
 
 Pendant le développement, avant toute version publiée, il suffit de lancer une nouvelle

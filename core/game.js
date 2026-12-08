@@ -10,17 +10,22 @@
 //                    plateau s'en déduit (terrain.length lignes de
 //                    terrain[0].length cases) : elle n'est écrite nulle part
 //                    ailleurs, donc jamais en désaccord avec la grille.
-//   factions       : [{ id, team, controller }], dans l'ORDRE DE JEU
-//                    (doc/rules.md/"Déroulement d'un tour"). `id` : une
+//   factions       : [{ id, team, controller, defeated }], dans l'ORDRE DE
+//                    JEU (doc/rules.md/"Déroulement d'un tour"). `id` : une
 //                    couleur de la palette du contenu (« red »), qui la nomme
 //                    dans les annonces (« infanterie rouge »). Même `team` =
 //                    alliées. `controller` : qui la pilote (CONTROLLERS
-//                    ci-dessous).
-//   units          : [{ id, type, faction, x, y, status, passed }], triées
-//                    par id croissant. x = colonne (0 à l'ouest), y = ligne
-//                    (0 au nord). `status` : où en est l'unité dans le tour
-//                    de sa faction (UNIT_STATUSES ci-dessous). `passed` : le
-//                    joueur a passé son tour (voir UNIT_STATUSES).
+//                    ci-dessous). `defeated` : la faction a perdu
+//                    (doc/rules.md/"Victoire et défaite") ; elle ne joue
+//                    plus, et le reste pour toute la partie.
+//   units          : [{ id, type, faction, x, y, status, passed, integrity,
+//                    ammo }], triées par id croissant. x = colonne (0 à
+//                    l'ouest), y = ligne (0 au nord). `status` : où en est
+//                    l'unité dans le tour de sa faction (UNIT_STATUSES
+//                    ci-dessous). `passed` : le joueur a passé son tour (voir
+//                    UNIT_STATUSES). `integrity` : de 1 à MAX_INTEGRITY ; à 0,
+//                    l'unité est retirée de la partie. `ammo` : ses munitions,
+//                    de 0 à la réserve de son type (core/content.js).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -54,7 +59,7 @@ function isContentId(table, value) {
 }
 
 const STATE_FIELDS = ["terrain", "factions", "units", "nextUnitId", "turn", "currentFaction"];
-const FACTION_FIELDS = ["id", "team", "controller"];
+const FACTION_FIELDS = ["id", "team", "controller", "defeated"];
 // Une carte ne dit pas qui pilote ses factions : c'est un choix de la partie.
 const MAP_FACTION_FIELDS = ["id", "team"];
 
@@ -65,7 +70,11 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status", "passed"];
+const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status", "passed", "integrity", "ammo"];
+
+// L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
+// des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
+export const MAX_INTEGRITY = 100;
 
 // Où en est une unité dans le tour de sa faction (doc/rules.md/"Plateau,
 // actions et déplacements") — UN champ plutôt que deux booléens « a bougé »
@@ -89,22 +98,41 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 // écrite avec chaque sauvegarde (view/save-storage.js) :
 //   1 : le plateau de démonstration du kit (curseur et cases marquées) ;
 //   2 : la partie ;
-//   3 : chaque unité porte `passed`.
-export const STATE_VERSION = 3;
+//   3 : chaque unité porte `passed` ;
+//   4 : chaque unité porte `integrity` et `ammo`, chaque faction `defeated`.
+export const STATE_VERSION = 4;
 
-// STATE_MIGRATIONS[n] : un état de la version n -> le même état dans la
-// version n + 1. La donnée reçue n'est pas encore validée : une migration ne
-// suppose rien de sa forme, et rend telle quelle une donnée qu'elle ne
-// comprend pas (la validation qui suit la refusera).
+// Les migrations de l'état, pour un contenu donné : { n: un état de la
+// version n -> le même état dans la version n + 1 }. Le contenu est reçu
+// comme partout dans le core : une migration peut en avoir besoin (la
+// réserve de munitions d'un type d'unité).
+// La donnée reçue n'est pas encore validée : une migration ne suppose rien de
+// sa forme, et rend telle quelle une donnée qu'elle ne comprend pas (la
+// validation qui suit la refusera).
 // Aucune migration de 1 vers 2 : un plateau de démonstration ne devient pas
 // une partie, et une sauvegarde de la version 1 est refusée.
-export const STATE_MIGRATIONS = {
-  // Personne n'avait encore passé son tour.
-  2: (data) => {
+export function stateMigrations(content) {
+  // Chaque unité de `data` passée par `change`, si la forme le permet.
+  const mapUnits = (data, change) => {
     if (!isPlainObject(data) || !Array.isArray(data.units)) return data;
-    return { ...data, units: data.units.map((unit) => (isPlainObject(unit) ? { ...unit, passed: false } : unit)) };
-  },
-};
+    return { ...data, units: data.units.map((unit) => (isPlainObject(unit) ? change(unit) : unit)) };
+  };
+  return {
+    // Personne n'avait encore passé son tour.
+    2: (data) => mapUnits(data, (unit) => ({ ...unit, passed: false })),
+    // Avant le combat, toute unité était indemne et pleinement armée, et
+    // aucune faction n'avait perdu.
+    3: (data) => {
+      const armed = mapUnits(data, (unit) => ({
+        ...unit,
+        integrity: MAX_INTEGRITY,
+        ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
+      }));
+      if (!isPlainObject(armed) || !Array.isArray(armed.factions)) return armed;
+      return { ...armed, factions: armed.factions.map((faction) => (isPlainObject(faction) ? { ...faction, defeated: false } : faction)) };
+    },
+  };
+}
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte ;
@@ -137,8 +165,20 @@ export function createGame(map, content) {
     terrain: map.terrain,
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
     // défaut est son propre id.
-    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human" })),
-    units: map.units.map((unit, i) => ({ id: i + 1, type: unit.type, faction: unit.faction, x: unit.x, y: unit.y, status: "ready", passed: false })),
+    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human", defeated: false })),
+    // Indemne et pleinement armée. Un type inconnu reçoit 0 munition le temps
+    // que la validation, juste après, le refuse.
+    units: map.units.map((unit, i) => ({
+      id: i + 1,
+      type: unit.type,
+      faction: unit.faction,
+      x: unit.x,
+      y: unit.y,
+      status: "ready",
+      passed: false,
+      integrity: MAX_INTEGRITY,
+      ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
+    })),
     nextUnitId: map.units.length + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
@@ -210,6 +250,7 @@ function findStateProblem(state, content) {
     if (!isContentId(content.factions, faction.id)) return `factions[${i}] : « ${faction.id} » n'est pas une faction de la palette (data/content/factions.json).`;
     if (!isId(faction.team)) return `factions[${i}] : équipe « ${faction.team} » invalide.`;
     if (!CONTROLLERS.includes(faction.controller)) return `factions[${i}] : pilote « ${faction.controller} » inconnu (${CONTROLLERS.join(", ")}).`;
+    if (typeof faction.defeated !== "boolean") return `factions[${i}] : defeated doit être vrai ou faux.`;
     if (factionIds.has(faction.id)) return `factions : « ${faction.id} » en double.`;
     factionIds.add(faction.id);
   }
@@ -233,6 +274,11 @@ function findStateProblem(state, content) {
     if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
     if (typeof unit.passed !== "boolean") return `${where} : passed doit être vrai ou faux.`;
     if (unit.passed && unit.status === "done") return `${where} : une unité au tour fini ne peut pas avoir passé son tour.`;
+    if (!Number.isInteger(unit.integrity) || unit.integrity < 1 || unit.integrity > MAX_INTEGRITY) {
+      return `${where} : intégrité ${unit.integrity} hors de 1 à ${MAX_INTEGRITY}.`;
+    }
+    const maxAmmo = content.units[unit.type].ammo;
+    if (!Number.isInteger(unit.ammo) || unit.ammo < 0 || unit.ammo > maxAmmo) return `${where} : munitions ${unit.ammo} hors de 0 à ${maxAmmo}.`;
     if (!Number.isInteger(unit.x) || !Number.isInteger(unit.y) || unit.x < 0 || unit.y < 0 || unit.x >= width || unit.y >= height) {
       return `${where} : position x=${unit.x}, y=${unit.y} hors du plateau.`;
     }
@@ -252,6 +298,7 @@ function findStateProblem(state, content) {
   // --- Tour.
   if (!Number.isInteger(state.turn) || state.turn < 1) return `turn : ${state.turn} doit être un entier >= 1.`;
   if (!factionIds.has(state.currentFaction)) return `currentFaction : « ${state.currentFaction} » n'est pas une faction de la partie.`;
+  if (factions.find((faction) => faction.id === state.currentFaction).defeated) return `currentFaction : « ${state.currentFaction} » a perdu, elle ne joue plus.`;
   return null;
 }
 

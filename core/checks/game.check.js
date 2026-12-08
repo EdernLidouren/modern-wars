@@ -3,7 +3,7 @@
 // refus, sérialisabilité ; puis les VRAIES cartes du jeu (data/maps/).
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
 
-import { createGame, validateGameState, STATE_VERSION, STATE_MIGRATIONS } from "../game.js";
+import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY } from "../game.js";
 import { validateContent } from "../content.js";
 import { throws, auditNonSerializable } from "../../lib/check.js";
 import { MAPS } from "../../data/maps/index.js";
@@ -15,11 +15,11 @@ const content = validateContent({
   classes: { troop: {} },
   locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: { hull: 1 }, cover: 0 } },
-  units: { scout: { class: "troop", locomotion: "foot", movement: 3 }, boat: { class: "troop", locomotion: "hull", movement: 4 } },
+  units: { scout: { class: "troop", locomotion: "foot", movement: 3 }, boat: { class: "troop", locomotion: "hull", movement: 4, ammo: 3 } },
 });
 
 // Une carte de 3 sur 2 : de l'eau à l'est, un éclaireur par faction, un
-// bateau.
+// bateau (le seul type qui porte des munitions).
 function smallMap() {
   return {
     terrain: [
@@ -40,17 +40,17 @@ export default function checkGame(run) {
 
   run.section("création", () => {
     run.same(
-      "partie neuve : ids dans l'ordre de la carte, unités prêtes, tour 1, première faction",
+      "partie neuve : ids dans l'ordre de la carte, unités prêtes, indemnes et pleinement armées, tour 1, première faction",
       {
         terrain: smallMap().terrain,
         factions: [
-          { id: "red", team: "red", controller: "human" },
-          { id: "blue", team: "blue", controller: "human" },
+          { id: "red", team: "red", controller: "human", defeated: false },
+          { id: "blue", team: "blue", controller: "human", defeated: false },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready", passed: false },
-          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready", passed: false },
-          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready", passed: false },
+          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready", passed: false, integrity: 100, ammo: 0 },
+          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready", passed: false, integrity: 100, ammo: 3 },
+          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready", passed: false, integrity: 100, ammo: 0 },
         ],
         nextUnitId: 4,
         turn: 1,
@@ -138,26 +138,55 @@ export default function checkGame(run) {
       state.units[0].status = "done";
       state.units[0].passed = true;
     });
+    invalid("intégrité absente", (state) => delete state.units[0].integrity);
+    invalid("intégrité nulle : l'unité aurait dû être retirée", (state) => (state.units[0].integrity = 0));
+    invalid("intégrité au-dessus du maximum", (state) => (state.units[0].integrity = MAX_INTEGRITY + 1));
+    invalid("intégrité non entière", (state) => (state.units[0].integrity = 50.5));
+    invalid("munitions absentes", (state) => delete state.units[1].ammo);
+    invalid("munitions négatives", (state) => (state.units[1].ammo = -1));
+    invalid("munitions au-delà de la réserve du type", (state) => (state.units[1].ammo = 4));
+    invalid("munitions sur un type qui n'en porte pas", (state) => (state.units[0].ammo = 1));
+    invalid("marque de défaite absente", (state) => delete state.factions[0].defeated);
+    invalid("marque de défaite qui n'est pas vrai ou faux", (state) => (state.factions[0].defeated = 0));
+    invalid("la faction qui joue a perdu", (state) => (state.factions[0].defeated = true));
     invalid("deux unités sur la même case", (state) => {
       state.units[2].x = 0;
       state.units[2].y = 0;
     });
     invalid("unité sur un terrain impraticable", (state) => (state.units[0].x = 2));
+    const damaged = structuredClone(fresh);
+    damaged.units[0].integrity = 1;
+    damaged.units[1].ammo = 0;
+    damaged.factions[1].defeated = true;
+    run("valide : abîmée, à court de munitions, une faction qui ne joue pas a perdu", true, validateGameState(damaged, content).success);
   });
 
   run.section("migrations de la sauvegarde", () => {
     // Chaque version a sa migration vers la suivante, sauf la 1 (le plateau
     // de démonstration), qui n'en a pas.
-    const versions = Object.keys(STATE_MIGRATIONS).map(Number).sort((a, b) => a - b);
+    const migrations = stateMigrations(content);
+    const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 2 : sans `passed`.
-    const v2 = structuredClone(fresh);
+    // Un état de la version 3 : sans intégrité, munitions ni défaite.
+    const v3 = structuredClone(fresh);
+    for (const unit of v3.units) {
+      delete unit.integrity;
+      delete unit.ammo;
+    }
+    for (const faction of v3.factions) delete faction.defeated;
+    // Un état de la version 2 : sans `passed` non plus.
+    const v2 = structuredClone(v3);
     for (const unit of v2.units) delete unit.passed;
-    const migrated = STATE_MIGRATIONS[2](v2);
-    run.same("2 -> 3 : un état neuf de la version 2 devient l'état neuf de la version 3", fresh, migrated);
-    run("2 -> 3 : valide", true, validateGameState(migrated, content).success);
+    const to3 = migrations[2](v2);
+    run.same("2 -> 3 : un état neuf de la version 2 devient l'état neuf de la version 3", v3, to3);
     run("2 -> 3 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v2.units[0], "passed"));
-    run("2 -> 3 : une donnée incomprise est rendue telle quelle", "x", STATE_MIGRATIONS[2]("x"));
+    run("2 -> 3 : une donnée incomprise est rendue telle quelle", "x", migrations[2]("x"));
+    const to4 = migrations[3](v3);
+    run.same("3 -> 4 : un état neuf de la version 3 devient l'état neuf de la version 4, munitions du contenu", fresh, to4);
+    run("3 -> 4 : valide", true, validateGameState(to4, content).success);
+    run("3 -> 4 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v3.units[0], "integrity"));
+    run("3 -> 4 : une donnée incomprise est rendue telle quelle", "x", migrations[3]("x"));
+    run.same("2 -> 3 -> 4 : de bout en bout", fresh, migrations[3](migrations[2](v2)));
   });
 
   run.section("cartes du jeu", () => {

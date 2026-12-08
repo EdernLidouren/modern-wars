@@ -51,11 +51,11 @@ sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 | Champ | Valeur |
 |---|---|
 | `terrain` | la grille de la carte, recopiée : une partie ne dépend jamais du fichier de sa carte, qui peut changer ou disparaître |
-| `factions` | `{ id, team, controller }` dans l'ordre de jeu, l'équipe toujours écrite ; `controller` dit qui pilote la faction : `human` (au clavier) pour l'instant, `computer` arrivera avec l'IA. Une carte ne le dit pas : c'est un choix de la partie, et toute partie neuve est pour l'instant jouée au clavier par toutes ses factions. |
-| `units` | `{ id, type, faction, x, y, status, passed }`, triées par `id` ; `status` dit où en est l'unité dans le tour de sa faction : `ready` (peut se déplacer puis agir), `moved` (s'est déplacée, peut encore agir), `done` (a fini son tour). `passed` : son joueur lui a fait passer son tour (`doc/rules.md`/"Plateau, actions et déplacements"), toujours faux pour une unité au statut `done`. Toutes les unités d'une faction redeviennent `ready`, sans marque, au début de son tour. |
+| `factions` | `{ id, team, controller, defeated }` dans l'ordre de jeu, l'équipe toujours écrite ; `controller` dit qui pilote la faction : `human` (au clavier) pour l'instant, `computer` arrivera avec l'IA. Une carte ne le dit pas : c'est un choix de la partie, et toute partie neuve est pour l'instant jouée au clavier par toutes ses factions. `defeated` : la faction a perdu (`doc/rules.md`/"Victoire et défaite"), elle ne joue plus, jusqu'à la fin de la partie. |
+| `units` | `{ id, type, faction, x, y, status, passed, integrity, ammo }`, triées par `id` ; `status` dit où en est l'unité dans le tour de sa faction : `ready` (peut se déplacer puis agir), `moved` (s'est déplacée, peut encore agir), `done` (a fini son tour). `passed` : son joueur lui a fait passer son tour (`doc/rules.md`/"Plateau, actions et déplacements"), toujours faux pour une unité au statut `done`. Toutes les unités d'une faction redeviennent `ready`, sans marque, au début de son tour. `integrity` : de 1 à 100 (100 : indemne, l'état de toute unité neuve) ; à 0, l'unité est retirée de la partie, jamais gardée à 0. `ammo` : ses munitions, de 0 à la réserve de son type (`doc/content.md`), pleine à la création. |
 | `nextUnitId` | le prochain id d'unité |
 | `turn` | le tour global, à partir de 1 |
-| `currentFaction` | l'id de la faction qui joue |
+| `currentFaction` | l'id de la faction qui joue, jamais une faction qui a perdu |
 
 - **Un seul statut** plutôt que deux oui/non « a bougé », « a agi » : aucune combinaison
   absurde n'est écrivable.
