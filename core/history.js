@@ -1,23 +1,36 @@
-// L'HISTORIQUE — les évènements marquants de la partie, dans l'ordre
-// chronologique, sans doublon : ce qu'un joueur relit pour savoir ce qui
-// s'est passé depuis son dernier tour (doc/interface.md/"L'historique").
-// Il fait partie de l'état de partie (`state.history`), donc de la
-// sauvegarde : une partie reprise en plein tour garde le sien.
+// LES JOURNAUX — ce que chaque faction a vu de la partie, dans l'ordre
+// chronologique : ce qu'un joueur relit pour savoir ce qui s'est passé
+// depuis son dernier tour (doc/interface.md/"L'historique"). Ils font partie
+// de l'état de partie (`state.journals`, une liste par faction), donc de la
+// sauvegarde.
 //
-// Des ÉVÈNEMENTS, jamais des phrases : chaque transaction du tour
-// (core/turn.js) ajoute ce qu'elle a FAIT, en données ; la vue en fait du
-// texte à l'affichage, dans la langue et avec les préférences du moment. Les
-// unités et les zones y sont PHOTOGRAPHIÉES (unitRef, zoneRef) : une unité
+// Un journal PAR FACTION, écrit au moment des faits avec ce qu'elle en a vu
+// (doc/rules.md/"Visibilité", ce que raconte le journal) : sous le
+// brouillard, la vision change sans cesse, et ce qu'une faction a vu ne se
+// retrouve plus après coup. Chaque geste du tour (core/turn.js) passe ses
+// évènements COMPLETS à record, qui en écrit dans chaque journal la version
+// témoin (witness) : entière, partielle, ou rien.
+//
+// Des ÉVÈNEMENTS, jamais des phrases : la vue en fait du texte à
+// l'affichage, dans la langue et avec les préférences du moment. Les unités
+// et les zones y sont PHOTOGRAPHIÉES (unitRef, zoneRef) : une unité
 // disparue reste nommable, et un numéro réemployé plus tard ne trompe pas.
 //
-// Un évènement, selon `kind` (les cases : { x, y }) :
+// Un évènement, tel qu'un journal le garde, selon `kind` (les cases :
+// { x, y }) :
 //   round   : { turn }                  un nouveau tour global (en-tête) ;
 //   turn    : { faction }               le tour d'une faction commence (en-tête) ;
-//   move    : { unit, from, to, ground } un déplacement ; `ground` : la zone
-//             d'arrivée (zoneRef), ou null pour un terrain ;
+//   move    : { unit, from, to, ground, start, end } un déplacement, de la
+//             première case où la faction a vu l'unité (`from`) à la
+//             dernière (`to`). `start` : `from` est la case de départ ;
+//             `end` : `to` est l'arrivée, et `ground` la zone d'arrivée
+//             (zoneRef), ou null pour un terrain ou une arrivée non vue ;
 //   attack  : { unit, from, target, to, before, after } une attaque : l'unité
 //             qui tire, de sa case, sur la cible, en sa case ; l'intégrité de
-//             la cible avant et après (0 : hors de combat) ;
+//             la cible avant et après (0 : hors de combat). Un tireur non vu
+//             est réduit à son type (`unit` : { type }, `from` : null) ; une
+//             cible non vue, à rien (`target`, `to`, `before`, `after` :
+//             null) ;
 //   riposte : même forme : l'unité qui riposte, et l'attaquant qu'elle touche ;
 //   capture : { unit, at, zone, progress, threshold } une capture en cours ;
 //   taken   : { at, zone, faction }     une zone prise : la zone d'AVANT, et
@@ -33,11 +46,13 @@
 //             la neutralisation qui l'y a menée, et son nouveau niveau.
 //
 // Ce qui est gardé (pruneHistory) : au début du tour d'une faction, tout ce
-// qui précède la fin de son propre tour précédent s'efface. Elle relit donc
-// les tours des autres depuis le sien, puis le sien en cours ; la taille
-// reste bornée.
+// qui précède la fin de son propre tour précédent s'efface de SON journal.
+// Elle relit donc les tours des autres depuis le sien, puis le sien en
+// cours ; la taille reste bornée. Une faction vaincue ne joue plus : son
+// journal reste vide.
 
 import { RULES } from "../config/rules.js";
+import { visibleCells, cellIndex } from "./visibility.js";
 
 // Une unité telle qu'on la nomme : sa faction, son type, son numéro.
 export function unitRef(unit) {
@@ -54,14 +69,91 @@ export function cellOf({ x, y }) {
   return { x, y };
 }
 
-// L'état avec `events` ajoutés au bout de son historique.
-export function record(state, ...events) {
+// L'état où `events`, des évènements COMPLETS, sont racontés : chaque faction
+// encore en jeu en garde ce qu'elle a vu (witness), d'après sa vision dans
+// `state`. L'appelant passe donc l'état d'AVANT le geste : ce qu'on voyait
+// au moment où il a eu lieu. Un déplacement complet porte en plus `path`,
+// les cases traversées après le départ, arrivée comprise, que le journal ne
+// garde pas.
+export function record(state, content, ...events) {
   if (events.length === 0) return state;
-  return { ...state, history: [...state.history, ...events] };
+  const journals = { ...state.journals };
+  for (const faction of state.factions) {
+    if (faction.defeated) continue;
+    const cells = visibleCells(state, content, faction.id);
+    const sight = {
+      sees: (cell) => cells.has(cellIndex(state, cell.x, cell.y)),
+      ownSide: (factionId) => factionId !== null && sameTeam(state, factionId, faction.id),
+    };
+    const seen = events.map((event) => witness(event, sight)).filter((event) => event !== null);
+    if (seen.length > 0) journals[faction.id] = [...journals[faction.id], ...seen];
+  }
+  return { ...state, journals };
 }
 
-// L'historique tel qu'au début d'un tour de `factionId` : sans son tour
-// précédent ni rien d'avant. On coupe à le premier en-tête qui suit
+// Ce qu'une faction voit d'un évènement complet, ou null si elle n'en voit
+// rien. `sight` : { sees(case), ownSide(faction) }, sa vision au moment des
+// faits, et son équipe. Ce qui touche son équipe, elle le sait toujours ;
+// ailleurs, elle voit ce qui se passe sur une case qu'elle voit.
+function witness(event, { sees, ownSide }) {
+  switch (event.kind) {
+    case "round":
+    case "turn":
+    case "defeat":
+      // Publics : le tour qui avance, une faction qui tombe.
+      return event;
+    case "move":
+      return witnessMove(event, sees, ownSide);
+    case "attack":
+    case "riposte": {
+      const shooter = ownSide(event.unit.faction) || sees(event.from);
+      const hit = ownSide(event.target.faction) || sees(event.to);
+      if (!shooter && !hit) return null;
+      return {
+        kind: event.kind,
+        unit: shooter ? event.unit : { type: event.unit.type },
+        from: shooter ? event.from : null,
+        target: hit ? event.target : null,
+        to: hit ? event.to : null,
+        before: hit ? event.before : null,
+        after: hit ? event.after : null,
+      };
+    }
+    case "capture":
+      return ownSide(event.unit.faction) || ownSide(event.zone.faction) || sees(event.at) ? event : null;
+    case "taken":
+      return ownSide(event.faction) || ownSide(event.zone.faction) || sees(event.at) ? event : null;
+    case "recruit":
+    case "levelUp":
+      return ownSide(event.unit.faction) || sees(event.at) ? event : null;
+    case "repair":
+    case "resupply":
+      // Le début de tour d'une faction ne regarde qu'elle et ses alliés.
+      return ownSide(event.unit.faction) ? event : null;
+    case "zoneRepair":
+      return ownSide(event.zone.faction) ? event : null;
+    default:
+      throw new Error(`history : évènement « ${event.kind} » sans témoin.`);
+  }
+}
+
+// Ce qu'une faction voit d'un déplacement : tout, si l'unité est de son
+// équipe ; sinon, de la première à la dernière case du trajet qu'elle voit
+// (départ compris), ou rien si elle n'en voit aucune. Un trajet qui entre
+// et sort plusieurs fois de sa vue garde les deux bouts : le trou du milieu
+// se tait.
+function witnessMove({ unit, from, to, ground, path }, sees, ownSide) {
+  if (ownSide(unit.faction)) return { kind: "move", unit, from, to, ground, start: true, end: true };
+  const cells = [from, ...path];
+  const first = cells.findIndex(sees);
+  if (first < 0) return null;
+  const last = cells.findLastIndex(sees);
+  const end = last === cells.length - 1;
+  return { kind: "move", unit, from: cells[first], to: cells[last], ground: end ? ground : null, start: first === 0, end };
+}
+
+// Le journal tel qu'au début d'un tour de `factionId` : sans son tour
+// précédent ni rien d'avant. On coupe au premier en-tête qui suit
 // l'en-tête de son tour précédent (le tour suivant, ou un nouveau tour
 // global). Sans tour précédent, rien ne change.
 export function pruneHistory(history, factionId) {
@@ -83,13 +175,13 @@ export const HEADER_KINDS = ["round", "turn"];
 // --- Validation ----------------------------------------------------------------
 
 // La forme de chaque sorte d'évènement : ses champs, et ce que chacun doit
-// être (voir CHECKS).
+// être (voir CHECKS). Puis COHERENCE : ce qui lie les champs entre eux.
 const SHAPES = {
   round: { turn: "turn" },
   turn: { faction: "faction" },
-  move: { unit: "unit", from: "cell", to: "cell", ground: "groundZone" },
-  attack: { unit: "unit", from: "cell", target: "unit", to: "cell", before: "liveIntegrity", after: "integrity" },
-  riposte: { unit: "unit", from: "cell", target: "unit", to: "cell", before: "liveIntegrity", after: "integrity" },
+  move: { unit: "unit", from: "cell", to: "cell", ground: "groundZone", start: "boolean", end: "boolean" },
+  attack: { unit: "seenUnit", from: "cellOrNull", target: "unitOrNull", to: "cellOrNull", before: "liveIntegrityOrNull", after: "integrityOrNull" },
+  riposte: { unit: "seenUnit", from: "cellOrNull", target: "unitOrNull", to: "cellOrNull", before: "liveIntegrityOrNull", after: "integrityOrNull" },
   capture: { unit: "unit", at: "cell", zone: "zone", progress: "count", threshold: "count" },
   taken: { at: "cell", zone: "zone", faction: "faction" },
   recruit: { at: "cell", zone: "zone", unit: "unit" },
@@ -100,14 +192,49 @@ const SHAPES = {
   levelUp: { unit: "unit", at: "cell", level: "level" },
 };
 
-// La première faute d'un historique relu, ou null. `context` :
-// { content, factionIds, width, height }, d'un état déjà validé par
-// ailleurs (core/game.js). Les factions citées peuvent avoir perdu depuis :
-// seule leur existence compte.
-export function findHistoryProblem(history, context) {
-  if (!Array.isArray(history)) return "history : ce doit être une liste.";
+// Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue
+// rien du tout. Au moins l'un des deux est vu, sinon rien n'est écrit.
+const shotCoherence = (event) => {
+  const shooterSeen = Object.hasOwn(event.unit, "faction");
+  if (shooterSeen !== (event.from !== null)) return "tireur et case vus ensemble";
+  const parts = [event.target, event.to, event.before, event.after];
+  if (!parts.every((part) => part === null) && !parts.every((part) => part !== null)) return "cible, case et intégrités vues ensemble";
+  if (!shooterSeen && event.target === null) return "ni tireur ni cible vus";
+  return null;
+};
+const COHERENCE = {
+  // Une zone d'arrivée ne se dit que pour une arrivée vue.
+  move: (event) => (!event.end && event.ground !== null ? "zone d'arrivée sans arrivée vue" : null),
+  attack: shotCoherence,
+  riposte: shotCoherence,
+};
+
+// La première faute des journaux relus, ou null. `context` :
+// { content, factions, width, height }, d'un état déjà validé par ailleurs
+// (core/game.js). Une entrée par faction de la partie ; vide pour une
+// faction vaincue.
+export function findJournalsProblem(journals, context) {
+  if (!isPlainObject(journals)) return "journals : doit être un objet.";
+  const ids = Object.keys(journals);
+  const { factions } = context;
+  if (ids.length !== factions.length || !factions.every((faction) => Object.hasOwn(journals, faction.id))) {
+    return "journals : une entrée par faction de la partie, et rien d'autre.";
+  }
+  const factionIds = new Set(ids);
+  for (const faction of factions) {
+    const journal = journals[faction.id];
+    if (faction.defeated && Array.isArray(journal) && journal.length > 0) return `journals.${faction.id} : une faction vaincue n'a plus de journal.`;
+    const problem = findHistoryProblem(journal, { ...context, factionIds }, `journals.${faction.id}`);
+    if (problem) return problem;
+  }
+  return null;
+}
+
+// La première faute d'un journal, ou null.
+function findHistoryProblem(history, context, name) {
+  if (!Array.isArray(history)) return `${name} : ce doit être une liste.`;
   for (const [i, event] of history.entries()) {
-    const where = `history[${i}]`;
+    const where = `${name}[${i}]`;
     if (!isPlainObject(event)) return `${where} n'est pas un objet.`;
     const shape = SHAPES[event.kind];
     if (!shape) return `${where} : sorte « ${event.kind} » inconnue.`;
@@ -117,6 +244,8 @@ export function findHistoryProblem(history, context) {
     for (const [field, check] of Object.entries(shape)) {
       if (!CHECKS[check](event[field], context)) return `${where} (${event.kind}) : ${field} invalide.`;
     }
+    const incoherent = COHERENCE[event.kind]?.(event);
+    if (incoherent) return `${where} (${event.kind}) : ${incoherent}.`;
   }
   return null;
 }
@@ -126,8 +255,11 @@ const CHECKS = {
   turn: (value) => Number.isInteger(value) && value >= 1,
   level: (value) => Number.isInteger(value) && value >= 1 && value < RULES.levels.length,
   count: (value) => Number.isInteger(value) && value >= 0,
+  boolean: (value) => typeof value === "boolean",
   integrity: (value) => Number.isInteger(value) && value >= 0 && value <= 100,
   liveIntegrity: (value) => Number.isInteger(value) && value >= 1 && value <= 100,
+  integrityOrNull: (value) => value === null || CHECKS.integrity(value),
+  liveIntegrityOrNull: (value) => value === null || CHECKS.liveIntegrity(value),
   faction: (value, { factionIds }) => factionIds.has(value),
   cell: (value, { width, height }) =>
     isPlainObject(value) &&
@@ -138,6 +270,7 @@ const CHECKS = {
     value.y >= 0 &&
     value.x < width &&
     value.y < height,
+  cellOrNull: (value, context) => value === null || CHECKS.cell(value, context),
   unit: (value, { content, factionIds }) =>
     isPlainObject(value) &&
     Object.keys(value).length === 3 &&
@@ -146,6 +279,11 @@ const CHECKS = {
     Object.hasOwn(content.units, value.type) &&
     Number.isInteger(value.number) &&
     value.number >= 1,
+  unitOrNull: (value, context) => value === null || CHECKS.unit(value, context),
+  // Une unité vue, ou réduite à son type (un tireur qu'on n'a pas vu).
+  seenUnit: (value, context) =>
+    CHECKS.unit(value, context) ||
+    (isPlainObject(value) && Object.keys(value).length === 1 && typeof value.type === "string" && Object.hasOwn(context.content.units, value.type)),
   zone: (value, { content, factionIds }) =>
     isPlainObject(value) &&
     Object.keys(value).length === 2 &&
@@ -154,6 +292,12 @@ const CHECKS = {
     (value.faction === null || factionIds.has(value.faction)),
   groundZone: (value, context) => value === null || CHECKS.zone(value, context),
 };
+
+// Deux factions de la même équipe (comme core/visibility.js).
+function sameTeam(state, factionA, factionB) {
+  const teamOf = (id) => state.factions.find((faction) => faction.id === id)?.team;
+  return teamOf(factionA) === teamOf(factionB);
+}
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);

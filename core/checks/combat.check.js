@@ -255,7 +255,7 @@ export default function checkCombat(run) {
     run.same(
       "et racontée après l'attaque",
       { kind: "levelUp", unit: { faction: "red", type: "gunner", number: 1 }, at: { x: 0, y: 1 }, level: 1 },
-      first.state.history.find((event) => event.kind === "levelUp")
+      first.state.journals.red.find((event) => event.kind === "levelUp")
     );
     run("l'état reste valide", "valide", validateGameState(first.state, content).detail ?? "valide");
     const one = kill({ level: 1 });

@@ -64,7 +64,8 @@ function scene(units = [], funds = 1000) {
 const upkeep = (state, rules = RULES) => startTurnUpkeep(state, content, "red", rules);
 const funds = (state) => state.factions[0].funds;
 const unit = (state, id) => state.units.find((other) => other.id === id);
-const added = (before, after) => after.history.slice(before.history.length);
+// Ce que le rouge a vu s'ajouter à son journal.
+const added = (before, after) => after.journals.red.slice(before.journals.red.length);
 const validity = (state) => validateGameState(state, content).detail ?? "valide";
 
 export default function checkUpkeep(run) {
@@ -173,8 +174,8 @@ export default function checkUpkeep(run) {
     run("réparé à son tour", 70, unit(round, 4).integrity);
     run("réapprovisionné à son tour", 4, unit(round, 4).ammo);
     run("payé sur le revenu du tour, touché avant", 100 + 0 - 60, funds(round));
-    const tail = round.history.slice(round.history.findLastIndex((event) => event.kind === "turn"));
-    run.same("dans l'historique, juste après l'en-tête de son tour", ["turn", "repair", "resupply"], tail.map((event) => event.kind));
+    const tail = round.journals.red.slice(round.journals.red.findLastIndex((event) => event.kind === "turn"));
+    run.same("dans son journal, juste après l'en-tête de son tour", ["turn", "repair", "resupply"], tail.map((event) => event.kind));
     run("l'état reste valide", "valide", validity(round));
   });
 }

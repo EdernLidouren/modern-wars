@@ -177,6 +177,21 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   croyait de son équipe : une faction sait ce qu'elle possède, et ce qu'elle vient de
   perdre (ses revenus le trahiraient de toute façon). Au départ, toutes connaissent la
   carte, propriétaires compris.
+- **Ce que raconte le journal** : chaque faction tient son propre journal de la partie
+  (ce qu'elle relit, `doc/interface.md`/"L'historique"), écrit au moment des faits avec
+  ce qu'elle voyait alors. Ce qui touche son équipe, elle le sait toujours ; ailleurs :
+  - un déplacement ennemi ne s'y écrit que si elle a vu au moins une case de son
+    trajet, départ compris, et seulement de la première à la dernière case vue ;
+  - une attaque ou une riposte dont elle ne voit pas le tireur le réduit à son type
+    d'unité, sans faction, case ni numéro : la nature de l'arme le trahirait ; une
+    cible qu'elle ne voit pas, ni sa case ni ses dégâts ; ni l'un ni l'autre, rien ;
+  - une capture, une zone prise, un recrutement ou une montée de niveau, seulement sur
+    une case vue ;
+  - une élimination, toujours ; les réparations et réapprovisionnements d'un début de
+    tour, seulement les siens et ceux de ses alliés.
+
+  Sans brouillard, elle voit tout, et tous les journaux racontent la même chose. Une
+  faction éliminée ne tient plus de journal.
 - **Sans brouillard** : chaque faction voit toute la carte, et il n'y a pas de
   furtivité par le biais normal.
 - **Devenir furtive** : une unité qui termine son déplacement sur une case qui le lui

@@ -75,7 +75,7 @@ function repairUnits(state, content, factionId, rules) {
     if (!repair) continue;
     next = withFunds(next, factionId, funds - repair.cost);
     next = { ...next, units: next.units.map((other) => (other.id === unit.id ? { ...other, integrity: repair.after } : other)) };
-    next = record(next, { kind: "repair", unit: unitRef(unit), at: cellOf(unit), before: unit.integrity, after: repair.after, cost: repair.cost });
+    next = record(next, content, { kind: "repair", unit: unitRef(unit), at: cellOf(unit), before: unit.integrity, after: repair.after, cost: repair.cost });
   }
   return next;
 }
@@ -88,7 +88,7 @@ function repairZones(state, content, factionId, rules) {
     if (!repair) continue;
     next = withFunds(next, factionId, funds - repair.cost);
     next = { ...next, zones: next.zones.map((other) => (other.x === zone.x && other.y === zone.y ? { ...other, integrity: repair.after } : other)) };
-    next = record(next, { kind: "zoneRepair", at: cellOf(zone), zone: zoneRef(zone), before: zone.integrity, after: repair.after, cost: repair.cost });
+    next = record(next, content, { kind: "zoneRepair", at: cellOf(zone), zone: zoneRef(zone), before: zone.integrity, after: repair.after, cost: repair.cost });
   }
   return next;
 }
@@ -106,7 +106,7 @@ function resupplyUnits(state, content, factionId) {
     const byZone = zone !== null && content.zones[zone.type].resupplies.includes(type.class);
     if (!byZone && !besideSupplier(unit)) continue;
     next = { ...next, units: next.units.map((other) => (other.id === unit.id ? { ...other, ammo: type.ammo } : other)) };
-    next = record(next, { kind: "resupply", unit: unitRef(unit), at: cellOf(unit) });
+    next = record(next, content, { kind: "resupply", unit: unitRef(unit), at: cellOf(unit) });
   }
   return next;
 }

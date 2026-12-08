@@ -239,14 +239,15 @@ function turnText(state) {
 }
 
 // Ce que le début du tour de la faction qui joue a réparé et réapprovisionné
-// (core/upkeep.js), d'après l'historique, où ces évènements suivent l'en-tête
+// (core/upkeep.js), d'après son journal, où ces évènements suivent l'en-tête
 // de son tour : « 2 réparations, coût 120. 1 réapprovisionnement. », ou null
 // s'il n'y a rien eu. Dit avec l'annonce du tour qui commence.
 const UPKEEP_KINDS = ["repair", "zoneRepair", "resupply"];
 function upkeepText(state) {
-  const start = state.history.findLastIndex((event) => event.kind === "turn" && event.faction === state.currentFaction);
+  const journal = journalOf(state);
+  const start = journal.findLastIndex((event) => event.kind === "turn" && event.faction === state.currentFaction);
   const upkeep = [];
-  for (const event of state.history.slice(start + 1)) {
+  for (const event of journal.slice(start + 1)) {
     if (!UPKEEP_KINDS.includes(event.kind)) break;
     upkeep.push(event);
   }
@@ -417,6 +418,31 @@ function bonusInfo(state, content, subject) {
 
 // --- L'historique ---------------------------------------------------------------
 
+// Le journal de la faction qui joue (core/history.js) : ce qu'elle a vu, et
+// rien d'autre. C'est lui que l'historique lit.
+function journalOf(state) {
+  return state.journals[state.currentFaction];
+}
+
+// Un déplacement tel que la faction l'a vu (core/history.js, `move`) : la
+// clé de sa phrase, selon qu'elle a vu le départ (`start`), l'arrivée
+// (`end`), et plus d'une case (`from` et `to` différentes).
+//   tout vu          : « Tank léger vert 2 en A - 3 se déplace en C - 2, plaine. »
+//   vu partir        : « … quitte A - 3 et disparaît dans le brouillard après
+//                      B - 3. », ou « … quitte A - 3 et disparaît dans le
+//                      brouillard. »
+//   vu arriver       : « … sort du brouillard en B - 3 et s'arrête en C - 2,
+//                      plaine. », ou « … sort du brouillard et s'arrête en
+//                      C - 2, plaine. »
+//   vu passer        : « … passe de B - 3 à B - 5. », ou « … passe en B - 3. »
+function moveKey(event) {
+  const single = event.from.x === event.to.x && event.from.y === event.to.y;
+  if (event.start && event.end) return "history.move";
+  if (event.start) return single ? "history.move_vanish" : "history.move_out";
+  if (event.end) return single ? "history.move_emerge" : "history.move_in";
+  return single ? "history.move_glimpse" : "history.move_through";
+}
+
 // Ce que dit une entrée de l'historique (core/history.js), rendue au moment
 // de la lire : la langue, les coordonnées (préférence rowsFromBottom) sont
 // celles du moment. Les unités et les zones sont nommées telles qu'elles
@@ -432,19 +458,32 @@ function historyText(state, event) {
       return t("history.turn", { faction: factionName(event.faction) });
     case "move": {
       const ground = event.ground ? zoneName(event.ground) : t(`terrain.${state.terrain[event.to.y][event.to.x]}.name`);
-      return t("history.move", { unit: unitName(event.unit), from: at(event.from), to: at(event.to), ground });
+      return t(moveKey(event), { unit: unitName(event.unit), from: at(event.from), to: at(event.to), ground });
     }
     case "attack":
-    case "riposte":
+    case "riposte": {
+      const outcome = { before: event.before, after: event.after, destroyed: event.after === 0 ? "yes" : "no" };
+      // Un tireur qu'on n'a pas vu : nommé par son seul type, ce que trahit
+      // son arme (« Tank léger invisible attaque infanterie rouge 1 en
+      // B - 1 : … »).
+      if (event.from === null) {
+        return t(`history.${event.kind}_unseen`, {
+          target: unitName(event.target),
+          to: at(event.to),
+          attacker: nameRef(`unit.${event.unit.type}.name`),
+          ...outcome,
+        });
+      }
+      // Une cible qu'on n'a pas vue : ni sa case, ni ses dégâts.
+      if (event.target === null) return t(`history.${event.kind}_blind`, { unit: unitName(event.unit), from: at(event.from) });
       return t(`history.${event.kind}`, {
         unit: unitName(event.unit),
         from: at(event.from),
         target: unitName(event.target),
         to: at(event.to),
-        before: event.before,
-        after: event.after,
-        destroyed: event.after === 0 ? "yes" : "no",
+        ...outcome,
       });
+    }
     case "capture":
       return t("history.capture", { unit: unitName(event.unit), coordinate: at(event.at), zone: zoneName(event.zone), progress: event.progress, threshold: event.threshold });
     case "taken":
@@ -481,7 +520,8 @@ function historyCell(event) {
       return event.to;
     case "attack":
     case "riposte":
-      return event.from;
+      // Le tireur, s'il a été vu ; sinon sa cible.
+      return event.from ?? event.to;
     case "capture":
     case "taken":
     case "recruit":
@@ -497,7 +537,7 @@ function historyCell(event) {
 
 // Y a-t-il quelque chose à lire, au-delà des en-têtes ?
 function hasHistoryEvents(state) {
-  return state.history.some((event) => !HEADER_KINDS.includes(event.kind));
+  return journalOf(state).some((event) => !HEADER_KINDS.includes(event.kind));
 }
 
 // Rendu par une action du menu d'actions qui a ouvert son propre écran
@@ -1243,7 +1283,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   //   atStart : le curseur part de la première entrée (le début de ce qui
   //             s'est passé depuis son tour), sinon de la plus récente.
   function openHistoryMenu(state, { notice: intro = null, atStart = false } = {}) {
-    const events = state.history;
+    const events = journalOf(state);
     if (events.length === 0) {
       playMenuSound("refusal");
       announce(t("history.empty"), { assertive: true });

@@ -289,18 +289,28 @@ Partie, `endTurnReview`, activée par défaut), le tour se finit tout de suite.
 ## L'historique
 
 Ce qui s'est passé depuis son dernier tour, à relire : H ouvre le menu « Historique »,
-une entrée par évènement, dans l'ordre chronologique, sans doublon. Les évènements sont
-gardés dans l'état de partie (`core/history.js`, champ `history` : `doc/maps.md`), en
-données ; le texte s'écrit à l'affichage, dans la langue et avec les coordonnées du
+une entrée par évènement, dans l'ordre chronologique, sans doublon. Chaque faction a
+son propre journal, avec ce qu'elle a vu au moment des faits (`doc/rules.md`/"Visibilité") :
+H lit celui de la faction qui joue. Les évènements sont gardés dans l'état de partie
+(`core/history.js`, champ `journals` : `doc/maps.md`), en données ; le texte s'écrit à l'affichage, dans la langue et avec les coordonnées du
 moment. Les unités et les zones y sont nommées telles qu'elles étaient : une unité
 détruite depuis reste nommable.
 
 - **Les entrées** :
-  - un déplacement : « Tank léger vert 2 en A - 3 se déplace en C - 2, plage. » ;
+  - un déplacement : « Tank léger vert 2 en A - 3 se déplace en C - 2, plage. » ; sous
+    le brouillard, un déplacement ennemi vu en partie se dit d'après ce qu'on en a vu :
+    - vu partir : « … quitte A - 3 et disparaît dans le brouillard après B - 3. », ou
+      « … quitte A - 3 et disparaît dans le brouillard. » sans autre case vue ;
+    - vu arriver : « … sort du brouillard en B - 2 et s'arrête en C - 2, plage. », ou
+      « … sort du brouillard et s'arrête en C - 2, plage. » vu seulement à l'arrivée ;
+    - vu passer : « … passe de B - 2 à B - 4. », ou « … passe en B - 2. » ;
   - une attaque, puis sa riposte, chacune son entrée : « Infanterie rouge 1 en B - 1
     attaque tank léger vert 2 en C - 1 : 100 % à 40 %. », « Tank léger vert 2 en C - 1
     riposte contre infanterie rouge 1 en B - 1 : 100 % à 70 %. », suivi de « , hors de
-    combat » pour une unité neutralisée ;
+    combat » pour une unité neutralisée. Sous le brouillard, un tireur qu'on ne voit
+    pas est nommé par son seul type : « Tank léger invisible attaque infanterie rouge 1
+    en B - 1 : 100 % à 40 %. » ; une cible qu'on ne voit pas, sans case ni dégâts :
+    « Infanterie rouge 1 en B - 1 attaque une unité invisible. » ;
   - une capture en cours : « Infanterie rouge 1 en E - 4 capture ville neutre : 100
     sur 200. » ; une zone prise, sur le modèle du compte rendu de capture : « Ville
     verte en J - 6 appartient désormais à la faction rouge ! » ;
@@ -318,12 +328,13 @@ détruite depuis reste nommable.
 - **Tab et Maj+Tab** : le curseur va à l'en-tête suivant ou précédent (voir « Menus à
   en-têtes »).
 - **Entrée sur un évènement** : le menu se referme et le curseur va sur sa case
-  (l'arrivée d'un déplacement, la case de l'unité qui attaque ou riposte, la zone
-  capturée ou qui recrute), qui se dit. Une élimination n'a pas de case : Entrée la
+  (la dernière case vue d'un déplacement, la case de l'unité qui attaque ou riposte, ou
+  celle de sa cible si le tireur n'a pas été vu, la zone capturée ou qui recrute), qui
+  se dit. Une élimination n'a pas de case : Entrée la
   redit.
 - **Ouvert par H**, le curseur part de l'entrée la plus récente ; Échap referme.
 - **Ce qui est gardé** : au début du tour d'une faction, tout ce qui précède la fin de
-  son propre tour précédent s'efface. Elle relit donc les tours des autres factions
+  son propre tour précédent s'efface de son journal. Elle relit donc les tours des autres factions
   depuis le sien, puis le sien en cours ; la taille reste bornée.
 - **En début de tour** : avec l'option « Historique en début de tour » (Options >
   Partie, `historyAtTurnStart`, activée par défaut), le menu s'ouvre de lui-même quand
@@ -331,8 +342,7 @@ détruite depuis reste nommable.
   première entrée. L'annonce du tour le précède : « Tour 2, faction verte, joueur.
   Historique. Tour 2. 1 sur 4 ». Échap le referme sur la carte.
 
-Plus tard, pas encore : le filtre du brouillard (ne raconter que ce que la faction a
-vu), et un son par entrée au survol.
+Plus tard, pas encore : un son par entrée au survol.
 
 ## Menus à en-têtes
 

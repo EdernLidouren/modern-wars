@@ -61,8 +61,10 @@
 //                    qu'elle a vu, toujours le vrai là où elle devrait le
 //                    savoir (core/visibility.js/refreshKnowledge). Une
 //                    faction citée peut avoir perdu depuis.
-//   history        : l'historique des évènements marquants, en-têtes de tour
-//                    comprises (core/history.js, qui en décrit la forme).
+//   journals       : ce que chaque faction a vu de la partie, { <id de
+//                    faction>: [évènements] }, une entrée par faction, vide
+//                    pour une faction vaincue (core/history.js, qui en
+//                    décrit la forme).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -78,7 +80,7 @@
 
 import { rejectUnknownFields } from "../lib/validate.js";
 import { RULES } from "../config/rules.js";
-import { findHistoryProblem } from "./history.js";
+import { findJournalsProblem } from "./history.js";
 import { refreshKnowledge, findKnowledgeProblem } from "./visibility.js";
 
 // Identifiant d'équipe : même écriture que les identifiants du contenu
@@ -98,7 +100,7 @@ function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "fog", "factions", "units", "zones", "history", "nextUnitId", "turn", "currentFaction"];
+const STATE_FIELDS = ["terrain", "fog", "factions", "units", "zones", "journals", "nextUnitId", "turn", "currentFaction"];
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture", "known"];
 // Une zone de carte : neutre si `faction` est absent.
 const MAP_ZONE_FIELDS = ["type", "x", "y", "faction"];
@@ -158,8 +160,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   9 : l'historique ;
 //  10 : chaque unité porte `level` et `experience` ;
 //  11 : le brouillard (`fog`), et ce que chaque faction sait des zones
-//       (`known`).
-export const STATE_VERSION = 11;
+//       (`known`) ;
+//  12 : un journal par faction (`journals`) au lieu d'un historique commun.
+export const STATE_VERSION = 12;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -215,6 +218,17 @@ export function stateMigrations(content) {
       const ids = data.factions.map((faction) => faction?.id);
       const zones = data.zones.map((zone) => (isPlainObject(zone) ? { ...zone, known: Object.fromEntries(ids.map((id) => [id, zone.faction])) } : zone));
       return { ...data, fog: false, zones };
+    },
+    // Avant les journaux, chaque faction voyait tout : chacune encore en jeu
+    // reçoit l'historique commun, qui s'élaguera au début de son tour ; une
+    // faction vaincue, rien.
+    11: (data) => {
+      if (!isPlainObject(data) || !Array.isArray(data.factions)) return data;
+      const { history, ...rest } = data;
+      const journals = Object.fromEntries(
+        data.factions.map((faction) => [faction?.id, faction?.defeated ? [] : structuredClone(history)])
+      );
+      return { ...rest, journals };
     },
   };
 }
@@ -299,11 +313,17 @@ export function createGame(map, content, rules = RULES) {
         known: knownAtStart(zone.faction ?? null),
       }))
       .sort((a, b) => a.y - b.y || a.x - b.x),
-    // Le premier tour commence : ses en-têtes ouvrent l'historique.
-    history: [
-      { kind: "round", turn: 1 },
-      { kind: "turn", faction: map.factions[0]?.id },
-    ],
+    // Le premier tour commence : ses en-têtes, publics, ouvrent le journal
+    // de chaque faction.
+    journals: Object.fromEntries(
+      map.factions.map((faction) => [
+        faction.id,
+        [
+          { kind: "round", turn: 1 },
+          { kind: "turn", faction: map.factions[0]?.id },
+        ],
+      ])
+    ),
     nextUnitId: map.units.length + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
@@ -580,9 +600,9 @@ function findStateProblem(state, content) {
   const knowledgeProblem = findKnowledgeProblem(state, content);
   if (knowledgeProblem) return knowledgeProblem;
 
-  // --- Historique (core/history.js).
-  const historyProblem = findHistoryProblem(state.history, { content, factionIds, width, height });
-  if (historyProblem) return historyProblem;
+  // --- Journaux (core/history.js).
+  const journalsProblem = findJournalsProblem(state.journals, { content, factions, width, height });
+  if (journalsProblem) return journalsProblem;
 
   // --- Tour.
   if (!Number.isInteger(state.turn) || state.turn < 1) return `turn : ${state.turn} doit être un entier >= 1.`;

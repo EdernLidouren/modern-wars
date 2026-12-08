@@ -59,10 +59,16 @@ export default function checkGame(run) {
           { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0 },
         ],
         zones: [],
-        history: [
-          { kind: "round", turn: 1 },
-          { kind: "turn", faction: "red" },
-        ],
+        journals: {
+          red: [
+            { kind: "round", turn: 1 },
+            { kind: "turn", faction: "red" },
+          ],
+          blue: [
+            { kind: "round", turn: 1 },
+            { kind: "turn", faction: "red" },
+          ],
+        },
         nextUnitId: 4,
         turn: 1,
         currentFaction: "red",
@@ -206,6 +212,7 @@ export default function checkGame(run) {
     damaged.units[1].ammo = 0;
     damaged.units.pop();
     damaged.factions[1].defeated = true;
+    damaged.journals.blue = [];
     run("valide : abîmée, à court de munitions, une faction qui ne joue pas a perdu, sans unité", true, validateGameState(damaged, content).success);
   });
 
@@ -300,9 +307,13 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 10 : sans brouillard. (Ses zones, sans `known`,
-    // sont vérifiées à part, plus bas : l'état neuf n'en a pas.)
-    const v10 = structuredClone(fresh);
+    // Un état de la version 11 : un historique commun au lieu des journaux.
+    const v11 = structuredClone(fresh);
+    v11.history = v11.journals.red;
+    delete v11.journals;
+    // Un état de la version 10 : sans brouillard non plus. (Ses zones, sans
+    // `known`, sont vérifiées à part, plus bas : l'état neuf n'en a pas.)
+    const v10 = structuredClone(v11);
     delete v10.fog;
     // Un état de la version 9 : sans niveaux non plus.
     const v9 = structuredClone(v10);
@@ -380,23 +391,35 @@ export default function checkGame(run) {
     run("9 -> 10 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v9.units[0], "level"));
     run("9 -> 10 : une donnée incomprise est rendue telle quelle", "x", migrations[9]("x"));
     const to11 = migrations[10](v10);
-    run.same("10 -> 11 : sans brouillard", fresh, to11);
-    run("10 -> 11 : valide", true, validateGameState(to11, content).success);
+    run.same("10 -> 11 : sans brouillard", v11, to11);
     run("10 -> 11 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v10, "fog"));
     run("10 -> 11 : une donnée incomprise est rendue telle quelle", "x", migrations[10]("x"));
     // Des zones : chaque faction sait leur vrai propriétaire.
     const zonedV10 = createGame({ ...smallMap(), zones: [{ type: "town", x: 1, y: 0, faction: "blue" }, { type: "town", x: 0, y: 1 }] }, content);
     delete zonedV10.fog;
     for (const zone of zonedV10.zones) delete zone.known;
+    zonedV10.history = zonedV10.journals.red;
+    delete zonedV10.journals;
     const zonedTo11 = migrations[10](zonedV10);
     run.same(
       "10 -> 11 : chaque faction connaît le propriétaire de chaque zone",
       [{ red: "blue", blue: "blue" }, { red: null, blue: null }],
       zonedTo11.zones.map((zone) => zone.known)
     );
-    run("10 -> 11 : des zones, valide", true, validateGameState(zonedTo11, content).success);
-    const all = migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))));
-    run.same("2 -> ... -> 11 : de bout en bout", empty(broke(fresh)), all);
+    const zonedTo12 = migrations[11](zonedTo11);
+    run("10 -> 11 -> 12 : des zones, valide", "valide", validateGameState(zonedTo12, content).detail ?? "valide");
+    const to12 = migrations[11](v11);
+    run.same("11 -> 12 : l'historique commun, recopié dans le journal de chaque faction", fresh, to12);
+    run("11 -> 12 : valide", true, validateGameState(to12, content).success);
+    run("11 -> 12 : l'état d'origine n'est pas modifié", true, Object.hasOwn(v11, "history"));
+    run("11 -> 12 : une donnée incomprise est rendue telle quelle", "x", migrations[11]("x"));
+    const lost = structuredClone(v11);
+    lost.factions[1].defeated = true;
+    run.same("11 -> 12 : une faction vaincue, un journal vide", [], migrations[11](lost).journals.blue);
+    // De bout en bout, l'historique vide de la version 9 devient des journaux
+    // vides.
+    const all = migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))))));
+    run.same("2 -> ... -> 12 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

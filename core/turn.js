@@ -30,9 +30,10 @@
 //   not_recruitable: la zone ne recrute pas ce type d'unité ;
 //   insufficient_funds : la faction n'a pas de quoi le payer.
 //
-// Chaque geste accepté raconte ce qu'il a fait dans l'historique de l'état
+// Chaque geste accepté raconte ce qu'il a fait dans les journaux de l'état
 // (core/history.js) : déplacement, attaque et riposte, capture, recrutement,
-// élimination, et les en-têtes de chaque tour.
+// élimination, et les en-têtes de chaque tour. Il les raconte sur l'état
+// d'AVANT : chaque faction en garde ce qu'elle voyait au moment des faits.
 //
 // Chaque geste qui change la carte finit par refreshKnowledge
 // (core/visibility.js) : c'est là que les factions voient, et apprennent qui
@@ -83,7 +84,14 @@ export function moveUnit(state, content, unitId, x, y) {
   // marque s'efface.
   // Une unité qui quitte une zone en cours de capture en vide la jauge.
   const arrival = zoneAt(state, x, y);
-  const told = record(state, { kind: "move", unit: unitRef(unit), from: cellOf(unit), to: { x, y }, ground: arrival ? zoneRef(arrival) : null });
+  const told = record(state, content, {
+    kind: "move",
+    unit: unitRef(unit),
+    from: cellOf(unit),
+    to: { x, y },
+    ground: arrival ? zoneRef(arrival) : null,
+    path: destination.path.map(cellOf),
+  });
   const moved = dropAbandonedCaptures(updateUnit(told, unitId, { x, y, status: "moved", passed: false }), content);
   // La faction qui joue a au moins cette unité : elle n'est jamais celle qui
   // perd ici.
@@ -174,14 +182,20 @@ export function attackUnit(state, content, attackerId, targetId) {
   // L'attaque, puis la riposte, chacune son entrée d'historique, puis la
   // montée de niveau.
   const victor = promoted && unitById({ units }, promoted.unitId);
-  const told = record(
-    { ...state, units },
-    { kind: "attack", unit: unitRef(attacker), from: cellOf(attacker), target: unitRef(target), to: cellOf(target), before: attack.before, after: attack.after },
+  // Racontées sur l'état d'avant (ce qu'on voyait au moment du tir), puis
+  // les unités changées.
+  const told = {
+    ...record(
+      state,
+      content,
+      { kind: "attack", unit: unitRef(attacker), from: cellOf(attacker), target: unitRef(target), to: cellOf(target), before: attack.before, after: attack.after },
     ...(riposte
       ? [{ kind: "riposte", unit: unitRef(target), from: cellOf(target), target: unitRef(attacker), to: cellOf(attacker), before: riposte.before, after: riposte.after }]
       : []),
-    ...(victor ? [{ kind: "levelUp", unit: unitRef(victor), at: cellOf(victor), level: victor.level }] : [])
-  );
+      ...(victor ? [{ kind: "levelUp", unit: unitRef(victor), at: cellOf(victor), level: victor.level }] : [])
+    ),
+    units,
+  };
   // Une unité neutralisée sur une zone qu'elle capturait en vide la jauge ;
   // puis la défaite par épuisement se vérifie, comme après chaque action.
   const settled = settleDefeats(dropAbandonedCaptures(told, content), content);
@@ -243,14 +257,16 @@ export function captureZone(state, content, unitId) {
   const after = !complete
     ? { ...zone, capture: progress }
     : { ...zone, faction: unit.faction, capture: 0, type: type.headquarters ? type.fallback : zone.type };
-  let next = updateUnit(state, unitId, { status: "done", passed: false, captured: true });
-  next = { ...next, zones: next.zones.map((other) => (other === zone ? after : other)) };
-  next = record(
-    next,
+  // Racontée sur l'état d'avant, puis jouée.
+  let next = record(
+    state,
+    content,
     complete
       ? { kind: "taken", at: cellOf(zone), zone: zoneRef(zone), faction: unit.faction }
       : { kind: "capture", unit: unitRef(unit), at: cellOf(zone), zone: zoneRef(zone), progress, threshold }
   );
+  next = updateUnit(next, unitId, { status: "done", passed: false, captured: true });
+  next = { ...next, zones: next.zones.map((other) => (other === zone ? after : other)) };
   // Un quartier général appartient toujours à une faction (core/game.js) :
   // le prendre la fait perdre. Puis l'épuisement se vérifie : une zone de
   // recrutement prise peut être la dernière d'une faction sans unité.
@@ -296,7 +312,7 @@ export function recruitUnit(state, content, x, y, unitType) {
   };
   const zone = zoneAt(state, x, y);
   const next = {
-    ...record(state, { kind: "recruit", at: { x, y }, zone: zoneRef(zone), unit: unitRef(unit) }),
+    ...record(state, content, { kind: "recruit", at: { x, y }, zone: zoneRef(zone), unit: unitRef(unit) }),
     // Le plus grand id : la liste reste triée.
     units: [...state.units, unit],
     nextUnitId: unitId + 1,
@@ -359,14 +375,11 @@ function passTurn(state, content, rules) {
     unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit
   );
   const turn = newRound ? ended.turn + 1 : ended.turn;
-  // L'historique : sans le tour précédent de la faction qui prend la main,
-  // puis les en-têtes du tour qui commence.
-  const history = [
-    ...pruneHistory(ended.history, currentFaction),
-    ...(newRound ? [{ kind: "round", turn }] : []),
-    { kind: "turn", faction: currentFaction },
-  ];
-  const next = { ...ended, units, history, currentFaction, turn };
+  // Le journal de la faction qui prend la main perd son tour précédent ;
+  // puis les en-têtes du tour qui commence, publics, s'écrivent dans tous.
+  const journals = { ...ended.journals, [currentFaction]: pruneHistory(ended.journals[currentFaction], currentFaction) };
+  const headers = [...(newRound ? [{ kind: "round", turn }] : []), { kind: "turn", faction: currentFaction }];
+  const next = record({ ...ended, units, journals, currentFaction, turn }, content, ...headers);
   const paid = collectIncome(next, content, currentFaction, rules);
   return { state: refreshKnowledge(startTurnUpkeep(paid, content, currentFaction, rules), content), newRound, defeated: settled.defeated };
 }
@@ -419,13 +432,16 @@ function defeatFactions(state, content, factionIds) {
   if (factionIds.length === 0) return state;
   const factions = state.factions.map((faction) => (factionIds.includes(faction.id) ? { ...faction, defeated: true } : faction));
   const units = state.units.filter((unit) => !factionIds.includes(unit.faction));
-  const told = record(state, ...factionIds.map((faction) => ({ kind: "defeat", faction })));
+  // Racontée à tous, puis le journal d'une faction vaincue se vide : elle ne
+  // jouera plus.
+  const told = record(state, content, ...factionIds.map((faction) => ({ kind: "defeat", faction })));
+  const journals = { ...told.journals, ...Object.fromEntries(factionIds.map((id) => [id, []])) };
   const zones = state.zones.map((zone) => {
     if (!factionIds.includes(zone.faction)) return zone;
     const type = content.zones[zone.type];
     return { ...zone, faction: null, type: type.headquarters ? type.fallback : zone.type };
   });
-  return dropAbandonedCaptures({ ...told, factions, units, zones }, content);
+  return dropAbandonedCaptures({ ...told, journals, factions, units, zones }, content);
 }
 
 // La défaite par épuisement (doc/rules.md/"Victoire et défaite") : une

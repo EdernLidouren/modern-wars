@@ -141,6 +141,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   dernière faction qu'on lui a vue. Chaque faction retrouve son propre curseur.
   Sauvegarde en version 11, avec sa migration. Les cartes du jeu restent sans
   brouillard jusqu'aux événements de déplacement.
+- Un journal par faction : l'historique (H) raconte ce que la faction qui joue a vu,
+  au moment des faits. Sous le brouillard, un déplacement ennemi se dit de la première
+  à la dernière case vue (« … quitte A - 3 et disparaît dans le brouillard. »), un
+  tireur non vu par son seul type (« Tank léger invisible attaque … »), une cible non
+  vue sans case ni dégâts ; captures, prises, recrutements et montées de niveau
+  seulement sur une case vue ; réparations seulement les siennes et celles des alliés.
+  Sauvegarde en version 12, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa
