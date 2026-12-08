@@ -33,7 +33,8 @@ définition.
 
 Les préférences du kit : la langue, trois volumes (principal, effets, interface), les
 trois comportements des menus (cyclage, étoile de limite, position) et le son de
-sauvegarde. Ajouter une préférence : `doc/getting-started.md`/"Ajouter une préférence".
+sauvegarde. Celles du jeu : le sens de numérotation des lignes (Options > Navigation),
+et le déroulé d'une partie (Options > Partie, `view/menus/game-options-menu.js`). Ajouter une préférence : `doc/getting-started.md`/"Ajouter une préférence".
 
 ## Sauvegarde de la partie
 

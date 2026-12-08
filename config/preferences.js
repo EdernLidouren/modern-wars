@@ -49,6 +49,14 @@ export const PREF_CONSTRAINTS = {
   // l'écran ou dans un tableau ; activé, la ligne du BAS devient la 1, comme
   // aux échecs. Le core garde toujours y = 0 en haut.
   rowsFromBottom: { type: "boolean", default: false },
+  // Au début de chaque tour, le curseur va sur la première unité qui peut
+  // agir ; désactivé, il reste où il était (view/game-screen.js). Affaire de
+  // goût : désactivé par défaut.
+  turnStartCursor: { type: "boolean", default: false },
+  // Avant de finir un tour où des unités peuvent encore agir, le menu de fin
+  // de tour les liste (view/game-screen.js) ; désactivé, le tour se finit
+  // sans rien demander.
+  endTurnReview: { type: "boolean", default: true },
   // Son de confirmation d'une sauvegarde réussie (view/save-storage.js/
   // playSaveSound) : l'utilisateur décide SI il veut l'entendre, l'appelant
   // décide QUAND le jouer.

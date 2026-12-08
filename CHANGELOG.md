@@ -38,3 +38,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - « Passer le tour » remplace « Attendre » : avant ou après un déplacement, l'unité est
   mise de côté (elle ne compte plus parmi celles qui peuvent agir), mais Entrée sur
   elle permet de changer d'avis. Sauvegarde en version 3, avec sa migration.
+- Raccourcis de la carte : virgule et deux-points vont à l'unité en attente précédente
+  ou suivante, T dit le tour et la faction, Retour arrière la case seule, Maj+F finit
+  le tour. Passer sur une de ses unités qui ne peut plus agir joue le son de refus.
+- Menu de fin de tour : s'il reste des unités en attente, il les liste (chacune y mène
+  le curseur), avec « Confirmer la fin de tour » en bas.
+- Options > Partie : « Curseur sur la première unité en début de tour » (non par
+  défaut ; sinon le curseur reste où il était) et « Menu de fin de tour » (oui par
+  défaut).

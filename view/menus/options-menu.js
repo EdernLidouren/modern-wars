@@ -15,6 +15,7 @@ import { applyLocalePreference } from "../locale.js";
 import { openConfirmation } from "./confirmation.js";
 import { createAudioMenu } from "./audio-menu.js";
 import { createNavigationMenu } from "./navigation-menu.js";
+import { createGameOptionsMenu } from "./game-options-menu.js";
 import { createSaveMenu } from "./save-menu.js";
 
 // Remise aux défauts de TOUTES les préférences : destructif, donc
@@ -51,6 +52,7 @@ export function createOptionsMenu(app) {
       },
       { label: "menu.options.audio", onActivate: () => pushScreen(makeMenuScreen(createAudioMenu(), t)) },
       { label: "menu.options.navigation", onActivate: () => pushScreen(makeMenuScreen(createNavigationMenu(), t)) },
+      { label: "menu.options.game", onActivate: () => pushScreen(makeMenuScreen(createGameOptionsMenu(), t)) },
       { label: "menu.options.save", onActivate: () => pushScreen(makeMenuScreen(createSaveMenu(app), t)) },
       { label: "menu.options.reset_all", onActivate: openResetAllConfirmation },
       { label: "menu.options.back", onActivate: () => popScreen() },

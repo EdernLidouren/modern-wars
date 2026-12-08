@@ -104,8 +104,10 @@ export default function checkI18nContent(run) {
     run("fr : case visée, 1 point", "plaine, B - 3, 1 point", render("fr", "game.target.cost", { cell: "plaine, B - 3", cost: 1 }));
     run("en : case visée, 2 points", "plain, B - 3, 2 points", render("en", "game.target.cost", { cell: "plain, B - 3", cost: 2 }));
     run("fr : unité au tour fini", "infanterie rouge, tour fini", render("fr", "game.unit_status", { unit: "infanterie rouge", status: "done" }));
-    run("fr : fin de tour, 2 unités", `2 unités peuvent encore agir. Finir le tour${NNBSP}?`, render("fr", "menu.pause.end_turn_confirm_title", { count: 2 }));
-    run("en : end turn, 1 unit", "One unit can still act. End the turn?", render("en", "menu.pause.end_turn_confirm_title", { count: 1 }));
+    run("fr : fin de tour, 2 unités", `Finir votre tour${NNBSP}? 2 unités peuvent encore agir.`, render("fr", "game.end_turn.question", { count: 2 }));
+    run("en : end turn, 1 unit", "End your turn? One unit can still act.", render("en", "game.end_turn.question", { count: 1 }));
+    run("fr : unité en attente, déplacée", "infanterie rouge en D - 7, plaine, déplacement fait", render("fr", "game.end_turn.unit", { unit: "infanterie rouge", coordinate: "D - 7", terrain: "plaine", status: "moved" }));
+    run("en : waiting unit, ready", "red infantry at D - 7, plain", render("en", "game.end_turn.unit", { unit: "red infantry", coordinate: "D - 7", terrain: "plain", status: "ready" }));
   } finally {
     setLocale(previousLocale);
   }

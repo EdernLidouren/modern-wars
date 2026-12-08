@@ -17,6 +17,9 @@ Le mode par défaut, table `map`.
   aussi où elle en est : « infanterie rouge, déplacement fait », « infanterie rouge,
   tour passé », « infanterie rouge, tour fini ». Seules comptent les unités que la
   faction qui joue voit (`core/visibility.js`).
+- **Une de ses unités qui ne peut plus agir** (tour fini ou passé) : en passant dessus,
+  le son de refus double l'annonce. L'information arrive même en parcourant vite la
+  carte sans écouter.
 - **Le bord** de la carte : son `block`, et la case redite précédée d'une étoile.
 - **Entrée** (ou Espace) :
   - sur une unité de la faction qui joue : le menu de ses actions ;
@@ -25,8 +28,20 @@ Le mode par défaut, table `map`.
     passer), avec le son de refus ;
   - ailleurs (case vide, unité adverse ou alliée) : rien, son `block` et case redite
     étoilée.
-- **Retour arrière** : le tour, la faction, puis la case.
+- **Virgule et deux-points** : l'unité en attente précédente ou suivante (ni finie ni
+  passée), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en est), à
+  partir de la case du curseur. Le curseur y va et dit sa case. Au bout de la liste, il
+  repart de l'autre bout, avec le son `wrap` et l'étoile. Sans unité en attente :
+  « Aucune unité ne peut encore agir. », son de refus. Touches provisoires, choisies
+  sur un clavier AZERTY : en QWERTY, les deux-points demandent Maj et ne répondent pas.
+- **Retour arrière** : la case.
+- **T** : le tour et la faction qui joue.
+- **Maj+F** : finir le tour (voir « Tours et factions »).
 - **Échap** : le menu pause.
+
+Une information tient sur une touche seule (T) ; un geste qui engage la partie demande
+un modificateur (Maj+F), pour qu'une touche frappée par erreur ne joue rien. Jamais
+Ctrl : le navigateur en garde la plupart (Ctrl+F cherche dans la page).
 
 ## Le menu d'actions
 
@@ -63,17 +78,30 @@ annonces.
 
 Les factions se passent le même clavier. Chaque tour qui commence se dit par son numéro,
 la faction et son pilote, puis la case du curseur : « Tour 2, faction verte, joueur.
-Hélicoptère vert, plaine, J - 6 ». Le curseur se place sur la première unité de la
-faction, dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en est). Même
-annonce à l'entrée en partie, à la reprise d'une sauvegarde et après un import.
+Hélicoptère vert, plaine, J - 6 ». Même annonce à l'entrée en partie, à la reprise
+d'une sauvegarde et après un import.
 
-« Finir le tour » est dans le menu pause. S'il reste des unités qui peuvent agir (ni
-fini ni passé leur tour), une confirmation le dit d'abord (« 3 unités peuvent encore
-agir. Finir le tour ? »).
+Le curseur reste où il était d'un tour à l'autre ; à l'entrée en partie, il part du coin
+A - 1. Avec l'option « Curseur sur la première unité en début de tour » (Options >
+Partie, `turnStartCursor`, désactivée par défaut), il va sur la première unité en
+attente, dans l'ordre de lecture.
+
+**Finir le tour** : Maj+F, ou « Finir le tour » dans le menu pause. S'il reste des
+unités en attente, le menu de fin de tour s'ouvre :
+
+- titre « Fin du tour », le curseur sur une première ligne en lecture seule : « Finir
+  votre tour ? 3 unités peuvent encore agir. » Un Entrée trop rapide n'y fait rien ;
+- une entrée par unité en attente, dans l'ordre de lecture : « Infanterie rouge en
+  A - 1, plaine », suivie de « déplacement fait » si elle a bougé. Entrée referme tout
+  (et le menu pause s'il était ouvert) et amène le curseur sur l'unité ;
+- « Confirmer la fin de tour », tout en bas.
+
+Sans unité en attente, ou avec l'option « Menu de fin de tour » désactivée (Options >
+Partie, `endTurnReview`, activée par défaut), le tour se finit tout de suite.
 
 ## Ce qui n'est pas sauvegardé
 
 La position du curseur, le mode et l'unité en cours de déplacement sont de la
 présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
-sauvegarde (`doc/save.md`). Une partie reprise repart en exploration, le curseur sur la
-première unité de la faction qui joue.
+sauvegarde (`doc/save.md`). Une partie reprise repart en exploration, le curseur placé
+comme à l'entrée en partie.

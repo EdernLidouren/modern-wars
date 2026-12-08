@@ -26,13 +26,24 @@ export const GLOBAL_BINDINGS = defineBindings("global", {
 
 // L'écran de partie (view/game-screen.js), en exploration : le curseur
 // parcourt la carte, Entrée ouvre les actions de l'unité de la case.
+// Une INFORMATION peut tenir sur une touche seule (T) ; un geste qui engage
+// la partie demande un modificateur (Maj+F), pour qu'une touche frappée par
+// erreur ne joue rien. Jamais Ctrl : le navigateur en garde la plupart
+// (Ctrl+F cherche dans la page).
+// Virgule et deux-points : provisoires, choisis sur un clavier AZERTY, où
+// tous deux se tapent sans Maj ; sur un clavier QWERTY, les deux-points
+// demandent Maj et ne répondent donc pas (modificateurs exacts, lib/input.js).
 export const MAP_BINDINGS = defineBindings("map", {
   up: { keys: ["ArrowUp"], mods: [] },
   down: { keys: ["ArrowDown"], mods: [] },
   left: { keys: ["ArrowLeft"], mods: [] },
   right: { keys: ["ArrowRight"], mods: [] },
   act: { keys: ["Enter", " "], mods: [] },
+  previousUnit: { keys: [","], mods: [] },
+  nextUnit: { keys: [":"], mods: [] },
   whereAmI: { keys: ["Backspace"], mods: [] },
+  turnInfo: { keys: ["t"], mods: [] },
+  endTurn: { keys: ["f"], mods: ["shift"] },
   pause: { keys: ["Escape"], mods: [] },
 });
 
@@ -47,5 +58,6 @@ export const TARGET_BINDINGS = defineBindings("target", {
   right: { keys: ["ArrowRight"], mods: [] },
   confirm: { keys: ["Enter", " "], mods: [] },
   whereAmI: { keys: ["Backspace"], mods: [] },
+  turnInfo: { keys: ["t"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });

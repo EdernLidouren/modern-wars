@@ -14,21 +14,30 @@
 //            servi), le terrain et la coordonnée. Entrée sur une unité de la
 //            faction qui joue ouvre le menu de ses actions ; sur une unité qui
 //            n'a plus rien à faire, le dit ; ailleurs, ne fait rien (son « block »,
-//            ligne étoilée). Échap ouvre le menu pause, qui porte « Finir le
-//            tour ».
+//            ligne étoilée). Passer sur une de ses unités qui ne peut plus agir
+//            joue le son de refus : l'information arrive même en parcourant vite
+//            la carte. Virgule et deux-points vont à l'unité en attente
+//            précédente ou suivante ; Maj+F finit le tour ; Échap ouvre le menu
+//            pause.
 //   target : viser une case, ici la destination d'un déplacement. Chaque case
 //            dit son coût, « sur place » pour la case de départ, ou « hors de
 //            portée » avec le son de refus. Entrée choisit, Échap annule.
 //
+// FIN DU TOUR (Maj+F, ou le menu pause) : s'il reste des unités en attente
+// (ni fini ni passé leur tour), un menu les liste, chacune y menant le
+// curseur, avec « Confirmer la fin de tour » en bas ; la préférence
+// endTurnReview (Options > Partie) le saute.
+//
 // Ce que l'écran garde (`ui`) est de la PRÉSENTATION, jamais sauvegardé : la
-// position du curseur, le mode, l'unité en cours de déplacement. Tout se
-// recalcule depuis l'état de partie : à l'entrée en jeu, au changement de
-// faction, ou quand la partie est remplacée (import), le curseur se place sur
-// la première unité de la faction qui joue, dans l'ordre de lecture.
+// position du curseur, le mode, l'unité en cours de déplacement. Au début
+// d'un tour, le curseur reste où il était, ou va sur la première unité en
+// attente si le joueur l'a choisi (préférence turnStartCursor). À l'entrée en
+// jeu ou quand la partie est remplacée (import), sans position à garder, il
+// part du coin A - 1, ou de cette première unité.
 
 import { announce, joinSentences } from "../lib/announce.js";
 import { resolveAction } from "../lib/input.js";
-import { pushScreen, popScreen } from "../lib/screens.js";
+import { pushScreen, popScreen, activeScreen } from "../lib/screens.js";
 import { makeMenuScreen, announceMenuLine } from "../lib/menu.js";
 import { formatCoordinate } from "../lib/coordinate-label.js";
 import { t, nameRef } from "../data/i18n/index.js";
@@ -97,6 +106,23 @@ function cellText(state, x, y) {
   return t("game.cell_occupied", { unit: unitText(state, unit), terrain, coordinate });
 }
 
+// Les unités de la faction qui joue encore en attente (core/turn.js/
+// unitsAbleToAct), dans l'ordre de lecture : celui du cycle des unités et du
+// menu de fin de tour.
+function waitingUnits(state) {
+  return [...unitsAbleToAct(state)].sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+// Une unité de la faction qui joue qui ne peut plus agir (finie ou passée).
+function isSpentOwnUnit(state, unit) {
+  return unit !== null && unit.faction === state.currentFaction && !unitsAbleToAct(state).some((other) => other.id === unit.id);
+}
+
+// Une préférence booléenne, relue à chaque usage.
+function pref(key) {
+  return getPref(key, PREF_CONSTRAINTS[key].default);
+}
+
 // « Tour 2, faction verte, joueur. »
 function turnText(state) {
   const faction = state.factions.find((f) => f.id === state.currentFaction);
@@ -107,8 +133,8 @@ function turnText(state) {
 
 // `content` : le contenu du jeu (data/content/), passé au core.
 // `getSession()` / `setSession(state)` : la partie, possédée par main.js.
-// `openPause({ unitsLeft, endTurn })` : ouvre le menu pause par-dessus, avec
-// de quoi y finir le tour (view/menus/pause-menu.js).
+// `openPause({ requestEndTurn })` : ouvre le menu pause par-dessus, avec de
+// quoi y finir le tour (view/menus/pause-menu.js).
 export function makeGameScreen({ content, getSession, setSession, openPause }) {
   // La présentation, jamais sauvegardée (voir l'en-tête).
   //   game   : le dernier état posé ou vu par cet écran. Un état différent à
@@ -132,21 +158,30 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
     ui.game = state;
   }
 
-  // Le curseur sur la première unité de la faction qui joue, dans l'ordre de
-  // lecture (ligne par ligne du nord au sud, d'ouest en est) ; sans unité, il
-  // reste où il est, ramené dans les limites de la carte.
+  // Le curseur au début d'un tour : sur la première unité en attente si le
+  // joueur l'a choisi (et qu'il y en a une), sinon là où il était, ramené dans
+  // les limites de la carte (une partie importée peut être plus petite).
   function placeCursorForTurn(state) {
-    const own = state.units
-      .filter((unit) => unit.faction === state.currentFaction)
-      .sort((a, b) => a.y - b.y || a.x - b.x);
-    if (own.length > 0) {
-      ui.cursor = { x: own[0].x, y: own[0].y };
+    const first = waitingUnits(state)[0];
+    if (first && pref("turnStartCursor")) {
+      ui.cursor = { x: first.x, y: first.y };
       return;
     }
     ui.cursor = {
       x: Math.min(ui.cursor.x, state.terrain[0].length - 1),
       y: Math.min(ui.cursor.y, state.terrain.length - 1),
     };
+  }
+
+  // L'écran redevient le sommet de la pile et s'annonce (onEnter) : en
+  // refermant les menus ouverts par-dessus (menu de fin de tour, menu pause),
+  // ou tout de suite s'il y est déjà.
+  function revealSelf() {
+    if (activeScreen() === screen) {
+      screen.onEnter();
+      return;
+    }
+    while (activeScreen() && activeScreen() !== screen) popScreen();
   }
 
   // Ce que dit la case du curseur dans le mode courant.
@@ -237,12 +272,42 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
       openActionMenu(unit, actions);
       return;
     }
-    if (action === "pause") {
-      openPause({
-        unitsLeft: () => unitsAbleToAct(getSession()).length,
-        endTurn: endTurnFromMenu,
-      });
+    if (action === "previousUnit" || action === "nextUnit") {
+      cycleWaitingUnit(state, action === "nextUnit" ? 1 : -1);
+      return;
     }
+    if (action === "endTurn") {
+      requestEndTurn();
+      return;
+    }
+    if (action === "pause") openPause({ requestEndTurn });
+  }
+
+  // Le curseur sur l'unité en attente suivante (direction 1) ou précédente
+  // (-1), dans l'ordre de lecture, à partir de la case du curseur : la
+  // première après lui, ou la dernière avant lui. Au bout de la liste, il
+  // repart de l'autre bout, avec le son « wrap » et l'étoile, comme un menu
+  // qui boucle.
+  function cycleWaitingUnit(state, direction) {
+    const waiting = waitingUnits(state);
+    if (waiting.length === 0) {
+      playMenuSound("refusal");
+      announce(t("game.no_waiting_unit"), { assertive: true });
+      return;
+    }
+    const width = state.terrain[0].length;
+    const here = ui.cursor.y * width + ui.cursor.x;
+    const indexOf = (unit) => unit.y * width + unit.x;
+    let target = direction > 0 ? waiting.find((unit) => indexOf(unit) > here) : waiting.findLast((unit) => indexOf(unit) < here);
+    const wrapped = !target;
+    if (wrapped) target = direction > 0 ? waiting[0] : waiting[waiting.length - 1];
+    ui.cursor = { x: target.x, y: target.y };
+    if (wrapped) {
+      playMenuSound("wrap");
+      announceMenuLine(currentLine(state), true);
+      return;
+    }
+    announce(currentLine(state), { assertive: true });
   }
 
   // --- Touches, mode « viser » -----------------------------------------------
@@ -293,9 +358,58 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
 
   // --- Fin du tour -------------------------------------------------------------
 
-  // Appelé par le menu pause, AVANT qu'il ne se referme : la réannonce de
-  // l'écran révélé dira le nouveau tour.
-  function endTurnFromMenu() {
+  // Maj+F ou « Finir le tour » du menu pause. Sans unité en attente, ou si le
+  // joueur a coupé le menu de fin de tour : le tour se finit tout de suite.
+  // Sinon : le menu de fin de tour.
+  function requestEndTurn() {
+    const waiting = waitingUnits(getSession());
+    if (waiting.length === 0 || !pref("endTurnReview")) {
+      endTurnNow();
+      revealSelf();
+      return;
+    }
+    openEndTurnMenu(waiting);
+  }
+
+  // Le menu de fin de tour : la question et le nombre d'unités en attente (en
+  // lecture seule : le curseur s'y ouvre, un Entrée trop rapide ne fait
+  // rien), une entrée par unité en attente, qui referme tout et y mène le
+  // curseur, puis « Confirmer la fin de tour ».
+  function openEndTurnMenu(waiting) {
+    const state = getSession();
+    const unitEntry = (unit) => ({
+      label: "game.end_turn.unit",
+      labelParams: {
+        unit: unitName(unit),
+        coordinate: coordinateOf(state, unit.x, unit.y),
+        terrain: t(`terrain.${state.terrain[unit.y][unit.x]}.name`),
+        status: unitProgress(unit),
+      },
+      onActivate: () => {
+        ui.cursor = { x: unit.x, y: unit.y };
+        revealSelf();
+      },
+    });
+    const menu = {
+      title: "game.end_turn.title",
+      closable: true,
+      entries: [
+        { label: "game.end_turn.question", labelParams: { count: waiting.length } },
+        ...waiting.map(unitEntry),
+        {
+          label: "game.end_turn.confirm",
+          onActivate: () => {
+            endTurnNow();
+            revealSelf();
+          },
+        },
+      ],
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // Finit le tour ; la prochaine annonce de l'écran dira le nouveau.
+  function endTurnNow() {
     const result = endTurn(getSession());
     commit(result.state);
     ui.target = null;
@@ -305,16 +419,18 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
 
   // --- Le contrat d'écran --------------------------------------------------------
 
-  return {
+  const screen = {
     // Entrée en jeu, ou retour après un menu refermé : où l'on est, précédé
     // du nouveau tour s'il vient de commencer, et du résultat du dernier
     // geste s'il y en a un.
     onEnter() {
       const state = getSession();
       if (state !== ui.game) {
-        // Première entrée, ou partie remplacée sous l'écran (import).
+        // Première entrée, ou partie remplacée sous l'écran (import) : aucune
+        // position à garder, le curseur part du coin.
         ui.game = state;
         ui.target = null;
+        ui.cursor = { x: 0, y: 0 };
         placeCursorForTurn(state);
         turnPending = true;
       }
@@ -345,13 +461,18 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
           return;
         }
         ui.cursor = { x, y };
-        // Hors de portée en visant : le son de refus double le texte.
-        if (ui.target && !targetCell(x, y)) playMenuSound("refusal");
+        // Le son de refus double le texte : hors de portée en visant ; sur une
+        // de ses unités qui ne peut plus agir en explorant.
+        if (ui.target ? !targetCell(x, y) : isSpentOwnUnit(state, unitAt(state, x, y))) playMenuSound("refusal");
         announce(currentLine(state), { assertive: true });
         return;
       }
       if (action === "whereAmI") {
-        announce(joinSentences(turnText(state), currentLine(state)), { assertive: true });
+        announce(currentLine(state), { assertive: true });
+        return;
+      }
+      if (action === "turnInfo") {
+        announce(turnText(state), { assertive: true });
         return;
       }
       if (ui.target) onTargetAction(action, state);
@@ -366,4 +487,5 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
       notice = text;
     },
   };
+  return screen;
 }

@@ -1,6 +1,5 @@
 // Menu pause, ouvert par Échap depuis l'écran de partie (view/game-screen.js).
-// Il porte aussi « Finir le tour » : un geste rare et engageant, rangé dans
-// un menu plutôt que sur une touche.
+// Il porte aussi « Finir le tour », le même geste que Maj+F.
 // Empilé par-dessus : le jeu dessous ne reçoit plus ni clavier ni tick tant
 // qu'il est ouvert (lib/screens.js), rien à figer à la main. Fermé, l'écran de
 // jeu révélé se réannonce.
@@ -14,28 +13,16 @@ import { createOptionsMenu } from "./options-menu.js";
 
 // `app` : { getSession, adoptImportedGame } (main.js). `quitToMainMenu()` :
 // retire l'écran de jeu, le menu principal révélé se réannonce.
-// `unitsLeft()` : combien d'unités de la faction qui joue peuvent encore agir ;
-// `endTurn()` : finit le tour (view/game-screen.js), appelé AVANT que ce menu
-// ne se referme, pour que l'écran révélé annonce le nouveau tour.
-export function openPauseMenu(app, { quitToMainMenu, unitsLeft, endTurn }) {
-  const finishTurn = () => {
-    endTurn();
-    popScreen(); // ce menu pause
-  };
+// `requestEndTurn()` : la fin du tour de l'écran de partie
+// (view/game-screen.js), qui referme ce menu ou ouvre par-dessus le menu de
+// fin de tour.
+export function openPauseMenu(app, { quitToMainMenu, requestEndTurn }) {
   const menu = {
     title: "menu.pause.title",
     closable: true, // Échap referme le menu : identique à « Reprendre »
     entries: [
       { label: "menu.pause.resume", onActivate: () => popScreen() },
-      {
-        // Des unités peuvent encore agir : confirmation, qui dit combien.
-        label: "menu.pause.end_turn",
-        onActivate: () => {
-          const count = unitsLeft();
-          if (count === 0) finishTurn();
-          else openConfirmation("menu.pause.end_turn_confirm_title", finishTurn, { titleParams: { count } });
-        },
-      },
+      { label: "menu.pause.end_turn", onActivate: () => requestEndTurn() },
       {
         // Le résultat en écran-message : il doit être lu en entier, et
         // jamais par le son seul (le son de sauvegarde est désactivable).
