@@ -1,17 +1,19 @@
 // L'ÉCRAN DE PARTIE — la carte parcourue au curseur, les actions d'une unité,
-// le choix d'une destination, les tours qui s'enchaînent entre factions
-// jouées sur le même clavier. Un écran écrit à la main sur le contrat de
+// le choix d'une destination ou d'une cible, les tours qui s'enchaînent entre
+// factions jouées sur le même clavier, jusqu'à la victoire. Un écran écrit à la main sur le contrat de
 // lib/screens.js ({ onEnter, onKeyDown, helpSections }).
 //
-// Aucune règle de jeu ici : ce que l'unité peut faire, où elle peut aller et
-// ce que donne un geste viennent du core (core/turn.js, core/movement.js).
+// Aucune règle de jeu ici : ce que l'unité peut faire, où elle peut aller, ce
+// qu'une attaque donnerait et ce que donne un geste viennent du core
+// (core/turn.js, core/movement.js, core/combat.js).
 // L'écran appelle la transaction, pose l'état rendu (setSession) et annonce
 // d'après ce qu'elle a FAIT.
 //
 // Deux MODES, chacun sa table de touches (view/input.js) :
 //   map    : explorer. Les flèches déplacent le curseur, qui dit l'unité de
-//            la case (son statut si elle est de la faction qui joue et a déjà
-//            servi), le terrain et la coordonnée. Entrée sur une unité de la
+//            la case (son intégrité si elle est abîmée, son statut si elle est
+//            de la faction qui joue et a déjà servi), le terrain et la
+//            coordonnée. Entrée sur une unité de la
 //            faction qui joue ouvre le menu de ses actions ; sur une unité qui
 //            n'a plus rien à faire, le dit ; ailleurs, ne fait rien (son « block »,
 //            ligne étoilée). Passer sur une de ses unités qui ne peut plus agir
@@ -19,9 +21,14 @@
 //            la carte. Virgule et deux-points vont à l'unité en attente
 //            précédente ou suivante ; Maj+F finit le tour ; Échap ouvre le menu
 //            pause.
-//   target : viser une case, ici la destination d'un déplacement. Chaque case
+//   target : viser une case : la destination d'un déplacement (chaque case
 //            dit son coût, « sur place » pour la case de départ, ou « hors de
-//            portée » avec le son de refus. Entrée choisit, Échap annule.
+//            portée » avec le son de refus), ou la cible d'une attaque (chaque
+//            cible dit la prévision du combat, toute autre case « hors
+//            d'atteinte » avec le son de refus). Entrée choisit, Échap annule.
+//
+// VICTOIRE : quand une attaque laisse une seule équipe en jeu, un menu le
+// dit, et sa seule entrée ramène au menu principal.
 //
 // FIN DU TOUR (Maj+F, ou le menu pause) : s'il reste des unités en attente
 // (ni fini ni passé leur tour), un menu les liste, chacune y menant le
@@ -29,7 +36,7 @@
 // endTurnReview (Options > Partie) le saute.
 //
 // Ce que l'écran garde (`ui`) est de la PRÉSENTATION, jamais sauvegardé : la
-// position du curseur, le mode, l'unité en cours de déplacement. Au début
+// position du curseur, le mode, l'unité qui vise et ce qu'elle vise. Au début
 // d'un tour, le curseur reste où il était, ou va sur la première unité en
 // attente si le joueur l'a choisi (préférence turnStartCursor). À l'entrée en
 // jeu ou quand la partie est remplacée (import), sans position à garder, il
@@ -42,10 +49,11 @@ import { makeMenuScreen, announceMenuLine } from "../lib/menu.js";
 import { formatCoordinate } from "../lib/coordinate-label.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
-import { unitById } from "../core/game.js";
+import { unitById, MAX_INTEGRITY } from "../core/game.js";
 import { visibleUnits } from "../core/visibility.js";
 import { reachableCells } from "../core/movement.js";
-import { moveUnit, passUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { forecast, attackTargets } from "../core/combat.js";
+import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { MAP_BINDINGS, TARGET_BINDINGS } from "./input.js";
 import { playMenuSound } from "./menu-sounds.js";
 
@@ -86,12 +94,15 @@ function unitProgress(unit) {
   return unit.passed ? "passed" : unit.status;
 }
 
-// L'unité telle que la case la dit : son nom, et, pour une unité de la
-// faction qui joue qui a déjà servi, où elle en est (« déplacement fait »,
-// « tour passé », « tour fini »). Le statut d'une unité adverse ne dit rien
-// d'utile : il reste celui de la fin de son propre tour.
+// L'unité telle que la case la dit : son nom, son intégrité (« 70 % »), et,
+// pour une unité de la faction qui joue qui a déjà servi, où elle en est
+// (« déplacement fait », « tour passé », « tour fini »). L'intégrité d'une
+// unité indemne se tait si le joueur l'a choisi (préférence
+// omitFullIntegrity). Le statut d'une unité adverse ne dit rien d'utile : il
+// reste celui de la fin de son propre tour.
 function unitText(state, unit) {
-  const name = unitName(unit);
+  let name = unitName(unit);
+  if (unit.integrity < MAX_INTEGRITY || !pref("omitFullIntegrity")) name = t("game.unit_integrity", { unit: name, integrity: unit.integrity });
   const progress = unitProgress(unit);
   if (unit.faction !== state.currentFaction || progress === "ready") return name;
   return t("game.unit_status", { unit: name, status: progress });
@@ -106,11 +117,22 @@ function cellText(state, x, y) {
   return t("game.cell_occupied", { unit: unitText(state, unit), terrain, coordinate });
 }
 
+// L'ordre de lecture : ligne par ligne du nord au sud, d'ouest en est.
+function byReadingOrder(units) {
+  return [...units].sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
 // Les unités de la faction qui joue encore en attente (core/turn.js/
 // unitsAbleToAct), dans l'ordre de lecture : celui du cycle des unités et du
 // menu de fin de tour.
 function waitingUnits(state) {
-  return [...unitsAbleToAct(state)].sort((a, b) => a.y - b.y || a.x - b.x);
+  return byReadingOrder(unitsAbleToAct(state));
+}
+
+// Les dégâts reçus par une unité, pour le compte rendu d'une attaque :
+// « tank léger vert : 70 % à 25 % », ou « ..., hors de combat ».
+function damageParams(unit, { before, after }) {
+  return { unit: unitName(unit), before, after, destroyed: after === 0 ? "yes" : "no" };
 }
 
 // Une unité de la faction qui joue qui ne peut plus agir (finie ou passée).
@@ -135,13 +157,16 @@ function turnText(state) {
 // `getSession()` / `setSession(state)` : la partie, possédée par main.js.
 // `openPause({ requestEndTurn })` : ouvre le menu pause par-dessus, avec de
 // quoi y finir le tour (view/menus/pause-menu.js).
-export function makeGameScreen({ content, getSession, setSession, openPause }) {
+// `endGame()` : quitte la partie gagnée, vers le menu principal.
+export function makeGameScreen({ content, getSession, setSession, openPause, endGame }) {
   // La présentation, jamais sauvegardée (voir l'en-tête).
   //   game   : le dernier état posé ou vu par cet écran. Un état différent à
   //            l'entrée veut dire que la partie a été remplacée sous lui
   //            (import) : tout se recalcule.
-  //   target : en mode « viser », { unitId, cells } (les cases accessibles,
-  //            core/movement.js), sinon null.
+  //   target : en mode « viser », sinon null :
+  //            { kind: "move", unitId, cells } (les cases accessibles,
+  //            core/movement.js) ou { kind: "attack", unitId, targetIds }
+  //            (les unités attaquables, core/combat.js).
   const ui = { game: null, cursor: { x: 0, y: 0 }, target: null };
 
   // Phrase dite UNE fois avant l'annonce d'entrée, puis oubliée : le
@@ -189,6 +214,19 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
     const { x, y } = ui.cursor;
     const base = cellText(state, x, y);
     if (!ui.target) return base;
+    if (ui.target.kind === "attack") {
+      const target = attackTargetAt(state, x, y);
+      if (!target) return t("game.attack.out_of_reach", { cell: base });
+      // La prévision est exacte : l'attaque fera ce qu'elle dit.
+      const plan = forecast(state, content, ui.target.unitId, target.id);
+      return t("game.attack.forecast", {
+        cell: base,
+        damage: plan.damage,
+        lethal: plan.lethal ? "yes" : "no",
+        riposte: plan.riposte ? "some" : "none",
+        riposteDamage: plan.riposte?.damage ?? 0,
+      });
+    }
     const cell = targetCell(x, y);
     if (!cell) return t("game.target.out_of_range", { cell: base });
     if (cell.cost === 0) return t("game.target.stay", { cell: base });
@@ -198,6 +236,17 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
   // La case accessible (x, y) du déplacement en cours, ou null.
   function targetCell(x, y) {
     return ui.target?.cells.find((cell) => cell.x === x && cell.y === y) ?? null;
+  }
+
+  // L'unité attaquable en (x, y) de l'attaque en cours, ou null.
+  function attackTargetAt(state, x, y) {
+    const unit = unitAt(state, x, y);
+    return unit && ui.target.targetIds.includes(unit.id) ? unit : null;
+  }
+
+  // La case du curseur peut-elle être choisie dans le mode « viser » ?
+  function isAimable(state, x, y) {
+    return ui.target.kind === "attack" ? attackTargetAt(state, x, y) !== null : targetCell(x, y) !== null;
   }
 
   // Le menu des actions de l'unité : une entrée par action que le core
@@ -235,8 +284,17 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
   const ACTIONS = {
     move(unitId) {
       const state = getSession();
-      ui.target = { unitId, cells: reachableCells(state, content, unitId) };
+      ui.target = { kind: "move", unitId, cells: reachableCells(state, content, unitId) };
       notice = t("game.target.prompt");
+    },
+    // Le curseur part sur la première cible, dans l'ordre de lecture : la
+    // prévision s'entend tout de suite.
+    attack(unitId) {
+      const state = getSession();
+      const targets = byReadingOrder(attackTargets(state, content, unitId));
+      ui.target = { kind: "attack", unitId, targetIds: targets.map((unit) => unit.id) };
+      ui.cursor = { x: targets[0].x, y: targets[0].y };
+      notice = t("game.attack.prompt");
     },
     pass(unitId) {
       const state = getSession();
@@ -313,17 +371,24 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
   // --- Touches, mode « viser » -----------------------------------------------
 
   function onTargetAction(action, state) {
-    const { unitId } = ui.target;
+    const { unitId, kind } = ui.target;
     if (action === "cancel") {
       const unit = unitById(state, unitId);
       ui.target = null;
       ui.cursor = { x: unit.x, y: unit.y };
       playMenuSound("cancel");
-      announce(joinSentences(t("game.move_cancelled"), currentLine(state)), { assertive: true });
+      const cancelled = kind === "attack" ? t("game.attack.cancelled") : t("game.move_cancelled");
+      announce(joinSentences(cancelled, currentLine(state)), { assertive: true });
       return;
     }
     if (action !== "confirm") return;
+    if (kind === "attack") confirmAttack(state);
+    else confirmMove(state);
+  }
 
+  // Entrée sur une case, en visant une destination.
+  function confirmMove(state) {
+    const { unitId } = ui.target;
     const cell = targetCell(ui.cursor.x, ui.cursor.y);
     if (!cell) {
       playMenuSound("refusal");
@@ -342,7 +407,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
     }
     const result = moveUnit(state, content, unitId, cell.x, cell.y);
     if (result.status !== "ok") {
-      ui.target = { unitId, cells: reachableCells(state, content, unitId) };
+      ui.target = { kind: "move", unitId, cells: reachableCells(state, content, unitId) };
       refuseUnexpected(result.status);
       return;
     }
@@ -354,6 +419,60 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
     ui.cursor = { x: moved.x, y: moved.y };
     const arrival = t("game.moved", { coordinate: coordinateOf(result.state, moved.x, moved.y) });
     openActionMenu(moved, availableActions(result.state, content, unitId), arrival);
+  }
+
+  // Entrée sur une case, en visant une cible : l'attaque est jouée, et son
+  // compte rendu dit les dégâts reçus de part et d'autre, puis les factions
+  // éliminées. Le curseur reste sur la case visée. Si la faction qui joue a
+  // perdu, le tour suivant s'annonce ensuite ; si la partie est gagnée, le
+  // menu de victoire s'ouvre.
+  function confirmAttack(state) {
+    const { unitId } = ui.target;
+    const target = attackTargetAt(state, ui.cursor.x, ui.cursor.y);
+    if (!target) {
+      playMenuSound("refusal");
+      announce(t("game.attack.refused"), { assertive: true });
+      return;
+    }
+    const result = attackUnit(state, content, unitId, target.id);
+    if (result.status !== "ok") {
+      refuseUnexpected(result.status);
+      return;
+    }
+    ui.target = null;
+    commit(result.state);
+    playMenuSound("select");
+    // Les noms d'après l'état d'AVANT : une unité neutralisée n'est plus
+    // dans le nouveau.
+    let report = t("game.attack.hit", damageParams(target, result.attack));
+    if (result.riposte) report = joinSentences(report, t("game.attack.riposte", damageParams(unitById(state, unitId), result.riposte)));
+    for (const factionId of result.defeated) report = joinSentences(report, t("game.defeated", { faction: t(`faction.${factionId}.name`) }));
+    if (result.winner !== null) {
+      openVictoryMenu(result.state, result.winner, report);
+      return;
+    }
+    if (result.turnEnded) {
+      placeCursorForTurn(result.state);
+      turnPending = true;
+    }
+    notice = report;
+    revealSelf();
+  }
+
+  // La partie est gagnée : un menu qui ne se ferme pas, le compte rendu de
+  // l'attaque dit avant lui, la victoire en titre (les factions de l'équipe
+  // gagnante encore en jeu : une équipe n'est jamais nommée), et une entrée
+  // qui ramène au menu principal.
+  function openVictoryMenu(state, team, report) {
+    const winners = state.factions.filter((faction) => faction.team === team && !faction.defeated);
+    const menu = {
+      title: "game.victory",
+      titleParams: { factions: winners.map((faction) => t(`faction.${faction.id}.name`)) },
+      closable: false,
+      notice: report,
+      entries: [{ label: "game.victory.quit", onActivate: () => endGame() }],
+    };
+    pushScreen(makeMenuScreen(menu, t));
   }
 
   // --- Fin du tour -------------------------------------------------------------
@@ -464,7 +583,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause }) {
         ui.cursor = { x, y };
         // Le son de refus double le texte : hors de portée en visant ; sur une
         // de ses unités qui ne peut plus agir en explorant.
-        if (ui.target ? !targetCell(x, y) : isSpentOwnUnit(state, unitAt(state, x, y))) playMenuSound("refusal");
+        if (ui.target ? !isAimable(state, x, y) : isSpentOwnUnit(state, unitAt(state, x, y))) playMenuSound("refusal");
         announce(currentLine(state), { assertive: true });
         return;
       }

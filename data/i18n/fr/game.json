@@ -1,8 +1,17 @@
 {
+  "game.action.attack": "Attaquer",
   "game.action.move": "Déplacer",
   "game.action.pass": "Passer le tour",
+  "game.attack.cancelled": "Attaque annulée.",
+  "game.attack.forecast": "{cell} : {damage, plural, one {# dégât} other {# dégâts}}{lethal, select, yes { (fatal)} other {}}, {riposte, select, none {aucune riposte} other {riposte {riposteDamage}}}",
+  "game.attack.hit": "{unit} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
+  "game.attack.out_of_reach": "{cell}, hors d'atteinte",
+  "game.attack.prompt": "Choisissez une cible.",
+  "game.attack.refused": "Hors d'atteinte.",
+  "game.attack.riposte": "Riposte : {unit}, {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
   "game.cell": "{terrain}, {coordinate}",
   "game.cell_occupied": "{unit}, {terrain}, {coordinate}",
+  "game.defeated": "{faction} éliminée.",
   "game.end_turn.confirm": "Confirmer la fin de tour",
   "game.end_turn.question": "Finir votre tour ? {count, plural, one {Une unité peut encore agir.} other {# unités peuvent encore agir.}}",
   "game.end_turn.title": "Fin du tour",
@@ -13,6 +22,10 @@
   "game.no_waiting_unit": "Aucune unité ne peut encore agir.",
   "game.options.end_turn_review": "Menu de fin de tour",
   "game.options.end_turn_review.description": "Avant de finir un tour, liste les unités qui peuvent encore agir. Désactivé, le tour se finit sans confirmation.",
+  "game.options.omit_full_integrity": "Taire l'intégrité des unités indemnes",
+  "game.options.omit_full_integrity.description": "Ne dit l'intégrité d'une unité que si elle est abîmée. Désactivé, l'intégrité est toujours dite, 100 % compris.",
+  "game.options.rows_from_bottom": "Lignes comptées depuis le bas",
+  "game.options.rows_from_bottom.description": "Numérote les lignes de la carte du bas vers le haut, comme aux échecs, au lieu du haut vers le bas.",
   "game.options.title": "Partie",
   "game.options.turn_start_cursor": "Curseur sur la première unité en début de tour",
   "game.options.turn_start_cursor.description": "Au début de chaque tour, amène le curseur sur la première unité qui peut agir. Désactivé, le curseur reste où il était.",
@@ -24,5 +37,8 @@
   "game.target.refused": "Hors de portée.",
   "game.target.stay": "{cell}, sur place",
   "game.turn_start": "Tour {turn}, {faction}, {controller, select, computer {ordinateur} other {joueur}}.",
-  "game.unit_status": "{unit}, {status, select, moved {déplacement fait} passed {tour passé} other {tour fini}}"
+  "game.unit_integrity": "{unit}, {integrity} %",
+  "game.unit_status": "{unit}, {status, select, moved {déplacement fait} passed {tour passé} other {tour fini}}",
+  "game.victory": "Victoire : {factions, list}.",
+  "game.victory.quit": "Retour au menu principal"
 }

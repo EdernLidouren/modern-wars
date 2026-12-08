@@ -57,6 +57,10 @@ export const PREF_CONSTRAINTS = {
   // de tour les liste (view/game-screen.js) ; désactivé, le tour se finit
   // sans rien demander.
   endTurnReview: { type: "boolean", default: true },
+  // L'intégrité d'une unité indemne (100 %) n'est pas dite dans l'annonce de
+  // sa case (view/game-screen.js) : la plupart des unités le sont, et
+  // l'information n'apprend rien. Désactivé, elle est toujours dite.
+  omitFullIntegrity: { type: "boolean", default: true },
   // Son de confirmation d'une sauvegarde réussie (view/save-storage.js/
   // playSaveSound) : l'utilisateur décide SI il veut l'entendre, l'appelant
   // décide QUAND le jouer.

@@ -19,9 +19,6 @@ export function createNavigationMenu() {
       toggle("menuCycling", "menu.navigation.cycling"),
       toggle("menuStarPrefix", "menu.navigation.star_prefix"),
       toggle("menuIndexSuffix", "menu.navigation.index_suffix"),
-      // Pas un réglage des menus, mais de la grille : il vit ici tant qu'il
-      // est le seul réglage de navigation sur la carte.
-      toggle("rowsFromBottom", "menu.navigation.rows_from_bottom"),
       { label: "menu.options.back", onActivate: () => popScreen() },
     ],
   };

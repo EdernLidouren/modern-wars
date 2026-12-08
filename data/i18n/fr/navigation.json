@@ -3,8 +3,6 @@
   "menu.navigation.cycling.description": "Fait boucler le curseur d'une extrémité à l'autre d'une liste ou d'une grille, au lieu de s'arrêter au bord.",
   "menu.navigation.index_suffix": "Annoncer la position (« 1 sur 2 »)",
   "menu.navigation.index_suffix.description": "Ajoute la position de l'entrée sélectionnée à la fin de son annonce, par exemple « 1 sur 5 ».",
-  "menu.navigation.rows_from_bottom": "Lignes comptées depuis le bas",
-  "menu.navigation.rows_from_bottom.description": "Numérote les lignes de la carte du bas vers le haut, comme aux échecs, au lieu du haut vers le bas.",
   "menu.navigation.star_prefix": "Préfixage des annonces par une étoile",
   "menu.navigation.star_prefix.description": "Ajoute une étoile au début de l'annonce quand une limite est atteinte, pour la repérer même sans le son associé.",
   "menu.navigation.title": "Navigation"

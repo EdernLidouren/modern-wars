@@ -1,8 +1,17 @@
 {
+  "game.action.attack": "Attack",
   "game.action.move": "Move",
   "game.action.pass": "Skip turn",
+  "game.attack.cancelled": "Attack cancelled.",
+  "game.attack.forecast": "{cell}: {damage} damage{lethal, select, yes { (fatal)} other {}}, {riposte, select, none {no counterattack} other {counterattack {riposteDamage}}}",
+  "game.attack.hit": "{unit}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
+  "game.attack.out_of_reach": "{cell}, out of reach",
+  "game.attack.prompt": "Choose a target.",
+  "game.attack.refused": "Out of reach.",
+  "game.attack.riposte": "Counterattack: {unit}, {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
   "game.cell": "{terrain}, {coordinate}",
   "game.cell_occupied": "{unit}, {terrain}, {coordinate}",
+  "game.defeated": "{faction} eliminated.",
   "game.end_turn.confirm": "Confirm end of turn",
   "game.end_turn.question": "End your turn? {count, plural, one {One unit can still act.} other {# units can still act.}}",
   "game.end_turn.title": "End of turn",
@@ -13,6 +22,10 @@
   "game.no_waiting_unit": "No unit can still act.",
   "game.options.end_turn_review": "End of turn menu",
   "game.options.end_turn_review.description": "Before ending a turn, lists the units that can still act. When off, the turn ends without confirmation.",
+  "game.options.omit_full_integrity": "Hide the integrity of undamaged units",
+  "game.options.omit_full_integrity.description": "Gives a unit's integrity only when it is damaged. When off, integrity is always given, 100% included.",
+  "game.options.rows_from_bottom": "Rows counted from the bottom",
+  "game.options.rows_from_bottom.description": "Numbers the map rows from bottom to top, as in chess, instead of from top to bottom.",
   "game.options.title": "Game",
   "game.options.turn_start_cursor": "Cursor on the first unit at turn start",
   "game.options.turn_start_cursor.description": "At the start of each turn, moves the cursor to the first unit that can act. When off, the cursor stays where it was.",
@@ -24,5 +37,8 @@
   "game.target.refused": "Out of range.",
   "game.target.stay": "{cell}, stay here",
   "game.turn_start": "Turn {turn}, {faction}, {controller, select, computer {computer} other {player}}.",
-  "game.unit_status": "{unit}, {status, select, moved {moved} passed {turn skipped} other {done}}"
+  "game.unit_integrity": "{unit}, {integrity}%",
+  "game.unit_status": "{unit}, {status, select, moved {moved} passed {turn skipped} other {done}}",
+  "game.victory": "Victory: {factions, list}.",
+  "game.victory.quit": "Back to the main menu"
 }

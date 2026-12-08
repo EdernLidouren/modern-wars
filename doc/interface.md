@@ -13,10 +13,13 @@ Le mode par défaut, table `map`.
 
 - **Les flèches** déplacent le curseur d'une case. Chaque case se dit ainsi : l'unité
   s'il y en a une, puis le terrain, puis la coordonnée (« tank léger vert, forêt,
-  C - 4 », ou « forêt, C - 4 »). Une unité de la faction qui joue qui a déjà servi dit
-  aussi où elle en est : « infanterie rouge, déplacement fait », « infanterie rouge,
-  tour passé », « infanterie rouge, tour fini ». Seules comptent les unités que la
-  faction qui joue voit (`core/visibility.js`).
+  C - 4 », ou « forêt, C - 4 »). Une unité abîmée dit son intégrité après son nom
+  (« tank léger vert, 70 %, forêt, C - 4 ») ; celle d'une unité indemne se tait, sauf
+  si l'option « Taire l'intégrité des unités indemnes » (Options > Partie,
+  `omitFullIntegrity`, activée par défaut) est désactivée. Une unité de la faction qui
+  joue qui a déjà servi dit aussi où elle en est : « infanterie rouge, déplacement
+  fait », « infanterie rouge, tour passé », « infanterie rouge, tour fini ». Seules
+  comptent les unités que la faction qui joue voit (`core/visibility.js`).
 - **Une de ses unités qui ne peut plus agir** (tour fini ou passé) : en passant dessus,
   le son de refus double l'annonce. L'information arrive même en parcourant vite la
   carte sans écouter.
@@ -47,8 +50,9 @@ Ctrl : le navigateur en garde la plupart (Ctrl+F cherche dans la page).
 
 Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les actions que le
 core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
-« Déplacer » si une case autre que la sienne lui est accessible, puis « Passer le
-tour », avant comme après le déplacement. Choisir une action la joue, et le menu se
+« Déplacer » si une case autre que la sienne lui est accessible, « Attaquer » si un
+ennemi est à portée d'une de ses armes utilisables, puis « Passer le tour », avant comme
+après le déplacement. Choisir une action la joue, et le menu se
 referme sur son résultat (« Infanterie rouge passe son tour. », puis la case). Échap le
 referme sans rien faire.
 
@@ -58,9 +62,10 @@ d'avis, et la déplacer efface la marque.
 
 ## Viser une case
 
-Table `target`. Pour l'instant, la destination d'un déplacement ; plus tard la cible
-d'une attaque, d'un débarquement, qui reprendront ce même mode avec leurs propres
-annonces.
+Table `target`. La destination d'un déplacement, ou la cible d'une attaque ; plus tard
+celle d'un débarquement, qui reprendra ce même mode avec ses propres annonces.
+
+### Une destination
 
 - Le curseur part de l'unité, sur « Choisissez une destination. », et parcourt toute la
   carte. Chaque case accessible ajoute son coût (« route, D - 2, 2 points ») ; la case
@@ -73,6 +78,32 @@ annonces.
   « Sur place. », sans « Déplacer ».
 - **Entrée hors de portée** : « Hors de portée. », son de refus.
 - **Échap** : « Déplacement annulé. », le curseur revient sur l'unité, en exploration.
+
+### Une cible
+
+- Le curseur part de la première cible, dans l'ordre de lecture, sur « Choisissez une
+  cible. », et parcourt toute la carte. Chaque cible dit la prévision du combat après sa
+  case : « tank léger vert, forêt, C - 4 : 45 dégâts, riposte 12 », « 45 dégâts
+  (fatal), aucune riposte », ou « aucune riposte » quand la cible ne peut pas
+  répondre. La prévision est exacte (`core/combat.js`/`forecast`) : l'attaque fera ce
+  qu'elle dit. Toute autre case : « hors d'atteinte », avec le son de refus.
+- **Entrée** sur une cible : l'attaque est jouée. Le compte rendu dit l'intégrité de la
+  cible avant et après, puis celle de l'attaquant s'il y a eu riposte, puis les
+  factions éliminées : « Infanterie verte : 100 % à 37 %. Riposte : tank léger rouge,
+  100 % à 95 %. », suivi de la case du curseur, resté sur la cible. Une unité à 0 est
+  « hors de combat », et retirée de la carte. L'attaquant a fini son tour.
+- **Entrée hors d'atteinte** : « Hors d'atteinte. », son de refus.
+- **Échap** : « Attaque annulée. », le curseur revient sur l'unité, en exploration ;
+  Entrée sur elle rouvre son menu.
+
+## Victoire
+
+Une faction qui n'a plus d'unité est éliminée (« Faction verte éliminée. », à la suite
+du compte rendu), et sautée dans l'ordre de jeu. Si c'est la faction qui joue (son
+attaquant tombé à la riposte), son tour se finit, et le suivant s'annonce. Quand une
+seule équipe reste, un menu qui ne se ferme pas l'annonce, après le compte rendu :
+« Victoire : faction rouge. », et sa seule entrée, « Retour au menu principal », y
+ramène.
 
 ## Tours et factions
 
@@ -102,7 +133,6 @@ Partie, `endTurnReview`, activée par défaut), le tour se finit tout de suite.
 
 ## Ce qui n'est pas sauvegardé
 
-La position du curseur, le mode et l'unité en cours de déplacement sont de la
-présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
+La position du curseur, le mode et l'unité qui vise sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
 sauvegarde (`doc/save.md`). Une partie reprise repart en exploration, le curseur placé
 comme à l'entrée en partie.

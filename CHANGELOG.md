@@ -10,7 +10,7 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   sauvegarde, noms des fichiers exportés.
 - Grille : l'origine est en haut à gauche, la ligne du haut est la 1, et le curseur du
   plateau de démo démarre dans ce coin. Nouvelle option oui/non, « Lignes comptées
-  depuis le bas » (Options > Navigation), pour numéroter comme aux échecs.
+  depuis le bas » (Options > Partie), pour numéroter comme aux échecs.
 - Contenu du jeu en données (`data/content/`), validé au chargement : locomotions,
   terrains et unités, avec un jeu d'entités de test (plaine, forêt, route, montagne,
   mer ; infanterie, tank léger, hélicoptère, corvette).
@@ -46,3 +46,20 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Options > Partie : « Curseur sur la première unité en début de tour » (non par
   défaut ; sinon le curseur reste où il était) et « Menu de fin de tour » (oui par
   défaut).
+- Contenu de combat : classes d'unité, armes (portée, coût en munitions, tir après un
+  déplacement, dégâts par classe), réserve de munitions, bonus d'attaque et de défense,
+  couverture des terrains. Valeurs provisoires, pour essayer le combat.
+- Combat : « Attaquer » dans le menu d'actions, quand un ennemi est à portée. Le
+  curseur part sur la première cible et chaque cible dit la prévision exacte (« tank
+  léger vert, forêt, C - 4 : 45 dégâts, riposte 12 », « (fatal) », « aucune
+  riposte ») ; toute autre case est « hors d'atteinte », avec le son de refus. Après
+  l'attaque, le compte rendu dit l'intégrité de chaque unité avant et après, et les
+  unités hors de combat sont retirées. Calcul en entiers, meilleure arme choisie seule,
+  riposte si la cible survit.
+- Intégrité : dite après le nom de l'unité (« tank léger vert, 70 % »). Celle d'une
+  unité indemne se tait, sauf si l'option « Taire l'intégrité des unités indemnes »
+  (Options > Partie, oui par défaut) est désactivée.
+- Victoire par élimination : une faction sans unité est éliminée, et sautée dans
+  l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
+  au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa
+  migration.

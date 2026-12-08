@@ -1,5 +1,6 @@
-// Sous-menu Partie (Options > Partie) : les réglages du déroulé d'une partie,
-// lus par l'écran de partie (view/game-screen.js) à chaque usage. Bornes et
+// Sous-menu Partie (Options > Partie) : les réglages du déroulé d'une partie
+// et de ce que dit la carte, lus par l'écran de partie (view/game-screen.js)
+// à chaque usage. Bornes et
 // défauts : config/preferences.js, jamais redéfinis ici.
 
 import { popScreen } from "../../lib/screens.js";
@@ -16,6 +17,8 @@ export function createGameOptionsMenu() {
     entries: [
       toggle("turnStartCursor", "game.options.turn_start_cursor"),
       toggle("endTurnReview", "game.options.end_turn_review"),
+      toggle("omitFullIntegrity", "game.options.omit_full_integrity"),
+      toggle("rowsFromBottom", "game.options.rows_from_bottom"),
       { label: "menu.options.back", onActivate: () => popScreen() },
     ],
   };

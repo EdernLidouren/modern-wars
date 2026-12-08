@@ -72,6 +72,7 @@ function enterGame(state, notice = null) {
     getSession,
     setSession,
     openPause: (turnControls) => openPauseMenu(app, { quitToMainMenu, ...turnControls }),
+    endGame: quitToMainMenu,
   });
   // Quitter l'écran de jeu termine la partie : la session redevient null.
   const baseExit = gameScreen.onExit;
