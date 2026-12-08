@@ -32,7 +32,7 @@
 //
 // Chaque geste accepté raconte ce qu'il a fait dans l'historique de l'état
 // (core/history.js) : déplacement, attaque et riposte, capture, recrutement,
-// élimination, et les entêtes de chaque tour.
+// élimination, et les en-têtes de chaque tour.
 //
 // La jauge de capture d'une zone se vide dès que l'unité qui capture n'est
 // plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
@@ -322,7 +322,7 @@ function passTurn(state, content, rules) {
   );
   const turn = newRound ? ended.turn + 1 : ended.turn;
   // L'historique : sans le tour précédent de la faction qui prend la main,
-  // puis les entêtes du tour qui commence.
+  // puis les en-têtes du tour qui commence.
   const history = [
     ...pruneHistory(ended.history, currentFaction),
     ...(newRound ? [{ kind: "round", turn }] : []),

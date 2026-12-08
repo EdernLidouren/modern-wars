@@ -99,7 +99,7 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   reste en jeu, et peut recruter.
 - Historique : H ouvre le menu de ce qui s'est passé depuis son dernier tour
   (déplacements, attaques et ripostes, captures, zones prises, recrutements,
-  éliminations), avec des entêtes de tour que Tab et Maj+Tab parcourent ; Entrée sur
+  éliminations), avec des en-têtes de tour que Tab et Maj+Tab parcourent ; Entrée sur
   un évènement y amène le curseur. Option « Historique en début de tour », activée par
   défaut. Sauvegarde en version 9, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans

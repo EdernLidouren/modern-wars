@@ -1,6 +1,6 @@
 // Vérifications du core — domaine « history ». L'historique des évènements
 // (core/history.js) : ce que chaque geste du tour y écrit (core/turn.js), les
-// entêtes de tour, ce qui s'efface au début du tour d'une faction, et la
+// en-têtes de tour, ce qui s'efface au début du tour d'une faction, et la
 // validation d'un historique relu. Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js history`).
 
@@ -69,7 +69,7 @@ const grunt = (faction, number = 1) => ({ faction, type: "grunt", number });
 export default function checkHistory(run) {
   run.section("ce que chaque geste raconte", () => {
     const start = scene();
-    run.same("création : les entêtes du premier tour", [{ kind: "round", turn: 1 }, { kind: "turn", faction: "red" }], start.history);
+    run.same("création : les en-têtes du premier tour", [{ kind: "round", turn: 1 }, { kind: "turn", faction: "red" }], start.history);
 
     const moved = moveUnit(start, content, 1, 1, 0).state;
     run.same(
@@ -135,14 +135,14 @@ export default function checkHistory(run) {
     const red1 = moveUnit(start, content, 1, 1, 0).state;
     const green1 = endTurn(red1, content).state;
     run.same(
-      "au tour du vert : le tour du rouge reste, puis l'entête du vert",
+      "au tour du vert : le tour du rouge reste, puis l'en-tête du vert",
       ["round", "turn", "move", "turn"],
       green1.history.map((event) => event.kind)
     );
     const green1moved = moveUnit(green1, content, 2, 3, 0).state;
     const red2 = endTurn(green1moved, content).state;
     run.same(
-      "au tour 2 du rouge : son tour 1 s'est effacé ; le tour du vert, puis les entêtes du tour 2",
+      "au tour 2 du rouge : son tour 1 s'est effacé ; le tour du vert, puis les en-têtes du tour 2",
       [{ kind: "turn", faction: "green" }, "move", { kind: "round", turn: 2 }, { kind: "turn", faction: "red" }],
       red2.history.map((event) => (event.kind === "move" ? "move" : event))
     );
@@ -177,7 +177,7 @@ export default function checkHistory(run) {
       { kind: "turn", faction: "green" },
       { kind: "defeat", faction: "red" },
     ];
-    run.same("coupé à l'entête qui suit son tour", history.slice(3), pruneHistory(history, "red"));
+    run.same("coupé à l'en-tête qui suit son tour", history.slice(3), pruneHistory(history, "red"));
     run("sans tour précédent : inchangé", history, pruneHistory(history, "blue"));
     run.same("son tour est le dernier : tout s'efface", [], pruneHistory(history, "green"));
   });

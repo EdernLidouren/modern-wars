@@ -11,8 +11,8 @@
 // disparue reste nommable, et un numéro réemployé plus tard ne trompe pas.
 //
 // Un évènement, selon `kind` (les cases : { x, y }) :
-//   round   : { turn }                  un nouveau tour global (entête) ;
-//   turn    : { faction }               le tour d'une faction commence (entête) ;
+//   round   : { turn }                  un nouveau tour global (en-tête) ;
+//   turn    : { faction }               le tour d'une faction commence (en-tête) ;
 //   move    : { unit, from, to, ground } un déplacement ; `ground` : la zone
 //             d'arrivée (zoneRef), ou null pour un terrain ;
 //   attack  : { unit, from, target, to, before, after } une attaque : l'unité
@@ -52,8 +52,8 @@ export function record(state, ...events) {
 }
 
 // L'historique tel qu'au début d'un tour de `factionId` : sans son tour
-// précédent ni rien d'avant. On coupe à la première entête qui suit
-// l'entête de son tour précédent (le tour suivant, ou un nouveau tour
+// précédent ni rien d'avant. On coupe à le premier en-tête qui suit
+// l'en-tête de son tour précédent (le tour suivant, ou un nouveau tour
 // global). Sans tour précédent, rien ne change.
 export function pruneHistory(history, factionId) {
   let start = -1;
@@ -68,7 +68,7 @@ export function pruneHistory(history, factionId) {
   return next < 0 ? [] : history.slice(next);
 }
 
-// Les entêtes : des intercalaires, qui ne racontent rien.
+// Les en-têtes : des intercalaires, qui ne racontent rien.
 export const HEADER_KINDS = ["round", "turn"];
 
 // --- Validation ----------------------------------------------------------------

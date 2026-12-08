@@ -264,7 +264,7 @@ function historyText(state, event) {
 
 // La case où Entrée amène le curseur depuis une entrée de l'historique :
 // celle de l'unité qui a agi, là où elle était (l'arrivée d'un
-// déplacement), ou celle de la zone. null pour une entête ou une
+// déplacement), ou celle de la zone. null pour un en-tête ou une
 // élimination, qui n'ont pas de case.
 function historyCell(event) {
   switch (event.kind) {
@@ -282,7 +282,7 @@ function historyCell(event) {
   }
 }
 
-// Y a-t-il quelque chose à lire, au-delà des entêtes ?
+// Y a-t-il quelque chose à lire, au-delà des en-têtes ?
 function hasHistoryEvents(state) {
   return state.history.some((event) => !HEADER_KINDS.includes(event.kind));
 }
@@ -853,10 +853,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // --- L'historique ----------------------------------------------------------
 
   // Le menu de l'historique (core/history.js) : une entrée par évènement,
-  // dans l'ordre chronologique, rendue par historyText. Les entêtes de tour
+  // dans l'ordre chronologique, rendue par historyText. Les en-têtes de tour
   // sont des lignes en lecture seule ; Entrée sur un évènement qui a une
   // case referme le menu et y amène le curseur. Tab et Maj+Tab vont à
-  // l'entête suivante ou précédente (HISTORY_BINDINGS), une navigation que
+  // l'en-tête suivant ou précédent (HISTORY_BINDINGS), une navigation que
   // lib/menu.js n'a pas : l'écran du menu est enveloppé ici, sans toucher au
   // kit.
   //   notice : dit avant le titre (l'annonce du tour qui commence) ;
@@ -896,7 +896,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       const position = formatMenuPosition(menu.cursor, menu.entries.length, t);
       return position ? joinSentences(text, position) : text;
     };
-    // L'entête suivante (delta 1) ou précédente (-1). Sans entête dans ce
+    // L'en-tête suivant (delta 1) ou précédent (-1). Sans en-tête dans ce
     // sens : le curseur ne bouge pas, son « block » et ligne étoilée, comme
     // au bout d'un menu.
     const jump = (delta) => {

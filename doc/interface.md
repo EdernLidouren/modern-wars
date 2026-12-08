@@ -223,11 +223,11 @@ détruite depuis reste nommable.
   - un recrutement : « Port jaune en D - 12 recrute corvette. » (les zones n'ont pas
     de numéro) ;
   - une élimination : « Faction verte éliminée. »
-- **Les entêtes** : « Tour 2 » à chaque nouveau tour global, « Tour de la faction
+- **Les en-têtes** : « Tour 2 » à chaque nouveau tour global, « Tour de la faction
   verte » au début du tour de chaque faction. Des intercalaires en lecture seule :
   Entrée les redit.
-- **Tab et Maj+Tab** (table `history`) : le curseur va à l'entête suivante ou
-  précédente, et la dit. Sans entête dans ce sens, il ne bouge pas : son `block` et
+- **Tab et Maj+Tab** (table `history`) : le curseur va à l'en-tête suivant ou
+  précédent, et le dit. Sans en-tête dans ce sens, il ne bouge pas : son `block` et
   ligne redite étoilée, comme au bout d'un menu. `lib/menu.js` n'a pas cette
   navigation : l'écran du menu est enveloppé dans la vue, sans toucher au kit.
 - **Entrée sur un évènement** : le menu se referme et le curseur va sur sa case
@@ -240,7 +240,7 @@ détruite depuis reste nommable.
   depuis le sien, puis le sien en cours ; la taille reste bornée.
 - **En début de tour** : avec l'option « Historique en début de tour » (Options >
   Partie, `historyAtTurnStart`, activée par défaut), le menu s'ouvre de lui-même quand
-  un tour commence et qu'il y a autre chose que des entêtes à lire, le curseur sur la
+  un tour commence et qu'il y a autre chose que des en-têtes à lire, le curseur sur la
   première entrée. L'annonce du tour le précède : « Tour 2, faction verte, joueur.
   Historique. Tour 2. 1 sur 4 ». Échap le referme sur la carte.
 

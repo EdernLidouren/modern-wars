@@ -46,7 +46,7 @@
 //                    cours. Un quartier général (core/content.js) appartient
 //                    toujours à une faction : neutre, il serait devenu son
 //                    type de repli.
-//   history        : l'historique des évènements marquants, entêtes de tour
+//   history        : l'historique des évènements marquants, en-têtes de tour
 //                    comprises (core/history.js, qui en décrit la forme).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
@@ -255,7 +255,7 @@ export function createGame(map, content, rules = RULES) {
     zones: mapZones
       .map((zone) => ({ x: zone.x, y: zone.y, type: zone.type, faction: zone.faction ?? null, integrity: MAX_INTEGRITY, capture: 0 }))
       .sort((a, b) => a.y - b.y || a.x - b.x),
-    // Le premier tour commence : ses entêtes ouvrent l'historique.
+    // Le premier tour commence : ses en-têtes ouvrent l'historique.
     history: [
       { kind: "round", turn: 1 },
       { kind: "turn", faction: map.factions[0]?.id },
