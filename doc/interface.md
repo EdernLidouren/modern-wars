@@ -265,6 +265,16 @@ rouge 1 (70 %) en A - 2, quartier général rouge ». Le détail se lit dans l'h
 (voir « L'historique »), qui s'ouvre justement en début de tour. Même annonce à
 l'entrée en partie, à la reprise d'une sauvegarde et après un import.
 
+**L'écran de passage** : sous le brouillard, quand plusieurs factions encore en jeu se
+jouent au clavier, chaque tour commence par un menu qui ne se ferme pas, « Au tour de
+la faction verte », et sa seule entrée, « Commencer le tour ». Rien de ce que voit la
+faction ne se dit avant qu'Entrée le referme : le joueur précédent a le temps de passer
+la main. Le compte rendu du geste qui a fini le tour précédent (une élimination, par
+exemple) se dit avant le titre : il est pour celui qui passe la main. Puis l'annonce du
+tour, et l'historique s'il s'ouvre en début de tour. L'écran s'ouvre aussi à l'entrée
+en partie, nouvelle ou reprise : on ne sait pas qui est au clavier. Contre
+l'ordinateur, ou sans brouillard, pas d'écran de passage.
+
 Chaque faction retrouve le curseur là où elle l'avait laissé à la fin de son tour
 précédent ; à son premier tour, il part du coin A - 1. Sous le brouillard, le curseur
 laissé par l'une trahirait à l'autre où était son unité. Avec l'option « Curseur sur la première unité en début de tour » (Options >

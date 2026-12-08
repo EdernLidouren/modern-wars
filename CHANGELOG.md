@@ -148,6 +148,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   vue sans case ni dégâts ; captures, prises, recrutements et montées de niveau
   seulement sur une case vue ; réparations seulement les siennes et celles des alliés.
   Sauvegarde en version 12, avec sa migration.
+- Écran de passage sous le brouillard entre joueurs au clavier : chaque tour commence
+  par « Au tour de la faction verte », et rien ne se dit de ce qu'elle voit avant
+  qu'Entrée sur « Commencer le tour » le referme. Aussi à l'entrée en partie.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

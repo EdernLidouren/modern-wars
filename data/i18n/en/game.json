@@ -34,6 +34,8 @@
   "game.end_turn.title": "End of turn",
   "game.end_turn.unit": "{unit} at {coordinate}, {ground}{status, select, moved {, moved} other {}}",
   "game.funds": "War funds {funds} of {max}: +{income} at the start of the turn.",
+  "game.handover.start": "Start the turn",
+  "game.handover.title": "{faction}'s turn",
   "game.info.ammo": "{ammo} of {max} ammo.",
   "game.info.faction": "{faction}, {relation, select, enemy {enemy} ally {allied} other {under your command}}.",
   "game.info.faction_none": "No faction.",

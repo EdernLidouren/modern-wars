@@ -33,6 +33,13 @@
 // VICTOIRE : quand une attaque ou une capture laisse une seule équipe en
 // jeu, un menu le dit, et sa seule entrée ramène au menu principal.
 //
+// PASSAGE DU CLAVIER : sous le brouillard, quand plusieurs factions encore en
+// jeu se jouent au clavier, un tour commence par un écran de passage (« Au
+// tour de la faction verte », une seule entrée, « Commencer le tour ») : rien
+// de ce que voit la faction ne se dit avant Entrée, le temps que le joueur
+// précédent passe la main. Aussi à l'entrée en jeu (nouvelle partie, partie
+// reprise) : personne ne sait qui est au clavier.
+//
 // FIN DU TOUR (Maj+F, ou le menu pause) : s'il reste des unités en attente
 // (ni fini ni passé leur tour), un menu les liste, chacune y menant le
 // curseur, avec « Confirmer la fin de tour » en bas ; la préférence
@@ -230,6 +237,14 @@ function isSpentOwnUnit(state, unit) {
 // Une préférence booléenne, relue à chaque usage.
 function pref(key) {
   return getPref(key, PREF_CONSTRAINTS[key].default);
+}
+
+// Faut-il un écran de passage au début du tour ? Sous le brouillard, et
+// seulement si plusieurs factions encore en jeu sont pilotées au clavier :
+// un joueur ne doit pas entendre ce que voit l'autre. Contre l'ordinateur,
+// le seul joueur humain n'a personne à qui cacher quoi que ce soit.
+function needsHandover(state) {
+  return state.fog && state.factions.filter((faction) => !faction.defeated && faction.controller === "human").length > 1;
 }
 
 // « Tour 2, faction verte, joueur. »
@@ -577,6 +592,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   let onReturn = null;
   // Le début d'un tour reste à annoncer, à la prochaine entrée.
   let turnPending = true;
+  // Le tour dont l'écran de passage a déjà été franchi (« tour:faction »),
+  // pour ne l'ouvrir qu'une fois par tour : refermé, il révèle l'écran, qui
+  // annonce alors le tour.
+  let handedOver = null;
   // L'historique s'ouvrira de lui-même à la prochaine entrée : un tour
   // vient de commencer, et il y a de quoi lire (préférence
   // historyAtTurnStart).
@@ -1272,6 +1291,21 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     return false;
   }
 
+  // L'écran de passage (voir needsHandover) : un menu qui ne se ferme pas,
+  // le tour qui commence en titre, sa seule entrée le commence. Refermé, il
+  // révèle l'écran de partie, qui annonce alors le tour (et ouvre
+  // l'historique s'il y a lieu). `intro` : dit avant le titre.
+  function openHandover(state, intro) {
+    const menu = {
+      title: "game.handover.title",
+      titleParams: { faction: t(`faction.${state.currentFaction}.name`) },
+      closable: false,
+      notice: intro,
+      entries: [{ label: "game.handover.start", onActivate: () => popScreen() }],
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
   // --- L'historique ----------------------------------------------------------
 
   // Le menu de l'historique (core/history.js) : une entrée par évènement,
@@ -1329,6 +1363,18 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         ui.cursorOwner = null;
         placeCursorForTurn(state);
         turnPending = true;
+      }
+      // Un tour qui commence sous le brouillard, entre joueurs au clavier :
+      // l'écran de passage d'abord, rien d'autre. Le compte rendu du geste
+      // qui a fini le tour précédent (ou les éliminations qu'il a causées)
+      // se dit avec lui : il est pour le joueur qui passe la main.
+      const turnKey = `${state.turn}:${state.currentFaction}`;
+      if (turnPending && handedOver !== turnKey && needsHandover(state)) {
+        handedOver = turnKey;
+        const intro = notice;
+        notice = null;
+        openHandover(state, intro);
+        return;
       }
       // Un tour qui commence, avec de quoi lire : l'historique s'ouvre, précédé
       // de ce que l'écran aurait dit avant la case.

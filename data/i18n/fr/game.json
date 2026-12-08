@@ -34,6 +34,8 @@
   "game.end_turn.title": "Fin du tour",
   "game.end_turn.unit": "{unit} en {coordinate}, {ground}{status, select, moved {, déplacement fait} other {}}",
   "game.funds": "Fonds de guerre {funds} sur {max} : +{income} en début de tour.",
+  "game.handover.start": "Commencer le tour",
+  "game.handover.title": "Au tour de la {faction}",
   "game.info.ammo": "{ammo} sur {max} munitions.",
   "game.info.faction": "{faction}, {relation, select, enemy {ennemie} ally {alliée} other {à vos ordres}}.",
   "game.info.faction_none": "Sans faction.",
