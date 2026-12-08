@@ -151,6 +151,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Écran de passage sous le brouillard entre joueurs au clavier : chaque tour commence
   par « Au tour de la faction verte », et rien ne se dit de ce qu'elle voit avant
   qu'Entrée sur « Commencer le tour » le referme. Aussi à l'entrée en partie.
+- Furtivité : une unité de surface qui finit son déplacement en forêt (`conceals`),
+  hors de vue de l'ennemi, sans unité ennemie à côté ni zone ennemie sur sa case ou à
+  côté, devient furtive. L'ennemi ne la voit plus, même sur une case qu'il voit : il ne
+  peut ni la viser ni lui riposter, et ce qu'elle fait sans bouger se raconte comme
+  d'une unité invisible. Elle cesse de l'être en se déplaçant, ou quand une unité
+  ennemie s'arrête à côté : « Unité découverte : infanterie verte 1 en D - 3. » Sa case
+  le dit (« …, forêt, furtivité »). Sauvegarde en version 13, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

@@ -195,7 +195,9 @@ function cellText(state, content, x, y) {
   if (!unit) return t("game.cell", { ground, coordinate, fog: inSight(state, content, x, y) ? "no" : "yes" });
   const progress = unitProgress(unit);
   const status = unit.faction === state.currentFaction ? progress : "ready";
-  return t("game.cell_occupied", { unit: withIntegrity(unitName(unit), unit), ground, coordinate, status });
+  // « furtivité » : seules les unités de son camp peuvent l'être ici, une
+  // unité ennemie furtive ne se voit pas (core/visibility.js).
+  return t("game.cell_occupied", { unit: withIntegrity(unitName(unit), unit), ground, coordinate, status, hidden: unit.hidden ? "yes" : "no" });
 }
 
 // L'ordre de lecture : ligne par ligne du nord au sud, d'ouest en est.
@@ -520,6 +522,8 @@ function historyText(state, event) {
       return t("history.resupply", { unit: unitName(event.unit), coordinate: at(event.at) });
     case "levelUp":
       return t("history.levelUp", { unit: unitName(event.unit), coordinate: at(event.at), level: event.level });
+    case "reveal":
+      return t("history.reveal", { unit: unitName(event.unit), coordinate: at(event.at) });
     default:
       throw new Error(`game-screen : évènement d'historique « ${event.kind} » sans texte.`);
   }
@@ -544,6 +548,7 @@ function historyCell(event) {
     case "zoneRepair":
     case "resupply":
     case "levelUp":
+    case "reveal":
       return event.at;
     default:
       return null;
@@ -1121,7 +1126,14 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // l'élimine (épuisement) : dit à la suite de l'arrivée, ou la victoire.
     const moved = unitById(result.state, unitId);
     ui.cursor = { x: moved.x, y: moved.y };
-    const arrival = withSentence(t("game.moved", { coordinate: coordinateOf(result.state, moved.x, moved.y) }), defeatsText(result.defeated));
+    // Les unités furtives qu'elle découvre en se posant (core/stealth.js),
+    // dites après l'arrivée, chacune sa phrase.
+    const found = result.revealed.map((id) => {
+      const unit = unitById(result.state, id);
+      return t("game.revealed", { unit: unitName(unit), coordinate: coordinateOf(result.state, unit.x, unit.y) });
+    });
+    const moveReport = [t("game.moved", { coordinate: coordinateOf(result.state, moved.x, moved.y) }), ...found].reduce(joinSentences);
+    const arrival = withSentence(moveReport, defeatsText(result.defeated));
     if (result.winner !== null) {
       openVictoryMenu(result.state, result.winner, arrival);
       return;

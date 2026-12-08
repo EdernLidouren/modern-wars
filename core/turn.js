@@ -35,6 +35,14 @@
 // élimination, et les en-têtes de chaque tour. Il les raconte sur l'état
 // d'AVANT : chaque faction en garde ce qu'elle voyait au moment des faits.
 //
+// Un déplacement découvre les unités furtives qu'il expose (core/stealth.js,
+// discover) : une unité furtive n'a jamais d'ennemi à côté. Aucun autre
+// geste n'en expose : une unité recrutée apparaît sur une zone de sa
+// faction, qui exposait déjà ses voisines ; une zone prise l'est par une
+// unité posée dessus, qui les exposait déjà ; une attaque ne pose rien, et
+// le passage d'un tour ne rend une zone que neutre. Un geste qui posera une
+// unité ailleurs (un débarquement) passera par discover.
+//
 // Chaque geste qui change la carte finit par refreshKnowledge
 // (core/visibility.js) : c'est là que les factions voient, et apprennent qui
 // possède les zones qu'elles voient.
@@ -52,10 +60,11 @@ import { recruitOptions } from "./recruit.js";
 import { record, pruneHistory, unitRef, zoneRef, cellOf } from "./history.js";
 import { startTurnUpkeep } from "./upkeep.js";
 import { refreshKnowledge } from "./visibility.js";
+import { canConceal, revealExposed } from "./stealth.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
 // (core/movement.js). -> { state, status: "ok", path, stop, revealed,
-// defeated, winner } |
+// concealed, defeated, winner } |
 // { state, status: <refus> }.
 //   path     : les cases traversées, destination comprise, départ exclu ;
 //   stop     : pourquoi l'unité s'est arrêtée. Toujours "arrived" tant qu'il
@@ -63,8 +72,12 @@ import { refreshKnowledge } from "./visibility.js";
 //              (dévoilement), "spotted" (repérage) et "ambushed" (embuscade),
 //              qui arrêtent l'unité AVANT sa destination
 //              (doc/rules.md/"Événements pendant un déplacement") ;
-//   revealed : les ids des unités ennemies révélées en chemin (aucune pour
-//              l'instant) ;
+//   revealed : les ids des unités ennemies furtives que l'unité découvre en
+//              se posant à côté d'elles (core/stealth.js), dans l'ordre des
+//              ids ; viendront celles révélées en chemin ;
+//   concealed: l'unité s'est dissimulée en se posant (core/stealth.js/
+//              canConceal). Se déplacer met fin à sa furtivité : sinon, elle
+//              ne l'est plus ;
 //   defeated, winner : comme pour attackUnit. Une unité qui se pose sur la
 //              dernière zone de recrutement d'une faction sans unité
 //              l'élimine (doc/rules.md/"Victoire et défaite", épuisement).
@@ -92,13 +105,18 @@ export function moveUnit(state, content, unitId, x, y) {
     ground: arrival ? zoneRef(arrival) : null,
     path: destination.path.map(cellOf),
   });
-  const moved = dropAbandonedCaptures(updateUnit(told, unitId, { x, y, status: "moved", passed: false }), content);
+  // Se déplacer met fin à la furtivité ; arrivée, l'unité se dissimule si
+  // elle le peut, puis découvre les unités furtives à côté d'elle.
+  const placed = updateUnit(told, unitId, { x, y, status: "moved", passed: false, hidden: false });
+  const concealed = canConceal(placed, content, unitById(placed, unitId));
+  const found = discover(concealed ? updateUnit(placed, unitId, { hidden: true }) : placed, content);
+  const moved = dropAbandonedCaptures(found.state, content);
   // La faction qui joue a au moins cette unité : elle n'est jamais celle qui
   // perd ici.
   const settled = settleDefeats(moved, content);
   const next = refreshKnowledge(settled.state, content);
   const { defeated } = settled;
-  return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: [], defeated, winner: winningTeam(next) };
+  return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: found.revealed, concealed, defeated, winner: winningTeam(next) };
 }
 
 // L'unité `unitId` passe son tour (doc/rules.md/"Plateau, actions et
@@ -284,6 +302,7 @@ export function captureZone(state, content, unitId) {
 //   unitId : l'id de la nouvelle unité, le prochain (nextUnitId), jamais
 //            réutilisé. Son numéro, lui, est le plus petit libre pour sa
 //            faction et son type (core/game.js/freeUnitNumber).
+// Elle ne se dissimule pas : elle ne s'est pas déplacée (core/stealth.js).
 // Le coût est retiré de ses fonds. L'unité apparaît sur la zone, indemne et
 // pleinement armée, mais a fini son tour : elle ne peut ni se déplacer ni
 // agir avant le prochain.
@@ -309,6 +328,7 @@ export function recruitUnit(state, content, x, y, unitType) {
     ammo: content.units[unitType].ammo,
     level: 0,
     experience: 0,
+    hidden: false,
   };
   const zone = zoneAt(state, x, y);
   const next = {
@@ -485,6 +505,17 @@ function dropAbandonedCaptures(state, content) {
 // Un nouvel état où l'unité `unitId` a reçu les champs de `changes` ; les
 // autres unités sont partagées telles quelles (l'état n'est jamais modifié
 // en place, une copie superficielle suffit).
+// L'état où les unités furtives exposées sont découvertes (core/stealth.js/
+// revealExposed), chacune racontée dans les journaux (« reveal »), d'après
+// la vision d'après : on les voit découvertes. -> { state, revealed }, les
+// ids des unités découvertes.
+function discover(state, content) {
+  const { state: next, revealed } = revealExposed(state);
+  if (revealed.length === 0) return { state, revealed: [] };
+  const told = record(next, content, ...revealed.map((unit) => ({ kind: "reveal", unit: unitRef(unit), at: cellOf(unit) })));
+  return { state: told, revealed: revealed.map((unit) => unit.id) };
+}
+
 function updateUnit(state, unitId, changes) {
   return { ...state, units: state.units.map((unit) => (unit.id === unitId ? { ...unit, ...changes } : unit)) };
 }

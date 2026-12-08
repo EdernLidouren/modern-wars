@@ -6,7 +6,8 @@
       "tank": 2,
       "vehicle": 2
     },
-    "cover": 30
+    "cover": 30,
+    "conceals": true
   },
   "mountain": {
     "moveCosts": {

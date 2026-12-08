@@ -54,9 +54,9 @@ export default function checkGame(run) {
           { id: "blue", team: "blue", controller: "human", defeated: false, funds: 0 },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0 },
-          { id: 2, type: "boat", faction: "red", number: 1, x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3, level: 0, experience: 0 },
-          { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0 },
+          { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false },
+          { id: 2, type: "boat", faction: "red", number: 1, x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3, level: 0, experience: 0, hidden: false },
+          { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false },
         ],
         zones: [],
         journals: {
@@ -307,8 +307,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
+    // Un état de la version 12 : sans furtivité.
+    const v12 = structuredClone(fresh);
+    for (const unit of v12.units) delete unit.hidden;
     // Un état de la version 11 : un historique commun au lieu des journaux.
-    const v11 = structuredClone(fresh);
+    const v11 = structuredClone(v12);
     v11.history = v11.journals.red;
     delete v11.journals;
     // Un état de la version 10 : sans brouillard non plus. (Ses zones, sans
@@ -407,19 +410,23 @@ export default function checkGame(run) {
       zonedTo11.zones.map((zone) => zone.known)
     );
     const zonedTo12 = migrations[11](zonedTo11);
-    run("10 -> 11 -> 12 : des zones, valide", "valide", validateGameState(zonedTo12, content).detail ?? "valide");
+    run("10 -> 11 -> 12 -> 13 : des zones, valide", "valide", validateGameState(migrations[12](zonedTo12), content).detail ?? "valide");
     const to12 = migrations[11](v11);
-    run.same("11 -> 12 : l'historique commun, recopié dans le journal de chaque faction", fresh, to12);
-    run("11 -> 12 : valide", true, validateGameState(to12, content).success);
+    run.same("11 -> 12 : l'historique commun, recopié dans le journal de chaque faction", v12, to12);
     run("11 -> 12 : l'état d'origine n'est pas modifié", true, Object.hasOwn(v11, "history"));
     run("11 -> 12 : une donnée incomprise est rendue telle quelle", "x", migrations[11]("x"));
     const lost = structuredClone(v11);
     lost.factions[1].defeated = true;
     run.same("11 -> 12 : une faction vaincue, un journal vide", [], migrations[11](lost).journals.blue);
+    const to13 = migrations[12](v12);
+    run.same("12 -> 13 : personne n'est furtif", fresh, to13);
+    run("12 -> 13 : valide", true, validateGameState(to13, content).success);
+    run("12 -> 13 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v12.units[0], "hidden"));
+    run("12 -> 13 : une donnée incomprise est rendue telle quelle", "x", migrations[12]("x"));
     // De bout en bout, l'historique vide de la version 9 devient des journaux
     // vides.
-    const all = migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))))));
-    run.same("2 -> ... -> 12 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
+    const all = migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))))));
+    run.same("2 -> ... -> 13 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

@@ -1,0 +1,66 @@
+// LA FURTIVITÉ — quand une unité se dissimule, et quand elle est découverte
+// (doc/rules.md/"Visibilité"). Headless.
+//
+// Une unité furtive porte `hidden` (core/game.js) : la furtivité ne se
+// recalcule pas, elle dépend de ce que l'ennemi voyait au moment où l'unité
+// s'est posée. Les factions ennemies ne la voient pas, même sur une case
+// qu'elles voient (core/visibility.js/visibleUnits) : elles ne peuvent donc
+// ni la viser ni lui riposter, et leurs déplacements l'ignorent.
+//
+// Deux règles ici :
+//   - la DISSIMULATION NATURELLE (canConceal) : une unité qui finit son
+//     déplacement sur un sol qui cache, hors de la vue de toute faction
+//     ennemie et sans être exposée, devient furtive. D'autres sources
+//     viendront (capacités, effets) qui rendront furtive sans ces
+//     conditions : elles s'ajouteront à côté, jamais en affaiblissant
+//     celle-ci, et la validation de l'état n'interdit donc pas une unité
+//     furtive ailleurs ;
+//   - l'EXPOSITION (isExposed, revealExposed) : une unité furtive est
+//     découverte dès qu'une unité ennemie se trouve sur une case adjacente,
+//     ou qu'une zone ennemie est sur sa case ou à côté.
+
+import { layerOf } from "./content.js";
+import { groundAt, areAllied } from "./game.js";
+import { visibleCells, cellIndex } from "./visibility.js";
+
+// L'unité `unit`, posée là où elle est dans `state`, se dissimule-t-elle
+// d'elle-même ? Il faut :
+//   - le brouillard : sans lui, chaque faction voit toute la carte ;
+//   - une unité de surface : un appareil en vol ne se cache pas ;
+//   - un sol qui cache (`conceals`, la zone de la case ou son terrain) ;
+//   - qu'aucune faction ennemie encore en jeu ne voie sa case ;
+//   - qu'elle ne soit pas exposée (isExposed).
+export function canConceal(state, content, unit) {
+  if (!state.fog) return false;
+  if (layerOf(content, unit.type) !== "surface") return false;
+  if (!groundAt(state, content, unit.x, unit.y).conceals) return false;
+  const cell = cellIndex(state, unit.x, unit.y);
+  const enemies = state.factions.filter((faction) => !faction.defeated && !areAllied(state, faction.id, unit.faction));
+  if (enemies.some((faction) => visibleCells(state, content, faction.id).has(cell))) return false;
+  return !isExposed(state, unit);
+}
+
+// L'unité `unit` est-elle exposée ? Une unité ennemie sur une case
+// adjacente, ou une zone ennemie sur sa case ou à côté (pas de diagonale :
+// doc/rules.md/"Géométrie"). Une zone neutre n'expose personne : on peut la
+// capturer sans se découvrir.
+export function isExposed(state, unit) {
+  const near = (thing, reach) => Math.abs(thing.x - unit.x) + Math.abs(thing.y - unit.y) <= reach;
+  const enemy = (factionId) => factionId !== null && !areAllied(state, factionId, unit.faction);
+  return (
+    state.units.some((other) => other.id !== unit.id && enemy(other.faction) && near(other, 1)) ||
+    state.zones.some((zone) => enemy(zone.faction) && near(zone, 1))
+  );
+}
+
+// L'état où toute unité furtive exposée est découverte : ce qu'un geste qui
+// change la carte appelle en dernier (core/turn.js). -> { state, revealed },
+// `revealed` : les unités découvertes, telles qu'avant (furtives), dans
+// l'ordre des ids ; le même état s'il n'y en a aucune.
+export function revealExposed(state) {
+  const revealed = state.units.filter((unit) => unit.hidden && isExposed(state, unit));
+  if (revealed.length === 0) return { state, revealed };
+  const ids = new Set(revealed.map((unit) => unit.id));
+  const units = state.units.map((unit) => (ids.has(unit.id) ? { ...unit, hidden: false } : unit));
+  return { state: { ...state, units }, revealed };
+}

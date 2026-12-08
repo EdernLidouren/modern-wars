@@ -63,6 +63,10 @@ export default function checkContent(run) {
     expected.zones.town.headquarters = false;
     expected.zones.town.fallback = null;
     expected.zones.town.recruits = [];
+    // Un sol cache faux par défaut (doc/content.md).
+    expected.terrains.field.conceals = false;
+    expected.terrains.cliff.conceals = false;
+    expected.zones.town.conceals = false;
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
     run("registre gelé : une table", true, Object.isFrozen(content.terrains));
     run("registre gelé : une entrée en profondeur", true, Object.isFrozen(content.terrains.field.moveCosts));
@@ -89,6 +93,8 @@ export default function checkContent(run) {
     refused("couche inconnue", (raw) => (raw.locomotions.foot.layer = "underwater"));
     refused("champ inconnu (faute de frappe)", (raw) => (raw.units.scout.movment = 3));
     refused("terrain sans moveCosts", (raw) => delete raw.terrains.field.moveCosts);
+    refused("terrain qui cache ni vrai ni faux", (raw) => (raw.terrains.field.conceals = "yes"));
+    refused("zone qui cache ni vrai ni faux", (raw) => (raw.zones.town.conceals = 1));
     refused("coût d'une locomotion inconnue", (raw) => (raw.terrains.field.moveCosts.wheels = 1));
     refused("coût hérité du prototype", (raw) => (raw.terrains.field.moveCosts = JSON.parse('{"toString": 1}')));
     refused("coût nul", (raw) => (raw.terrains.field.moveCosts.foot = 0));

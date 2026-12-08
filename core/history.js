@@ -43,7 +43,14 @@
 //   zoneRepair : { at, zone, before, after, cost } une zone réparée ;
 //   resupply : { unit, at }             une unité réapprovisionnée ;
 //   levelUp : { unit, at, level }       une unité qui monte de niveau, après
-//             la neutralisation qui l'y a menée, et son nouveau niveau.
+//             la neutralisation qui l'y a menée, et son nouveau niveau ;
+//   reveal  : { unit, at }              une unité furtive découverte
+//             (core/stealth.js).
+//
+// Une unité furtive ennemie ne se voit pas, même sur une case vue : ce
+// qu'elle fait sans se déplacer (tirer, capturer, monter de niveau) se
+// raconte comme d'une unité qu'on ne voit pas. Un déplacement, lui, met fin
+// à sa furtivité : il se voit sur les cases vues.
 //
 // Ce qui est gardé (pruneHistory) : au début du tour d'une faction, tout ce
 // qui précède la fin de son propre tour précédent s'efface de SON journal.
@@ -81,10 +88,11 @@ export function record(state, content, ...events) {
   for (const faction of state.factions) {
     if (faction.defeated) continue;
     const cells = visibleCells(state, content, faction.id);
-    const sight = {
-      sees: (cell) => cells.has(cellIndex(state, cell.x, cell.y)),
-      ownSide: (factionId) => factionId !== null && sameTeam(state, factionId, faction.id),
-    };
+    const ownSide = (factionId) => factionId !== null && sameTeam(state, factionId, faction.id);
+    // Les cases des unités ennemies furtives : on n'y voit pas l'unité.
+    const hidden = new Set(state.units.filter((unit) => unit.hidden && !ownSide(unit.faction)).map((unit) => cellIndex(state, unit.x, unit.y)));
+    const sees = (cell) => cells.has(cellIndex(state, cell.x, cell.y));
+    const sight = { sees, seesUnit: (cell) => sees(cell) && !hidden.has(cellIndex(state, cell.x, cell.y)), ownSide };
     const seen = events.map((event) => witness(event, sight)).filter((event) => event !== null);
     if (seen.length > 0) journals[faction.id] = [...journals[faction.id], ...seen];
   }
@@ -92,10 +100,12 @@ export function record(state, content, ...events) {
 }
 
 // Ce qu'une faction voit d'un évènement complet, ou null si elle n'en voit
-// rien. `sight` : { sees(case), ownSide(faction) }, sa vision au moment des
-// faits, et son équipe. Ce qui touche son équipe, elle le sait toujours ;
-// ailleurs, elle voit ce qui se passe sur une case qu'elle voit.
-function witness(event, { sees, ownSide }) {
+// rien. `sight` : { sees(case), seesUnit(case), ownSide(faction) }, sa
+// vision au moment des faits (une case ; l'unité qui s'y trouve, que la
+// furtivité peut cacher sur une case vue), et son équipe. Ce qui touche son
+// équipe, elle le sait toujours ; ailleurs, elle voit ce qui se passe sur
+// une case qu'elle voit.
+function witness(event, { sees, seesUnit, ownSide }) {
   switch (event.kind) {
     case "round":
     case "turn":
@@ -106,8 +116,8 @@ function witness(event, { sees, ownSide }) {
       return witnessMove(event, sees, ownSide);
     case "attack":
     case "riposte": {
-      const shooter = ownSide(event.unit.faction) || sees(event.from);
-      const hit = ownSide(event.target.faction) || sees(event.to);
+      const shooter = ownSide(event.unit.faction) || seesUnit(event.from);
+      const hit = ownSide(event.target.faction) || seesUnit(event.to);
       if (!shooter && !hit) return null;
       return {
         kind: event.kind,
@@ -120,12 +130,14 @@ function witness(event, { sees, ownSide }) {
       };
     }
     case "capture":
-      return ownSide(event.unit.faction) || ownSide(event.zone.faction) || sees(event.at) ? event : null;
+      return ownSide(event.unit.faction) || ownSide(event.zone.faction) || seesUnit(event.at) ? event : null;
     case "taken":
       return ownSide(event.faction) || ownSide(event.zone.faction) || sees(event.at) ? event : null;
     case "recruit":
-    case "levelUp":
+    case "reveal":
       return ownSide(event.unit.faction) || sees(event.at) ? event : null;
+    case "levelUp":
+      return ownSide(event.unit.faction) || seesUnit(event.at) ? event : null;
     case "repair":
     case "resupply":
       // Le début de tour d'une faction ne regarde qu'elle et ses alliés.
@@ -190,6 +202,7 @@ const SHAPES = {
   zoneRepair: { at: "cell", zone: "zone", before: "integrity", after: "liveIntegrity", cost: "count" },
   resupply: { unit: "unit", at: "cell" },
   levelUp: { unit: "unit", at: "cell", level: "level" },
+  reveal: { unit: "unit", at: "cell" },
 };
 
 // Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue

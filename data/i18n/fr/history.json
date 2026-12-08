@@ -16,6 +16,7 @@
   "history.recruit": "{zone} en {coordinate} recrute {unit}.",
   "history.repair": "Réparation : {thing} en {coordinate}, {before} % à {after} %, coût {cost}.",
   "history.resupply": "Réapprovisionnement : {unit} en {coordinate}.",
+  "history.reveal": "Unité découverte : {unit} en {coordinate}.",
   "history.riposte": "{unit} en {from} riposte contre {target} en {to} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
   "history.riposte_blind": "{unit} en {from} riposte contre une unité invisible.",
   "history.riposte_unseen": "{attacker} invisible riposte contre {target} en {to} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",

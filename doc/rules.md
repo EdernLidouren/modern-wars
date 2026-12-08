@@ -194,16 +194,28 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   faction éliminée ne tient plus de journal.
 - **Sans brouillard** : chaque faction voit toute la carte, et il n'y a pas de
   furtivité par le biais normal.
-- **Devenir furtive** : une unité qui termine son déplacement sur une case qui le lui
-  permet (une forêt pour une unité terrestre, par exemple), hors du champ de vision
-  adverse et sans unité ennemie adjacente, devient furtive.
-- **Fin de la furtivité** : elle cesse si l'unité se déplace, et immédiatement dès
-  qu'une unité ennemie se trouve sur une case adjacente, quelle qu'en soit la cause
-  (déplacement de l'une ou de l'autre, recrutement, débarquement). Une unité furtive n'a
-  donc jamais d'ennemi adjacent, et attaquer au contact lui est impossible sans se
-  dévoiler. Attaquer à distance ne met pas fin à la furtivité.
-- Une unité furtive ne peut pas être ciblée. Elle reste toujours visible pour ses
-  alliés.
+- **Devenir furtive** (la dissimulation naturelle) : une unité de surface qui termine
+  son déplacement sur un sol qui le permet (une forêt, par exemple : `conceals`,
+  `doc/content.md`), hors du champ de vision de toute faction ennemie, sans unité
+  ennemie adjacente ni zone ennemie sur sa case ou adjacente, devient furtive. Une
+  unité aérienne ne se dissimule jamais. Plus tard, des capacités ou des effets
+  pourront rendre une unité furtive sans ces conditions : elles ne valent que pour la
+  dissimulation naturelle.
+- **Fin de la furtivité** : elle cesse si l'unité se déplace, et dès qu'une unité
+  ennemie s'arrête sur une case adjacente, ou qu'une zone adjacente ou sous elle
+  devient ennemie, quelle qu'en soit la cause (déplacement de l'une ou de l'autre,
+  débarquement, zone prise). Passer par une case adjacente sans s'y arrêter ne la
+  révèle pas. Une zone neutre ne révèle personne : une unité furtive peut en capturer
+  une sans se découvrir ; une zone ennemie, jamais, puisqu'elle la révèle. Une unité
+  furtive n'a donc pas d'ennemi adjacent, et attaquer au contact lui est impossible
+  sans se dévoiler (sauf l'interruption d'un déplacement, voir « Événements pendant un
+  déplacement »). Attaquer à distance ne met pas fin à la furtivité.
+- Une unité furtive ne peut pas être ciblée, et une unité qui ne voit pas son
+  attaquant ne riposte pas : même sur une case qu'il voit, l'ennemi ne la voit pas.
+  Elle reste toujours visible pour ses alliés. Ce qu'elle fait sans se déplacer (tirer,
+  capturer, monter de niveau) se raconte aux autres comme d'une unité qu'ils ne voient
+  pas. Sa découverte, elle, s'écrit dans le journal de son camp et de ceux qui voient
+  sa case.
 
 
 ## Événements pendant un déplacement
@@ -230,6 +242,10 @@ de suite ; le message commence par le nom de l'événement.
   chemin (au pire, sa case de départ).
 - Exemple d'annonce de repérage : « Repérage : tank léger ennemi en C - 9. Chasseur
   arrêté en C - 8. »
+- **Furtivité et interruption** : seul un arrêt découvre les unités furtives
+  adjacentes. L'interruption d'un déplacement par un dévoilement ne compte pas comme un
+  arrêt : si l'unité finit son tour là, elle découvre les unités furtives adjacentes au
+  début de son prochain tour.
 
 
 ## Les unités

@@ -18,16 +18,19 @@
 //                 qui décident des dégâts reçus de chaque arme.
 //   locomotions : { layer: "surface" | "air" }
 //   terrains    : { moveCosts: { <locomotion>: coût entier >= 1 },
-//                   cover: pourcentage entier de 0 à 100 }
+//                   cover: pourcentage entier de 0 à 100,
+//                   conceals?: vrai si une unité de surface peut s'y
+//                   dissimuler (faux par défaut) }
 //                 une locomotion ABSENTE de moveCosts ne peut ni traverser
 //                 ni occuper ce terrain (doc/rules.md/"Empilement et
 //                 traversée") ; `cover` réduit les dégâts subis par une
-//                 unité de surface (doc/rules.md/"Combat").
-//   zones       : { moveCosts, cover, production?, headquarters?, fallback?,
+//                 unité de surface (doc/rules.md/"Combat") ; `conceals`
+//                 permet la furtivité (doc/rules.md/"Visibilité").
+//   zones       : { moveCosts, cover, conceals?, production?, headquarters?, fallback?,
 //                   recruits?, vision?, repairCost?, repairs?, resupplies? }
 //                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
-//                 coûts de mouvement et la couverture (doc/rules.md/"Plateau,
+//                 coûts de mouvement, la couverture et la furtivité (doc/rules.md/"Plateau,
 //                 actions et déplacements") ; mêmes champs, mêmes règles que
 //                 les terrains. `production` : les fonds de guerre qu'elle
 //                 rapporte à sa faction à chaque début de tour, entier >= 0
@@ -251,10 +254,12 @@ export function validateContent(raw) {
 }
 
 // Le SOL d'une case, terrain ou zone (voir l'en-tête) : ses coûts de
-// mouvement et sa couverture, validés et recopiés.
+// mouvement, sa couverture et s'il cache, validés et recopiés.
 function validateGround(entry, where, locomotions, fail) {
-  rejectUnknownFields(entry, ["moveCosts", "cover"], where, fail);
+  rejectUnknownFields(entry, ["moveCosts", "cover", "conceals"], where, fail);
   if (!Number.isInteger(entry.cover) || entry.cover < 0 || entry.cover > 100) fail(`${where} : cover doit être un pourcentage entier de 0 à 100.`);
+  const { conceals = false } = entry;
+  if (typeof conceals !== "boolean") fail(`${where} : conceals doit être vrai ou faux.`);
   if (!isPlainObject(entry.moveCosts)) fail(`${where} : moveCosts absent ou n'est pas un objet.`);
   const moveCosts = {};
   for (const [locomotion, cost] of Object.entries(entry.moveCosts)) {
@@ -262,7 +267,7 @@ function validateGround(entry, where, locomotions, fail) {
     if (!Number.isInteger(cost) || cost < 1) fail(`${where}.moveCosts.${locomotion} : le coût doit être un entier >= 1 (absent = impraticable).`);
     moveCosts[locomotion] = cost;
   }
-  return { moveCosts, cover: entry.cover };
+  return { moveCosts, cover: entry.cover, conceals };
 }
 
 // Une arme de la table `weapons` (voir l'en-tête), validée et recopiée.

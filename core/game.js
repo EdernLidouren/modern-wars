@@ -115,7 +115,7 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience"];
+const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience", "hidden"];
 
 // L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
 // des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
@@ -161,8 +161,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //  10 : chaque unité porte `level` et `experience` ;
 //  11 : le brouillard (`fog`), et ce que chaque faction sait des zones
 //       (`known`) ;
-//  12 : un journal par faction (`journals`) au lieu d'un historique commun.
-export const STATE_VERSION = 12;
+//  12 : un journal par faction (`journals`) au lieu d'un historique commun ;
+//  13 : chaque unité porte `hidden` (la furtivité).
+export const STATE_VERSION = 13;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -230,6 +231,8 @@ export function stateMigrations(content) {
       );
       return { ...rest, journals };
     },
+    // Avant la furtivité, personne ne se cachait.
+    12: (data) => mapUnits(data, (unit) => ({ ...unit, hidden: false })),
   };
 }
 
@@ -298,6 +301,7 @@ export function createGame(map, content, rules = RULES) {
       ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
       level: 0,
       experience: 0,
+      hidden: false,
     })),
     // Intactes, sans capture en cours (doc/rules.md/"Les zones"), dans
     // l'ordre de lecture, quel que soit celui de la carte : une seule
@@ -522,6 +526,10 @@ function findStateProblem(state, content) {
     if (!Number.isInteger(unit.experience) || unit.experience < 0 || unit.experience > maxExperience) {
       return `${where} : expérience ${unit.experience} hors de 0 à ${maxExperience} au niveau ${unit.level}.`;
     }
+    // Furtive ou non : la dissimulation naturelle a ses conditions
+    // (core/stealth.js), mais des capacités pourront rendre furtive sans
+    // elles. Seule la forme se vérifie ici.
+    if (typeof unit.hidden !== "boolean") return `${where} : hidden doit être vrai ou faux.`;
     if (!Number.isInteger(unit.x) || !Number.isInteger(unit.y) || unit.x < 0 || unit.y < 0 || unit.x >= width || unit.y >= height) {
       return `${where} : position x=${unit.x}, y=${unit.y} hors du plateau.`;
     }

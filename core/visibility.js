@@ -10,7 +10,8 @@
 //     avec, celles à portée de vision de ses unités et de ses zones, et de
 //     celles de ses alliés, qui partagent leur vision ;
 //   - les unités qu'elle voit (visibleUnits) : les siennes et celles de ses
-//     alliés, toujours ; les autres, sur une case qu'elle voit ;
+//     alliés, toujours ; les autres, sur une case qu'elle voit, sauf une
+//     unité furtive (core/stealth.js) ;
 //   - ce qu'elle SAIT des zones (refreshKnowledge) : le dernier propriétaire
 //     qu'elle a vu à chacune (le champ `known` des zones, core/game.js). Une
 //     zone dans le brouillard se dit d'après lui.
@@ -74,11 +75,16 @@ export function canSee(state, content, factionId, x, y) {
 }
 
 // Les unités que voit `factionId`, dans l'ordre des ids : les siennes et
-// celles de ses alliés, toujours ; les autres, sur une case qu'elle voit.
+// celles de ses alliés, toujours ; les autres, sur une case qu'elle voit,
+// et jamais une unité furtive (core/stealth.js), qu'aucune vision ne
+// révèle. Sans brouillard, toutes les cases sont vues : seule la
+// furtivité cache encore (une capacité pourra un jour la donner sans
+// brouillard).
 export function visibleUnits(state, content, factionId) {
-  if (!state.fog) return state.units;
-  const cells = visibleCells(state, content, factionId);
-  return state.units.filter((unit) => sameTeam(state, unit.faction, factionId) || cells.has(cellIndex(state, unit.x, unit.y)));
+  const cells = state.fog ? visibleCells(state, content, factionId) : null;
+  return state.units.filter(
+    (unit) => sameTeam(state, unit.faction, factionId) || (!unit.hidden && (cells === null || cells.has(cellIndex(state, unit.x, unit.y))))
+  );
 }
 
 // Le propriétaire d'une zone tel que `factionId` le connaît : le dernier

@@ -31,6 +31,9 @@ Le mode par défaut, table `map`.
     ou d'une zone indemne se tait, sauf si l'option « Taire l'intégrité des unités et
     des zones indemnes » (Options > Partie, `omitFullIntegrity`, activée par défaut)
     est désactivée ;
+  - unité furtive de son camp (`doc/rules.md`/"Visibilité") : « furtivité » après le
+    terrain (« infanterie rouge 1 en D - 3, forêt, furtivité, déplacement fait ») ;
+    une unité ennemie furtive ne se voit pas, la case se dit vide ;
   - unité de la faction qui joue qui a déjà servi : où elle en est, en dernier
     (« infanterie rouge 1 en A - 1, plaine, déplacement fait », « ..., tour passé »,
     « ..., tour fini »). Le son de refus signale déjà, dès l'arrivée sur la case, une
@@ -200,7 +203,10 @@ annonces.
 - **Entrée** sur une case accessible : l'unité s'y rend, et l'écran revient en
   exploration, le curseur sur elle : l'arrivée, puis sa case (« Arrivée en D - 2. Tank
   léger rouge 1 en D - 2, route, déplacement fait »). Aucun menu ne s'ouvre : Entrée sur
-  elle ouvre celui de ce qui lui reste. Pas d'annulation (`doc/rules.md`).
+  elle ouvre celui de ce qui lui reste. Pas d'annulation (`doc/rules.md`). Si elle s'y
+  dissimule, sa case le dit (« …, forêt, furtivité, déplacement fait ») ; si elle se
+  pose à côté d'unités ennemies furtives, chacune est dite après l'arrivée : « Arrivée
+  en D - 2. Unité découverte : infanterie verte 1 en D - 3. … ».
 - **Entrée sur la case de départ** : agir sans se déplacer. Le menu s'ouvre, sur
   « Sur place. », sans « Déplacer ».
 - **Entrée hors de portée** : « Hors de portée. », son de refus.
@@ -328,6 +334,7 @@ détruite depuis reste nommable.
     de numéro) ;
   - une montée de niveau, après l'attaque qui l'a donnée : « Tank léger rouge 1 en
     B - 1 passe au niveau 1 ! » ;
+  - une unité furtive découverte : « Unité découverte : infanterie verte 1 en D - 3. » ;
   - une élimination : « Faction verte éliminée. » ;
   - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank
     léger rouge 1 en A - 2, 50 % à 70 %, coût 120. » ; un réapprovisionnement :
