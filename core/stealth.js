@@ -8,9 +8,10 @@
 // ni la viser ni lui riposter, et leurs déplacements l'ignorent.
 //
 // Deux règles ici :
-//   - la DISSIMULATION NATURELLE (canConceal) : une unité qui finit son
-//     déplacement sur un sol qui cache, hors de la vue de toute faction
-//     ennemie et sans être exposée, devient furtive. D'autres sources
+//   - la DISSIMULATION NATURELLE (canConceal) : une unité sur un sol qui
+//     cache, hors de la vue de toute faction ennemie et sans être exposée,
+//     devient furtive en finissant son déplacement, et à la fin du tour de
+//     sa faction, qu'elle ait bougé ou non (core/turn.js). D'autres sources
 //     viendront (capacités, effets) qui rendront furtive sans ces
 //     conditions : elles s'ajouteront à côté, jamais en affaiblissant
 //     celle-ci, et la validation de l'état n'interdit donc pas une unité

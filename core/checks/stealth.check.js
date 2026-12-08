@@ -121,6 +121,26 @@ export default function checkStealth(run) {
     run("le journal rouge : le tireur nommé", 1, result.state.journals.red.at(-1).unit.number);
   });
 
+  run.section("se dissimuler à la fin de son tour", () => {
+    // L'unité rouge 1, posée au bois par la carte, n'a pas bougé.
+    const posed = (others) => {
+      const state = scene({ others });
+      state.units[0].x = 3;
+      return state;
+    };
+    const blue = { type: "scout", faction: "blue", x: 8, y: 0 };
+    const ended = endTurn(posed([blue]), content).state;
+    run("sans bouger, hors de vue : furtive à la fin du tour rouge", true, unitById(ended, 1).hidden);
+    run("un état ainsi obtenu est valide", true, validateGameState(ended, content).success);
+    const watched = endTurn(posed([{ type: "lookout", faction: "blue", x: 5, y: 0 }]), content).state;
+    run("vue d'un ennemi : non", false, unitById(watched, 1).hidden);
+    // L'unité bleue au bois ne se cache pas à la fin du tour ROUGE.
+    const blueInWood = posed([{ type: "scout", faction: "blue", x: 8, y: 0 }]);
+    blueInWood.units[0].x = 0;
+    blueInWood.units[1] = { ...blueInWood.units[1], x: 3, y: 1 };
+    run("une unité d'une autre faction : pas à la fin du tour rouge", false, unitById(endTurn(blueInWood, content).state, 2).hidden);
+  });
+
   run.section("se déplacer met fin à la furtivité", () => {
     const hid = toWood(scene({ others: [{ type: "scout", faction: "blue", x: 8, y: 0 }] })).state;
     const passed = endTurn(endTurn(endTurn(hid, content).state, content).state, content).state;

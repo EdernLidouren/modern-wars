@@ -197,8 +197,10 @@ mêmes noms ; ce point sera réévalué pendant les tests.
 - **Devenir furtive** (la dissimulation naturelle) : une unité de surface qui termine
   son déplacement sur un sol qui le permet (une forêt, par exemple : `conceals`,
   `doc/content.md`), hors du champ de vision de toute faction ennemie, sans unité
-  ennemie adjacente ni zone ennemie sur sa case ou adjacente, devient furtive. Une
-  unité aérienne ne se dissimule jamais. Plus tard, des capacités ou des effets
+  ennemie adjacente ni zone ennemie sur sa case ou adjacente, devient furtive. Elle le
+  devient aussi à la fin du tour de sa faction, qu'elle ait bougé ou non, si ces
+  conditions sont remplies : une unité vue en arrivant, ou découverte, se cache de
+  nouveau quand l'ennemi s'éloigne. Une unité aérienne ne se dissimule jamais. Plus tard, des capacités ou des effets
   pourront rendre une unité furtive sans ces conditions : elles ne valent que pour la
   dissimulation naturelle.
 - **Fin de la furtivité** : elle cesse si l'unité se déplace, et dès qu'une unité

@@ -367,6 +367,8 @@ export function endTurn(state, content, rules = RULES) {
 //   1. fin du tour de la faction qui joue : la jauge d'une zone se vide si
 //      son unité posée dessus n'a pas capturé pendant ce tour
 //      (doc/rules.md/"Capture"), et ses marques de capture s'effacent ;
+//      puis chacune de ses unités qui le peut se dissimule, qu'elle ait
+//      bougé ou non (core/stealth.js/canConceal) ;
 //   2. début du tour suivant : la défaite par épuisement se vérifie
 //      (doc/rules.md/"Victoire et défaite", moment de la vérification) ;
 //   3. la faction suivante encore en jeu prend la main, touche son revenu,
@@ -382,7 +384,11 @@ function passTurn(state, content, rules) {
     return unit.faction === leaving && !unit.captured ? { ...zone, capture: 0 } : zone;
   });
   const unmarked = state.units.map((unit) => (unit.captured ? { ...unit, captured: false } : unit));
-  const settled = settleDefeats({ ...state, units: unmarked, zones }, content);
+  const cleared = { ...state, units: unmarked, zones };
+  const concealed = unmarked.map((unit) =>
+    unit.faction === leaving && !unit.hidden && canConceal(cleared, content, unit) ? { ...unit, hidden: true } : unit
+  );
+  const settled = settleDefeats({ ...cleared, units: concealed }, content);
   const ended = settled.state;
 
   const count = ended.factions.length;

@@ -153,7 +153,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   qu'Entrée sur « Commencer le tour » le referme. Aussi à l'entrée en partie.
 - Furtivité : une unité de surface qui finit son déplacement en forêt (`conceals`),
   hors de vue de l'ennemi, sans unité ennemie à côté ni zone ennemie sur sa case ou à
-  côté, devient furtive. L'ennemi ne la voit plus, même sur une case qu'il voit : il ne
+  côté, devient furtive ; de même, à la fin du tour de sa faction, toute unité qui
+  remplit ces conditions, qu'elle ait bougé ou non. L'ennemi ne la voit plus, même sur une case qu'il voit : il ne
   peut ni la viser ni lui riposter, et ce qu'elle fait sans bouger se raconte comme
   d'une unité invisible. Elle cesse de l'être en se déplaçant, ou quand une unité
   ennemie s'arrête à côté : « Unité découverte : infanterie verte 1 en D - 3. » Sa case
