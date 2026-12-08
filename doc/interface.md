@@ -43,6 +43,10 @@ Le mode par défaut, table `map`.
   - sur une unité de cette faction qui n'a plus rien à faire : « Infanterie rouge a
     fini son tour. » (ou « a passé son tour. » si elle s'est déplacée avant de le
     passer), avec le son de refus ;
+  - sur une de ses zones de recrutement libre : le menu de recrutement (voir
+    « Recruter ») ;
+  - sur une de ses zones de recrutement occupée par une unité adverse ou alliée :
+    « Zone occupée : recrutement impossible. », avec le son de refus ;
   - ailleurs (case vide, unité adverse ou alliée) : rien, son `block` et case redite
     étoilée.
 - **Virgule et deux-points** : l'unité en attente précédente ou suivante (ni finie ni
@@ -58,6 +62,8 @@ Le mode par défaut, table `map`.
   « Fonds de guerre 1200 sur 3000 : +250 en début de tour. » T et R répondent aussi en
   visant une case.
 - **Maj+F** : finir le tour (voir « Tours et factions »).
+- **Maj+S** : sauvegarder la partie, comme « Sauvegarder » du menu pause, sans quitter
+  la carte : « Partie sauvegardée. », ou l'échec, avec le son de refus.
 - **Échap** : le menu pause.
 
 Une information tient sur une touche seule (T, R) ; un geste qui engage la partie demande
@@ -85,6 +91,18 @@ L'unité a fini son tour.
 Une unité qui a passé son tour ne compte plus parmi celles qui peuvent agir, mais
 Entrée sur elle rouvre son menu, sans « Passer le tour » : le joueur peut changer
 d'avis, et la déplacer efface la marque.
+
+## Recruter
+
+Le menu de recrutement est titré des fonds de la faction : « Recruter, fonds de guerre
+300 ». Il liste les types que la zone recrute (`core/recruit.js`/`recruitOptions`),
+chacun avec son coût : « Infanterie : 150 ». Un type trop cher reste dans la liste,
+pour que le joueur sache ce que la zone propose, suivi de « fonds insuffisants » ;
+Entrée y répond « Fonds insuffisants. », avec le son de refus, et le menu reste
+ouvert. Entrée sur un type abordable le recrute et referme le menu sur le compte
+rendu, puis la case : « Recrutement : infanterie rouge. Fonds de guerre : 150.
+Infanterie rouge en C - 1, base rouge, tour fini ». L'unité recrutée a fini son tour.
+Échap referme le menu sans rien faire.
 
 ## Viser une case
 

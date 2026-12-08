@@ -1,5 +1,5 @@
 // LES GESTES DU TOUR — déplacer une unité, lui faire passer son tour,
-// attaquer, capturer, finir le tour ;
+// attaquer, capturer, recruter, finir le tour ;
 // et ce qu'une unité peut encore faire (availableActions), que l'interface et
 // l'IA proposent sans en refaire les règles.
 // Des TRANSACTIONS pures (CLAUDE.md/"Architecture") : chacune prend l'état et
@@ -24,17 +24,22 @@
 //   cannot_attack : la cible n'est pas parmi celles que l'unité peut
 //                   attaquer de sa case (core/combat.js/attackTargets) ;
 //   cannot_capture: l'unité ne peut rien capturer de sa case
-//                   (core/capture.js/captureForecast).
+//                   (core/capture.js/captureForecast) ;
+//   no_recruitment, not_your_zone, zone_occupied : la case ne permet pas
+//                   de recruter (core/recruit.js/recruitOptions) ;
+//   not_recruitable: la zone ne recrute pas ce type d'unité ;
+//   insufficient_funds : la faction n'a pas de quoi le payer.
 //
 // La jauge de capture d'une zone se vide dès que l'unité qui capture n'est
 // plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
 // geste qui déplace ou retire une unité passe par dropAbandonedCaptures.
 
-import { unitById, winningTeam, collectIncome, areAllied } from "./game.js";
+import { unitById, winningTeam, collectIncome, areAllied, MAX_INTEGRITY } from "./game.js";
 import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
 import { forecast, attackTargets } from "./combat.js";
 import { captureForecast } from "./capture.js";
+import { recruitOptions } from "./recruit.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
 // (core/movement.js). -> { state, status: "ok", path, stop, revealed } |
@@ -187,6 +192,45 @@ export function captureZone(state, content, unitId) {
   const defeated = complete && type.headquarters ? [zone.faction] : [];
   next = defeatFactions(next, content, defeated);
   return { state: next, status: "ok", zone, progress, threshold, complete, defeated, winner: winningTeam(next) };
+}
+
+// La faction qui joue recrute une unité de type `unitType` sur sa zone en
+// (x, y) (doc/rules.md/"Recrutement") : la zone doit recruter ce type, être
+// à elle et libre de toute unité, et la faction doit en avoir les fonds.
+// -> { state, status: "ok", unitId } | { state, status: <refus> }.
+//   unitId : l'id de la nouvelle unité, le prochain (nextUnitId), jamais
+//            réutilisé.
+// Le coût est retiré de ses fonds. L'unité apparaît sur la zone, indemne et
+// pleinement armée, mais a fini son tour : elle ne peut ni se déplacer ni
+// agir avant le prochain.
+export function recruitUnit(state, content, x, y, unitType) {
+  const recruitment = recruitOptions(state, content, x, y);
+  if (recruitment.status !== "ok") return { state, status: recruitment.status };
+  const option = recruitment.options.find((candidate) => candidate.type === unitType);
+  if (!option) return { state, status: "not_recruitable" };
+  if (!option.affordable) return { state, status: "insufficient_funds" };
+
+  const unitId = state.nextUnitId;
+  const unit = {
+    id: unitId,
+    type: unitType,
+    faction: state.currentFaction,
+    x,
+    y,
+    status: "done",
+    passed: false,
+    captured: false,
+    integrity: MAX_INTEGRITY,
+    ammo: content.units[unitType].ammo,
+  };
+  const next = {
+    ...state,
+    // Le plus grand id : la liste reste triée.
+    units: [...state.units, unit],
+    nextUnitId: unitId + 1,
+    factions: state.factions.map((faction) => (faction.id === state.currentFaction ? { ...faction, funds: faction.funds - option.cost } : faction)),
+  };
+  return { state: next, status: "ok", unitId };
 }
 
 // La faction qui joue finit son tour : la suivante dans l'ordre de jeu, en

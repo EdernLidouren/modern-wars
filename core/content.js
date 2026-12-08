@@ -23,7 +23,8 @@
 //                 ni occuper ce terrain (doc/rules.md/"Empilement et
 //                 traversée") ; `cover` réduit les dégâts subis par une
 //                 unité de surface (doc/rules.md/"Combat").
-//   zones       : { moveCosts, cover, production?, headquarters?, fallback? }
+//   zones       : { moveCosts, cover, production?, headquarters?, fallback?,
+//                   recruits? }
 //                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
 //                 coûts de mouvement et la couverture (doc/rules.md/"Plateau,
@@ -36,11 +37,17 @@
 //                 qu'il devient, capturé ou à la défaite de sa faction
 //                 (doc/rules.md/"Victoire et défaite"), un type qui n'est pas
 //                 lui-même un quartier général. `fallback` vaut null pour
-//                 toute autre zone.
+//                 toute autre zone. `recruits` : les types d'unité que la
+//                 zone recrute (doc/rules.md/"Recrutement"), sans doublon,
+//                 chacun avec un coût et une locomotion qui peut occuper la
+//                 zone ([] par défaut : une zone qui ne recrute pas).
 //   units       : { class, locomotion, movement: entier >= 1,
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
 //                   ammo?: réserve de munitions, entier >= 0 (0 par défaut),
+//                   cost?: coût de recrutement en fonds de guerre, entier
+//                   >= 0 (null par défaut : une unité qu'aucune zone ne
+//                   recrute),
 //                   weapons?: { primary?: <arme>, secondary?: <arme> },
 //                   attackBonus?: <bonus>, defenseBonus?: <bonus> }
 //     <arme>  : { minRange, maxRange : entiers, 1 <= minRange <= maxRange ;
@@ -133,12 +140,14 @@ export function validateContent(raw) {
   const zones = {};
   for (const [id, entry] of Object.entries(raw.zones)) {
     const where = `zones.${id}`;
-    const { production = 0, headquarters = false, fallback = null, ...ground } = entry;
+    const { production = 0, headquarters = false, fallback = null, recruits = [], ...ground } = entry;
     if (!Number.isInteger(production) || production < 0) fail(`${where} : production doit être un entier >= 0.`);
     if (typeof headquarters !== "boolean") fail(`${where} : headquarters doit être vrai ou faux.`);
     if (headquarters && fallback === null) fail(`${where} : un quartier général nomme dans fallback le type de zone qu'il devient.`);
     if (!headquarters && fallback !== null) fail(`${where} : seul un quartier général a un fallback.`);
-    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback };
+    if (!Array.isArray(recruits)) fail(`${where} : recruits doit être une liste de types d'unité.`);
+    // Les types recrutés se vérifient une fois les unités lues (plus bas).
+    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback, recruits: [...recruits] };
   }
   // Le type de repli d'un quartier général, une fois toutes les zones lues.
   for (const [id, zone] of Object.entries(zones)) {
@@ -150,7 +159,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "capture", "ammo", "weapons", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "capture", "ammo", "cost", "weapons", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(classes, entry.class)) fail(`${where} : classe « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -158,6 +167,8 @@ export function validateContent(raw) {
     if (typeof capture !== "boolean") fail(`${where} : capture doit être vrai ou faux.`);
     const ammo = entry.ammo ?? 0;
     if (!Number.isInteger(ammo) || ammo < 0) fail(`${where} : ammo doit être un entier >= 0.`);
+    const cost = entry.cost ?? null;
+    if (cost !== null && (!Number.isInteger(cost) || cost < 0)) fail(`${where} : cost doit être un entier >= 0.`);
     const rawWeapons = entry.weapons ?? {};
     if (!isPlainObject(rawWeapons)) fail(`${where} : weapons n'est pas un objet.`);
     rejectUnknownFields(rawWeapons, WEAPON_SLOTS, `${where}.weapons`, fail);
@@ -171,10 +182,23 @@ export function validateContent(raw) {
       movement: entry.movement,
       capture,
       ammo,
+      cost,
       weapons,
       attackBonus: validateBonus(entry.attackBonus ?? {}, `${where}.attackBonus`, classes, fail),
       defenseBonus: validateBonus(entry.defenseBonus ?? {}, `${where}.defenseBonus`, classes, fail),
     };
+  }
+
+  // Ce que chaque zone recrute : des unités connues, une fois chacune, qui ont
+  // un coût et peuvent se tenir sur la zone, où elles apparaissent.
+  for (const [id, zone] of Object.entries(zones)) {
+    const where = `zones.${id}.recruits`;
+    for (const type of zone.recruits) {
+      if (typeof type !== "string" || !Object.hasOwn(units, type)) fail(`${where} : « ${type} » n'est pas un type d'unité.`);
+      if (units[type].cost === null) fail(`${where} : « ${type} » n'a pas de coût de recrutement.`);
+      if (!Object.hasOwn(zone.moveCosts, units[type].locomotion)) fail(`${where} : « ${type} » ne peut pas se tenir sur la zone.`);
+    }
+    if (new Set(zone.recruits).size !== zone.recruits.length) fail(`${where} : un type en double.`);
   }
 
   return deepFreeze({ factions, classes, locomotions, terrains, zones, units });

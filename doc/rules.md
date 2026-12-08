@@ -516,6 +516,10 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
   (`core/turn.js`/`endTurn`) et à la création. La base et le plafond sont des valeurs
   de `config/rules.js` (`baseIncome`, `maxFunds`), reçues en paramètre comme les règles
   réglables.
+- **Recrutement** : `core/recruit.js`/`recruitOptions` dit ce qu'une case permet de
+  recruter, et `core/turn.js`/`recruitUnit` le fait. La zone doit être à la faction qui
+  joue, pas seulement alliée. L'unité recrutée reçoit le prochain id et le statut
+  « tour fini ».
 - **Capture** : `core/capture.js`/`captureForecast` dit ce que donnerait l'action, que
   le menu d'actions annonce, et `core/turn.js`/`captureZone` la joue. Un quartier
   général est une donnée du contenu (`headquarters`, avec le type qu'il devient,

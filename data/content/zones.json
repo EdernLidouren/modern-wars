@@ -6,7 +6,10 @@
       "tank": 1
     },
     "cover": 20,
-    "production": 50
+    "production": 50,
+    "recruits": [
+      "helicopter"
+    ]
   },
   "base": {
     "moveCosts": {
@@ -15,7 +18,11 @@
       "tank": 1
     },
     "cover": 30,
-    "production": 50
+    "production": 50,
+    "recruits": [
+      "infantry",
+      "light_tank"
+    ]
   },
   "city": {
     "moveCosts": {
@@ -45,6 +52,9 @@
       "tank": 1
     },
     "cover": 20,
-    "production": 50
+    "production": 50,
+    "recruits": [
+      "corvette"
+    ]
   }
 }

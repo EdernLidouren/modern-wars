@@ -21,6 +21,7 @@
   "help.map.pause": "Open the pause menu",
   "help.map.previousUnit": "Previous waiting unit",
   "help.map.right": "Cell to the right",
+  "help.map.save": "Save the game",
   "help.map.turnInfo": "Tell the turn and the faction playing",
   "help.map.up": "Cell above",
   "help.map.whereAmI": "Tell the cell",

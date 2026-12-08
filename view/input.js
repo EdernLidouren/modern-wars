@@ -27,7 +27,7 @@ export const GLOBAL_BINDINGS = defineBindings("global", {
 // L'écran de partie (view/game-screen.js), en exploration : le curseur
 // parcourt la carte, Entrée ouvre les actions de l'unité de la case.
 // Une INFORMATION peut tenir sur une touche seule (T, R) ; un geste qui engage
-// la partie demande un modificateur (Maj+F), pour qu'une touche frappée par
+// la partie demande un modificateur (Maj+F, Maj+S), pour qu'une touche frappée par
 // erreur ne joue rien. Jamais Ctrl : le navigateur en garde la plupart
 // (Ctrl+F cherche dans la page).
 // Virgule et deux-points : provisoires, choisis sur un clavier AZERTY, où
@@ -45,6 +45,7 @@ export const MAP_BINDINGS = defineBindings("map", {
   turnInfo: { keys: ["t"], mods: [] },
   funds: { keys: ["r"], mods: [] },
   endTurn: { keys: ["f"], mods: ["shift"] },
+  save: { keys: ["s"], mods: ["shift"] },
   pause: { keys: ["Escape"], mods: [] },
 });
 

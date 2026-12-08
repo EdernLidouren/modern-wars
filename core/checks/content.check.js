@@ -43,11 +43,13 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { capture: false, ammo: 0, weapons: {}, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { capture: false, ammo: 0, cost: null, weapons: {}, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.capture = false;
+    expected.units.gunner.cost = null;
     expected.zones.town.production = 0;
     expected.zones.town.headquarters = false;
     expected.zones.town.fallback = null;
+    expected.zones.town.recruits = [];
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
     run("bonus total contre une classe : toute classe + la sienne", -5, bonusAgainst(content.units.gunner.attackBonus, "troop"));
     run("bonus total contre une classe sans bonus propre", 5, bonusAgainst(content.units.gunner.attackBonus, "rover"));
@@ -112,6 +114,30 @@ export default function checkContent(run) {
     });
     refused("type de repli sur une zone ordinaire", (raw) => (raw.zones.town.fallback = "town"));
     refused("headquarters non booléen", (raw) => (raw.zones.town.headquarters = "yes"));
+    // Recrutement : la zone recrute l'éclaireur, qui coûte 100.
+    const barracks = (raw) => {
+      raw.units.scout.cost = 100;
+      raw.zones.town.recruits = ["scout"];
+    };
+    const withBarracks = minimal();
+    barracks(withBarracks);
+    run.same("recrutement : accepté, coût et liste", [100, ["scout"]], ((c) => [c.units.scout.cost, c.zones.town.recruits])(validateContent(withBarracks)));
+    refused("coût négatif", (raw) => (raw.units.scout.cost = -1));
+    refused("coût non entier", (raw) => (raw.units.scout.cost = 1.5));
+    refused("recruits n'est pas une liste", (raw) => (raw.zones.town.recruits = "scout"));
+    refused("recrute un type inconnu", (raw) => {
+      barracks(raw);
+      raw.zones.town.recruits = ["ghost"];
+    });
+    refused("recrute une unité sans coût", (raw) => (raw.zones.town.recruits = ["scout"]));
+    refused("recrute deux fois le même type", (raw) => {
+      barracks(raw);
+      raw.zones.town.recruits = ["scout", "scout"];
+    });
+    refused("recrute une unité qui ne peut pas se tenir sur la zone", (raw) => {
+      raw.units.flyer = { class: "troop", locomotion: "rotor", movement: 3, cost: 50 };
+      raw.zones.town.recruits = ["flyer"];
+    });
     refused("aptitude de capture non booléenne", (raw) => (raw.units.scout.capture = 1));
     refused("couverture au-delà de 100", (raw) => (raw.terrains.field.cover = 101));
     refused("couverture négative", (raw) => (raw.terrains.field.cover = -1));

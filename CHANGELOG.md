@@ -84,6 +84,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   général pris devient une ville du preneur et élimine sa faction. Une faction vaincue
   perd ses unités, et ses zones deviennent neutres (son quartier général, une ville).
   Sauvegarde en version 7, avec sa migration.
+- Recrutement : Entrée sur sa base, son port ou son aéroport libre ouvre le menu de
+  recrutement, titré des fonds (« Recruter, fonds de guerre 300 »), chaque type avec
+  son coût (prix provisoires : infanterie 150, tank léger 600, hélicoptère 800,
+  corvette 1000). Une zone occupée, par une unité ennemie, alliée ou sienne, ne recrute
+  pas. L'unité recrutée attend le tour suivant.
+- Maj+S sauvegarde la partie depuis la carte.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

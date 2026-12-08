@@ -58,7 +58,9 @@ import { visibleUnits } from "../core/visibility.js";
 import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
-import { moveUnit, passUnit, attackUnit, captureZone, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { recruitOptions } from "../core/recruit.js";
+import { moveUnit, passUnit, attackUnit, captureZone, recruitUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { saveGame } from "./save-storage.js";
 import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS } from "./input.js";
 import { playMenuSound } from "./menu-sounds.js";
 
@@ -414,9 +416,22 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
   function onMapAction(action, state) {
     if (action === "act") {
-      const unit = unitAt(state, ui.cursor.x, ui.cursor.y);
-      // Rien à faire ici : ni case vide, ni unité adverse ou alliée.
+      const { x, y } = ui.cursor;
+      const unit = unitAt(state, x, y);
       if (!unit || unit.faction !== state.currentFaction) {
+        // Sa zone de recrutement, libre : le menu de recrutement. Occupée
+        // par une unité alliée ou ennemie : le refus, dit.
+        const recruitment = recruitOptions(state, content, x, y);
+        if (recruitment.status === "ok") {
+          openRecruitMenu(state, x, y, recruitment.options);
+          return;
+        }
+        if (recruitment.status === "zone_occupied") {
+          playMenuSound("refusal");
+          announce(t("game.recruit.occupied"), { assertive: true });
+          return;
+        }
+        // Rien à faire ici : ni case vide, ni unité adverse ou alliée.
         playMenuSound("block");
         announceMenuLine(currentLine(state), true);
         return;
@@ -435,7 +450,57 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       requestEndTurn();
       return;
     }
+    // La même sauvegarde que « Sauvegarder » du menu pause, sans quitter la
+    // carte : le résultat se dit, le son de sauvegarde (désactivable) ne
+    // fait que le doubler.
+    if (action === "save") {
+      const { success } = saveGame(getSession());
+      if (!success) playMenuSound("refusal");
+      announce(t(success ? "save.done" : "save.failed"), { assertive: true });
+      return;
+    }
     if (action === "pause") openPause({ requestEndTurn });
+  }
+
+  // Le menu de recrutement de la zone en (x, y), libre et à la faction qui
+  // joue : titré de ses fonds, une entrée par type que la zone recrute
+  // (core/recruit.js/recruitOptions), avec son coût, et « fonds
+  // insuffisants » s'il le faut. Une entrée trop chère reste dans la liste,
+  // pour que le joueur sache ce que la zone propose : Entrée y est refusé. Un
+  // recrutement referme le menu sur son compte rendu (« Recrutement :
+  // infanterie rouge. Fonds de guerre : 450. »), puis la case.
+  function openRecruitMenu(state, x, y, options) {
+    const faction = state.factions.find((f) => f.id === state.currentFaction);
+    const menu = {
+      title: "game.recruit.title",
+      titleParams: { funds: faction.funds },
+      closable: true,
+      entries: options.map((option) => ({
+        label: "game.recruit.entry",
+        labelParams: { unit: nameRef(`unit.${option.type}.name`), cost: option.cost, affordable: option.affordable ? "yes" : "no" },
+        onActivate: () => recruit(x, y, option.type),
+      })),
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
+  function recruit(x, y, unitType) {
+    const result = recruitUnit(getSession(), content, x, y, unitType);
+    if (result.status === "insufficient_funds") {
+      playMenuSound("refusal");
+      announce(t("game.recruit.insufficient_funds"), { assertive: true });
+      return;
+    }
+    if (result.status !== "ok") {
+      refuseUnexpected(result.status);
+      return;
+    }
+    commit(result.state);
+    playMenuSound("select");
+    const unit = unitById(result.state, result.unitId);
+    const { funds } = result.state.factions.find((f) => f.id === unit.faction);
+    notice = t("game.recruit.done", { unit: unitName(unit), funds });
+    popScreen();
   }
 
   // Le curseur sur l'unité en attente suivante (direction 1) ou précédente

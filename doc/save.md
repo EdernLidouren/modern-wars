@@ -49,9 +49,9 @@ vivant n'est caché ailleurs (dans le DOM, dans une variable d'un écran).
 
 ### Quand la partie est sauvegardée
 
-Pour l'instant : à la demande, « Sauvegarder » dans le menu pause. Le résultat est dit
-par un écran-message (« Partie sauvegardée. », ou l'échec si le stockage est
-indisponible) et le son de sauvegarde le confirme, s'il n'a pas été coupé dans les
+Pour l'instant : à la demande, « Sauvegarder » dans le menu pause, ou Maj+S sur la
+carte. Le résultat est dit par un écran-message depuis le menu pause, par une annonce
+sur la carte (« Partie sauvegardée. », ou l'échec si le stockage est indisponible) et le son de sauvegarde le confirme, s'il n'a pas été coupé dans les
 options. Le son seul ne suffit jamais : il est désactivable. Une sauvegarde
 automatique (à chaque tour, à la fin d'une bataille) appelle le même `saveGame`, sans
 son si elle ne doit pas se faire remarquer (`{ playSound: false }`).

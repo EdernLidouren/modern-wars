@@ -16,7 +16,8 @@
           "ship": 50
         }
       }
-    }
+    },
+    "cost": 1000
   },
   "helicopter": {
     "class": "helicopter",
@@ -46,7 +47,8 @@
           "helicopter": 55
         }
       }
-    }
+    },
+    "cost": 800
   },
   "infantry": {
     "class": "infantry",
@@ -65,7 +67,8 @@
           "helicopter": 10
         }
       }
-    }
+    },
+    "cost": 150
   },
   "light_tank": {
     "class": "tank",
@@ -95,6 +98,7 @@
           "helicopter": 10
         }
       }
-    }
+    },
+    "cost": 600
   }
 }
