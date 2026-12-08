@@ -32,6 +32,8 @@
   "game.options.attack_cursor_on_target.description": "When choosing the target of an attack, first brings the cursor to the first valid target. When off, the cursor stays on the attacking unit.",
   "game.options.end_turn_review": "End of turn menu",
   "game.options.end_turn_review.description": "Before ending a turn, lists the units that can still act. When off, the turn ends without confirmation.",
+  "game.options.history_at_turn_start": "History at turn start",
+  "game.options.history_at_turn_start.description": "At the start of your turn, opens the history of what happened since your previous turn. When off, the history opens only with the H key.",
   "game.options.omit_full_integrity": "Hide the integrity of undamaged units and zones",
   "game.options.omit_full_integrity.description": "Gives the integrity of a unit or a zone only when it is damaged. When off, integrity is always given, 100% included.",
   "game.options.rows_from_bottom": "Rows counted from the bottom",

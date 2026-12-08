@@ -32,6 +32,8 @@
   "game.options.attack_cursor_on_target.description": "En choisissant la cible d'une attaque, amène d'abord le curseur sur la première cible valide. Désactivé, le curseur reste sur l'unité qui attaque.",
   "game.options.end_turn_review": "Menu de fin de tour",
   "game.options.end_turn_review.description": "Avant de finir un tour, liste les unités qui peuvent encore agir. Désactivé, le tour se finit sans confirmation.",
+  "game.options.history_at_turn_start": "Historique en début de tour",
+  "game.options.history_at_turn_start.description": "Au début de votre tour, ouvre l'historique de ce qui s'est passé depuis votre tour précédent. Désactivé, l'historique ne s'ouvre qu'avec la touche H.",
   "game.options.omit_full_integrity": "Taire l'intégrité des unités et des zones indemnes",
   "game.options.omit_full_integrity.description": "Ne dit l'intégrité d'une unité ou d'une zone que si elle est abîmée. Désactivé, l'intégrité est toujours dite, 100 % compris.",
   "game.options.rows_from_bottom": "Lignes comptées depuis le bas",

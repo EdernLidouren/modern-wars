@@ -17,6 +17,7 @@ export function createGameOptionsMenu() {
     entries: [
       toggle("turnStartCursor", "game.options.turn_start_cursor"),
       toggle("endTurnReview", "game.options.end_turn_review"),
+      toggle("historyAtTurnStart", "game.options.history_at_turn_start"),
       toggle("attackCursorOnTarget", "game.options.attack_cursor_on_target"),
       toggle("omitFullIntegrity", "game.options.omit_full_integrity"),
       toggle("rowsFromBottom", "game.options.rows_from_bottom"),

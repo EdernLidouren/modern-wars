@@ -48,7 +48,7 @@
 import { announce, joinSentences } from "../lib/announce.js";
 import { resolveAction } from "../lib/input.js";
 import { pushScreen, popScreen, activeScreen } from "../lib/screens.js";
-import { makeMenuScreen, announceMenuLine } from "../lib/menu.js";
+import { makeMenuScreen, announceMenuLine, formatMenuPosition } from "../lib/menu.js";
 import { formatCoordinate } from "../lib/coordinate-label.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
@@ -60,8 +60,9 @@ import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
 import { moveUnit, passUnit, attackUnit, captureZone, recruitUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS } from "./input.js";
+import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, HISTORY_BINDINGS } from "./input.js";
 import { playMenuSound } from "./menu-sounds.js";
 
 const MOVES = {
@@ -218,6 +219,74 @@ function fundsText(state, content) {
   return t("game.funds", { funds: faction.funds, max: RULES.maxFunds, income: incomeOf(state, content, faction.id) });
 }
 
+// --- L'historique ---------------------------------------------------------------
+
+// Ce que dit une entrée de l'historique (core/history.js), rendue au moment
+// de la lire : la langue, les coordonnées (préférence rowsFromBottom) sont
+// celles du moment. Les unités et les zones sont nommées telles qu'elles
+// étaient (photographies de l'évènement) : « Tank léger vert 2 en A - 3 se
+// déplace en C - 2, plage. »
+function historyText(state, event) {
+  const at = (cell) => coordinateOf(state, cell.x, cell.y);
+  const factionName = (id) => t(`faction.${id}.name`);
+  switch (event.kind) {
+    case "round":
+      return t("history.round", { turn: event.turn });
+    case "turn":
+      return t("history.turn", { faction: factionName(event.faction) });
+    case "move": {
+      const ground = event.ground ? zoneName(event.ground) : t(`terrain.${state.terrain[event.to.y][event.to.x]}.name`);
+      return t("history.move", { unit: unitName(event.unit), from: at(event.from), to: at(event.to), ground });
+    }
+    case "attack":
+    case "riposte":
+      return t(`history.${event.kind}`, {
+        unit: unitName(event.unit),
+        from: at(event.from),
+        target: unitName(event.target),
+        to: at(event.to),
+        before: event.before,
+        after: event.after,
+        destroyed: event.after === 0 ? "yes" : "no",
+      });
+    case "capture":
+      return t("history.capture", { unit: unitName(event.unit), coordinate: at(event.at), zone: zoneName(event.zone), progress: event.progress, threshold: event.threshold });
+    case "taken":
+      return t("game.capture.taken", { zone: zoneName(event.zone), coordinate: at(event.at), faction: factionName(event.faction) });
+    case "recruit":
+      return t("history.recruit", { zone: zoneName(event.zone), coordinate: at(event.at), unit: nameRef(`unit.${event.unit.type}.name`) });
+    case "defeat":
+      return t("game.defeated", { faction: factionName(event.faction) });
+    default:
+      throw new Error(`game-screen : évènement d'historique « ${event.kind} » sans texte.`);
+  }
+}
+
+// La case où Entrée amène le curseur depuis une entrée de l'historique :
+// celle de l'unité qui a agi, là où elle était (l'arrivée d'un
+// déplacement), ou celle de la zone. null pour une entête ou une
+// élimination, qui n'ont pas de case.
+function historyCell(event) {
+  switch (event.kind) {
+    case "move":
+      return event.to;
+    case "attack":
+    case "riposte":
+      return event.from;
+    case "capture":
+    case "taken":
+    case "recruit":
+      return event.at;
+    default:
+      return null;
+  }
+}
+
+// Y a-t-il quelque chose à lire, au-delà des entêtes ?
+function hasHistoryEvents(state) {
+  return state.history.some((event) => !HEADER_KINDS.includes(event.kind));
+}
+
 // Rendu par une action du menu d'actions qui a ouvert son propre écran
 // par-dessus le menu (voir ACTIONS dans makeGameScreen).
 const OPENED_SCREEN = Symbol("opened-screen");
@@ -247,6 +316,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   let notice = null;
   // Le début d'un tour reste à annoncer, à la prochaine entrée.
   let turnPending = true;
+  // L'historique s'ouvrira de lui-même à la prochaine entrée : un tour
+  // vient de commencer, et il y a de quoi lire (préférence
+  // historyAtTurnStart).
+  let historyPending = false;
+  // Le nombre d'entrées de l'écran (onEnter) : revealSelf s'arrête dès que
+  // l'écran a été révélé, même s'il vient d'ouvrir l'historique par-dessus.
+  let enterCount = 0;
 
   // Pose un nouvel état de partie, rendu par une transaction.
   function commit(state) {
@@ -277,7 +353,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       screen.onEnter();
       return;
     }
-    while (activeScreen() && activeScreen() !== screen) popScreen();
+    const before = enterCount;
+    while (enterCount === before && activeScreen() && activeScreen() !== screen) popScreen();
   }
 
   // Ce que dit la case du curseur dans le mode courant.
@@ -473,6 +550,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // La même sauvegarde que « Sauvegarder » du menu pause, sans quitter la
     // carte : le résultat se dit, le son de sauvegarde (désactivable) ne
     // fait que le doubler.
+    if (action === "history") {
+      openHistoryMenu(state);
+      return;
+    }
     if (action === "save") {
       const { success } = saveGame(getSession());
       if (!success) playMenuSound("refusal");
@@ -675,6 +756,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     if (result.turnEnded) {
       placeCursorForTurn(result.state);
       turnPending = true;
+      historyPending = pref("historyAtTurnStart") && hasHistoryEvents(result.state);
     }
     notice = report;
     revealSelf();
@@ -763,8 +845,83 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     }
     placeCursorForTurn(result.state);
     turnPending = true;
+    historyPending = pref("historyAtTurnStart") && hasHistoryEvents(result.state);
     notice = report;
     return false;
+  }
+
+  // --- L'historique ----------------------------------------------------------
+
+  // Le menu de l'historique (core/history.js) : une entrée par évènement,
+  // dans l'ordre chronologique, rendue par historyText. Les entêtes de tour
+  // sont des lignes en lecture seule ; Entrée sur un évènement qui a une
+  // case referme le menu et y amène le curseur. Tab et Maj+Tab vont à
+  // l'entête suivante ou précédente (HISTORY_BINDINGS), une navigation que
+  // lib/menu.js n'a pas : l'écran du menu est enveloppé ici, sans toucher au
+  // kit.
+  //   notice : dit avant le titre (l'annonce du tour qui commence) ;
+  //   atStart : le curseur part de la première entrée (le début de ce qui
+  //             s'est passé depuis son tour), sinon de la plus récente.
+  function openHistoryMenu(state, { notice: intro = null, atStart = false } = {}) {
+    const events = state.history;
+    if (events.length === 0) {
+      playMenuSound("refusal");
+      announce(t("history.empty"), { assertive: true });
+      return;
+    }
+    const headings = events.flatMap((event, i) => (HEADER_KINDS.includes(event.kind) ? [i] : []));
+    const menu = {
+      title: "history.title",
+      closable: true,
+      notice: intro,
+      cursor: atStart ? 0 : events.length - 1,
+      entries: events.map((event) => {
+        const cell = historyCell(event);
+        const entry = { label: "history.entry", labelParams: { text: historyText(state, event) } };
+        if (cell) {
+          entry.onActivate = () => {
+            ui.cursor = { x: cell.x, y: cell.y };
+            revealSelf();
+          };
+        }
+        return entry;
+      }),
+    };
+    const inner = makeMenuScreen(menu, t);
+    // La ligne d'une entrée, comme le menu la dit : son texte, puis sa
+    // position.
+    const line = () => {
+      const entry = menu.entries[menu.cursor];
+      const text = t(entry.label, entry.labelParams);
+      const position = formatMenuPosition(menu.cursor, menu.entries.length, t);
+      return position ? joinSentences(text, position) : text;
+    };
+    // L'entête suivante (delta 1) ou précédente (-1). Sans entête dans ce
+    // sens : le curseur ne bouge pas, son « block » et ligne étoilée, comme
+    // au bout d'un menu.
+    const jump = (delta) => {
+      const target = delta > 0 ? headings.find((i) => i > menu.cursor) : headings.findLast((i) => i < menu.cursor);
+      if (target === undefined) {
+        playMenuSound("block");
+        announceMenuLine(line(), true);
+        return;
+      }
+      menu.cursor = target;
+      announceMenuLine(line());
+    };
+    pushScreen({
+      ...inner,
+      onKeyDown(event) {
+        const action = resolveAction(HISTORY_BINDINGS, event.key, event.mods);
+        if (action) {
+          event.preventDefault();
+          jump(action === "nextHeading" ? 1 : -1);
+          return;
+        }
+        inner.onKeyDown(event);
+      },
+      helpSections: () => [...inner.helpSections(), { id: "history" }],
+    });
   }
 
   // --- Le contrat d'écran --------------------------------------------------------
@@ -774,6 +931,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // du nouveau tour s'il vient de commencer, et du résultat du dernier
     // geste s'il y en a un.
     onEnter() {
+      enterCount += 1;
       const state = getSession();
       if (state !== ui.game) {
         // Première entrée, ou partie remplacée sous l'écran (import) : aucune
@@ -783,6 +941,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         ui.cursor = { x: 0, y: 0 };
         placeCursorForTurn(state);
         turnPending = true;
+      }
+      // Un tour qui commence, avec de quoi lire : l'historique s'ouvre, précédé
+      // de ce que l'écran aurait dit avant la case.
+      if (historyPending) {
+        historyPending = false;
+        const intro = notice ? joinSentences(notice, turnText(state)) : turnText(state);
+        notice = null;
+        turnPending = false;
+        openHistoryMenu(state, { notice: intro, atStart: true });
+        return;
       }
       let text = currentLine(state);
       if (turnPending) text = joinSentences(turnText(state), text);

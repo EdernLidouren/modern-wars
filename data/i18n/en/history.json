@@ -1,0 +1,12 @@
+{
+  "history.attack": "{unit} at {from} attacks {target} at {to}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
+  "history.capture": "{unit} at {coordinate} captures {zone}: {progress} of {threshold}.",
+  "history.empty": "History is empty.",
+  "history.entry": "{text}",
+  "history.move": "{unit} at {from} moves to {to}, {ground}.",
+  "history.recruit": "{zone} at {coordinate}: {unit} recruited.",
+  "history.riposte": "{unit} at {from} strikes back at {target} at {to}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
+  "history.round": "Turn {turn}",
+  "history.title": "History",
+  "history.turn": "{faction}'s turn"
+}

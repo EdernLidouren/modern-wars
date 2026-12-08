@@ -46,6 +46,8 @@
 //                    cours. Un quartier général (core/content.js) appartient
 //                    toujours à une faction : neutre, il serait devenu son
 //                    type de repli.
+//   history        : l'historique des évènements marquants, entêtes de tour
+//                    comprises (core/history.js, qui en décrit la forme).
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -61,6 +63,7 @@
 
 import { rejectUnknownFields } from "../lib/validate.js";
 import { RULES } from "../config/rules.js";
+import { findHistoryProblem } from "./history.js";
 
 // Identifiant d'équipe : même écriture que les identifiants du contenu
 // (core/content.js), pour la même raison (valeur sauvegardée). Une équipe
@@ -79,7 +82,7 @@ function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "factions", "units", "zones", "nextUnitId", "turn", "currentFaction"];
+const STATE_FIELDS = ["terrain", "factions", "units", "zones", "history", "nextUnitId", "turn", "currentFaction"];
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture"];
 // Une zone de carte : neutre si `faction` est absent.
 const MAP_ZONE_FIELDS = ["type", "x", "y", "faction"];
@@ -135,8 +138,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   5 : les zones ;
 //   6 : chaque faction porte `funds` ;
 //   7 : chaque unité porte `captured` ;
-//   8 : chaque unité porte `number`.
-export const STATE_VERSION = 8;
+//   8 : chaque unité porte `number` ;
+//   9 : l'historique.
+export const STATE_VERSION = 9;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -181,6 +185,8 @@ export function stateMigrations(content) {
       if (!isPlainObject(data) || !Array.isArray(data.units)) return data;
       return { ...data, units: numberUnits(data.units) };
     },
+    // Avant l'historique, rien n'était raconté : il commence vide.
+    8: (data) => (isPlainObject(data) ? { ...data, history: [] } : data),
   };
 }
 
@@ -249,6 +255,11 @@ export function createGame(map, content, rules = RULES) {
     zones: mapZones
       .map((zone) => ({ x: zone.x, y: zone.y, type: zone.type, faction: zone.faction ?? null, integrity: MAX_INTEGRITY, capture: 0 }))
       .sort((a, b) => a.y - b.y || a.x - b.x),
+    // Le premier tour commence : ses entêtes ouvrent l'historique.
+    history: [
+      { kind: "round", turn: 1 },
+      { kind: "turn", faction: map.factions[0]?.id },
+    ],
     nextUnitId: map.units.length + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
@@ -500,6 +511,10 @@ function findStateProblem(state, content) {
     if (!unit || !content.units[unit.type].capture) return `${where} : une capture en cours sans unité qui capture sur la case.`;
     if (zone.faction !== null && teamOf(factions, zone.faction) === teamOf(factions, unit.faction)) return `${where} : une capture en cours par une unité alliée.`;
   }
+  // --- Historique (core/history.js).
+  const historyProblem = findHistoryProblem(state.history, { content, factionIds, width, height });
+  if (historyProblem) return historyProblem;
+
   // --- Tour.
   if (!Number.isInteger(state.turn) || state.turn < 1) return `turn : ${state.turn} doit être un entier >= 1.`;
   if (!factionIds.has(state.currentFaction)) return `currentFaction : « ${state.currentFaction} » n'est pas une faction de la partie.`;

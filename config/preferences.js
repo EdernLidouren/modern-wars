@@ -57,6 +57,10 @@ export const PREF_CONSTRAINTS = {
   // de tour les liste (view/game-screen.js) ; désactivé, le tour se finit
   // sans rien demander.
   endTurnReview: { type: "boolean", default: true },
+  // Au début du tour d'une faction, l'historique de ce qui s'est passé depuis
+  // son tour précédent s'ouvre tout seul (view/game-screen.js), s'il y a
+  // quelque chose à y lire ; désactivé, il ne s'ouvre qu'avec la touche H.
+  historyAtTurnStart: { type: "boolean", default: true },
   // L'intégrité d'une unité indemne (100 %) n'est pas dite dans l'annonce de
   // sa case (view/game-screen.js) : la plupart des unités le sont, et
   // l'information n'apprend rien. Désactivé, elle est toujours dite.

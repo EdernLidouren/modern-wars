@@ -119,7 +119,7 @@ passé (`passed`) ; 4, l'intégrité et les munitions des unités, la défaite d
 5, les zones ; 6, les fonds des factions (à 0 pour une partie reprise : le revenu du
 tour en cours n'a jamais été versé, il le sera au tour suivant) ; 7, la marque de
 capture des unités (`captured`) ; 8, le numéro des unités (`number`, attribué dans
-l'ordre des ids).
+l'ordre des ids) ; 9, l'historique (`history`, vide pour une partie reprise).
 
 Jamais une étape sautée : une sauvegarde de la version 2 passe par 3 puis 4. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.

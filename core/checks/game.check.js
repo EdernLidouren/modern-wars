@@ -56,6 +56,10 @@ export default function checkGame(run) {
           { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
         ],
         zones: [],
+        history: [
+          { kind: "round", turn: 1 },
+          { kind: "turn", faction: "red" },
+        ],
         nextUnitId: 4,
         turn: 1,
         currentFaction: "red",
@@ -286,8 +290,11 @@ export default function checkGame(run) {
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
     // Un état de la version 6 : sans marque de capture.
-    // Un état de la version 7 : sans numéros.
-    const v7 = structuredClone(fresh);
+    // Un état de la version 8 : sans historique.
+    const v8 = structuredClone(fresh);
+    delete v8.history;
+    // Un état de la version 7 : sans numéros non plus.
+    const v7 = structuredClone(v8);
     for (const unit of v7.units) delete unit.number;
     // Un état de la version 6 : sans marque de capture non plus.
     const v6 = structuredClone(v7);
@@ -336,15 +343,21 @@ export default function checkGame(run) {
     run("6 -> 7 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v6.units[0], "captured"));
     run("6 -> 7 : une donnée incomprise est rendue telle quelle", "x", migrations[6]("x"));
     const to8 = migrations[7](v7);
-    run.same("7 -> 8 : numérotées dans l'ordre des ids, par faction et par type", fresh, to8);
-    run("7 -> 8 : valide", true, validateGameState(to8, content).success);
+    run.same("7 -> 8 : numérotées dans l'ordre des ids, par faction et par type", v8, to8);
     run("7 -> 8 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v7.units[0], "number"));
     run("7 -> 8 : une donnée incomprise est rendue telle quelle", "x", migrations[7]("x"));
     const twins = structuredClone(v7);
     twins.units[1].type = "scout";
     run.same("7 -> 8 : deux unités du même type se suivent", [1, 2, 1], migrations[7](twins).units.map((unit) => unit.number));
-    const all = migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))));
-    run.same("2 -> ... -> 8 : de bout en bout", broke(fresh), all);
+    // L'historique d'une partie migrée commence vide.
+    const empty = (state) => ({ ...state, history: [] });
+    const to9 = migrations[8](v8);
+    run.same("8 -> 9 : un historique vide", empty(fresh), to9);
+    run("8 -> 9 : valide", true, validateGameState(to9, content).success);
+    run("8 -> 9 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v8, "history"));
+    run("8 -> 9 : une donnée incomprise est rendue telle quelle", "x", migrations[8]("x"));
+    const all = migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))));
+    run.same("2 -> ... -> 9 : de bout en bout", empty(broke(fresh)), all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

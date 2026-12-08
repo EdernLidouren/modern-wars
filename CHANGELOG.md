@@ -97,6 +97,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   zone de recrutement libre d'ennemi, vérifié après chaque déplacement, attaque ou
   capture, et à chaque passage de tour. Une faction sans unité qui garde une base libre
   reste en jeu, et peut recruter.
+- Historique : H ouvre le menu de ce qui s'est passé depuis son dernier tour
+  (déplacements, attaques et ripostes, captures, zones prises, recrutements,
+  éliminations), avec des entêtes de tour que Tab et Maj+Tab parcourent ; Entrée sur
+  un évènement y amène le curseur. Option « Historique en début de tour », activée par
+  défaut. Sauvegarde en version 9, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

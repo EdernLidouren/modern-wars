@@ -63,6 +63,8 @@ Le mode par défaut, table `map`.
   zones actuelles lui rapporteront au début de son prochain tour, base comprise :
   « Fonds de guerre 1200 sur 3000 : +250 en début de tour. » T et R répondent aussi en
   visant une case.
+- **H** : l'historique de ce qui s'est passé depuis son dernier tour (voir
+  « L'historique »). Maj+H reste l'aide des touches.
 - **Maj+F** : finir le tour (voir « Tours et factions »).
 - **Maj+S** : sauvegarder la partie, comme « Sauvegarder » du menu pause, sans quitter
   la carte : « Partie sauvegardée. », ou l'échec, avec le son de refus.
@@ -199,6 +201,51 @@ unités en attente, le menu de fin de tour s'ouvre :
 
 Sans unité en attente, ou avec l'option « Menu de fin de tour » désactivée (Options >
 Partie, `endTurnReview`, activée par défaut), le tour se finit tout de suite.
+
+## L'historique
+
+Ce qui s'est passé depuis son dernier tour, à relire : H ouvre le menu « Historique »,
+une entrée par évènement, dans l'ordre chronologique, sans doublon. Les évènements sont
+gardés dans l'état de partie (`core/history.js`, champ `history` : `doc/maps.md`), en
+données ; le texte s'écrit à l'affichage, dans la langue et avec les coordonnées du
+moment. Les unités et les zones y sont nommées telles qu'elles étaient : une unité
+détruite depuis reste nommable.
+
+- **Les entrées** :
+  - un déplacement : « Tank léger vert 2 en A - 3 se déplace en C - 2, plage. » ;
+  - une attaque, puis sa riposte, chacune son entrée : « Infanterie rouge 1 en B - 1
+    attaque tank léger vert 2 en C - 1 : 100 % à 40 %. », « Tank léger vert 2 en C - 1
+    riposte contre infanterie rouge 1 en B - 1 : 100 % à 70 %. », suivi de « , hors de
+    combat » pour une unité neutralisée ;
+  - une capture en cours : « Infanterie rouge 1 en E - 4 capture ville neutre : 100
+    sur 200. » ; une zone prise, sur le modèle du compte rendu de capture : « Ville
+    verte en J - 6 appartient désormais à la faction rouge ! » ;
+  - un recrutement : « Port jaune en D - 12 recrute corvette. » (les zones n'ont pas
+    de numéro) ;
+  - une élimination : « Faction verte éliminée. »
+- **Les entêtes** : « Tour 2 » à chaque nouveau tour global, « Tour de la faction
+  verte » au début du tour de chaque faction. Des intercalaires en lecture seule :
+  Entrée les redit.
+- **Tab et Maj+Tab** (table `history`) : le curseur va à l'entête suivante ou
+  précédente, et la dit. Sans entête dans ce sens, il ne bouge pas : son `block` et
+  ligne redite étoilée, comme au bout d'un menu. `lib/menu.js` n'a pas cette
+  navigation : l'écran du menu est enveloppé dans la vue, sans toucher au kit.
+- **Entrée sur un évènement** : le menu se referme et le curseur va sur sa case
+  (l'arrivée d'un déplacement, la case de l'unité qui attaque ou riposte, la zone
+  capturée ou qui recrute), qui se dit. Une élimination n'a pas de case : Entrée la
+  redit.
+- **Ouvert par H**, le curseur part de l'entrée la plus récente ; Échap referme.
+- **Ce qui est gardé** : au début du tour d'une faction, tout ce qui précède la fin de
+  son propre tour précédent s'efface. Elle relit donc les tours des autres factions
+  depuis le sien, puis le sien en cours ; la taille reste bornée.
+- **En début de tour** : avec l'option « Historique en début de tour » (Options >
+  Partie, `historyAtTurnStart`, activée par défaut), le menu s'ouvre de lui-même quand
+  un tour commence et qu'il y a autre chose que des entêtes à lire, le curseur sur la
+  première entrée. L'annonce du tour le précède : « Tour 2, faction verte, joueur.
+  Historique. Tour 2. 1 sur 4 ». Échap le referme sur la carte.
+
+Plus tard, pas encore : le filtre du brouillard (ne raconter que ce que la faction a
+vu), et un son par entrée au survol.
 
 ## Ce qui n'est pas sauvegardé
 
