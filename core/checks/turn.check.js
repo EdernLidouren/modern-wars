@@ -10,9 +10,10 @@ import { validateContent } from "../content.js";
 
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
+  classes: { troop: {} },
   locomotions: { foot: { layer: "surface" } },
-  terrains: { field: { moveCosts: { foot: 1 } }, water: { moveCosts: {} } },
-  units: { soldier: { locomotion: "foot", movement: 2 } },
+  terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: {}, cover: 0 } },
+  units: { soldier: { class: "troop", locomotion: "foot", movement: 2 } },
 });
 
 // Une ligne de 5 champs puis de l'eau : rouge en 0 et 1, vert en 4, bleu en

@@ -12,9 +12,10 @@ import { MAPS } from "../../data/maps/index.js";
 // valeurs du vrai contenu, qui changeront.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
+  classes: { troop: {} },
   locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
-  terrains: { field: { moveCosts: { foot: 1 } }, water: { moveCosts: { hull: 1 } } },
-  units: { scout: { locomotion: "foot", movement: 3 }, boat: { locomotion: "hull", movement: 4 } },
+  terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: { hull: 1 }, cover: 0 } },
+  units: { scout: { class: "troop", locomotion: "foot", movement: 3 }, boat: { class: "troop", locomotion: "hull", movement: 4 } },
 });
 
 // Une carte de 3 sur 2 : de l'eau à l'est, un éclaireur par faction, un

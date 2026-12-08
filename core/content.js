@@ -8,17 +8,37 @@
 // jeu peut un jour charger un autre contenu (extension, mod) sans toucher aux
 // règles (CLAUDE.md/"Architecture").
 //
-// Format (détaillé dans doc/content.md) — quatre tables, chacune un objet
+// Format (détaillé dans doc/content.md) — cinq tables, chacune un objet
 // { id: entrée } :
 //   factions    : {} — la PALETTE des factions possibles, une couleur par
 //                 entrée (rouge, vert...). Une carte y choisit ses factions.
 //                 Aucun champ pour l'instant : l'entrée n'existe que pour son
 //                 identifiant et ses textes.
+//   classes     : {} — les classes d'unité (doc/rules.md/"Vocabulaire"),
+//                 qui décident des dégâts reçus de chaque arme.
 //   locomotions : { layer: "surface" | "air" }
-//   terrains    : { moveCosts: { <locomotion>: coût entier >= 1 } }
+//   terrains    : { moveCosts: { <locomotion>: coût entier >= 1 },
+//                   cover: pourcentage entier de 0 à 100 }
 //                 une locomotion ABSENTE de moveCosts ne peut ni traverser
-//                 ni occuper ce terrain (doc/rules.md/"Empilement et traversée").
-//   units       : { locomotion: <locomotion>, movement: entier >= 1 }
+//                 ni occuper ce terrain (doc/rules.md/"Empilement et
+//                 traversée") ; `cover` réduit les dégâts subis par une
+//                 unité de surface (doc/rules.md/"Combat").
+//   units       : { class, locomotion, movement: entier >= 1,
+//                   ammo?: réserve de munitions, entier >= 0 (0 par défaut),
+//                   weapons?: { primary?: <arme>, secondary?: <arme> },
+//                   attackBonus?: <bonus>, defenseBonus?: <bonus> }
+//     <arme>  : { minRange, maxRange : entiers, 1 <= minRange <= maxRange ;
+//                 ammoCost : entier >= 0, au plus la réserve de l'unité ;
+//                 afterMove : vrai si l'arme tire après un déplacement ;
+//                 damage : { <classe>: dégâts de base entiers >= 0 } — une
+//                 classe absente ou à 0 ne peut pas être visée }
+//     <bonus> : { all?: n, <classe>?: n } — des pourcentages entiers, négatifs
+//               pour un malus : `all` vaut contre toute classe, une classe
+//               contre elle seule (la cible pour l'attaque, l'attaquant pour
+//               la défense).
+// Les champs facultatifs reçoivent leur valeur par défaut ici, à la
+// validation : le registre a toujours tous ses champs, et le core n'a jamais
+// à se demander si l'un d'eux existe.
 // Les noms affichés ne sont PAS ici : ils vivent dans les textes traduits
 // (`<table>.<id>.name`, voir doc/content.md), le contenu ne porte que des
 // identifiants.
@@ -42,7 +62,15 @@ const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 // Les tables attendues, dans l'ordre où elles se valident (une table ne
 // cite que des tables validées AVANT elle).
-const TABLES = ["factions", "locomotions", "terrains", "units"];
+const TABLES = ["factions", "classes", "locomotions", "terrains", "units"];
+
+// Les emplacements d'arme d'une unité, dans l'ordre de préférence quand deux
+// armes font jeu égal (doc/rules.md/"Combat", choix de l'arme).
+export const WEAPON_SLOTS = ["primary", "secondary"];
+
+// La clé d'un bonus qui vaut contre toute classe : jamais un identifiant de
+// classe, pour qu'aucune clé ne soit ambiguë.
+const ALL_CLASSES = "all";
 
 // Valide le contenu brut et rend le registre : une copie PROFONDÉMENT GELÉE,
 // pour qu'aucune règle ne puisse le modifier par mégarde (il est partagé par
@@ -69,6 +97,13 @@ export function validateContent(raw) {
     factions[id] = {};
   }
 
+  const classes = {};
+  for (const [id, entry] of Object.entries(raw.classes)) {
+    if (id === ALL_CLASSES) fail(`classes : « ${ALL_CLASSES} » est réservé aux bonus contre toute classe.`);
+    rejectUnknownFields(entry, [], `classes.${id}`, fail);
+    classes[id] = {};
+  }
+
   const locomotions = {};
   for (const [id, entry] of Object.entries(raw.locomotions)) {
     const where = `locomotions.${id}`;
@@ -80,7 +115,8 @@ export function validateContent(raw) {
   const terrains = {};
   for (const [id, entry] of Object.entries(raw.terrains)) {
     const where = `terrains.${id}`;
-    rejectUnknownFields(entry, ["moveCosts"], where, fail);
+    rejectUnknownFields(entry, ["moveCosts", "cover"], where, fail);
+    if (!Number.isInteger(entry.cover) || entry.cover < 0 || entry.cover > 100) fail(`${where} : cover doit être un pourcentage entier de 0 à 100.`);
     if (!isPlainObject(entry.moveCosts)) fail(`${where} : moveCosts absent ou n'est pas un objet.`);
     const moveCosts = {};
     for (const [locomotion, cost] of Object.entries(entry.moveCosts)) {
@@ -88,19 +124,75 @@ export function validateContent(raw) {
       if (!Number.isInteger(cost) || cost < 1) fail(`${where}.moveCosts.${locomotion} : le coût doit être un entier >= 1 (absent = impraticable).`);
       moveCosts[locomotion] = cost;
     }
-    terrains[id] = { moveCosts };
+    terrains[id] = { moveCosts, cover: entry.cover };
   }
 
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["locomotion", "movement"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "ammo", "weapons", "attackBonus", "defenseBonus"], where, fail);
+    if (!Object.hasOwn(classes, entry.class)) fail(`${where} : classe « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
-    units[id] = { locomotion: entry.locomotion, movement: entry.movement };
+    const ammo = entry.ammo ?? 0;
+    if (!Number.isInteger(ammo) || ammo < 0) fail(`${where} : ammo doit être un entier >= 0.`);
+    const rawWeapons = entry.weapons ?? {};
+    if (!isPlainObject(rawWeapons)) fail(`${where} : weapons n'est pas un objet.`);
+    rejectUnknownFields(rawWeapons, WEAPON_SLOTS, `${where}.weapons`, fail);
+    const weapons = {};
+    for (const slot of WEAPON_SLOTS) {
+      if (rawWeapons[slot] !== undefined) weapons[slot] = validateWeapon(rawWeapons[slot], `${where}.weapons.${slot}`, classes, ammo, fail);
+    }
+    units[id] = {
+      class: entry.class,
+      locomotion: entry.locomotion,
+      movement: entry.movement,
+      ammo,
+      weapons,
+      attackBonus: validateBonus(entry.attackBonus ?? {}, `${where}.attackBonus`, classes, fail),
+      defenseBonus: validateBonus(entry.defenseBonus ?? {}, `${where}.defenseBonus`, classes, fail),
+    };
   }
 
-  return deepFreeze({ factions, locomotions, terrains, units });
+  return deepFreeze({ factions, classes, locomotions, terrains, units });
+}
+
+// Une arme (voir l'en-tête), validée et recopiée. `ammo` : la réserve de
+// l'unité, qu'un tir ne peut pas dépasser (l'arme ne tirerait jamais).
+function validateWeapon(raw, where, classes, ammo, fail) {
+  if (!isPlainObject(raw)) fail(`${where} : l'arme n'est pas un objet.`);
+  rejectUnknownFields(raw, ["minRange", "maxRange", "ammoCost", "afterMove", "damage"], where, fail);
+  if (!Number.isInteger(raw.minRange) || raw.minRange < 1) fail(`${where} : minRange doit être un entier >= 1.`);
+  if (!Number.isInteger(raw.maxRange) || raw.maxRange < raw.minRange) fail(`${where} : maxRange doit être un entier >= minRange.`);
+  if (!Number.isInteger(raw.ammoCost) || raw.ammoCost < 0) fail(`${where} : ammoCost doit être un entier >= 0.`);
+  if (raw.ammoCost > ammo) fail(`${where} : ammoCost (${raw.ammoCost}) dépasse la réserve de l'unité (${ammo}) : l'arme ne tirerait jamais.`);
+  if (typeof raw.afterMove !== "boolean") fail(`${where} : afterMove doit être vrai ou faux.`);
+  if (!isPlainObject(raw.damage)) fail(`${where} : damage absent ou n'est pas un objet.`);
+  const damage = {};
+  for (const [classId, value] of Object.entries(raw.damage)) {
+    if (!Object.hasOwn(classes, classId)) fail(`${where}.damage : classe « ${classId} » inconnue.`);
+    if (!Number.isInteger(value) || value < 0) fail(`${where}.damage.${classId} : les dégâts doivent être un entier >= 0.`);
+    damage[classId] = value;
+  }
+  return { minRange: raw.minRange, maxRange: raw.maxRange, ammoCost: raw.ammoCost, afterMove: raw.afterMove, damage };
+}
+
+// Un bonus (voir l'en-tête), validé et recopié.
+function validateBonus(raw, where, classes, fail) {
+  if (!isPlainObject(raw)) fail(`${where} : ce n'est pas un objet.`);
+  const bonus = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key !== ALL_CLASSES && !Object.hasOwn(classes, key)) fail(`${where} : « ${key} » n'est ni « ${ALL_CLASSES} » ni une classe connue.`);
+    if (!Number.isInteger(value)) fail(`${where}.${key} : le bonus doit être un pourcentage entier.`);
+    bonus[key] = value;
+  }
+  return bonus;
+}
+
+// Le total d'un bonus contre une classe : celui qui vaut contre toute classe,
+// plus celui propre à cette classe.
+export function bonusAgainst(bonus, classId) {
+  return (bonus[ALL_CLASSES] ?? 0) + (bonus[classId] ?? 0);
 }
 
 // --- Lectures du registre -------------------------------------------------

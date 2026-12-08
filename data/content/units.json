@@ -1,6 +1,99 @@
 {
-  "corvette": { "locomotion": "ship", "movement": 5 },
-  "helicopter": { "locomotion": "helicopter", "movement": 6 },
-  "infantry": { "locomotion": "infantry", "movement": 3 },
-  "light_tank": { "locomotion": "tank", "movement": 6 }
+  "corvette": {
+    "class": "ship",
+    "locomotion": "ship",
+    "movement": 5,
+    "ammo": 6,
+    "weapons": {
+      "primary": {
+        "minRange": 2,
+        "maxRange": 4,
+        "ammoCost": 1,
+        "afterMove": false,
+        "damage": {
+          "infantry": 70,
+          "tank": 60,
+          "ship": 50
+        }
+      }
+    }
+  },
+  "helicopter": {
+    "class": "helicopter",
+    "locomotion": "helicopter",
+    "movement": 6,
+    "ammo": 6,
+    "weapons": {
+      "primary": {
+        "minRange": 1,
+        "maxRange": 1,
+        "ammoCost": 1,
+        "afterMove": true,
+        "damage": {
+          "tank": 60,
+          "ship": 40,
+          "infantry": 45
+        }
+      },
+      "secondary": {
+        "minRange": 1,
+        "maxRange": 1,
+        "ammoCost": 0,
+        "afterMove": true,
+        "damage": {
+          "infantry": 60,
+          "tank": 10,
+          "helicopter": 55
+        }
+      }
+    }
+  },
+  "infantry": {
+    "class": "infantry",
+    "locomotion": "infantry",
+    "movement": 3,
+    "weapons": {
+      "secondary": {
+        "minRange": 1,
+        "maxRange": 1,
+        "ammoCost": 0,
+        "afterMove": true,
+        "damage": {
+          "infantry": 55,
+          "tank": 15,
+          "helicopter": 10
+        }
+      }
+    }
+  },
+  "light_tank": {
+    "class": "tank",
+    "locomotion": "tank",
+    "movement": 6,
+    "ammo": 6,
+    "weapons": {
+      "primary": {
+        "minRange": 1,
+        "maxRange": 1,
+        "ammoCost": 1,
+        "afterMove": true,
+        "damage": {
+          "infantry": 50,
+          "tank": 55,
+          "ship": 15
+        }
+      },
+      "secondary": {
+        "minRange": 1,
+        "maxRange": 1,
+        "ammoCost": 0,
+        "afterMove": true,
+        "damage": {
+          "infantry": 70,
+          "tank": 10,
+          "helicopter": 10
+        }
+      }
+    }
+  }
 }

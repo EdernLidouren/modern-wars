@@ -1,7 +1,40 @@
 {
-  "forest": { "moveCosts": { "helicopter": 1, "infantry": 1, "tank": 2 } },
-  "mountain": { "moveCosts": { "helicopter": 1, "infantry": 2 } },
-  "plain": { "moveCosts": { "helicopter": 1, "infantry": 1, "tank": 1 } },
-  "road": { "moveCosts": { "helicopter": 1, "infantry": 1, "tank": 1 } },
-  "sea": { "moveCosts": { "helicopter": 1, "ship": 1 } }
+  "forest": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "tank": 2
+    },
+    "cover": 30
+  },
+  "mountain": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 2
+    },
+    "cover": 40
+  },
+  "plain": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "tank": 1
+    },
+    "cover": 10
+  },
+  "road": {
+    "moveCosts": {
+      "helicopter": 1,
+      "infantry": 1,
+      "tank": 1
+    },
+    "cover": 0
+  },
+  "sea": {
+    "moveCosts": {
+      "helicopter": 1,
+      "ship": 1
+    },
+    "cover": 0
+  }
 }

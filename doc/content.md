@@ -1,6 +1,6 @@
 # Le contenu du jeu
 
-Les entités du jeu (factions, terrains, locomotions, unités, plus tard zones et armes) sont des
+Les entités du jeu (factions, classes, terrains, locomotions, unités, plus tard zones) sont des
 DONNÉES, jamais du code : on ajoute une unité ou on change un coût de mouvement sans
 toucher aux règles. Les règles qui s'en servent : `doc/rules.md`.
 
@@ -9,6 +9,7 @@ toucher aux règles. Les règles qui s'en servent : `doc/rules.md`.
 ```
 data/content/
   factions.json      # une table par fichier : { id: entrée }
+  classes.json
   locomotions.json
   terrains.json
   units.json
@@ -37,23 +38,41 @@ renommer casse les deux.
 
 Seuls existent les champs dont une règle a déjà besoin. Chaque étape du jeu ajoute les
 siens, avec leur validation et une ligne ici. Tout champ inconnu est refusé, pour
-qu'une faute de frappe ne passe jamais en silence.
+qu'une faute de frappe ne passe jamais en silence. Un champ facultatif absent reçoit sa
+valeur par défaut à la validation : le registre a toujours tous ses champs.
 
 | Table | Champ | Valeur |
 |---|---|---|
 | `factions` | aucun | la palette des factions possibles, une couleur par entrée (`red`, `green`...) ; une carte y choisit les siennes. L'entrée est vide : elle n'existe que pour son identifiant et ses textes. |
+| `classes` | aucun | les classes d'unité (`infantry`, `tank`...), qui décident des dégâts reçus de chaque arme. `all` est réservé (voir les bonus). |
 | `locomotions` | `layer` | `surface` ou `air` : la couche (traversée, embuscade) |
 | `terrains` | `moveCosts` | `{ <locomotion>: coût }`, coût entier d'au moins 1 ; une locomotion absente ne peut ni traverser ni occuper le terrain |
+| `terrains` | `cover` | la couverture, un pourcentage entier de 0 à 100 : réduit les dégâts subis par une unité de surface, jamais aérienne |
+| `units` | `class` | une classe de la table `classes` |
 | `units` | `locomotion` | une locomotion de la table `locomotions` |
 | `units` | `movement` | points de mouvement par tour, entier d'au moins 1 |
+| `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes |
+| `units` | `weapons` | facultatif, aucune par défaut : `{ primary?, secondary? }`, chaque arme `{ minRange, maxRange, ammoCost, afterMove, damage }` (voir ci-dessous) |
+| `units` | `attackBonus`, `defenseBonus` | facultatifs, aucun par défaut : `{ all?: n, <classe>?: n }`, des pourcentages entiers, négatifs pour un malus. `all` vaut contre toute classe ; une classe, contre elle seule : la classe de la cible pour l'attaque, celle de l'attaquant pour la défense. |
+
+Une arme :
+
+| Champ | Valeur |
+|---|---|
+| `minRange`, `maxRange` | la portée en cases, `1 <= minRange <= maxRange` |
+| `ammoCost` | les munitions prélevées à chaque tir, au plus la réserve de l'unité (sinon l'arme ne tirerait jamais, et le chargement échoue) |
+| `afterMove` | `true` si l'arme tire après un déplacement de l'unité |
+| `damage` | `{ <classe>: dégâts de base }`, entiers d'au moins 0 ; une classe absente ou à 0 ne peut pas être visée |
 
 Exemple réel (`data/content/terrains.json`) : la forêt coûte 1 à l'infanterie et à
 l'hélicoptère, 2 au tank, et ne figure pas dans les coûts du navire, qui ne peut donc
 pas y entrer.
 
 ```json
-"forest": { "moveCosts": { "helicopter": 1, "infantry": 1, "tank": 2 } }
+"forest": { "moveCosts": { "helicopter": 1, "infantry": 1, "tank": 2 }, "cover": 30 }
 ```
+
+Les règles qui se servent des armes et des bonus : `doc/rules.md`/"Combat".
 
 ## Noms traduits
 
@@ -61,11 +80,11 @@ Le contenu ne porte que des identifiants. Les noms vivent dans les textes, avec 
 fichier de textes par table de contenu, sous le même nom** : la table
 `data/content/units.json` a ses textes dans `data/i18n/<langue>/units.json`. Ainsi aucun
 fichier de textes ne grossit avec tout le contenu à la fois, et l'on sait toujours où
-chercher. Une table nouvelle (zones, armes...) amène son fichier de textes dans chaque
+chercher. Une table nouvelle (zones...) amène son fichier de textes dans chaque
 langue, et son nom dans `DOMAINS` (`data/i18n/index.js`).
 
 Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom de la
-table au singulier : `faction.`, `locomotion.`, `terrain.`, `unit.`. Ses autres textes (une
+table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `unit.`. Ses autres textes (une
 description...) viendront sous le même `<préfixe>.<id>.`. Un nom s'écrit en minuscules
 (`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
 genre...) s'ajoutent quand un gabarit en a besoin. Le domaine `content` des
@@ -104,4 +123,7 @@ le signale.
 
 En attendant les fiches définitives, un petit jeu d'entités sert aux premiers tests :
 plaine, forêt, route, montagne, mer ; infanterie, tank léger, hélicoptère, corvette.
-Ses valeurs sont provisoires.
+Ses valeurs sont provisoires, armes comprises : de quoi vérifier que le combat
+fonctionne (un fusil pour l'infanterie, deux armes pour le tank et l'hélicoptère, un
+canon à distance pour la corvette, qui ne tire pas après un déplacement), sans rien
+d'équilibré.

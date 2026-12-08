@@ -5,26 +5,47 @@
 // chaque langue. Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js content`).
 
-import { validateContent } from "../content.js";
+import { validateContent, bonusAgainst } from "../content.js";
 import { throws } from "../../lib/check.js";
 import { CONTENT } from "../../data/content/index.js";
 import { LOCALE_TABLES, GRAMMAR, t, nameRef, setLocale, getLocale, setI18nWarningHandler } from "../../data/i18n/index.js";
 
-// Le plus petit contenu complet : une locomotion de chaque couche, un
-// terrain, une unité. Chaque cas de refus en dérive par une seule retouche.
+// Le plus petit contenu complet : une locomotion de chaque couche, deux
+// terrains, une unité armée et une sans arme. Chaque cas de refus en dérive
+// par une seule retouche.
 function minimal() {
   return {
     factions: { red: {} },
+    classes: { troop: {}, rover: {} },
     locomotions: { foot: { layer: "surface" }, rotor: { layer: "air" } },
-    terrains: { field: { moveCosts: { foot: 1, rotor: 1 } }, cliff: { moveCosts: {} } },
-    units: { scout: { locomotion: "foot", movement: 3 } },
+    terrains: { field: { moveCosts: { foot: 1, rotor: 1 }, cover: 10 }, cliff: { moveCosts: {}, cover: 0 } },
+    units: {
+      scout: { class: "troop", locomotion: "foot", movement: 3 },
+      gunner: {
+        class: "rover",
+        locomotion: "foot",
+        movement: 2,
+        ammo: 3,
+        weapons: {
+          primary: { minRange: 2, maxRange: 3, ammoCost: 1, afterMove: false, damage: { troop: 50, rover: 0 } },
+          secondary: { minRange: 1, maxRange: 1, ammoCost: 0, afterMove: true, damage: { troop: 20 } },
+        },
+        attackBonus: { all: 5, troop: -10 },
+        defenseBonus: { rover: 20 },
+      },
+    },
   };
 }
 
 export default function checkContent(run) {
   run.section("accepté", () => {
     const content = validateContent(minimal());
-    run.same("contenu minimal : rendu tel quel", minimal(), content);
+    const expected = minimal();
+    // Les champs facultatifs absents reçoivent leur valeur par défaut.
+    Object.assign(expected.units.scout, { ammo: 0, weapons: {}, attackBonus: {}, defenseBonus: {} });
+    run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
+    run("bonus total contre une classe : toute classe + la sienne", -5, bonusAgainst(content.units.gunner.attackBonus, "troop"));
+    run("bonus total contre une classe sans bonus propre", 5, bonusAgainst(content.units.gunner.attackBonus, "rover"));
     run("registre gelé : une table", true, Object.isFrozen(content.terrains));
     run("registre gelé : une entrée en profondeur", true, Object.isFrozen(content.terrains.field.moveCosts));
     run("terrain impraticable pour tous : permis", true, Object.keys(content.terrains.cliff.moveCosts).length === 0);
@@ -59,6 +80,25 @@ export default function checkContent(run) {
     refused("mouvement nul", (raw) => (raw.units.scout.movement = 0));
     refused("mouvement absent", (raw) => delete raw.units.scout.movement);
     refused("faction avec un champ", (raw) => (raw.factions.red.color = "#f00"));
+    refused("classe nommée « all », réservée aux bonus", (raw) => (raw.classes.all = {}));
+    refused("classe avec un champ", (raw) => (raw.classes.troop.armor = 1));
+    refused("terrain sans couverture", (raw) => delete raw.terrains.field.cover);
+    refused("couverture au-delà de 100", (raw) => (raw.terrains.field.cover = 101));
+    refused("couverture négative", (raw) => (raw.terrains.field.cover = -1));
+    refused("unité sans classe", (raw) => delete raw.units.scout.class);
+    refused("unité d'une classe inconnue", (raw) => (raw.units.scout.class = "dragon"));
+    refused("munitions négatives", (raw) => (raw.units.gunner.ammo = -1));
+    refused("emplacement d'arme inconnu", (raw) => (raw.units.gunner.weapons.tertiary = raw.units.gunner.weapons.secondary));
+    refused("portée minimale nulle", (raw) => (raw.units.gunner.weapons.secondary.minRange = 0));
+    refused("portée maximale sous la minimale", (raw) => (raw.units.gunner.weapons.primary.maxRange = 1));
+    refused("arme plus chère que la réserve", (raw) => (raw.units.gunner.weapons.primary.ammoCost = 4));
+    refused("arme qui coûte sans réserve", (raw) => (raw.units.scout.weapons = { primary: { minRange: 1, maxRange: 1, ammoCost: 1, afterMove: true, damage: {} } }));
+    refused("tir après déplacement non booléen", (raw) => (raw.units.gunner.weapons.primary.afterMove = 1));
+    refused("dégâts contre une classe inconnue", (raw) => (raw.units.gunner.weapons.primary.damage.dragon = 10));
+    refused("dégâts négatifs", (raw) => (raw.units.gunner.weapons.primary.damage.troop = -5));
+    refused("arme sans table de dégâts", (raw) => delete raw.units.gunner.weapons.primary.damage);
+    refused("bonus contre une classe inconnue", (raw) => (raw.units.gunner.attackBonus.dragon = 10));
+    refused("bonus non entier", (raw) => (raw.units.gunner.defenseBonus.rover = 0.5));
   });
 
   run.section("contenu du jeu", () => {
@@ -67,7 +107,7 @@ export default function checkContent(run) {
     run("chargé : au moins une unité", true, Object.keys(CONTENT.units).length > 0);
     // Chaque entrée a son nom dans chaque langue : `<préfixe>.<id>.name`
     // (doc/content.md/"Noms traduits").
-    const PREFIXES = { factions: "faction", locomotions: "locomotion", terrains: "terrain", units: "unit" };
+    const PREFIXES = { factions: "faction", classes: "class", locomotions: "locomotion", terrains: "terrain", units: "unit" };
     const missing = [];
     for (const [table, prefix] of Object.entries(PREFIXES)) {
       for (const id of Object.keys(CONTENT[table])) {

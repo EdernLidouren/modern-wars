@@ -17,18 +17,19 @@ import { MAPS } from "../../data/maps/index.js";
 // bougeront pas avec les valeurs du vrai contenu.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
+  classes: { troop: {} },
   locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" }, rotor: { layer: "air" } },
   terrains: {
-    field: { moveCosts: { foot: 1, tread: 1, rotor: 1 } },
-    wood: { moveCosts: { foot: 1, tread: 2, rotor: 1 } },
-    swamp: { moveCosts: { foot: 3, rotor: 1 } },
-    water: { moveCosts: { rotor: 1 } },
+    field: { moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 0 },
+    wood: { moveCosts: { foot: 1, tread: 2, rotor: 1 }, cover: 0 },
+    swamp: { moveCosts: { foot: 3, rotor: 1 }, cover: 0 },
+    water: { moveCosts: { rotor: 1 }, cover: 0 },
   },
   units: {
-    soldier: { locomotion: "foot", movement: 3 },
-    walker: { locomotion: "foot", movement: 7 },
-    tank: { locomotion: "tread", movement: 3 },
-    copter: { locomotion: "rotor", movement: 3 },
+    soldier: { class: "troop", locomotion: "foot", movement: 3 },
+    walker: { class: "troop", locomotion: "foot", movement: 7 },
+    tank: { class: "troop", locomotion: "tread", movement: 3 },
+    copter: { class: "troop", locomotion: "rotor", movement: 3 },
   },
 });
 
