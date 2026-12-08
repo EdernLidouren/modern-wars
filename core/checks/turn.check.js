@@ -1,10 +1,10 @@
 // Vérifications du core — domaine « turn ». Les gestes du tour
 // (core/turn.js) : déplacer, attendre, finir le tour, avec chacun de leurs
-// refus ; l'état reste valide après chaque geste, et une même suite de gestes
+// refus ; les actions proposées à une unité ; l'état reste valide après chaque geste, et une même suite de gestes
 // donne toujours le même état. Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js turn`).
 
-import { moveUnit, waitUnit, endTurn } from "../turn.js";
+import { moveUnit, waitUnit, endTurn, availableActions, unitsAbleToAct } from "../turn.js";
 import { createGame, validateGameState, unitById } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -27,6 +27,22 @@ function fresh() {
         { type: "soldier", faction: "red", x: 1, y: 0 },
         { type: "soldier", faction: "green", x: 4, y: 0 },
         { type: "soldier", faction: "blue", x: 3, y: 0 },
+      ],
+    },
+    content
+  );
+}
+
+// Une unité rouge coincée en 0 entre le bord et une unité verte en 1 (un
+// ennemi de sa couche, qui bloque) : elle n'a aucune case où aller.
+function blocked() {
+  return createGame(
+    {
+      terrain: [["field", "field", "field"]],
+      factions: [{ id: "red" }, { id: "green" }],
+      units: [
+        { type: "soldier", faction: "red", x: 0, y: 0 },
+        { type: "soldier", faction: "green", x: 1, y: 0 },
       ],
     },
     content
@@ -99,6 +115,22 @@ export default function checkTurn(run) {
     run.same("ses unités redeviennent prêtes", ["ready", "ready"], back.state.units.filter((unit) => unit.faction === "red").map((unit) => unit.status));
     run("l'état reste valide", true, validateGameState(back.state, content).success);
     run("une unité prête n'est pas recopiée", unitById(third.state, 1), unitById(back.state, 1));
+  });
+
+  run.section("actions proposées", () => {
+    const start = fresh();
+    run.same("prête : se déplacer, attendre", ["move", "wait"], availableActions(start, content, 2));
+    run.same("prête mais sans case où aller : attendre seulement", ["wait"], availableActions(blocked(), content, 1));
+    const moved = moveUnit(start, content, 2, 2, 0).state;
+    run.same("déplacée : attendre seulement", ["wait"], availableActions(moved, content, 2));
+    run.same("tour fini : rien", [], availableActions(waitUnit(start, 2).state, content, 2));
+    run.same("unité d'une autre faction : rien", [], availableActions(start, content, 3));
+    run.same("unité inconnue : rien", [], availableActions(start, content, 99));
+    // Une action proposée est toujours acceptée par sa transaction.
+    run("proposée puis jouée : attendre", "ok", waitUnit(moved, 2).status);
+    run.same("à jouer : les unités de la faction qui joue, pas finies", [1, 2], unitsAbleToAct(start).map((unit) => unit.id));
+    run.same("à jouer : une unité finie n'en est plus", [1], unitsAbleToAct(waitUnit(moved, 2).state).map((unit) => unit.id));
+    run.same("à jouer : une unité déplacée en est encore", [1, 2], unitsAbleToAct(moved).map((unit) => unit.id));
   });
 
   run.section("déterminisme", () => {

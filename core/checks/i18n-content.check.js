@@ -21,6 +21,8 @@ import "../../view/input.js";
 // Espace insécable : avant « : » dans les textes français (posée par
 // tools/check_i18n_parity.py --sort, voir doc/i18n.md/"Typographie et ponctuation").
 const NBSP = " ";
+// Espace fine insécable : avant « ? », « ! » et « ; » (même outil).
+const NNBSP = " ";
 
 export default function checkI18nContent(run) {
   run.same("grammaire déclarée : langues", Object.keys(LOCALE_TABLES).sort(), Object.keys(GRAMMAR).sort());
@@ -97,12 +99,13 @@ export default function checkI18nContent(run) {
     run("fr : 1 élément ignoré", "1 élément ignoré", render("fr", "menu.skipped", { count: 1 }));
     run("en : 3 items skipped", "3 items skipped", render("en", "menu.skipped", { count: 3 }));
     run("fr : ligne décrite", `Langue, Français${NBSP}: x`, render("fr", "menu.described", { text: "Langue, Français", description: "x" }));
-    run("fr : case libre", "B - 3", render("fr", "board.cell", { coordinate: "B - 3", state: "free" }));
-    run("fr : case marquée", "B - 3, marquée", render("fr", "board.cell", { coordinate: "B - 3", state: "marked" }));
-    run("en : cell unmarked", "Cell B - 3 unmarked.", render("en", "board.toggled", { coordinate: "B - 3", state: "free" }));
-    run("fr : aucune case marquée", "Aucune case marquée.", render("fr", "board.marked_count", { count: 0 }));
-    run("fr : 2 cases marquées", "2 cases marquées.", render("fr", "board.marked_count", { count: 2 }));
-    run("en : 1 cell marked", "1 cell marked.", render("en", "board.marked_count", { count: 1 }));
+    run("fr : début de tour", "Tour 2, faction verte, joueur.", render("fr", "game.turn_start", { turn: 2, faction: "faction verte", controller: "human" }));
+    run("en : turn start", "Turn 2, green faction, player.", render("en", "game.turn_start", { turn: 2, faction: "green faction", controller: "human" }));
+    run("fr : case visée, 1 point", "plaine, B - 3, 1 point", render("fr", "game.target.cost", { cell: "plaine, B - 3", cost: 1 }));
+    run("en : case visée, 2 points", "plain, B - 3, 2 points", render("en", "game.target.cost", { cell: "plain, B - 3", cost: 2 }));
+    run("fr : unité au tour fini", "infanterie rouge, tour fini", render("fr", "game.unit_status", { unit: "infanterie rouge", status: "done" }));
+    run("fr : fin de tour, 2 unités", `2 unités peuvent encore agir. Finir le tour${NNBSP}?`, render("fr", "menu.pause.end_turn_confirm_title", { count: 2 }));
+    run("en : end turn, 1 unit", "One unit can still act. End the turn?", render("en", "menu.pause.end_turn_confirm_title", { count: 1 }));
   } finally {
     setLocale(previousLocale);
   }

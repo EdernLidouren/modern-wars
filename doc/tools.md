@@ -20,7 +20,7 @@ textes. Enchaîne, et dit en une ligne par étape ce qui va ou ne va pas :
 ## Vérifications : `node tools/run-checks.js`
 
 Les vérifications du core, du contenu des textes et des mécanismes de `lib/`, sans
-navigateur. `node tools/run-checks.js board menu` pour certains domaines, `--verbose`
+navigateur. `node tools/run-checks.js turn menu` pour certains domaines, `--verbose`
 pour voir aussi les réussites, `--warnings` pour les avertissements attendus. Point
 d'entrée et liste des domaines : `core/checks/index.js`. Dans le navigateur, la même
 chose : `runChecks()` dans la console.
@@ -64,7 +64,7 @@ de l'extérieur, sans rien changer au jeu. Dans la console, page du jeu ouverte 
 ```js
 await import(new URL("tools/browser/announce-recorder.js", location.href))
 announceLog.clear()       // avant une séquence de touches
-announceLog.lines()       // ["A: Plateau de démonstration. A - 1", ...] (A assertive, P polite)
+announceLog.lines()       // ["A: Tour 1, faction rouge, joueur. Infanterie rouge, plaine, A - 1", ...] (A assertive, P polite)
 announceLog.overwrites()  // les assertives coupées par une suivante du même appui de touche
 ```
 

@@ -1,4 +1,6 @@
-// LES GESTES DU TOUR — déplacer une unité, la faire attendre, finir le tour.
+// LES GESTES DU TOUR — déplacer une unité, la faire attendre, finir le tour ;
+// et ce qu'une unité peut encore faire (availableActions), que l'interface et
+// l'IA proposent sans en refaire les règles.
 // Des TRANSACTIONS pures (CLAUDE.md/"Architecture") : chacune prend l'état et
 // rend { state, status, ... }. `status` vaut "ok" quand le geste a eu lieu ;
 // sinon c'est la raison du REFUS, et `state` est l'état reçu, inchangé (le
@@ -76,6 +78,32 @@ export function endTurn(state) {
     status: "ok",
     newRound,
   };
+}
+
+// Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
+// proposer : -> ["move", "wait"], ou une partie de cette liste, ou [] (unité
+// inconnue, d'une autre faction que celle qui joue, ou qui a fini son tour).
+//   move : se déplacer, si l'unité est prête et qu'au moins une case autre
+//          que la sienne lui est accessible ;
+//   wait : finir son tour sans agir, tant qu'elle ne l'a pas fini.
+// Chaque action ajoutée par une étape (attaquer, capturer...) prend sa place
+// ici, avec sa condition. La vue en fait un menu ; une action proposée ici
+// doit toujours être acceptée par sa transaction.
+export function availableActions(state, content, unitId) {
+  const unit = unitById(state, unitId);
+  if (!unit || unit.faction !== state.currentFaction || unit.status === "done") return [];
+  const actions = [];
+  // La case de départ est toujours accessible (coût 0) : il faut en trouver
+  // une SECONDE pour qu'il y ait un déplacement possible.
+  if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
+  actions.push("wait");
+  return actions;
+}
+
+// Les unités de la faction qui joue qui n'ont pas fini leur tour, dans
+// l'ordre des ids : ce qui reste à jouer avant de finir le tour.
+export function unitsAbleToAct(state) {
+  return state.units.filter((unit) => unit.faction === state.currentFaction && unit.status !== "done");
 }
 
 // Un nouvel état où l'unité `unitId` a reçu les champs de `changes` ; les

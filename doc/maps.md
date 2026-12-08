@@ -51,7 +51,7 @@ sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 | Champ | Valeur |
 |---|---|
 | `terrain` | la grille de la carte, recopiée : une partie ne dépend jamais du fichier de sa carte, qui peut changer ou disparaître |
-| `factions` | `{ id, team }` dans l'ordre de jeu, l'équipe toujours écrite |
+| `factions` | `{ id, team, controller }` dans l'ordre de jeu, l'équipe toujours écrite ; `controller` dit qui pilote la faction : `human` (au clavier) pour l'instant, `computer` arrivera avec l'IA. Une carte ne le dit pas : c'est un choix de la partie, et toute partie neuve est pour l'instant jouée au clavier par toutes ses factions. |
 | `units` | `{ id, type, faction, x, y, status }`, triées par `id` ; `status` dit où en est l'unité dans le tour de sa faction : `ready` (peut se déplacer puis agir), `moved` (s'est déplacée, peut encore agir), `done` (a fini son tour). Toutes les unités d'une faction redeviennent `ready` au début de son tour. |
 | `nextUnitId` | le prochain id d'unité |
 | `turn` | le tour global, à partir de 1 |

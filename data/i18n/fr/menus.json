@@ -23,6 +23,8 @@
   "menu.options.title": "Options",
   "menu.page.game_area": "Zone de jeu",
   "menu.page.title": "Modern Wars",
+  "menu.pause.end_turn": "Finir le tour",
+  "menu.pause.end_turn_confirm_title": "{count, plural, one {Une unité peut encore agir.} other {# unités peuvent encore agir.}} Finir le tour ?",
   "menu.pause.main_menu": "Retour au menu principal",
   "menu.pause.main_menu_confirm_title": "Revenir au menu principal ? Ce qui n'est pas sauvegardé sera perdu.",
   "menu.pause.options": "Options",

@@ -23,6 +23,8 @@
   "menu.options.title": "Options",
   "menu.page.game_area": "Game area",
   "menu.page.title": "Modern Wars",
+  "menu.pause.end_turn": "End turn",
+  "menu.pause.end_turn_confirm_title": "{count, plural, one {One unit can still act.} other {# units can still act.}} End the turn?",
   "menu.pause.main_menu": "Return to main menu",
   "menu.pause.main_menu_confirm_title": "Return to the main menu? Anything not saved will be lost.",
   "menu.pause.options": "Options",

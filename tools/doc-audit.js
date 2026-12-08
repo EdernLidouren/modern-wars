@@ -1,11 +1,11 @@
 // AUDIT DE LA DOC au terminal, avec Node — outil de développement, jamais
 // chargé par le jeu. Vérifie que ce que la doc et les commentaires CITENT
 // existe encore, au lieu de le découvrir en lisant une doc périmée :
-//   - chaque CHEMIN de fichier cité (`core/board.js`, un chemin
+//   - chaque CHEMIN de fichier cité (`core/turn.js`, un chemin
 //     relatif "./<fichier>", `doc/save.md`...) existe ;
 //   - chaque IDENTIFIANT cité derrière un fichier de code
-//     (`core/board.js/moveCursor`, ou
-//     `` `core/board.js`/`toggleMark` `` dans la doc) apparaît encore dans
+//     (`core/turn.js/moveUnit`, ou
+//     `` `core/turn.js`/`endTurn` `` dans la doc) apparaît encore dans
 //     ce fichier ;
 //   - chaque SECTION citée derrière un fichier de doc
 //     (`doc/i18n.md`/"Grammaire des textes") est encore un titre de ce fichier.
@@ -121,7 +121,7 @@ function projectFilesNamed(name) {
 }
 
 // Le fichier du projet dont le chemin finit par `cited` ("checks/
-// board.check.js" -> core/checks/board.check.js), ou null.
+// turn.check.js" -> core/checks/turn.check.js), ou null.
 function projectFileEndingWith(cited) {
   const segments = cited.split("/");
   const name = segments[segments.length - 1];

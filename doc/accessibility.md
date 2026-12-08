@@ -38,7 +38,7 @@ Le détail du mécanisme vit dans l'en-tête de chaque module (`lib/announce.js`
   - un résultat important (sauvegarde faite, import réussi, remise aux défauts) :
     un écran-message (`lib/menu.js`/`makeMessageScreen`), qui attend un « OK » ;
   - le résultat d'un sous-écran qui se referme : `menu.notice` (ou `setNotice` de
-    l'écran de démo), dit une fois avant la réannonce de l'écran révélé ;
+    l'écran de partie), dit une fois avant la réannonce de l'écran révélé ;
   - deux informations à dire ensemble : une seule annonce, les deux phrases jointes par
     `joinSentences`.
 - Réannoncer le même texte : une région dont le contenu ne change pas ne se relit pas.

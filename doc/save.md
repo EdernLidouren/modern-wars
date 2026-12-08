@@ -38,7 +38,8 @@ sauvegarde. Ajouter une préférence : `doc/getting-started.md`/"Ajouter une pr�
 ## Sauvegarde de la partie
 
 Mécanisme : `lib/save-store.js`/`createSaveStore`. Branché dans `view/save-storage.js`,
-avec la validation du core (`core/board.js`/`validateBoardState` pour la démo).
+avec la validation du core (`core/game.js`/`validateGameState`, qui reçoit le contenu du
+jeu).
 
 L'état de la partie EST la sauvegarde : un objet plat et sérialisable, écrit tel quel
 dans une enveloppe `{ version, data }`. Rien n'est recalculé à l'écriture, rien de
@@ -46,7 +47,7 @@ vivant n'est caché ailleurs (dans le DOM, dans une variable d'un écran).
 
 ### Quand la partie est sauvegardée
 
-Dans la démo : à la demande, « Sauvegarder » dans le menu pause. Le résultat est dit
+Pour l'instant : à la demande, « Sauvegarder » dans le menu pause. Le résultat est dit
 par un écran-message (« Partie sauvegardée. », ou l'échec si le stockage est
 indisponible) et le son de sauvegarde le confirme, s'il n'a pas été coupé dans les
 options. Le son seul ne suffit jamais : il est désactivable. Une sauvegarde
@@ -110,7 +111,9 @@ Jamais une étape sautée : une sauvegarde de la version 1 passe par 2 puis 3. U
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.
 
 Pendant le développement, avant toute version publiée, il suffit de lancer une nouvelle
-partie : pas de migration à écrire pour ses propres sauvegardes de test.
+partie : pas de migration à écrire pour ses propres sauvegardes de test. La version 2
+(la partie) a ainsi remplacé la version 1 (le plateau de démonstration du kit) sans
+migration : une sauvegarde de la version 1 est refusée.
 
 Renommer un contenu (un id d'unité, une clé de texte) cité dans l'état sauvegardé est
 aussi un changement de forme : sans migration, une ancienne partie citerait un contenu

@@ -16,8 +16,9 @@ import { startLoop } from "./lib/loop.js";
 import { configureAssetManifest } from "./lib/assets.js";
 import { t } from "./data/i18n/index.js";
 import { getPref, setPref } from "./config/preferences.js";
-import { BOARD } from "./config/board-values.js";
-import { createBoardState } from "./core/board.js";
+import { CONTENT } from "./data/content/index.js";
+import { MAPS } from "./data/maps/index.js";
+import { createGame } from "./core/game.js";
 import { GLOBAL_BINDINGS } from "./view/input.js";
 import { playMenuSound } from "./view/menu-sounds.js";
 import { applyVolumePreferences } from "./view/audio-volumes.js";
@@ -25,7 +26,7 @@ import { applyLocalePreference } from "./view/locale.js";
 import { loadGame, playSaveSound } from "./view/save-storage.js";
 import { createMainMenu } from "./view/menus/main-menu.js";
 import { openPauseMenu } from "./view/menus/pause-menu.js";
-import { makeBoardScreen } from "./view/board-screen.js";
+import { makeGameScreen } from "./view/game-screen.js";
 
 // Préférences de comportement des menus (sliders, bascules, cyclage, étoile,
 // position) et sons d'interaction, injectés UNE FOIS : tout menu construit
@@ -46,7 +47,7 @@ applyLocalePreference();
 
 // --- La partie -------------------------------------------------------------
 
-// L'état de la partie en cours (core/board.js), null hors partie.
+// L'état de la partie en cours (core/game.js), null hors partie.
 let session = null;
 const getSession = () => session;
 const setSession = (next) => {
@@ -59,27 +60,28 @@ const setSession = (next) => {
 let loadableSave = null;
 
 // L'écran de jeu de la partie en cours.
-let boardScreen = null;
+let gameScreen = null;
 
 // Ouvre l'écran de jeu sur `state`. `notice` (facultatif) : une phrase dite
 // avant son annonce d'entrée (ex. « Partie importée. »), qui sinon serait
 // écrasée par elle.
 function enterGame(state, notice = null) {
   session = state;
-  boardScreen = makeBoardScreen({
+  gameScreen = makeGameScreen({
+    content: CONTENT,
     getSession,
     setSession,
-    openPause: () => openPauseMenu(app, { quitToMainMenu }),
+    openPause: (turnControls) => openPauseMenu(app, { quitToMainMenu, ...turnControls }),
   });
   // Quitter l'écran de jeu termine la partie : la session redevient null.
-  const baseExit = boardScreen.onExit;
-  boardScreen.onExit = () => {
+  const baseExit = gameScreen.onExit;
+  gameScreen.onExit = () => {
     baseExit?.();
     session = null;
-    boardScreen = null;
+    gameScreen = null;
   };
-  if (notice) boardScreen.setNotice(notice);
-  pushScreen(boardScreen);
+  if (notice) gameScreen.setNotice(notice);
+  pushScreen(gameScreen);
 }
 
 // Retire l'écran de jeu : le menu principal révélé se réannonce.
@@ -106,8 +108,11 @@ const app = {
   },
 };
 
+// Une nouvelle partie se joue pour l'instant sur la carte de test, toutes
+// factions au clavier ; le choix de la carte viendra avec un écran de
+// préparation.
 function startNewGame() {
-  enterGame(createBoardState(BOARD));
+  enterGame(createGame(MAPS.test, CONTENT));
 }
 
 function continueGame() {
@@ -152,7 +157,7 @@ onGlobalPress(GLOBAL_BINDINGS, (action) => {
 gameZone.focus();
 
 // Vérifications depuis la console du navigateur, chargées seulement à l'appel :
-// runChecks(), runChecks("board")... (core/checks/index.js).
+// runChecks(), runChecks("turn")... (core/checks/index.js).
 window.runChecks = async (...args) => (await import("./core/checks/index.js")).runChecks(...args);
 
 // --- Démarrage ---------------------------------------------------------------

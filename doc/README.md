@@ -10,7 +10,8 @@ code vit dans les en-têtes de fichiers ; la doc y renvoie plutôt que de le rec
 | [`rules.md`](rules.md) | Les règles du jeu de base : tour, victoire, déplacements, traversée, visibilité et furtivité, événements, unités, zones, réparation, capture, combat, transport, règles réglables, extensions prévues. La référence de ce que le core doit faire. |
 | [`content.md`](content.md) | Le contenu du jeu (terrains, locomotions, unités) : fichiers de données, chargement, validation au chargement, champs de chaque table, noms traduits, ajout d'une entrée, contenu de test. |
 | [`maps.md`](maps.md) | Les cartes et l'état de partie : format d'une carte, validation au chargement, champs de l'état, ids d'unité, invariants, relecture. |
-| [`getting-started.md`](getting-started.md) | Les recettes : lancer la démo, partir du kit pour un projet, où mettre les règles du jeu, ajouter un menu, un écran, une table de touches, un texte, une préférence, un son, rajouter un mode debug. Par là qu'on commence. |
+| [`getting-started.md`](getting-started.md) | Les recettes : lancer le jeu, partir du kit pour un projet, où mettre les règles du jeu, ajouter un menu, un écran, une table de touches, un texte, une préférence, un son, rajouter un mode debug. Par là qu'on commence. |
+| [`interface.md`](interface.md) | L'écran de partie : explorer la carte, ce que dit une case, le menu d'actions d'une unité, viser une case, début et fin de tour, ce qui n'est pas sauvegardé. |
 | [`accessibility.md`](accessibility.md) | Ce qu'il faut faire et ne pas faire pour un jeu joué au lecteur d'écran et au clavier : la page, les annonces, les sons d'interface, les menus, le clavier, le son, la limite connue de NVDA. |
 | [`help.md`](help.md) | Raccourcis clavier : tables déclarées par `defineBindings`, aide des touches générée et contextuelle (F1, Maj+H), noms des touches. |
 | [`i18n.md`](i18n.md) | Textes et langues : un fichier par domaine, parité fr/en, casse, typographie, langue de l'interface, grammaire des gabarits (pluriel, ordinaux, choix, formes de nom, listes). |
@@ -27,6 +28,7 @@ Chaque fait vit à UN SEUL endroit, jamais recopié.
 | Une règle du jeu, une règle réglable, un point à valider en jeu | `doc/rules.md` ; les valeurs chiffrées : les données ou `config/` |
 | Un champ de contenu (terrain, unité...), son format | `doc/content.md` ; les valeurs : `data/content/` |
 | Un champ de carte ou de l'état de partie | `doc/maps.md` ; les cartes : `data/maps/` |
+| Ce que dit ou fait l'écran de partie (un mode, une annonce, un menu d'actions) | `doc/interface.md` ; les textes : `data/i18n/` |
 | Une règle d'accessibilité apprise (à faire, à éviter) | `doc/accessibility.md` |
 | Une façon de faire courante, pas à pas | `doc/getting-started.md` |
 | Un raccourci, une table de raccourcis, l'aide des touches | `doc/help.md` |

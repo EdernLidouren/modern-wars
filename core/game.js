@@ -10,10 +10,12 @@
 //                    plateau s'en déduit (terrain.length lignes de
 //                    terrain[0].length cases) : elle n'est écrite nulle part
 //                    ailleurs, donc jamais en désaccord avec la grille.
-//   factions       : [{ id, team }], dans l'ORDRE DE JEU (doc/rules.md/
-//                    "Déroulement d'un tour"). `id` : une couleur de la
-//                    palette du contenu (« red »), qui la nomme dans les
-//                    annonces (« infanterie rouge »). Même `team` = alliées.
+//   factions       : [{ id, team, controller }], dans l'ORDRE DE JEU
+//                    (doc/rules.md/"Déroulement d'un tour"). `id` : une
+//                    couleur de la palette du contenu (« red »), qui la nomme
+//                    dans les annonces (« infanterie rouge »). Même `team` =
+//                    alliées. `controller` : qui la pilote (CONTROLLERS
+//                    ci-dessous).
 //   units          : [{ id, type, faction, x, y, status }], triées par id
 //                    croissant. x = colonne (0 à l'ouest), y = ligne (0 au
 //                    nord). `status` : où en est l'unité dans le tour de sa
@@ -51,7 +53,17 @@ function isContentId(table, value) {
 }
 
 const STATE_FIELDS = ["terrain", "factions", "units", "nextUnitId", "turn", "currentFaction"];
-const FACTION_FIELDS = ["id", "team"];
+const FACTION_FIELDS = ["id", "team", "controller"];
+// Une carte ne dit pas qui pilote ses factions : c'est un choix de la partie.
+const MAP_FACTION_FIELDS = ["id", "team"];
+
+// Qui pilote une faction : un joueur au clavier (« human »). « computer »
+// (l'ordinateur) s'ajoutera à cette liste avec l'IA (doc/rules.md/
+// "Extensions prévues") : d'ici là, une faction de l'ordinateur ne jouerait
+// jamais, et la partie resterait bloquée à son tour. Ajouter une valeur ne
+// change pas la forme de l'état : les sauvegardes déjà écrites restent
+// valides.
+const CONTROLLERS = ["human"];
 const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status"];
 
 // Où en est une unité dans le tour de sa faction (doc/rules.md/"Plateau,
@@ -65,7 +77,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte ;
-// la première faction de la liste joue le tour 1.
+// la première faction de la liste joue le tour 1. Toutes les factions sont
+// pilotées au clavier : le choix d'un pilote viendra avec l'IA et l'écran de
+// préparation d'une partie.
 // Une carte est une donnée de CONTENU : invalide, elle LÈVE une Error claire,
 // préfixée « Carte : » (CLAUDE.md, échouer au chargement), au lieu de rendre
 // un refus comme pour une sauvegarde.
@@ -79,7 +93,7 @@ export function createGame(map, content) {
   if (!Array.isArray(map.units)) fail("units absent ou n'est pas une liste.");
   map.factions.forEach((faction, i) => {
     if (!isPlainObject(faction)) fail(`factions[${i}] n'est pas un objet.`);
-    rejectUnknownFields(faction, FACTION_FIELDS, `factions[${i}]`, fail);
+    rejectUnknownFields(faction, MAP_FACTION_FIELDS, `factions[${i}]`, fail);
   });
   map.units.forEach((unit, i) => {
     if (!isPlainObject(unit)) fail(`units[${i}] n'est pas un objet.`);
@@ -92,7 +106,7 @@ export function createGame(map, content) {
     terrain: map.terrain,
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
     // défaut est son propre id.
-    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id })),
+    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human" })),
     units: map.units.map((unit, i) => ({ id: i + 1, type: unit.type, faction: unit.faction, x: unit.x, y: unit.y, status: "ready" })),
     nextUnitId: map.units.length + 1,
     turn: 1,
@@ -164,6 +178,7 @@ function findStateProblem(state, content) {
     if (extra.length > 0) return `factions[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
     if (!isContentId(content.factions, faction.id)) return `factions[${i}] : « ${faction.id} » n'est pas une faction de la palette (data/content/factions.json).`;
     if (!isId(faction.team)) return `factions[${i}] : équipe « ${faction.team} » invalide.`;
+    if (!CONTROLLERS.includes(faction.controller)) return `factions[${i}] : pilote « ${faction.controller} » inconnu (${CONTROLLERS.join(", ")}).`;
     if (factionIds.has(faction.id)) return `factions : « ${faction.id} » en double.`;
     factionIds.add(faction.id);
   }

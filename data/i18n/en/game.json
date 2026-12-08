@@ -1,0 +1,18 @@
+{
+  "game.action.move": "Move",
+  "game.action.wait": "Wait",
+  "game.cell": "{terrain}, {coordinate}",
+  "game.cell_occupied": "{unit}, {terrain}, {coordinate}",
+  "game.move_cancelled": "Move cancelled.",
+  "game.moved": "Arrived at {coordinate}.",
+  "game.no_action": "{unit} has finished its turn.",
+  "game.stayed": "Staying in place.",
+  "game.target.cost": "{cell}, {cost, plural, one {# point} other {# points}}",
+  "game.target.out_of_range": "{cell}, out of range",
+  "game.target.prompt": "Choose a destination.",
+  "game.target.refused": "Out of range.",
+  "game.target.stay": "{cell}, stay here",
+  "game.turn_start": "Turn {turn}, {faction}, {controller, select, computer {computer} other {player}}.",
+  "game.unit_status": "{unit}, {status, select, moved {moved} other {done}}",
+  "game.waited": "{unit} waits."
+}

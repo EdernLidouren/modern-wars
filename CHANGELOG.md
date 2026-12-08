@@ -26,3 +26,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Gestes du tour : déplacer une unité, la faire attendre, finir le tour (faction
   suivante, nouveau tour global après la dernière, unités remises prêtes). Chaque
   refus est nommé.
+- L'écran de partie remplace le plateau de démonstration : la carte de test, jouée à
+  deux sur le même clavier. Le curseur dit l'unité, le terrain et la coordonnée ;
+  Entrée sur une de ses unités ouvre ses actions (déplacer, attendre) ; le choix de
+  la destination dit le coût de chaque case, ou « hors de portée » avec le son de
+  refus. Chaque tour s'annonce avec son numéro, la faction et son pilote. « Finir le
+  tour » est dans le menu pause, avec confirmation s'il reste des unités qui peuvent
+  agir.
+- La sauvegarde porte désormais la partie (version 2) ; une sauvegarde du plateau de
+  démonstration est refusée.

@@ -1,10 +1,10 @@
 # Prise en main : les recettes
 
-Chaque recette dit quels fichiers toucher, dans quel ordre, avec un exemple réel tiré de
-la démo. Les principes sont dans `CLAUDE.md`, les règles d'accessibilité dans
+Chaque recette dit quels fichiers toucher, dans quel ordre, avec un exemple réel tiré
+du jeu. Les principes sont dans `CLAUDE.md`, les règles d'accessibilité dans
 `doc/accessibility.md`.
 
-## Lancer la démo
+## Lancer le jeu
 
 1. Double-cliquer `serve.bat` (ou `python dev-server.py`), puis ouvrir
    `http://localhost:8000`. Jamais `file://` : les modules ES et le chargement des sons
@@ -12,9 +12,10 @@ la démo. Les principes sont dans `CLAUDE.md`, les règles d'accessibilité dans
    les `.js` en `text/plain`, ce qui casse les modules : `dev-server.py` force les bons
    types.
 2. Appuyer sur une touche : l'audio démarre au premier geste.
-3. Le parcours : menu principal, « Nouvelle partie », le plateau (flèches, Entrée pour
-   marquer une case, Retour arrière pour « où suis-je », F1 pour l'aide), Échap pour la
-   pause (sauvegarder, options, retour au menu principal).
+3. Le parcours : menu principal, « Nouvelle partie », la carte de test (flèches,
+   Entrée sur une de ses unités pour ses actions, Retour arrière pour « où suis-je »,
+   F1 pour l'aide), Échap pour la pause (finir le tour, sauvegarder, options, retour
+   au menu principal). Le détail : `doc/interface.md`.
 
 Vérifier tout le projet : `verify.bat` (ou `node tools/verify.js`), voir `doc/tools.md`.
 
@@ -33,26 +34,27 @@ est lu par le navigateur ou écrit sur le disque du joueur : à fixer une fois, 
 - `CLAUDE.md` : le nom et le but du projet, en tête ;
 - `README.md`, `CHANGELOG.md` : ceux du projet.
 
-Puis remplacer la démo par le jeu : `core/board.js`, `config/board-values.js`,
-`view/board-screen.js`, la table `board` de `view/input.js` et les textes `board.*` et
-`help.board.*`. Le reste (menus, options, sauvegarde, aide) reste tel quel.
+Puis remplacer la démo du kit par le jeu. Ici, c'est fait : le plateau de
+démonstration a laissé la place à `core/game.js`, `core/turn.js` et
+`view/game-screen.js`. Le reste (menus, options, sauvegarde, aide) est resté tel quel.
 
 ## Où mettre les règles du jeu
 
-Dans `core/`, jamais dans la vue. `core/board.js` montre la forme :
+Dans `core/`, jamais dans la vue. `core/turn.js` montre la forme :
 
 - l'état est un objet PLAT et sérialisable, qui EST la sauvegarde ;
 - chaque geste du joueur est une TRANSACTION pure, `(état, ...) -> résultat` : le
   nouvel état, ou un REFUS (le même état, et un statut qui dit pourquoi) ;
-  `moveCursor` rend `{ state, moved }`, `moved: false` au bord ;
+  `waitUnit` rend `{ state, status }`, `status: "already_done"` pour une unité qui a
+  déjà fini son tour ;
 - le core ne touche ni au DOM, ni à l'audio, ni au navigateur : il se vérifie au
-  terminal (`core/checks/board.check.js`) ;
+  terminal (`core/checks/turn.check.js`) ;
 - l'aléa passe par un PRNG seedé (`lib/rng.js`), dont la graine fait partie de l'état :
   même graine et mêmes gestes donnent la même partie ;
-- les valeurs de réglage vivent dans `config/` (`config/board-values.js`), un objet pur
-  sans import.
+- les valeurs de réglage vivent dans `config/`, un fichier de valeurs par domaine (un
+  objet pur sans import), créé au premier besoin.
 
-La vue (`view/board-screen.js`) appelle la transaction, pose l'état rendu par
+La vue (`view/game-screen.js`) appelle la transaction, pose l'état rendu par
 `setSession`, et annonce d'après ce que la transaction a FAIT, jamais d'après ce
 qu'elle a demandé. Pour un jeu en temps réel, le temps passe par un réducteur appelé à
 chaque tick (`onTick` de l'écran), et la vue annonce d'après la différence entre deux
@@ -90,7 +92,7 @@ par `openConfirmation` (`view/menus/confirmation.js`).
 ## Ajouter un écran qui n'est pas un menu
 
 Un objet aux champs facultatifs, empilé par `pushScreen` (`lib/screens.js`). Exemple :
-`view/board-screen.js`.
+`view/game-screen.js`.
 
 - `onEnter()` : il devient le sommet (empilé, ou révélé par la fermeture d'un menu) :
   il dit où l'on est ;
@@ -161,8 +163,8 @@ Un son positionné qui suit une unité, une musique, une ambiance : `doc/audio.m
 
 ## Sauvegarder l'état et changer sa forme
 
-La démo sauvegarde la session telle quelle (`view/save-storage.js`), relue et validée
-par `core/board.js`/`validateBoardState`. Changer la forme de l'état d'une version
+Le jeu sauvegarde la session telle quelle (`view/save-storage.js`), relue et validée
+par `core/game.js`/`validateGameState`. Changer la forme de l'état d'une version
 publiée : `doc/save.md`/"Changer la forme de l'état".
 
 ## Vérifier
@@ -209,7 +211,7 @@ un journal des avertissements lisible au lecteur d'écran. Pour le remettre :
    ```
 
 4. Les touches de debug d'un écran : dans sa table, filtrées de l'aide par
-   `helpSections: () => [{ id: "board", include: (action) => !action.startsWith("debug") || isDebugEnabled() }]`,
+   `helpSections: () => [{ id: "map", include: (action) => !action.startsWith("debug") || isDebugEnabled() }]`,
    et ignorées dans `onKeyDown` hors mode debug.
 5. Le journal (facultatif) : `lib/warning-log.js`/`createWarningLog()` dans un module
    à créer, `view/debug-warnings.js` ; `setI18nWarningHandler` (`data/i18n/index.js`) y envoie

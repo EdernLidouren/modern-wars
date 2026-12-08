@@ -12,8 +12,8 @@ L'aide des touches n'est JAMAIS un écran tenu à jour : elle se construit à l'
   (`lib/input.js`). Ce sont les mêmes tables que chaque écran résout par
   `resolveAction` : l'aide lit exactement ce que le jeu écoute.
 - Une phrase par action, à la clé i18n `help.<id>.<action>`
-  (`data/i18n/<langue>/help.json`), par exemple `help.board.mark` = « Marquer ou
-  démarquer la case ».
+  (`data/i18n/<langue>/help.json`), par exemple `help.map.act` = « Ouvrir les actions
+  de son unité ».
 
 Ajouter un raccourci = sa ligne dans sa table + sa phrase `help.<id>.<action>` dans
 chaque langue. Rien d'autre : l'aide le montre d'elle-même. La vérification du contenu
@@ -21,7 +21,7 @@ des textes (`core/checks/i18n-content.check.js`, donc `node tools/verify.js`) si
 une action sans sa phrase, une touche sans son nom, et une phrase restée sans raccourci
 après un renommage.
 
-Tables actuelles : `global` et `board` (`view/input.js`), `menu` (`lib/menu.js`). Une
+Tables actuelles : `global`, `map` et `target` (`view/input.js`), `menu` (`lib/menu.js`). Une
 table déclarée dans un nouveau module ajoute l'import de ce module en tête de
 `core/checks/i18n-content.check.js`, pour que la vérification la voie.
 
@@ -39,7 +39,7 @@ L'aide montre les raccourcis de l'écran au SOMMET de la pile, et lui seul, suiv
 raccourcis globaux. Un écran le déclare par un champ facultatif :
 
 ```js
-helpSections: () => [{ id: "board" }, { id: "debug", include: (action) => isDebugEnabled() }],
+helpSections: () => [{ id: "map" }, { id: "debug", include: (action) => isDebugEnabled() }],
 ```
 
 - `id` : une table déclarée par `defineBindings` ; l'ordre des sections est l'ordre de
@@ -48,7 +48,7 @@ helpSections: () => [{ id: "board" }, { id: "debug", include: (action) => isDebu
 
 | Écran | Sections |
 |---|---|
-| Le plateau de démonstration (`view/board-screen.js`) | `board` |
+| L'écran de partie (`view/game-screen.js`) | `map` en explorant, `target` en visant une case |
 | Tout menu (`lib/menu.js`) | `menu`, sans ce qui ne sert à rien dans CE menu : gauche et droite sans entrée réglable, Ctrl+gauche et droite sans curseur gradué, Ctrl+haut et bas sans entrée vide, Échap dans un menu qu'on ne ferme pas ainsi |
 | Toujours, à la suite | `global` (`main.js`) |
 

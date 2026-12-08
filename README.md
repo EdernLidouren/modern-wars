@@ -4,9 +4,9 @@ Nom de code provisoire. Un jeu de tactique au tour par tour, générique, jouabl
 entièrement au lecteur d'écran et au clavier, dans le navigateur. Vanilla JS, modules
 ES, aucun build, aucune dépendance npm.
 
-Le jeu est en tout début de construction : pour l'instant, il contient le socle et la
-petite démo du kit sur lequel il est bâti (menu principal, plateau de 6 cases sur 6
-parcouru au curseur, menu pause, options, sauvegarde).
+Le jeu est en tout début de construction : une carte de test, deux factions jouées sur
+le même clavier, qui déplacent leurs unités et finissent leur tour ; avec le socle du
+kit sur lequel il est bâti (menus, options, sauvegarde, aide des touches).
 
 ## Démarrer
 

@@ -55,11 +55,11 @@ Deux axes de séparation, orthogonaux, qui ne se mélangent jamais.
   (`(état, ...) -> résultat`), avec ses REFUS (le même état, et un statut) ; pour un
   jeu en temps réel, un réducteur appelé à chaque tick. Le core peut lire une DONNÉE
   de `config/` (valeurs, tables), jamais une logique ni un registre de contenu, qui lui
-  est INJECTÉ en paramètre. Exemple : `core/board.js`.
+  est INJECTÉ en paramètre. Exemple : `core/turn.js`.
 - **`view/` — la présentation.** Traduit l'état en DOM + parole + audio, sans aucune
   règle de jeu. Elle ORCHESTRE : elle appelle la transaction d'un geste, pose l'état
   rendu, et annonce d'après ce que la transaction a FAIT, jamais d'après ce qu'elle a
-  demandé. Exemple : `view/board-screen.js`.
+  demandé. Exemple : `view/game-screen.js`.
 - **Effets de bord** : pas de bus d'évènements (un seul consommateur : la vue appelle
   directement `announce()` et le son). S'il en apparaît un second, introduire alors un
   bus, réservé aux effets de bord, jamais à la logique. Pas d'introduction par
@@ -142,7 +142,8 @@ view/                   # présentation : écrans, menus/, sons d'interface, sau
   encore à trancher se posent à moi, jamais tranchés en silence.
 - **Contenu du jeu** (terrains, locomotions, unités : données et validation) —
   `doc/content.md`. **Cartes et état de partie** — `doc/maps.md`.
-- **Accessibilité** — `doc/accessibility.md`.
+- **Accessibilité** — `doc/accessibility.md`. **L'écran de partie** (modes, annonces,
+  menus d'actions) — `doc/interface.md`.
 - **Raccourcis et aide** — `doc/help.md`.
 - **Textes** — `doc/i18n.md`. Parité fr/en vérifiée par
   `python tools/check_i18n_parity.py` (`--sort` pour trier) ; textes écrits dans les
@@ -170,7 +171,7 @@ view/                   # présentation : écrans, menus/, sons d'interface, sau
   vérifications, parité des textes, audit de la doc, rapport des exports sans usage. À
   lancer après chaque session, code ou contenu.
 - **Core** — testable sans navigateur : `node tools/run-checks.js` (`node
-  tools/run-checks.js board` pour un domaine, `--verbose`, `--warnings`), ou
+  tools/run-checks.js turn` pour un domaine, `--verbose`, `--warnings`), ou
   `runChecks()` dans la console du jeu. Un nouveau test va dans le fichier de SON
   domaine (`core/checks/`, `lib/checks/` pour un mécanisme de `lib/`) ; un domaine reste
   autonome. Outils (`lib/check.js`) : `run`, `run.same`, `run.section`, `throws`,

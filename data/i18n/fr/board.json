@@ -1,6 +1,0 @@
-{
-  "board.cell": "{coordinate}{state, select, marked {, marquée} other {}}",
-  "board.marked_count": "{count, plural, =0 {Aucune case marquée.} one {# case marquée.} other {# cases marquées.}}",
-  "board.title": "Plateau de démonstration",
-  "board.toggled": "Case {coordinate} {state, select, marked {marquée} other {démarquée}}."
-}

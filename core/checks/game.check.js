@@ -43,8 +43,8 @@ export default function checkGame(run) {
       {
         terrain: smallMap().terrain,
         factions: [
-          { id: "red", team: "red" },
-          { id: "blue", team: "blue" },
+          { id: "red", team: "red", controller: "human" },
+          { id: "blue", team: "blue", controller: "human" },
         ],
         units: [
           { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready" },
@@ -90,6 +90,7 @@ export default function checkGame(run) {
     refused("faction sans identifiant", (map) => (map.factions[0] = {}));
     refused("faction hors de la palette", (map) => (map.factions[0].id = "purple"));
     refused("identifiant de faction en majuscules", (map) => (map.factions[0].id = "Red"));
+    refused("pilote donné par la carte", (map) => (map.factions[0].controller = "human"));
     refused("unité d'une faction inconnue", (map) => (map.units[0].faction = "green"));
     refused("unité d'un type inconnu", (map) => (map.units[0].type = "dragon"));
     refused("unité hors du plateau", (map) => (map.units[0].x = 3));
@@ -124,6 +125,9 @@ export default function checkGame(run) {
     invalid("tour 0", (state) => (state.turn = 0));
     invalid("faction courante inconnue", (state) => (state.currentFaction = "green"));
     invalid("équipe absente", (state) => delete state.factions[0].team);
+    invalid("pilote absent", (state) => delete state.factions[0].controller);
+    invalid("pilote inconnu", (state) => (state.factions[0].controller = "robot"));
+    invalid("pilote pas encore permis : l'ordinateur, sans IA", (state) => (state.factions[0].controller = "computer"));
     invalid("unité sans position", (state) => delete state.units[0].x);
     invalid("statut d'unité inconnu", (state) => (state.units[0].status = "sleeping"));
     invalid("statut d'unité absent", (state) => delete state.units[0].status);

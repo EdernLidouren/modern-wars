@@ -45,7 +45,7 @@ export const PREF_CONSTRAINTS = {
   menuStarPrefix: { type: "boolean", default: true },
   menuIndexSuffix: { type: "boolean", default: true },
   // Sens de numérotation des lignes d'une grille, à l'annonce seulement
-  // (view/board-screen.js) : par défaut la ligne du HAUT est la 1, comme à
+  // (view/game-screen.js) : par défaut la ligne du HAUT est la 1, comme à
   // l'écran ou dans un tableau ; activé, la ligne du BAS devient la 1, comme
   // aux échecs. Le core garde toujours y = 0 en haut.
   rowsFromBottom: { type: "boolean", default: false },

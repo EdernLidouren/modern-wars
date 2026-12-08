@@ -24,13 +24,28 @@ export const GLOBAL_BINDINGS = defineBindings("global", {
   openHelpAlt: { keys: ["h"], mods: ["shift"] },
 });
 
-// L'écran de démonstration, le plateau (view/board-screen.js).
-export const BOARD_BINDINGS = defineBindings("board", {
+// L'écran de partie (view/game-screen.js), en exploration : le curseur
+// parcourt la carte, Entrée ouvre les actions de l'unité de la case.
+export const MAP_BINDINGS = defineBindings("map", {
   up: { keys: ["ArrowUp"], mods: [] },
   down: { keys: ["ArrowDown"], mods: [] },
   left: { keys: ["ArrowLeft"], mods: [] },
   right: { keys: ["ArrowRight"], mods: [] },
-  mark: { keys: ["Enter", " "], mods: [] },
+  act: { keys: ["Enter", " "], mods: [] },
   whereAmI: { keys: ["Backspace"], mods: [] },
   pause: { keys: ["Escape"], mods: [] },
+});
+
+// Le même écran quand il faut VISER une case (la destination d'un
+// déplacement ; plus tard la cible d'une attaque, d'un débarquement...) : les
+// mêmes touches pour le curseur, Entrée choisit, Échap annule. Une table à
+// part, pour que l'aide (F1) dise ce que font Entrée et Échap ICI.
+export const TARGET_BINDINGS = defineBindings("target", {
+  up: { keys: ["ArrowUp"], mods: [] },
+  down: { keys: ["ArrowDown"], mods: [] },
+  left: { keys: ["ArrowLeft"], mods: [] },
+  right: { keys: ["ArrowRight"], mods: [] },
+  confirm: { keys: ["Enter", " "], mods: [] },
+  whereAmI: { keys: ["Backspace"], mods: [] },
+  cancel: { keys: ["Escape"], mods: [] },
 });
