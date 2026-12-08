@@ -35,6 +35,20 @@ const DIRECTIONS = [
   { dx: -1, dy: 0 },
 ];
 
+// Les points de mouvement qui RESTENT à une unité, sur son maximum (son type,
+// doc/content.md) : ce que le joueur entend sur la touche D
+// (doc/interface.md). Une unité ne se déplace qu'une fois par tour : tout
+// avant, rien après. Une unité d'une autre faction que celle qui joue compte
+// pour tout son mouvement, celui qu'elle aura à son prochain tour : son
+// statut est celui de la fin de son propre tour, il n'apprend rien. Le seul
+// endroit à changer quand un déplacement pourra reprendre (un arrêt sur un
+// ennemi découvert dans le brouillard) ou qu'un effet réduira le mouvement.
+export function movementLeft(state, content, unit) {
+  const movement = content.units[unit.type].movement;
+  if (unit.faction !== state.currentFaction) return movement;
+  return unit.status === "ready" ? movement : 0;
+}
+
 // Les cases où l'unité `unitId` peut se rendre ce tour-ci, vues par sa
 // faction. -> [{ x, y, cost, path }], triées dans l'ordre de lecture de la
 // grille (ligne par ligne du nord au sud, d'ouest en est), où `path` est la

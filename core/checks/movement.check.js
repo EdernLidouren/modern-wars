@@ -5,7 +5,7 @@
 // de test. Et la vue de faction (core/visibility.js), qui les alimente.
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js movement`).
 
-import { reachableCells } from "../movement.js";
+import { reachableCells, movementLeft } from "../movement.js";
 import { visibleUnits } from "../visibility.js";
 import { createGame, groundAt } from "../game.js";
 import { validateContent, moveCost } from "../content.js";
@@ -178,5 +178,18 @@ export default function checkMovement(run) {
     const findings = [];
     auditNonSerializable(reachableCells(createGame(MAPS.test, CONTENT), CONTENT, 1), "cases", new Set(), findings);
     run.same("résultat sérialisable", [], findings);
+  });
+
+  run.section("mouvement restant", () => {
+    // La carte de test : l'infanterie rouge 1 (3 de mouvement) et
+    // l'infanterie verte (id 5) ; le rouge joue.
+    const state = createGame(MAPS.test, CONTENT);
+    const red = state.units[0];
+    const green = state.units[4];
+    run("prête : tout son mouvement", 3, movementLeft(state, CONTENT, red));
+    run("déplacée : plus rien", 0, movementLeft(state, CONTENT, { ...red, status: "moved" }));
+    run("tour fini : plus rien", 0, movementLeft(state, CONTENT, { ...red, status: "done" }));
+    run("tour passé sans bouger : tout, elle peut encore se déplacer", 3, movementLeft(state, CONTENT, { ...red, passed: true }));
+    run("une autre faction : tout, quel que soit son statut", 3, movementLeft(state, CONTENT, { ...green, status: "done" }));
   });
 }

@@ -26,7 +26,8 @@ export const GLOBAL_BINDINGS = defineBindings("global", {
 
 // L'écran de partie (view/game-screen.js), en exploration : le curseur
 // parcourt la carte, Entrée ouvre les actions de l'unité de la case.
-// Une INFORMATION peut tenir sur une touche seule (T, R, H) ; un geste qui engage
+// Une INFORMATION peut tenir sur une touche seule (H ; celles de la case,
+// INFO_BINDINGS) ; un geste qui engage
 // la partie demande un modificateur (Maj+F, Maj+S), pour qu'une touche frappée par
 // erreur ne joue rien. Jamais Ctrl pour un geste : le navigateur garde la
 // plupart des Ctrl+lettre (Ctrl+F cherche dans la page). Ctrl+flèches, lui,
@@ -48,13 +49,28 @@ export const MAP_BINDINGS = defineBindings("map", {
   act: { keys: ["Enter", " "], mods: [] },
   previousUnit: { keys: [","], mods: [] },
   nextUnit: { keys: [":"], mods: [] },
-  whereAmI: { keys: ["Backspace"], mods: [] },
-  turnInfo: { keys: ["t"], mods: [] },
-  funds: { keys: ["r"], mods: [] },
   history: { keys: ["h"], mods: [] },
   endTurn: { keys: ["f"], mods: ["shift"] },
   save: { keys: ["s"], mods: ["shift"] },
   pause: { keys: ["Escape"], mods: [] },
+});
+
+// Les INFORMATIONS sur la case du curseur et sur la partie, les mêmes en
+// explorant comme en visant : résolues AVANT la table du mode (view/
+// game-screen.js), elles ne sont déclarées qu'une fois, et l'aide (F1) les
+// donne dans leur propre section. Rien n'y engage la partie : une touche
+// seule suffit, sous la main gauche pour les plus fréquentes, que la main
+// droite ne quitte pas les flèches.
+export const INFO_BINDINGS = defineBindings("info", {
+  whereAmI: { keys: ["Backspace"], mods: [] },
+  faction: { keys: ["f"], mods: [] },
+  integrity: { keys: ["v"], mods: [] },
+  ammo: { keys: ["a"], mods: [] },
+  vision: { keys: ["s"], mods: [] },
+  movement: { keys: ["d"], mods: [] },
+  weapons: { keys: ["w"], mods: [] },
+  turnInfo: { keys: ["t"], mods: [] },
+  funds: { keys: ["r"], mods: [] },
 });
 
 // Le même écran quand il faut VISER une case (la destination d'un
@@ -71,9 +87,6 @@ export const TARGET_BINDINGS = defineBindings("target", {
   jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
   jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
-  whereAmI: { keys: ["Backspace"], mods: [] },
-  turnInfo: { keys: ["t"], mods: [] },
-  funds: { keys: ["r"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });
 
@@ -99,8 +112,5 @@ export const ATTACK_BINDINGS = defineBindings("attack", {
   jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
   targetList: { keys: ["Tab"], mods: [] },
-  whereAmI: { keys: ["Backspace"], mods: [] },
-  turnInfo: { keys: ["t"], mods: [] },
-  funds: { keys: ["r"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });

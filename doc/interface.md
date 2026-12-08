@@ -60,12 +60,8 @@ Le mode par défaut, table `map`.
   repart de l'autre bout, avec le son `wrap` et l'étoile. Sans unité en attente :
   « Aucune unité ne peut encore agir. », son de refus. Touches provisoires, choisies
   sur un clavier AZERTY : en QWERTY, les deux-points demandent Maj et ne répondent pas.
-- **Retour arrière** : la case.
-- **T** : le tour et la faction qui joue.
-- **R** : les fonds de guerre de la faction qui joue, sur le plafond, puis ce que ses
-  zones actuelles lui rapporteront au début de son prochain tour, base comprise :
-  « Fonds de guerre 1200 sur 3000 : +250 en début de tour. » T et R répondent aussi en
-  visant une case.
+- **Les touches d'information** (Retour arrière, F, V, A, S, D, W, T, R) : voir
+  « Informations ».
 - **H** : l'historique de ce qui s'est passé depuis son dernier tour (voir
   « L'historique »). Maj+H reste l'aide des touches.
 - **Maj+F** : finir le tour (voir « Tours et factions »).
@@ -73,11 +69,51 @@ Le mode par défaut, table `map`.
   la carte : « Partie sauvegardée. », ou l'échec, avec le son de refus.
 - **Échap** : le menu pause.
 
-Une information tient sur une touche seule (T, R) ; un geste qui engage la partie demande
+Une information tient sur une touche seule (T, R, F...) ; un geste qui engage la partie demande
 un modificateur (Maj+F), pour qu'une touche frappée par erreur ne joue rien. Jamais
 Ctrl pour un geste : le navigateur garde la plupart des Ctrl+lettre (Ctrl+F cherche
 dans la page). Ctrl+flèches ne lui sert que dans un champ de texte : il est libre pour
 les sauts du curseur.
+
+## Informations
+
+Table `info`, résolue avant celle du mode : les mêmes touches en explorant et en visant
+une case, et une section à part dans l'aide (F1). Elles parlent de la case du curseur :
+l'unité que la faction qui joue y voit, et la zone. Les plus fréquentes sont sous la
+main gauche, pour que la droite ne quitte pas les flèches. Une information qui n'a pas
+de sens sur la case (les munitions d'une zone, une case vide) : le son de refus seul,
+sans annonce, comme Entrée.
+
+- **Retour arrière** : la case.
+- **F** : la faction et sa relation à celle qui joue : « Faction verte, ennemie. »,
+  « Faction bleue, alliée. », « Faction rouge, à vos ordres. », « Sans faction. » pour
+  une zone neutre. Une unité sur une zone d'une autre faction : l'unité, puis la zone
+  nommée par son type : « Faction rouge, à vos ordres. Ville : sans faction. »
+- **V** : l'intégrité, et la classe de l'unité, qui décide des dégâts qu'elle reçoit :
+  « 77 % d'intégrité, classe tank. » ; une zone seule, « 100 % d'intégrité. » ; les
+  deux, l'unité nommée par son seul type (la case l'a déjà nommée), la zone par sa
+  couleur : « Infanterie 77 % d'intégrité, classe infanterie, port rouge 100 %
+  d'intégrité. »
+- **A** : les munitions de l'unité, « 2 sur 3 munitions. », ou « Aucune munition
+  particulière. » pour une unité sans réserve : « aucune munition » laisserait croire à
+  une réserve vide.
+- **S** : le champ de vision, « Vision 3. », ou « Infanterie vision 2, ville vision 1. »
+- **D** : le mouvement restant sur son maximum, la locomotion et, pour une unité de la
+  faction qui joue, le statut : « 6 sur 6 mouvement, hélicoptère, déplacement
+  possible. », « 0 sur 6 mouvement, tank, déplacement fait. ». Le mouvement restant
+  vient du core (`core/movement.js`/`movementLeft`) : aujourd'hui tout avant de bouger,
+  rien après ; plus tard, ce qu'il reste après un arrêt dans le brouillard.
+- **W** : l'arme principale puis la secondaire, chacune avec sa portée, ou son absence :
+  « Canon léger, portée 1. Mitrailleuse légère, portée 1. », « Aucune arme principale.
+  Fusil, portée 1. », « Canon naval, portée 2 à 4. Aucune arme secondaire. », « Aucun
+  armement. ». Une portée minimale de 1 se tait ; une portée minimale égale à la
+  maximale se dit « portée 2 exactement ».
+- **T** : le tour et la faction qui joue.
+- **R** : les fonds de guerre de la faction qui joue, sur le plafond, puis ce que ses
+  zones actuelles lui rapporteront au début de son prochain tour, base comprise :
+  « Fonds de guerre 1200 sur 3000 : +250 en début de tour. »
+
+Plus tard : L (niveau et expérience), B (bonus), Maj+W et Maj+B (leurs menus détaillés).
 
 ## Le menu d'actions
 

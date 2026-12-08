@@ -52,18 +52,19 @@ import { makeMenuScreen, announceMenuLine, formatMenuPosition } from "../lib/men
 import { formatCoordinate } from "../lib/coordinate-label.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
-import { unitById, zoneAt, captureThreshold, incomeOf, MAX_INTEGRITY } from "../core/game.js";
+import { unitById, zoneAt, captureThreshold, incomeOf, areAllied, MAX_INTEGRITY } from "../core/game.js";
 import { RULES } from "../config/rules.js";
+import { WEAPON_SLOTS } from "../core/content.js";
 import { INTERFACE } from "../config/interface.js";
 import { visibleUnits } from "../core/visibility.js";
-import { reachableCells } from "../core/movement.js";
+import { reachableCells, movementLeft } from "../core/movement.js";
 import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
 import { moveUnit, passUnit, attackUnit, captureZone, recruitUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, HISTORY_BINDINGS } from "./input.js";
+import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, HISTORY_BINDINGS, INFO_BINDINGS } from "./input.js";
 import { playMenuSound } from "./menu-sounds.js";
 
 // Les déplacements du curseur : [dx, dy, cases]. Un saut (Ctrl+flèche) va de
@@ -224,6 +225,95 @@ function turnText(state) {
 function fundsText(state, content) {
   const faction = state.factions.find((f) => f.id === state.currentFaction);
   return t("game.funds", { funds: faction.funds, max: RULES.maxFunds, income: incomeOf(state, content, faction.id) });
+}
+
+// --- Les informations d'une case -------------------------------------------------
+
+// Ce que disent les touches d'information (table `info`, view/input.js) sur la
+// case (x, y) : l'unité que la faction qui joue y voit, et la zone. Chaque
+// fonction rend le texte, ou null quand l'information n'a pas de sens ici (pas
+// d'unité pour les munitions...) : la touche joue alors le son de refus seul,
+// comme Entrée sur une case sans rien à faire (doc/interface.md).
+
+// La relation d'une faction à celle qui joue : la sienne, une alliée, une
+// ennemie. Le clavier est celui de la faction qui joue.
+function relationOf(state, factionId) {
+  if (factionId === state.currentFaction) return "own";
+  return areAllied(state, factionId, state.currentFaction) ? "ally" : "enemy";
+}
+
+// F : « Faction verte, ennemie. », « Sans faction. » pour une zone neutre ;
+// l'unité d'abord, puis la zone si elle n'est pas de la même faction :
+// « Faction rouge, à vos ordres. Ville : sans faction. »
+function factionInfo(state, unit, zone) {
+  const of = (factionId) => ({ faction: t(`faction.${factionId}.name`), relation: relationOf(state, factionId) });
+  const zonePart = (key) => (zone.faction === null ? t(`${key}_none`, { zone: nameRef(`zone.${zone.type}.name`) }) : t(key, { zone: nameRef(`zone.${zone.type}.name`), ...of(zone.faction) }));
+  if (!unit) return zone.faction === null ? t("game.info.faction_none") : t("game.info.faction", of(zone.faction));
+  const text = t("game.info.faction", of(unit.faction));
+  return zone && zone.faction !== unit.faction ? joinSentences(text, zonePart("game.info.zone_faction")) : text;
+}
+
+// V : l'intégrité, et la classe de l'unité, qui décide des dégâts qu'elle
+// reçoit. Unité et zone : chacune nommée, l'unité par son seul type (la case
+// l'a déjà nommée en entier), la zone par sa couleur, comme sur la case.
+function integrityInfo(content, unit, zone) {
+  if (!unit) return t("game.info.integrity_zone", { integrity: zone.integrity });
+  const unitClass = nameRef(`class.${content.units[unit.type].class}.name`);
+  if (!zone) return t("game.info.integrity_unit", { integrity: unit.integrity, class: unitClass });
+  return t("game.info.integrity_both", {
+    unit: nameRef(`unit.${unit.type}.name`),
+    unitIntegrity: unit.integrity,
+    class: unitClass,
+    zone: zoneName(zone),
+    zoneIntegrity: zone.integrity,
+  });
+}
+
+// A : « 2 sur 3 munitions. » ; « Aucune munition particulière. » pour une
+// unité sans réserve (« aucune munition » laisserait croire à une réserve
+// vide). Une zone n'en a pas.
+function ammoInfo(content, unit) {
+  if (!unit) return null;
+  const max = content.units[unit.type].ammo;
+  return max === 0 ? t("game.info.no_ammo") : t("game.info.ammo", { ammo: unit.ammo, max });
+}
+
+// S : le champ de vision, de l'unité, de la zone, ou des deux.
+function visionInfo(content, unit, zone) {
+  if (!unit) return t("game.info.vision", { vision: content.zones[zone.type].vision });
+  const unitVision = content.units[unit.type].vision;
+  if (!zone) return t("game.info.vision", { vision: unitVision });
+  return t("game.info.vision_both", { unit: nameRef(`unit.${unit.type}.name`), unitVision, zone: zoneName(zone), zoneVision: content.zones[zone.type].vision });
+}
+
+// D : « 3 sur 7 mouvement, chenilles, déplacement possible. » Le mouvement
+// restant vient du core (core/movement.js/movementLeft). Le statut ne se dit
+// que pour une unité de la faction qui joue (voir cellText).
+function movementInfo(state, content, unit) {
+  if (!unit) return null;
+  const type = content.units[unit.type];
+  return t("game.info.movement", {
+    left: movementLeft(state, content, unit),
+    max: type.movement,
+    locomotion: nameRef(`locomotion.${type.locomotion}.name`),
+    status: unit.faction === state.currentFaction ? unitProgress(unit) : "none",
+  });
+}
+
+// W : l'arme principale, puis la secondaire, chacune avec sa portée, ou son
+// absence ; « Aucun armement. » sans aucune arme. Une portée minimale de 1 se
+// tait (« portée 3 ») ; sinon « portée 2 à 4 », ou « portée 2 exactement ».
+function weaponsInfo(content, unit) {
+  if (!unit) return null;
+  const weapons = content.units[unit.type].weapons;
+  if (WEAPON_SLOTS.every((slot) => !weapons[slot])) return t("game.info.no_weapons");
+  const MISSING = { primary: "game.info.no_primary", secondary: "game.info.no_secondary" };
+  return WEAPON_SLOTS.map((slot) => {
+    const weapon = weapons[slot];
+    if (!weapon) return t(MISSING[slot]);
+    const range = weapon.minRange === 1 ? "simple" : weapon.minRange === weapon.maxRange ? "exact" : "span";
+    return t("game.info.weapon", { weapon: nameRef(`weapon.${weapon.id}.name`), range, min: weapon.minRange, max: weapon.maxRange });
+  }).reduce(withSentence, null);
 }
 
 // --- L'historique ---------------------------------------------------------------
@@ -514,6 +604,34 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   function refuseUnexpected(status) {
     console.error(`game-screen : geste proposé puis refusé par le core (${status}).`);
     playMenuSound("refusal");
+  }
+
+  // --- Touches d'information, dans tous les modes ------------------------------
+
+  // Les touches de la table `info` : la case (Retour arrière), ce qu'elle
+  // porte (F, V, A, S, D, W), le tour (T) et les fonds (R). Sans rien à dire
+  // ici : le son de refus seul.
+  function onInfoAction(action, state) {
+    const { x, y } = ui.cursor;
+    const unit = unitAt(state, x, y);
+    const zone = zoneAt(state, x, y);
+    const texts = {
+      whereAmI: () => currentLine(state),
+      turnInfo: () => turnText(state),
+      funds: () => fundsText(state, content),
+      faction: () => (unit || zone ? factionInfo(state, unit, zone) : null),
+      integrity: () => (unit || zone ? integrityInfo(content, unit, zone) : null),
+      vision: () => (unit || zone ? visionInfo(content, unit, zone) : null),
+      ammo: () => ammoInfo(content, unit),
+      movement: () => movementInfo(state, content, unit),
+      weapons: () => weaponsInfo(content, unit),
+    };
+    const text = texts[action]();
+    if (text === null) {
+      playMenuSound("refusal");
+      return;
+    }
+    announce(text, { assertive: true });
   }
 
   // --- Touches, mode « explorer » --------------------------------------------
@@ -970,12 +1088,19 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     },
 
     onKeyDown(event) {
+      const state = getSession();
+      // Les informations d'abord : les mêmes dans tous les modes.
+      const info = resolveAction(INFO_BINDINGS, event.key, event.mods);
+      if (info) {
+        event.preventDefault();
+        onInfoAction(info, state);
+        return;
+      }
       const bindings = !ui.target ? MAP_BINDINGS : ui.target.kind === "attack" ? ATTACK_BINDINGS : TARGET_BINDINGS;
       const action = resolveAction(bindings, event.key, event.mods);
       if (!action) return;
       // Les flèches et l'espace ne doivent jamais faire défiler la page.
       event.preventDefault();
-      const state = getSession();
 
       if (MOVES[action]) {
         const [dx, dy, steps] = MOVES[action];
@@ -996,25 +1121,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         announce(currentLine(state), { assertive: true });
         return;
       }
-      if (action === "whereAmI") {
-        announce(currentLine(state), { assertive: true });
-        return;
-      }
-      if (action === "turnInfo") {
-        announce(turnText(state), { assertive: true });
-        return;
-      }
-      if (action === "funds") {
-        announce(fundsText(state, content), { assertive: true });
-        return;
-      }
       if (ui.target) onTargetAction(action, state);
       else onMapAction(action, state);
     },
 
     // Aide des touches (lib/help.js) : la table du mode courant ; les touches
     // globales sont ajoutées par main.js.
-    helpSections: () => [{ id: !ui.target ? "map" : ui.target.kind === "attack" ? "attack" : "target" }],
+    helpSections: () => [{ id: !ui.target ? "map" : ui.target.kind === "attack" ? "attack" : "target" }, { id: "info" }],
 
     setNotice(text) {
       notice = text;

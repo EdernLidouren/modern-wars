@@ -109,6 +109,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Armes nommées, dans leur propre table (`data/content/weapons.json`) et citées par les
   unités. Leur coût en munitions vient de l'emplacement : 1 pour l'arme principale, 0
   pour la secondaire. Champ de vision des unités et des zones dans les données.
+- Touches d'information sur la case du curseur, en explorant comme en visant : F
+  (faction et relation), V (intégrité et classe), A (munitions), S (vision), D
+  (mouvement restant, locomotion, statut), W (armes et portées), avec Retour arrière, T
+  et R, dans une section d'aide à part.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa
