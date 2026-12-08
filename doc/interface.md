@@ -162,13 +162,16 @@ annonces.
 
 ## Victoire
 
-Une faction qui n'a plus d'unité, ou dont le quartier général est pris, est éliminée
-(« Faction verte éliminée. », à la suite du compte rendu), et sautée dans l'ordre de
-jeu ; ses unités disparaissent et ses zones deviennent neutres. Si c'est la faction qui joue (son
+Une faction dont le quartier général est pris, ou qui n'a plus d'unité ni de zone de
+recrutement libre d'ennemi, est éliminée, et sautée dans l'ordre de jeu ; ses unités
+disparaissent et ses zones deviennent neutres. L'élimination se dit à la suite du
+compte rendu du geste qui l'a causée (« Arrivée en I - 8. Faction verte éliminée. »),
+ou, vérifiée au passage du tour, avant l'annonce du nouveau tour. Si c'est la faction qui joue (son
 attaquant tombé à la riposte), son tour se finit, et le suivant s'annonce. Quand une
 seule équipe reste, un menu qui ne se ferme pas l'annonce, après le compte rendu :
 « Victoire : faction rouge. », et sa seule entrée, « Retour au menu principal », y
-ramène.
+ramène. Il s'ouvre aussi bien après une attaque, une capture, un déplacement, que
+pendant une fin de tour.
 
 ## Tours et factions
 

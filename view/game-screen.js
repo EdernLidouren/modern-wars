@@ -180,6 +180,19 @@ function damageParams(unit, { before, after }) {
   return { unit: unitName(unit), before, after, destroyed: after === 0 ? "yes" : "no" };
 }
 
+// « Faction verte éliminée. », une phrase par faction qui vient de perdre,
+// dans l'ordre de jeu ; null s'il n'y en a pas.
+function defeatsText(factionIds) {
+  return factionIds.map((id) => t("game.defeated", { faction: t(`faction.${id}.name`) })).reduce(withSentence, null);
+}
+
+// `text` suivi de la phrase `extra`, si elle existe ; l'un ou l'autre peut
+// manquer (null).
+function withSentence(text, extra) {
+  if (!extra) return text;
+  return text ? joinSentences(text, extra) : extra;
+}
+
 // Une unité de la faction qui joue qui ne peut plus agir (finie ou passée).
 function isSpentOwnUnit(state, unit) {
   return unit !== null && unit.faction === state.currentFaction && !unitsAbleToAct(state).some((other) => other.id === unit.id);
@@ -402,7 +415,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       let report = result.complete
         ? t("game.capture.taken", { zone: zoneName(zone), coordinate: coordinateOf(state, zone.x, zone.y), faction: t(`faction.${unit.faction}.name`) })
         : t("game.capture.progress", { progress: result.progress, threshold: result.threshold });
-      for (const factionId of result.defeated) report = joinSentences(report, t("game.defeated", { faction: t(`faction.${factionId}.name`) }));
+      report = withSentence(report, defeatsText(result.defeated));
       if (result.winner !== null) {
         openVictoryMenu(result.state, result.winner, report);
         return OPENED_SCREEN;
@@ -588,9 +601,15 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     playMenuSound("select");
     // Pas d'annulation (doc/rules.md) : une fois arrivée, l'unité propose ce
     // qui lui reste. Fermer ce menu la laisse là, déplacée.
+    // Se poser sur la dernière zone de recrutement d'une faction sans unité
+    // l'élimine (épuisement) : dit à la suite de l'arrivée, ou la victoire.
     const moved = unitById(result.state, unitId);
     ui.cursor = { x: moved.x, y: moved.y };
-    const arrival = t("game.moved", { coordinate: coordinateOf(result.state, moved.x, moved.y) });
+    const arrival = withSentence(t("game.moved", { coordinate: coordinateOf(result.state, moved.x, moved.y) }), defeatsText(result.defeated));
+    if (result.winner !== null) {
+      openVictoryMenu(result.state, result.winner, arrival);
+      return;
+    }
     openActionMenu(moved, availableActions(result.state, content, unitId), arrival);
   }
 
@@ -648,7 +667,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // dans le nouveau.
     let report = t("game.attack.hit", damageParams(target, result.attack));
     if (result.riposte) report = joinSentences(report, t("game.attack.riposte", damageParams(attacker, result.riposte)));
-    for (const factionId of result.defeated) report = joinSentences(report, t("game.defeated", { faction: t(`faction.${factionId}.name`) }));
+    report = withSentence(report, defeatsText(result.defeated));
     if (result.winner !== null) {
       openVictoryMenu(result.state, result.winner, report);
       return;
@@ -685,8 +704,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   function requestEndTurn() {
     const waiting = waitingUnits(getSession());
     if (waiting.length === 0 || !pref("endTurnReview")) {
-      endTurnNow();
-      revealSelf();
+      if (!endTurnNow()) revealSelf();
       return;
     }
     openEndTurnMenu(waiting);
@@ -721,8 +739,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         {
           label: "game.end_turn.confirm",
           onActivate: () => {
-            endTurnNow();
-            revealSelf();
+            if (!endTurnNow()) revealSelf();
           },
         },
       ],
@@ -730,13 +747,24 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     pushScreen(makeMenuScreen(menu, t));
   }
 
-  // Finit le tour ; la prochaine annonce de l'écran dira le nouveau.
+  // Finit le tour ; la prochaine annonce de l'écran dira le nouveau, précédé
+  // des factions éliminées au passage (épuisement, vérifié au début du tour).
+  // -> vrai si la partie est gagnée : le menu de victoire est alors ouvert,
+  // par-dessus les menus d'où la fin de tour a été demandée (revenir au menu
+  // principal les referme tous), et l'écran n'a rien à redire.
   function endTurnNow() {
     const result = endTurn(getSession(), content);
     commit(result.state);
     ui.target = null;
+    const report = defeatsText(result.defeated);
+    if (result.winner !== null) {
+      openVictoryMenu(result.state, result.winner, report);
+      return true;
+    }
     placeCursorForTurn(result.state);
     turnPending = true;
+    notice = report;
+    return false;
   }
 
   // --- Le contrat d'écran --------------------------------------------------------

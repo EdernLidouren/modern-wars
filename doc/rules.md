@@ -540,12 +540,15 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
 - **Calcul du combat** : `core/combat.js` (`forecast`, `attackTargets`). La prévision
   est exacte : `attackUnit` joue exactement ce qu'elle a annoncé, et la vue l'annonce
   avant le geste.
-- **Défaite, pour l'instant** : sans zone de recrutement, une faction perd dès qu'elle
-  n'a plus d'unité, vérifié après chaque attaque (la seule façon de perdre une unité),
-  ou dès que son quartier général est pris (`captureZone`). Dans les deux cas,
-  `core/turn.js`/`defeatFactions` applique ce qu'une défaite entraîne (unités retirées,
-  zones neutres, quartier général changé en son type de repli).
-  La vérification du début de tour viendra avec les zones de recrutement. `availableActions` dit
+- **Défaite** : `core/turn.js`/`settleDefeats` vérifie l'épuisement de toutes les
+  factions encore en jeu après chaque geste qui peut le provoquer (déplacement,
+  attaque, capture) et au passage d'un tour à l'autre (`passTurn`). Une zone de
+  recrutement est une zone qui recrute (`recruits` du contenu) ; une unité alliée posée
+  dessus la laisse viable. La prise d'un quartier général élimine sa faction
+  (`captureZone`). Dans tous les cas, `defeatFactions` applique ce qu'une défaite
+  entraîne (unités retirées, zones neutres, quartier général changé en son type de
+  repli). Une partie neuve n'est pas vérifiée : une carte de test peut donner une
+  faction sans unité ni zone, qui perd au premier passage de tour. `availableActions` dit
   ce qu'une unité peut faire maintenant, dans l'ordre où le proposer : l'interface en
   fait son menu, l'IA s'en servira ; une action proposée est toujours acceptée par sa
   transaction. Rester sur place n'est pas

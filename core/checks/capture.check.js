@@ -2,7 +2,8 @@
 // (core/capture.js), la transaction (core/turn.js/captureZone), la jauge qui
 // se vide (unité partie, neutralisée, ou qui n'a pas capturé de son tour), la
 // prise d'un quartier général et la défaite d'une faction : unités retirées,
-// zones neutres, quartier général changé en son type de repli
+// zones neutres, quartier général changé en son type de repli ; la défaite
+// par épuisement, après chaque geste et au début d'un tour
 // (doc/rules.md/"Capture", "Victoire et défaite"). Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js capture`).
 
@@ -12,7 +13,8 @@ import { createGame, validateGameState, unitById, zoneAt } from "../game.js";
 import { validateContent } from "../content.js";
 
 // Un contenu à part : un fantassin qui capture, un tank qui ne capture pas
-// et neutralise un fantassin d'un coup (sans couverture nulle part).
+// et neutralise un fantassin d'un coup (sans couverture nulle part) ; un
+// camp, la seule zone qui recrute.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
   classes: { troop: {}, armor: {} },
@@ -21,9 +23,17 @@ const content = validateContent({
   zones: {
     town: { moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 10 },
     keep: { moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 20, headquarters: true, fallback: "town" },
+    camp: { moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"] },
   },
   units: {
-    grunt: { class: "troop", locomotion: "foot", movement: 3, capture: true },
+    grunt: {
+      class: "troop",
+      locomotion: "foot",
+      movement: 3,
+      capture: true,
+      cost: 100,
+      weapons: { secondary: { minRange: 1, maxRange: 1, ammoCost: 0, afterMove: true, damage: { troop: 10 } } },
+    },
     tank: {
       class: "armor",
       locomotion: "tread",
@@ -242,6 +252,74 @@ export default function checkCapture(run) {
     run("ses autres zones deviennent neutres", null, zoneAt(result.state, 4, 1).faction);
     run("le quartier général du vainqueur ne change pas", "keep", zoneAt(result.state, 3, 0).type);
     run("l'état reste valide", "valide", validity(result.state));
+  });
+
+  run.section("défaite par épuisement", () => {
+    // Le tank rouge neutralise le dernier fantassin vert, en (1, 0) ; le vert
+    // a un camp en (5, 1), où se tient `occupant` s'il y en a un.
+    const lastStand = (occupant, factions) =>
+      scene({
+        units: [["tank", "red", 0, 0], ["grunt", "green", 1, 0], ...(occupant ? [occupant] : [])],
+        zones: [["camp", 5, 1, "green"]],
+        factions,
+      });
+    const free = attackUnit(lastStand(), content, 1, 2);
+    run.same("sans unité, mais un camp libre : toujours en jeu", [], free.defeated);
+    run("pas de vainqueur", null, free.winner);
+    run("l'état reste valide", "valide", validity(free.state));
+    const held = attackUnit(lastStand(["grunt", "red", 5, 1]), content, 1, 2);
+    run.same("son camp occupé par un ennemi : éliminée", ["green"], held.defeated);
+    run("le rouge gagne", "red", held.winner);
+    const allies = [{ id: "red" }, { id: "green", team: "east" }, { id: "blue", team: "east" }];
+    const guarded = attackUnit(lastStand(["grunt", "blue", 5, 1], allies), content, 1, 2);
+    run.same("son camp occupé par un allié : toujours en jeu", [], guarded.defeated);
+
+    // Le vert n'a plus d'unité, seulement son camp en (2, 0).
+    const empty = () =>
+      scene({ units: [["grunt", "red", 0, 0], ["grunt", "red", 5, 1]], zones: [["camp", 2, 0, "green"]] });
+    run("une faction sans unité avec un camp : l'état est valide", "valide", validity(empty()));
+    const stepped = moveUnit(empty(), content, 1, 2, 0);
+    run.same("un ennemi se pose sur son dernier camp : éliminée", ["green"], stepped.defeated);
+    run("le déplacement dit le vainqueur", "red", stepped.winner);
+    run("son camp devient neutre", null, zoneAt(stepped.state, 2, 0).faction);
+    const besieged = empty();
+    Object.assign(besieged.units[0], { x: 2, y: 0 });
+    besieged.currentFaction = "green";
+    run("le camp assiégé, au tour du vert : l'état est valide", "valide", validity(besieged));
+    // Au tour suivant, celui du rouge, le vert est déjà sauté : il a perdu au
+    // passage, au début du tour.
+    const turn = endTurn(besieged, content);
+    run.same("au début du tour : la vérification élimine le vert", ["green"], turn.defeated);
+    run("et la fin de tour dit le vainqueur", "red", turn.winner);
+    const taken = empty();
+    Object.assign(taken.units[0], { x: 2, y: 0 });
+    zoneAt(taken, 2, 0).capture = 100;
+    const capture = captureZone(taken, content, 1);
+    run.same("son dernier camp capturé : éliminée", ["green"], capture.defeated);
+
+    // Trois factions : le vert, épuisé au début du tour, est sauté.
+    const three = scene({
+      units: [["grunt", "red", 2, 0], ["grunt", "blue", 5, 1]],
+      zones: [["camp", 2, 0, "green"]],
+      factions: [{ id: "red" }, { id: "green" }, { id: "blue" }],
+    });
+    three.currentFaction = "blue";
+    const skipped = endTurn(three, content);
+    run.same("trois factions : le vert éliminé au passage", ["green"], skipped.defeated);
+    run("le rouge reprend la main, le vert sauté", "red", skipped.state.currentFaction);
+    run("pas encore de vainqueur", null, skipped.winner);
+    run("l'état reste valide", "valide", validity(skipped.state));
+
+    // L'attaquant rouge, sa dernière unité, tombe à la riposte ; son camp
+    // libre le garde en jeu, et son tour continue.
+    const riposte = scene({
+      units: [["grunt", "red", 0, 0, { integrity: 5 }], ["grunt", "green", 1, 0], ["grunt", "green", 5, 1]],
+      zones: [["camp", 3, 1, "red"]],
+    });
+    const fallen = attackUnit(riposte, content, 1, 2);
+    run("l'attaquant est tombé", null, unitById(fallen.state, 1));
+    run.same("sa faction garde un camp : toujours en jeu", [], fallen.defeated);
+    run("son tour continue", null, fallen.turnEnded);
   });
 
   run.section("validation", () => {

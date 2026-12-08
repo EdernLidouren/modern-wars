@@ -42,7 +42,8 @@ import { captureForecast } from "./capture.js";
 import { recruitOptions } from "./recruit.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
-// (core/movement.js). -> { state, status: "ok", path, stop, revealed } |
+// (core/movement.js). -> { state, status: "ok", path, stop, revealed,
+// defeated, winner } |
 // { state, status: <refus> }.
 //   path     : les cases traversées, destination comprise, départ exclu ;
 //   stop     : pourquoi l'unité s'est arrêtée. Toujours "arrived" tant qu'il
@@ -51,7 +52,10 @@ import { recruitOptions } from "./recruit.js";
 //              qui arrêtent l'unité AVANT sa destination
 //              (doc/rules.md/"Événements pendant un déplacement") ;
 //   revealed : les ids des unités ennemies révélées en chemin (aucune pour
-//              l'instant).
+//              l'instant) ;
+//   defeated, winner : comme pour attackUnit. Une unité qui se pose sur la
+//              dernière zone de recrutement d'une faction sans unité
+//              l'élimine (doc/rules.md/"Victoire et défaite", épuisement).
 // Le résultat a déjà sa forme finale, pour que la vue n'ait rien à changer
 // le jour où ces événements arrivent.
 export function moveUnit(state, content, unitId, x, y) {
@@ -67,8 +71,11 @@ export function moveUnit(state, content, unitId, x, y) {
   // Déplacer une unité qui avait passé son tour, c'est changer d'avis : la
   // marque s'efface.
   // Une unité qui quitte une zone en cours de capture en vide la jauge.
-  const next = dropAbandonedCaptures(updateUnit(state, unitId, { x, y, status: "moved", passed: false }), content);
-  return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: [] };
+  const moved = dropAbandonedCaptures(updateUnit(state, unitId, { x, y, status: "moved", passed: false }), content);
+  // La faction qui joue a au moins cette unité : elle n'est jamais celle qui
+  // perd ici.
+  const { state: next, defeated } = settleDefeats(moved, content);
+  return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: [], defeated, winner: winningTeam(next) };
 }
 
 // L'unité `unitId` passe son tour (doc/rules.md/"Plateau, actions et
@@ -135,12 +142,11 @@ export function attackUnit(state, content, attackerId, targetId) {
     })
     .filter((unit) => unit.integrity > 0);
 
-  // La défaite se vérifie après chaque action (doc/rules.md/"Victoire et
-  // défaite") : sans zone de recrutement, une faction sans unité a perdu.
-  // Une unité neutralisée sur une zone qu'elle capturait en vide la jauge.
-  const defeated = state.factions.filter((faction) => !faction.defeated && !units.some((unit) => unit.faction === faction.id)).map((faction) => faction.id);
-  let next = defeatFactions(dropAbandonedCaptures({ ...state, units }, content), content, defeated);
-  const winner = winningTeam(next);
+  // Une unité neutralisée sur une zone qu'elle capturait en vide la jauge ;
+  // puis la défaite par épuisement se vérifie, comme après chaque action.
+  const settled = settleDefeats(dropAbandonedCaptures({ ...state, units }, content), content);
+  let next = settled.state;
+  let defeated = settled.defeated;
   // Une faction qui a perdu ne joue plus : si c'est celle qui joue, son tour
   // passe à la suivante encore en jeu (même quand la partie est finie, pour
   // que la faction courante ne soit jamais une faction vaincue).
@@ -148,9 +154,10 @@ export function attackUnit(state, content, attackerId, targetId) {
   if (defeated.includes(state.currentFaction)) {
     const passed = passTurn(next, content, RULES);
     next = passed.state;
+    defeated = inPlayOrder(state, [...defeated, ...passed.defeated]);
     turnEnded = { newRound: passed.newRound };
   }
-  return { state: next, status: "ok", attack, riposte, defeated, winner, turnEnded };
+  return { state: next, status: "ok", attack, riposte, defeated, winner: winningTeam(next), turnEnded };
 }
 
 // L'unité `unitId` capture la zone de sa case (doc/rules.md/"Capture") : la
@@ -188,10 +195,12 @@ export function captureZone(state, content, unitId) {
   let next = updateUnit(state, unitId, { status: "done", passed: false, captured: true });
   next = { ...next, zones: next.zones.map((other) => (other === zone ? after : other)) };
   // Un quartier général appartient toujours à une faction (core/game.js) :
-  // le prendre la fait perdre.
-  const defeated = complete && type.headquarters ? [zone.faction] : [];
-  next = defeatFactions(next, content, defeated);
-  return { state: next, status: "ok", zone, progress, threshold, complete, defeated, winner: winningTeam(next) };
+  // le prendre la fait perdre. Puis l'épuisement se vérifie : une zone de
+  // recrutement prise peut être la dernière d'une faction sans unité.
+  const taken = complete && type.headquarters ? [zone.faction] : [];
+  const settled = settleDefeats(defeatFactions(next, content, taken), content);
+  const defeated = inPlayOrder(state, [...taken, ...settled.defeated]);
+  return { state: settled.state, status: "ok", zone, progress, threshold, complete, defeated, winner: winningTeam(settled.state) };
 }
 
 // La faction qui joue recrute une unité de type `unitType` sur sa zone en
@@ -242,52 +251,55 @@ export function recruitUnit(state, content, x, y, unitType) {
 // repart du début, un nouveau tour global commence. Toujours accepté tant
 // que la partie continue, même s'il reste des unités prêtes : c'est au joueur
 // de décider (la vue peut demander confirmation).
-// -> { state, status: "ok", newRound } | { state, status: "game_over" }
-// (newRound : un nouveau tour global vient de commencer).
+// -> { state, status: "ok", newRound, defeated, winner } |
+// { state, status: "game_over" }.
+//   newRound : un nouveau tour global vient de commencer ;
+//   defeated : les factions qui ont perdu au passage, par épuisement, dans
+//              l'ordre de jeu (voir passTurn) ;
+//   winner   : l'équipe qui vient de gagner, ou null.
 // `rules` : les valeurs des règles (config/rules.js), celles du jeu par
 // défaut.
-// En fin de tour, la jauge d'une zone se vide si l'unité de la faction qui
-// finit son tour, posée dessus, n'a pas capturé pendant ce tour
-// (doc/rules.md/"Capture").
 // Viendront ici, dans l'ordre des règles (doc/rules.md/"Déroulement d'un
-// tour") : en début de tour la vérification de la défaite (une zone de recrutement prise entre-temps), et,
-// après les fonds, les réparations et le réapprovisionnement. Tant qu'une faction ne
-// perd que ses unités, et seulement par une attaque, la vérification après
-// chaque attaque suffit (une carte qui donnerait une faction sans unité,
-// comme celles des vérifications, la laisse simplement jouer des tours
-// vides).
+// tour"), après les fonds : les réparations et le réapprovisionnement.
 export function endTurn(state, content, rules = RULES) {
   if (winningTeam(state) !== null) return { state, status: "game_over" };
-  return { ...passTurn(state, content, rules), status: "ok" };
+  const passed = passTurn(state, content, rules);
+  return { ...passed, status: "ok", winner: winningTeam(passed.state) };
 }
 
 // Le passage de la main, sans condition : partagé par endTurn et par la
-// défaite de la faction qui joue. -> { state, newRound }. Suppose qu'au
-// moins une faction n'a pas perdu (la validation de l'état le garantit : la
-// faction courante n'a jamais perdu, et elle vient d'être marquée si c'est le
-// cas, mais une autre reste toujours, puisque l'adversaire de l'attaque a
-// survécu ou que sa faction a encore des unités).
+// défaite de la faction qui joue. -> { state, newRound, defeated }.
+//   1. fin du tour de la faction qui joue : la jauge d'une zone se vide si
+//      son unité posée dessus n'a pas capturé pendant ce tour
+//      (doc/rules.md/"Capture"), et ses marques de capture s'effacent ;
+//   2. début du tour suivant : la défaite par épuisement se vérifie
+//      (doc/rules.md/"Victoire et défaite", moment de la vérification) ;
+//   3. la faction suivante encore en jeu prend la main et touche son revenu.
+// Au moins une faction reste en jeu : une défaite se décide toujours après
+// une action qui laisse au moins une unité sur la carte (celle qui a agi ou
+// sa cible), dont la faction n'est pas épuisée.
 function passTurn(state, content, rules) {
-  // Fin du tour de la faction qui joue : les jauges qu'elle n'a pas
-  // entretenues se vident, et ses marques de capture s'effacent.
   const leaving = state.currentFaction;
   const zones = state.zones.map((zone) => {
     if (zone.capture === 0) return zone;
     const unit = state.units.find((other) => other.x === zone.x && other.y === zone.y);
     return unit.faction === leaving && !unit.captured ? { ...zone, capture: 0 } : zone;
   });
-  const count = state.factions.length;
-  const index = state.factions.findIndex((faction) => faction.id === state.currentFaction);
+  const unmarked = state.units.map((unit) => (unit.captured ? { ...unit, captured: false } : unit));
+  const settled = settleDefeats({ ...state, units: unmarked, zones }, content);
+  const ended = settled.state;
+
+  const count = ended.factions.length;
+  const index = ended.factions.findIndex((faction) => faction.id === leaving);
   let step = 1;
-  while (state.factions[(index + step) % count].defeated) step += 1;
+  while (step < count && ended.factions[(index + step) % count].defeated) step += 1;
   const newRound = index + step >= count;
-  const currentFaction = state.factions[(index + step) % count].id;
-  const units = state.units.map((unit) => {
-    if (unit.captured) return { ...unit, captured: false };
-    return unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit;
-  });
-  const next = { ...state, units, zones, currentFaction, turn: newRound ? state.turn + 1 : state.turn };
-  return { state: collectIncome(next, content, currentFaction, rules), newRound };
+  const currentFaction = ended.factions[(index + step) % count].id;
+  const units = ended.units.map((unit) =>
+    unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit
+  );
+  const next = { ...ended, units, currentFaction, turn: newRound ? ended.turn + 1 : ended.turn };
+  return { state: collectIncome(next, content, currentFaction, rules), newRound, defeated: settled.defeated };
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
@@ -344,6 +356,30 @@ function defeatFactions(state, content, factionIds) {
     return { ...zone, faction: null, type: type.headquarters ? type.fallback : zone.type };
   });
   return dropAbandonedCaptures({ ...state, factions, units, zones }, content);
+}
+
+// La défaite par épuisement (doc/rules.md/"Victoire et défaite") : une
+// faction encore en jeu perd si elle n'a plus aucune unité et ne contrôle
+// aucune zone de recrutement viable, une zone qui recrute (core/content.js,
+// `recruits`) sans unité ennemie dessus. Une unité alliée posée dessus ne la
+// rend pas inutilisable : elle peut s'en aller. Sans zone de recrutement sur
+// la carte, une faction perd donc dès qu'elle n'a plus d'unité.
+// -> { state, defeated } : l'état où les factions épuisées ont perdu
+// (defeatFactions), et leurs ids, dans l'ordre de jeu.
+function settleDefeats(state, content) {
+  const viable = (zone, factionId) =>
+    zone.faction === factionId &&
+    content.zones[zone.type].recruits.length > 0 &&
+    !state.units.some((unit) => unit.x === zone.x && unit.y === zone.y && !areAllied(state, unit.faction, factionId));
+  const exhausted = (factionId) =>
+    !state.units.some((unit) => unit.faction === factionId) && !state.zones.some((zone) => viable(zone, factionId));
+  const defeated = state.factions.filter((faction) => !faction.defeated && exhausted(faction.id)).map((faction) => faction.id);
+  return { state: defeatFactions(state, content, defeated), defeated };
+}
+
+// Des ids de faction, sans doublon, dans l'ordre de jeu de `state`.
+function inPlayOrder(state, factionIds) {
+  return state.factions.map((faction) => faction.id).filter((id) => factionIds.includes(id));
 }
 
 // Vide la jauge des zones dont l'unité qui capturait n'est plus là : case
