@@ -97,27 +97,34 @@ function unitProgress(unit) {
   return unit.passed ? "passed" : unit.status;
 }
 
-// L'unité telle que la case la dit : son nom, son intégrité (« 70 % »), et,
-// pour une unité de la faction qui joue qui a déjà servi, où elle en est
-// (« déplacement fait », « tour passé », « tour fini »). L'intégrité d'une
-// unité indemne se tait si le joueur l'a choisi (préférence
-// omitFullIntegrity). Le statut d'une unité adverse ne dit rien d'utile : il
-// reste celui de la fin de son propre tour.
-function unitText(state, unit) {
-  let name = unitName(unit);
-  if (unit.integrity < MAX_INTEGRITY || !pref("omitFullIntegrity")) name = t("game.unit_integrity", { unit: name, integrity: unit.integrity });
-  const progress = unitProgress(unit);
-  if (unit.faction !== state.currentFaction || progress === "ready") return name;
-  return t("game.unit_status", { unit: name, status: progress });
+// Le nom d'une unité suivi de son intégrité entre parenthèses : « tank léger
+// vert (70 %) ». Des parenthèses plutôt qu'une virgule : le lecteur d'écran
+// les lit d'un trait, sans pause. L'intégrité d'une unité indemne se tait si
+// le joueur l'a choisi (préférence omitFullIntegrity). `name` : le nom déjà
+// composé (avec ou sans couleur de faction).
+function withIntegrity(name, unit) {
+  if (unit.integrity === MAX_INTEGRITY && pref("omitFullIntegrity")) return name;
+  return t("game.unit_integrity", { unit: name, integrity: unit.integrity });
 }
 
-// « tank léger vert, forêt, C - 4 », ou « forêt, C - 4 » sans unité.
+// Une case, sur un seul modèle : d'abord ce qui l'occupe, puis « en » et la
+// coordonnée, puis le terrain s'il reste à dire, et enfin où en est l'unité.
+//   « forêt en C - 4 » ;
+//   « tank léger vert (70 %) en C - 4, forêt » ;
+//   « infanterie rouge en A - 1, plaine, tour fini ».
+// Le statut (« déplacement fait », « tour passé », « tour fini ») n'est dit
+// que pour une unité de la faction qui joue qui a déjà servi : celui d'une
+// unité adverse reste celui de la fin de son propre tour, il n'apprend rien.
+// Il vient en dernier : le son de refus signale déjà, dès l'arrivée sur la
+// case, une unité qui ne peut plus agir.
 function cellText(state, x, y) {
   const terrain = t(`terrain.${state.terrain[y][x]}.name`);
   const coordinate = coordinateOf(state, x, y);
   const unit = unitAt(state, x, y);
   if (!unit) return t("game.cell", { terrain, coordinate });
-  return t("game.cell_occupied", { unit: unitText(state, unit), terrain, coordinate });
+  const progress = unitProgress(unit);
+  const status = unit.faction === state.currentFaction ? progress : "ready";
+  return t("game.cell_occupied", { unit: withIntegrity(unitName(unit), unit), terrain, coordinate, status });
 }
 
 // L'ordre de lecture : ligne par ligne du nord au sud, d'ouest en est.
@@ -552,7 +559,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const unitEntry = (unit) => ({
       label: "game.end_turn.unit",
       labelParams: {
-        unit: t(`unit.${unit.type}.name`),
+        unit: withIntegrity(t(`unit.${unit.type}.name`), unit),
         coordinate: coordinateOf(state, unit.x, unit.y),
         terrain: t(`terrain.${state.terrain[unit.y][unit.x]}.name`),
         status: unitProgress(unit),

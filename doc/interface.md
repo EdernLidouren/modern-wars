@@ -11,15 +11,24 @@ Premier jet, posé pour être ajusté à l'oreille.
 
 Le mode par défaut, table `map`.
 
-- **Les flèches** déplacent le curseur d'une case. Chaque case se dit ainsi : l'unité
-  s'il y en a une, puis le terrain, puis la coordonnée (« tank léger vert, forêt,
-  C - 4 », ou « forêt, C - 4 »). Une unité abîmée dit son intégrité après son nom
-  (« tank léger vert, 70 %, forêt, C - 4 ») ; celle d'une unité indemne se tait, sauf
-  si l'option « Taire l'intégrité des unités indemnes » (Options > Partie,
-  `omitFullIntegrity`, activée par défaut) est désactivée. Une unité de la faction qui
-  joue qui a déjà servi dit aussi où elle en est : « infanterie rouge, déplacement
-  fait », « infanterie rouge, tour passé », « infanterie rouge, tour fini ». Seules
-  comptent les unités que la faction qui joue voit (`core/visibility.js`).
+- **Les flèches** déplacent le curseur d'une case. Chaque case se dit sur un seul
+  modèle : d'abord ce qui l'occupe, puis « en » et la coordonnée, puis le terrain s'il
+  reste à dire, et enfin où en est l'unité :
+  - case vide : « forêt en C - 4 » ;
+  - unité : « tank léger vert en C - 4, forêt » ;
+  - unité abîmée : son intégrité entre parenthèses, que le lecteur d'écran lit d'un
+    trait, sans pause : « tank léger vert (70 %) en C - 4, forêt ». Celle d'une unité
+    indemne se tait, sauf si l'option « Taire l'intégrité des unités indemnes »
+    (Options > Partie, `omitFullIntegrity`, activée par défaut) est désactivée ;
+  - unité de la faction qui joue qui a déjà servi : où elle en est, en dernier
+    (« infanterie rouge en A - 1, plaine, déplacement fait », « ..., tour passé »,
+    « ..., tour fini »). Le son de refus signale déjà, dès l'arrivée sur la case, une
+    unité qui ne peut plus agir.
+
+  Ce qui occupe la case vient en premier : en parcourant vite la carte, c'est ce qui
+  s'entend avant d'être coupé. Le même modèle sert partout, en visant une case, dans
+  la liste des cibles et dans le menu de fin de tour. Seules comptent les unités que la
+  faction qui joue voit (`core/visibility.js`).
 - **Une de ses unités qui ne peut plus agir** (tour fini ou passé) : en passant dessus,
   le son de refus double l'annonce. L'information arrive même en parcourant vite la
   carte sans écouter.
@@ -69,7 +78,7 @@ annonces.
 ### Une destination
 
 - Le curseur part de l'unité, sur « Choisissez une destination. », et parcourt toute la
-  carte. Chaque case accessible ajoute son coût (« route, D - 2, 2 points ») ; la case
+  carte. Chaque case accessible ajoute son coût (« route en D - 2, 2 points ») ; la case
   de départ, « sur place » ; toute autre case, « hors de portée », avec le son de
   refus.
 - **Entrée** sur une case accessible : l'unité s'y rend (« Arrivée en D - 2. »), puis le
@@ -87,7 +96,7 @@ annonces.
   Partie, `attackCursorOnTarget`, désactivée par défaut), il part de la première cible
   valide, dans l'ordre de lecture.
 - Chaque case dit l'une de trois choses après sa propre annonce :
-  - une **cible valide**, la prévision du combat : « tank léger vert, forêt, C - 4 :
+  - une **cible valide**, la prévision du combat : « tank léger vert en C - 4, forêt :
     45 dégâts, riposte 12 », « 45 dégâts (fatal), aucune riposte », ou « aucune
     riposte » quand la cible ne peut pas répondre. La prévision est exacte
     (`core/combat.js`/`forecast`) : l'attaque fera ce qu'elle dit ;
@@ -101,7 +110,7 @@ annonces.
   Les deux dernières jouent le son de refus. Le joueur mesure ainsi sa zone d'action
   en promenant le curseur, cases vides comprises.
 - **Tab** : la liste des cibles valides, titrée « Cibles », dans l'ordre de lecture.
-  Chaque entrée se dit comme au survol (« Infanterie verte, plaine, C - 2 : 63 dégâts,
+  Chaque entrée se dit comme au survol (« Infanterie verte en C - 2, plaine : 63 dégâts,
   riposte 5 ») ; Entrée attaque directement, Échap revient à la carte, toujours en
   visant.
 - **Entrée** sur une cible valide : l'attaque est jouée. Le compte rendu dit
@@ -127,7 +136,7 @@ ramène.
 
 Les factions se passent le même clavier. Chaque tour qui commence se dit par son numéro,
 la faction et son pilote, puis la case du curseur : « Tour 2, faction verte, joueur.
-Hélicoptère vert, plaine, J - 6 ». Même annonce à l'entrée en partie, à la reprise
+Hélicoptère vert en J - 6, plaine ». Même annonce à l'entrée en partie, à la reprise
 d'une sauvegarde et après un import.
 
 Le curseur reste où il était d'un tour à l'autre ; à l'entrée en partie, il part du coin
@@ -140,8 +149,9 @@ unités en attente, le menu de fin de tour s'ouvre :
 
 - titre « Fin du tour », le curseur sur une première ligne en lecture seule : « Finir
   votre tour ? 3 unités peuvent encore agir. » Un Entrée trop rapide n'y fait rien ;
-- une entrée par unité en attente, dans l'ordre de lecture : « Infanterie en A - 1,
-  plaine », suivie de « déplacement fait » si elle a bougé. Sans la couleur : toutes
+- une entrée par unité en attente, dans l'ordre de lecture, sur le modèle des cases :
+  « Infanterie en A - 1, plaine », « Infanterie (40 %) en A - 1, plaine », suivie de
+  « déplacement fait » si elle a bougé. Sans la couleur : toutes
   sont de la faction qui joue. Entrée referme tout
   (et le menu pause s'il était ouvert) et amène le curseur sur l'unité ;
 - « Confirmer la fin de tour », tout en bas.

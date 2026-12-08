@@ -13,8 +13,8 @@
   "game.attack.refused_invalid": "Invalid target.",
   "game.attack.refused_range": "Out of range.",
   "game.attack.riposte": "Counterattack: {unit}, {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
-  "game.cell": "{terrain}, {coordinate}",
-  "game.cell_occupied": "{unit}, {terrain}, {coordinate}",
+  "game.cell": "{terrain} at {coordinate}",
+  "game.cell_occupied": "{unit} at {coordinate}, {terrain}{status, select, moved {, moved} passed {, turn skipped} done {, done} other {}}",
   "game.defeated": "{faction} eliminated.",
   "game.end_turn.confirm": "Confirm end of turn",
   "game.end_turn.question": "End your turn? {count, plural, one {One unit can still act.} other {# units can still act.}}",
@@ -43,8 +43,7 @@
   "game.target.refused": "Out of range.",
   "game.target.stay": "{cell}, stay here",
   "game.turn_start": "Turn {turn}, {faction}, {controller, select, computer {computer} other {player}}.",
-  "game.unit_integrity": "{unit}, {integrity}%",
-  "game.unit_status": "{unit}, {status, select, moved {moved} passed {turn skipped} other {done}}",
+  "game.unit_integrity": "{unit} ({integrity}%)",
   "game.victory": "Victory: {factions, list}.",
   "game.victory.quit": "Back to the main menu"
 }

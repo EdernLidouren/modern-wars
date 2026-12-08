@@ -64,7 +64,7 @@ de l'extérieur, sans rien changer au jeu. Dans la console, page du jeu ouverte 
 ```js
 await import(new URL("tools/browser/announce-recorder.js", location.href))
 announceLog.clear()       // avant une séquence de touches
-announceLog.lines()       // ["A: Tour 1, faction rouge, joueur. Infanterie rouge, plaine, A - 1", ...] (A assertive, P polite)
+announceLog.lines()       // ["A: Tour 1, faction rouge, joueur. Infanterie rouge en A - 1, plaine", ...] (A assertive, P polite)
 announceLog.overwrites()  // les assertives coupées par une suivante du même appui de touche
 ```
 

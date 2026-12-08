@@ -51,14 +51,18 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   couverture des terrains. Valeurs provisoires, pour essayer le combat.
 - Combat : « Attaquer » dans le menu d'actions, quand un ennemi est à portée. Le
   curseur reste sur l'unité ; chaque cible valide dit la prévision exacte (« tank léger
-  vert, forêt, C - 4 : 45 dégâts, riposte 12 », « (fatal) », « aucune riposte ») ;
+  vert en C - 4, forêt : 45 dégâts, riposte 12 », « (fatal) », « aucune riposte ») ;
   toute autre case, vide ou non, dit « hors de portée » ou « cible invalide », avec le
   son de refus. Tab liste les cibles valides, et Entrée y attaque. Option « Curseur sur
   la première cible en attaque » (Options > Partie, non par défaut). Après l'attaque,
   le curseur revient sur l'unité, le compte rendu dit l'intégrité de chaque unité avant
   et après, et les unités hors de combat sont retirées. Calcul en entiers, meilleure arme choisie seule,
   riposte si la cible survit.
-- Intégrité : dite après le nom de l'unité (« tank léger vert, 70 % »). Celle d'une
+- Annonce des cases sur un seul modèle, partout : ce qui occupe la case, « en » et la
+  coordonnée, le terrain, puis où en est l'unité (« forêt en C - 4 », « infanterie
+  rouge en A - 1, plaine, tour fini »).
+- Intégrité : dite entre parenthèses après le nom de l'unité, sans pause au lecteur
+  d'écran (« tank léger vert (70 %) en C - 4, forêt »). Celle d'une
   unité indemne se tait, sauf si l'option « Taire l'intégrité des unités indemnes »
   (Options > Partie, oui par défaut) est désactivée.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans

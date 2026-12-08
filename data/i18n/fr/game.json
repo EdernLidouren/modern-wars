@@ -13,8 +13,8 @@
   "game.attack.refused_invalid": "Cible invalide.",
   "game.attack.refused_range": "Hors de portée.",
   "game.attack.riposte": "Riposte : {unit}, {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
-  "game.cell": "{terrain}, {coordinate}",
-  "game.cell_occupied": "{unit}, {terrain}, {coordinate}",
+  "game.cell": "{terrain} en {coordinate}",
+  "game.cell_occupied": "{unit} en {coordinate}, {terrain}{status, select, moved {, déplacement fait} passed {, tour passé} done {, tour fini} other {}}",
   "game.defeated": "{faction} éliminée.",
   "game.end_turn.confirm": "Confirmer la fin de tour",
   "game.end_turn.question": "Finir votre tour ? {count, plural, one {Une unité peut encore agir.} other {# unités peuvent encore agir.}}",
@@ -43,8 +43,7 @@
   "game.target.refused": "Hors de portée.",
   "game.target.stay": "{cell}, sur place",
   "game.turn_start": "Tour {turn}, {faction}, {controller, select, computer {ordinateur} other {joueur}}.",
-  "game.unit_integrity": "{unit}, {integrity} %",
-  "game.unit_status": "{unit}, {status, select, moved {déplacement fait} passed {tour passé} other {tour fini}}",
+  "game.unit_integrity": "{unit} ({integrity} %)",
   "game.victory": "Victoire : {factions, list}.",
   "game.victory.quit": "Retour au menu principal"
 }
