@@ -51,9 +51,9 @@ export default function checkGame(run) {
           { id: "blue", team: "blue", controller: "human", defeated: false, funds: 0 },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready", passed: false, integrity: 100, ammo: 0 },
-          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready", passed: false, integrity: 100, ammo: 3 },
-          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready", passed: false, integrity: 100, ammo: 0 },
+          { id: 1, type: "scout", faction: "red", x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
+          { id: 2, type: "boat", faction: "red", x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3 },
+          { id: 3, type: "scout", faction: "blue", x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0 },
         ],
         zones: [],
         nextUnitId: 4,
@@ -260,8 +260,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 5 : sans fonds.
-    const v5 = structuredClone(fresh);
+    // Un état de la version 6 : sans marque de capture.
+    const v6 = structuredClone(fresh);
+    for (const unit of v6.units) delete unit.captured;
+    // Un état de la version 5 : sans fonds non plus.
+    const v5 = structuredClone(v6);
     for (const faction of v5.factions) delete faction.funds;
     // Un état de la version 4 : sans zones non plus.
     const v4 = structuredClone(v5);
@@ -290,14 +293,23 @@ export default function checkGame(run) {
     run("4 -> 5 : une donnée incomprise est rendue telle quelle", "x", migrations[4]("x"));
     // Les fonds partent de 0, même pour la faction qui joue : son revenu de
     // ce tour-ci n'a jamais été touché, il le sera au prochain.
-    const v6 = structuredClone(fresh);
-    for (const faction of v6.factions) faction.funds = 0;
+    const broke = (state) => {
+      const copy = structuredClone(state);
+      for (const faction of copy.factions) faction.funds = 0;
+      return copy;
+    };
     const to6 = migrations[5](v5);
-    run.same("5 -> 6 : fonds à 0", v6, to6);
-    run("5 -> 6 : valide", true, validateGameState(to6, content).success);
+    run.same("5 -> 6 : fonds à 0", broke(v6), to6);
     run("5 -> 6 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v5.factions[0], "funds"));
     run("5 -> 6 : une donnée incomprise est rendue telle quelle", "x", migrations[5]("x"));
-    run.same("2 -> 3 -> 4 -> 5 -> 6 : de bout en bout", v6, migrations[5](migrations[4](migrations[3](migrations[2](v2)))));
+    const to7 = migrations[6](v6);
+    run.same("6 -> 7 : personne n'a capturé", fresh, to7);
+    run("6 -> 7 : valide", true, validateGameState(to7, content).success);
+    run("6 -> 7 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v6.units[0], "captured"));
+    run("6 -> 7 : une donnée incomprise est rendue telle quelle", "x", migrations[6]("x"));
+    const all = migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))));
+    run.same("2 -> 3 -> 4 -> 5 -> 6 -> 7 : de bout en bout", broke(fresh), all);
+    run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 
   run.section("cartes du jeu", () => {

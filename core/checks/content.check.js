@@ -46,6 +46,8 @@ export default function checkContent(run) {
     Object.assign(expected.units.scout, { capture: false, ammo: 0, weapons: {}, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.capture = false;
     expected.zones.town.production = 0;
+    expected.zones.town.headquarters = false;
+    expected.zones.town.fallback = null;
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
     run("bonus total contre une classe : toute classe + la sienne", -5, bonusAgainst(content.units.gunner.attackBonus, "troop"));
     run("bonus total contre une classe sans bonus propre", 5, bonusAgainst(content.units.gunner.attackBonus, "rover"));
@@ -92,6 +94,24 @@ export default function checkContent(run) {
     refused("zone avec un champ inconnu", (raw) => (raw.zones.town.repairCost = 100));
     refused("production négative", (raw) => (raw.zones.town.production = -10));
     refused("production non entière", (raw) => (raw.zones.town.production = 2.5));
+    const keep = (raw) => (raw.zones.keep = { moveCosts: { foot: 1 }, cover: 40, headquarters: true, fallback: "town" });
+    const withKeep = minimal();
+    keep(withKeep);
+    run("quartier général : accepté avec son type de repli", "town", validateContent(withKeep).zones.keep.fallback);
+    refused("quartier général sans type de repli", (raw) => {
+      keep(raw);
+      delete raw.zones.keep.fallback;
+    });
+    refused("quartier général replié sur un type inconnu", (raw) => {
+      keep(raw);
+      raw.zones.keep.fallback = "castle";
+    });
+    refused("quartier général replié sur un quartier général", (raw) => {
+      keep(raw);
+      raw.zones.keep.fallback = "keep";
+    });
+    refused("type de repli sur une zone ordinaire", (raw) => (raw.zones.town.fallback = "town"));
+    refused("headquarters non booléen", (raw) => (raw.zones.town.headquarters = "yes"));
     refused("aptitude de capture non booléenne", (raw) => (raw.units.scout.capture = 1));
     refused("couverture au-delà de 100", (raw) => (raw.terrains.field.cover = 101));
     refused("couverture négative", (raw) => (raw.terrains.field.cover = -1));

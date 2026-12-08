@@ -23,13 +23,20 @@
 //                 ni occuper ce terrain (doc/rules.md/"Empilement et
 //                 traversée") ; `cover` réduit les dégâts subis par une
 //                 unité de surface (doc/rules.md/"Combat").
-//   zones       : { moveCosts, cover, production? } — les types de zone (ville,
+//   zones       : { moveCosts, cover, production?, headquarters?, fallback? }
+//                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
 //                 coûts de mouvement et la couverture (doc/rules.md/"Plateau,
 //                 actions et déplacements") ; mêmes champs, mêmes règles que
 //                 les terrains. `production` : les fonds de guerre qu'elle
 //                 rapporte à sa faction à chaque début de tour, entier >= 0
-//                 (0 par défaut).
+//                 (0 par défaut). `headquarters` : vrai pour un quartier
+//                 général, dont la capture élimine sa faction (faux par
+//                 défaut) ; il nomme alors dans `fallback` le type de zone
+//                 qu'il devient, capturé ou à la défaite de sa faction
+//                 (doc/rules.md/"Victoire et défaite"), un type qui n'est pas
+//                 lui-même un quartier général. `fallback` vaut null pour
+//                 toute autre zone.
 //   units       : { class, locomotion, movement: entier >= 1,
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
@@ -126,9 +133,18 @@ export function validateContent(raw) {
   const zones = {};
   for (const [id, entry] of Object.entries(raw.zones)) {
     const where = `zones.${id}`;
-    const { production = 0, ...ground } = entry;
+    const { production = 0, headquarters = false, fallback = null, ...ground } = entry;
     if (!Number.isInteger(production) || production < 0) fail(`${where} : production doit être un entier >= 0.`);
-    zones[id] = { ...validateGround(ground, where, locomotions, fail), production };
+    if (typeof headquarters !== "boolean") fail(`${where} : headquarters doit être vrai ou faux.`);
+    if (headquarters && fallback === null) fail(`${where} : un quartier général nomme dans fallback le type de zone qu'il devient.`);
+    if (!headquarters && fallback !== null) fail(`${where} : seul un quartier général a un fallback.`);
+    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback };
+  }
+  // Le type de repli d'un quartier général, une fois toutes les zones lues.
+  for (const [id, zone] of Object.entries(zones)) {
+    if (zone.fallback === null) continue;
+    if (typeof zone.fallback !== "string" || !Object.hasOwn(zones, zone.fallback)) fail(`zones.${id} : fallback « ${zone.fallback} » n'est pas un type de zone.`);
+    if (zones[zone.fallback].headquarters) fail(`zones.${id} : fallback « ${zone.fallback} » est lui-même un quartier général.`);
   }
 
   const units = {};

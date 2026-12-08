@@ -1,5 +1,6 @@
 {
   "game.action.attack": "Attaquer",
+  "game.action.capture": "Capturer : {complete, select, yes {prise} other {{progress} sur {threshold}}}",
   "game.action.move": "Déplacer",
   "game.action.pass": "Passer le tour",
   "game.attack.cancelled": "Attaque annulée.",
@@ -13,6 +14,8 @@
   "game.attack.refused_invalid": "Cible invalide.",
   "game.attack.refused_range": "Hors de portée.",
   "game.attack.riposte": "Riposte : {unit}, {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
+  "game.capture.progress": "Capture : {progress} sur {threshold}.",
+  "game.capture.taken": "{zone} en {coordinate} appartient désormais à la {faction} !",
   "game.cell": "{ground} en {coordinate}",
   "game.cell_occupied": "{unit} en {coordinate}, {ground}{status, select, moved {, déplacement fait} passed {, tour passé} done {, tour fini} other {}}",
   "game.defeated": "{faction} éliminée.",

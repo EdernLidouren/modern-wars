@@ -33,7 +33,9 @@
       "tank": 1
     },
     "cover": 40,
-    "production": 100
+    "production": 100,
+    "headquarters": true,
+    "fallback": "city"
   },
   "port": {
     "moveCosts": {

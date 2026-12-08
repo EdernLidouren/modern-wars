@@ -5,7 +5,7 @@
 //
 // Aucune règle de jeu ici : ce que l'unité peut faire, où elle peut aller, ce
 // qu'une attaque donnerait et ce que donne un geste viennent du core
-// (core/turn.js, core/movement.js, core/combat.js).
+// (core/turn.js, core/movement.js, core/combat.js, core/capture.js).
 // L'écran appelle la transaction, pose l'état rendu (setSession) et annonce
 // d'après ce qu'elle a FAIT.
 //
@@ -30,8 +30,8 @@
 //            Tab ouvre la liste des cibles valides, d'où Entrée attaque).
 //            Entrée choisit, Échap annule.
 //
-// VICTOIRE : quand une attaque laisse une seule équipe en jeu, un menu le
-// dit, et sa seule entrée ramène au menu principal.
+// VICTOIRE : quand une attaque ou une capture laisse une seule équipe en
+// jeu, un menu le dit, et sa seule entrée ramène au menu principal.
 //
 // FIN DU TOUR (Maj+F, ou le menu pause) : s'il reste des unités en attente
 // (ni fini ni passé leur tour), un menu les liste, chacune y menant le
@@ -57,7 +57,8 @@ import { RULES } from "../config/rules.js";
 import { visibleUnits } from "../core/visibility.js";
 import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
-import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { captureForecast } from "../core/capture.js";
+import { moveUnit, passUnit, attackUnit, captureZone, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS } from "./input.js";
 import { playMenuSound } from "./menu-sounds.js";
 
@@ -109,13 +110,17 @@ function withIntegrity(name, thing) {
   return t("game.unit_integrity", { unit: name, integrity: thing.integrity });
 }
 
-// Une zone telle que la case la dit : nommée par la couleur de sa faction
-// (« ville rouge ») ou neutre (« port neutre »), son intégrité, et la jauge
+// Le nom d'une zone : par la couleur de sa faction (« ville rouge ») ou
+// neutre (« port neutre »).
+function zoneName(zone) {
+  const noun = nameRef(`zone.${zone.type}.name`);
+  return zone.faction === null ? t("zone.neutral", { noun }) : t(`faction.${zone.faction}.member`, { noun });
+}
+
+// Une zone telle que la case la dit : son nom, son intégrité, et la jauge
 // d'une capture en cours (« base verte (60 %), capture 120 sur 160 »).
 function zoneText(zone) {
-  const noun = nameRef(`zone.${zone.type}.name`);
-  const name = zone.faction === null ? t("zone.neutral", { noun }) : t(`faction.${zone.faction}.member`, { noun });
-  const text = withIntegrity(name, zone);
+  const text = withIntegrity(zoneName(zone), zone);
   if (zone.capture === 0) return text;
   return t("game.zone_capture", { zone: text, progress: zone.capture, threshold: captureThreshold(zone) });
 }
@@ -190,6 +195,10 @@ function fundsText(state, content) {
   const faction = state.factions.find((f) => f.id === state.currentFaction);
   return t("game.funds", { funds: faction.funds, max: RULES.maxFunds, income: incomeOf(state, content, faction.id) });
 }
+
+// Rendu par une action du menu d'actions qui a ouvert son propre écran
+// par-dessus le menu (voir ACTIONS dans makeGameScreen).
+const OPENED_SCREEN = Symbol("opened-screen");
 
 // --- L'écran -------------------------------------------------------------------
 
@@ -302,9 +311,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   }
 
   // Le menu des actions de l'unité : une entrée par action que le core
-  // propose, dans son ordre. Chaque entrée fait son geste PUIS referme le
-  // menu : l'écran révélé annonce alors le résultat (notice), sans être
-  // écrasé. `menuNotice` : dit avant le titre du menu (« Arrivée en C - 4. »).
+  // propose, dans son ordre. « Capturer » dit ce que la capture donnera
+  // (« Capturer : 100 sur 200 », « Capturer : prise »). Chaque entrée fait
+  // son geste PUIS referme le menu : l'écran révélé annonce alors le
+  // résultat (notice), sans être écrasé ; sauf si le geste a ouvert son
+  // propre écran par-dessus (la victoire). `menuNotice` : dit avant le titre du menu (« Arrivée en C - 4. »).
   // Sans action à proposer (une unité qui a passé son tour après s'être
   // déplacée) : pas de menu vide, l'écran dit que l'unité n'a plus rien à
   // faire.
@@ -321,18 +332,26 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       notice: menuNotice,
       entries: actions.map((action) => ({
         label: `game.action.${action}`,
+        ...(action === "capture" ? { labelParams: captureLabelParams(getSession(), unit.id) } : {}),
         onActivate: () => {
-          ACTIONS[action](unit.id);
-          popScreen();
+          if (ACTIONS[action](unit.id) !== OPENED_SCREEN) popScreen();
         },
       })),
     };
     pushScreen(makeMenuScreen(menu, t));
   }
 
+  // La prévision d'une capture, pour son entrée du menu d'actions.
+  function captureLabelParams(state, unitId) {
+    const plan = captureForecast(state, content, unitId);
+    return { progress: plan.progress, threshold: plan.threshold, complete: plan.complete ? "yes" : "no" };
+  }
+
   // Ce que fait chaque action choisie dans le menu, avant que le menu ne se
   // referme. Une action sans cible joue sa transaction ; une action à cible
-  // passe en mode « viser ».
+  // passe en mode « viser ». Une action qui ouvre son propre écran par-dessus
+  // le menu (la victoire) rend OPENED_SCREEN : le menu reste dessous, et
+  // revenir au menu principal les refermera tous.
   const ACTIONS = {
     move(unitId) {
       const state = getSession();
@@ -358,6 +377,28 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       if (result.status !== "ok") return refuseUnexpected(result.status);
       commit(result.state);
       notice = t("game.passed", { unit: unitName(unitById(result.state, unitId)) });
+    },
+    // Le compte rendu : la jauge atteinte (« Capture : 100 sur 200. »), ou la
+    // zone prise, nommée d'après son propriétaire d'AVANT (« Ville verte en
+    // A - 2 appartient désormais à la faction rouge ! »), puis les factions
+    // éliminées. Le curseur, resté sur l'unité, redit ensuite sa case.
+    capture(unitId) {
+      const state = getSession();
+      const unit = unitById(state, unitId);
+      const result = captureZone(state, content, unitId);
+      if (result.status !== "ok") return refuseUnexpected(result.status);
+      commit(result.state);
+      playMenuSound("select");
+      const { zone } = result;
+      let report = result.complete
+        ? t("game.capture.taken", { zone: zoneName(zone), coordinate: coordinateOf(state, zone.x, zone.y), faction: t(`faction.${unit.faction}.name`) })
+        : t("game.capture.progress", { progress: result.progress, threshold: result.threshold });
+      for (const factionId of result.defeated) report = joinSentences(report, t("game.defeated", { faction: t(`faction.${factionId}.name`) }));
+      if (result.winner !== null) {
+        openVictoryMenu(result.state, result.winner, report);
+        return OPENED_SCREEN;
+      }
+      notice = report;
     },
   };
 
@@ -548,8 +589,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     revealSelf();
   }
 
-  // La partie est gagnée : un menu qui ne se ferme pas, le compte rendu de
-  // l'attaque dit avant lui, la victoire en titre (les factions de l'équipe
+  // La partie est gagnée : un menu qui ne se ferme pas, le compte rendu du
+  // geste (attaque ou capture) dit avant lui, la victoire en titre (les factions de l'équipe
   // gagnante encore en jeu : une équipe n'est jamais nommée), et une entrée
   // qui ramène au menu principal.
   function openVictoryMenu(state, team, report) {

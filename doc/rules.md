@@ -516,6 +516,14 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
   (`core/turn.js`/`endTurn`) et à la création. La base et le plafond sont des valeurs
   de `config/rules.js` (`baseIncome`, `maxFunds`), reçues en paramètre comme les règles
   réglables.
+- **Capture** : `core/capture.js`/`captureForecast` dit ce que donnerait l'action, que
+  le menu d'actions annonce, et `core/turn.js`/`captureZone` la joue. Un quartier
+  général est une donnée du contenu (`headquarters`, avec le type qu'il devient,
+  `fallback`), jamais un type en dur. Savoir si l'unité a capturé pendant son tour
+  demande une marque (`captured`) : le statut « tour fini » ne distingue pas une
+  capture d'une attaque faite depuis la zone. La jauge se vide dès que l'unité qui
+  capture n'est plus sur la case (déplacée, neutralisée, retirée par une défaite), dans
+  chaque transaction qui peut le provoquer.
 - **Sol d'une case** : `core/game.js`/`groundAt` rend la zone de la case s'il y en a
   une, sinon son terrain. Coûts de mouvement et couverture se lisent toujours sur
   lui.
@@ -526,7 +534,10 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
   est exacte : `attackUnit` joue exactement ce qu'elle a annoncé, et la vue l'annonce
   avant le geste.
 - **Défaite, pour l'instant** : sans zone de recrutement, une faction perd dès qu'elle
-  n'a plus d'unité, vérifié après chaque attaque (la seule façon de perdre une unité).
+  n'a plus d'unité, vérifié après chaque attaque (la seule façon de perdre une unité),
+  ou dès que son quartier général est pris (`captureZone`). Dans les deux cas,
+  `core/turn.js`/`defeatFactions` applique ce qu'une défaite entraîne (unités retirées,
+  zones neutres, quartier général changé en son type de repli).
   La vérification du début de tour viendra avec les zones de recrutement. `availableActions` dit
   ce qu'une unité peut faire maintenant, dans l'ordre où le proposer : l'interface en
   fait son menu, l'IA s'en servira ; une action proposée est toujours acceptée par sa

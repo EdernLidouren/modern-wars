@@ -21,12 +21,13 @@
 //                    fonds de guerre, un entier >= 0 (le plafond,
 //                    config/rules.js, s'applique quand ils s'ajoutent : une
 //                    sauvegarde reste lisible si on le baisse).
-//   units          : [{ id, type, faction, x, y, status, passed, integrity,
-//                    ammo }], triées par id croissant. x = colonne (0 à
-//                    l'ouest), y = ligne (0 au nord). `status` : où en est
-//                    l'unité dans le tour de sa faction (UNIT_STATUSES
+//   units          : [{ id, type, faction, x, y, status, passed, captured,
+//                    integrity, ammo }], triées par id croissant. x = colonne
+//                    (0 à l'ouest), y = ligne (0 au nord). `status` : où en
+//                    est l'unité dans le tour de sa faction (UNIT_STATUSES
 //                    ci-dessous). `passed` : le joueur a passé son tour (voir
-//                    UNIT_STATUSES). `integrity` : de 1 à MAX_INTEGRITY ; à 0,
+//                    UNIT_STATUSES). `captured` : l'unité a capturé pendant ce
+//                    tour (voir UNIT_STATUSES). `integrity` : de 1 à MAX_INTEGRITY ; à 0,
 //                    l'unité est retirée de la partie. `ammo` : ses munitions,
 //                    de 0 à la réserve de son type (core/content.js).
 //   zones          : [{ x, y, type, faction, integrity, capture }], triées dans
@@ -37,7 +38,9 @@
 //                    `integrity` : de 0 à MAX_INTEGRITY (une zone rasée
 //                    reste sur la carte, à 0). `capture` : la jauge de
 //                    capture (doc/rules.md/"Capture"), 0 sans capture en
-//                    cours.
+//                    cours. Un quartier général (core/content.js) appartient
+//                    toujours à une faction : neutre, il serait devenu son
+//                    type de repli.
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -86,7 +89,7 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status", "passed", "integrity", "ammo"];
+const UNIT_FIELDS = ["id", "type", "faction", "x", "y", "status", "passed", "captured", "integrity", "ammo"];
 
 // L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
 // des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
@@ -106,6 +109,14 @@ export const MAX_INTEGRITY = 100;
 // et le premier geste qu'elle fait efface la marque. Une unité au tour fini
 // n'a plus rien à mettre de côté : `passed` y est toujours faux, sans quoi un
 // même état aurait deux écritures.
+//
+// `captured` : l'unité a utilisé l'action capturer pendant ce tour. La jauge
+// d'une zone se vide en fin de tour si l'unité posée dessus n'a PAS capturé
+// (doc/rules.md/"Capture") : le statut ne suffit pas à le savoir, une unité
+// qui attaque depuis la zone finit aussi son tour. La marque ne vit que le
+// temps du tour : capturer finit le tour de l'unité (`status` « done »), et
+// la fin du tour de sa faction l'efface. Elle n'est donc vraie que sur une
+// unité au tour fini de la faction qui joue.
 const UNIT_STATUSES = ["ready", "moved", "done"];
 
 // --- Version de l'état sauvegardé ----------------------------------------------
@@ -117,8 +128,9 @@ const UNIT_STATUSES = ["ready", "moved", "done"];
 //   3 : chaque unité porte `passed` ;
 //   4 : chaque unité porte `integrity` et `ammo`, chaque faction `defeated` ;
 //   5 : les zones ;
-//   6 : chaque faction porte `funds`.
-export const STATE_VERSION = 6;
+//   6 : chaque faction porte `funds` ;
+//   7 : chaque unité porte `captured`.
+export const STATE_VERSION = 7;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -156,6 +168,8 @@ export function stateMigrations(content) {
       if (!isPlainObject(data) || !Array.isArray(data.factions)) return data;
       return { ...data, factions: data.factions.map((faction) => (isPlainObject(faction) ? { ...faction, funds: 0 } : faction)) };
     },
+    // Avant la capture, personne n'avait capturé.
+    6: (data) => mapUnits(data, (unit) => ({ ...unit, captured: false })),
   };
 }
 
@@ -212,6 +226,7 @@ export function createGame(map, content, rules = RULES) {
       y: unit.y,
       status: "ready",
       passed: false,
+      captured: false,
       integrity: MAX_INTEGRITY,
       ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
     })),
@@ -370,6 +385,8 @@ function findStateProblem(state, content) {
     if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
     if (typeof unit.passed !== "boolean") return `${where} : passed doit être vrai ou faux.`;
     if (unit.passed && unit.status === "done") return `${where} : une unité au tour fini ne peut pas avoir passé son tour.`;
+    if (typeof unit.captured !== "boolean") return `${where} : captured doit être vrai ou faux.`;
+    if (unit.captured && unit.status !== "done") return `${where} : une unité qui a capturé a fini son tour.`;
     if (!Number.isInteger(unit.integrity) || unit.integrity < 1 || unit.integrity > MAX_INTEGRITY) {
       return `${where} : intégrité ${unit.integrity} hors de 1 à ${MAX_INTEGRITY}.`;
     }
@@ -407,6 +424,8 @@ function findStateProblem(state, content) {
     if (zone.faction !== null) {
       if (!factionIds.has(zone.faction)) return `${where} : faction « ${zone.faction} » inconnue.`;
       if (factions.find((faction) => faction.id === zone.faction).defeated) return `${where} : sa faction « ${zone.faction} » a perdu, ses zones sont neutres.`;
+    } else if (content.zones[zone.type].headquarters) {
+      return `${where} : un quartier général neutre (il appartient toujours à une faction).`;
     }
     if (!Number.isInteger(zone.integrity) || zone.integrity < 0 || zone.integrity > MAX_INTEGRITY) {
       return `${where} : intégrité ${zone.integrity} hors de 0 à ${MAX_INTEGRITY}.`;
@@ -441,6 +460,9 @@ function findStateProblem(state, content) {
   if (!Number.isInteger(state.turn) || state.turn < 1) return `turn : ${state.turn} doit être un entier >= 1.`;
   if (!factionIds.has(state.currentFaction)) return `currentFaction : « ${state.currentFaction} » n'est pas une faction de la partie.`;
   if (factions.find((faction) => faction.id === state.currentFaction).defeated) return `currentFaction : « ${state.currentFaction} » a perdu, elle ne joue plus.`;
+  // La marque de capture ne survit pas au tour de sa faction.
+  const stale = units.find((unit) => unit.captured && unit.faction !== state.currentFaction);
+  if (stale) return `unité ${stale.id} : marquée comme ayant capturé hors du tour de sa faction.`;
   return null;
 }
 

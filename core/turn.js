@@ -1,5 +1,5 @@
 // LES GESTES DU TOUR — déplacer une unité, lui faire passer son tour,
-// attaquer, finir le tour ;
+// attaquer, capturer, finir le tour ;
 // et ce qu'une unité peut encore faire (availableActions), que l'interface et
 // l'IA proposent sans en refaire les règles.
 // Des TRANSACTIONS pures (CLAUDE.md/"Architecture") : chacune prend l'état et
@@ -22,12 +22,19 @@
 //                   déplacement ») ;
 //   unreachable   : la case n'est pas parmi les cases accessibles ;
 //   cannot_attack : la cible n'est pas parmi celles que l'unité peut
-//                   attaquer de sa case (core/combat.js/attackTargets).
+//                   attaquer de sa case (core/combat.js/attackTargets) ;
+//   cannot_capture: l'unité ne peut rien capturer de sa case
+//                   (core/capture.js/captureForecast).
+//
+// La jauge de capture d'une zone se vide dès que l'unité qui capture n'est
+// plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
+// geste qui déplace ou retire une unité passe par dropAbandonedCaptures.
 
-import { unitById, winningTeam, collectIncome } from "./game.js";
+import { unitById, winningTeam, collectIncome, areAllied } from "./game.js";
 import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
 import { forecast, attackTargets } from "./combat.js";
+import { captureForecast } from "./capture.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
 // (core/movement.js). -> { state, status: "ok", path, stop, revealed } |
@@ -54,7 +61,8 @@ export function moveUnit(state, content, unitId, x, y) {
 
   // Déplacer une unité qui avait passé son tour, c'est changer d'avis : la
   // marque s'efface.
-  const next = updateUnit(state, unitId, { x, y, status: "moved", passed: false });
+  // Une unité qui quitte une zone en cours de capture en vide la jauge.
+  const next = dropAbandonedCaptures(updateUnit(state, unitId, { x, y, status: "moved", passed: false }), content);
   return { state: next, status: "ok", path: destination.path, stop: "arrived", revealed: [] };
 }
 
@@ -124,9 +132,9 @@ export function attackUnit(state, content, attackerId, targetId) {
 
   // La défaite se vérifie après chaque action (doc/rules.md/"Victoire et
   // défaite") : sans zone de recrutement, une faction sans unité a perdu.
+  // Une unité neutralisée sur une zone qu'elle capturait en vide la jauge.
   const defeated = state.factions.filter((faction) => !faction.defeated && !units.some((unit) => unit.faction === faction.id)).map((faction) => faction.id);
-  const factions = defeated.length === 0 ? state.factions : state.factions.map((faction) => (defeated.includes(faction.id) ? { ...faction, defeated: true } : faction));
-  let next = { ...state, units, factions };
+  let next = defeatFactions(dropAbandonedCaptures({ ...state, units }, content), content, defeated);
   const winner = winningTeam(next);
   // Une faction qui a perdu ne joue plus : si c'est celle qui joue, son tour
   // passe à la suivante encore en jeu (même quand la partie est finie, pour
@@ -140,6 +148,47 @@ export function attackUnit(state, content, attackerId, targetId) {
   return { state: next, status: "ok", attack, riposte, defeated, winner, turnEnded };
 }
 
+// L'unité `unitId` capture la zone de sa case (doc/rules.md/"Capture") : la
+// jauge de la zone monte de l'intégrité de l'unité, comme la prévision l'a dit
+// (core/capture.js/captureForecast). Au seuil, la zone passe à la faction de
+// l'unité, jauge vidée, intégrité gardée ; un quartier général devient son
+// type de repli (core/content.js, `fallback`), et sa faction perd.
+// -> { state, status: "ok", zone, progress, threshold, complete, defeated,
+// winner } | { state, status: <refus> }.
+//   zone      : la zone telle qu'AVANT la capture (la vue la nomme d'après
+//               son propriétaire d'alors) ;
+//   progress, threshold, complete : la jauge atteinte, le seuil, et si la
+//               zone est prise ;
+//   defeated  : les factions qui viennent de perdre (celle du quartier
+//               général pris), dans l'ordre de jeu ;
+//   winner    : l'équipe qui vient de gagner, ou null.
+// L'unité a fini son tour, sans marque de tour passé, et porte la marque de
+// capture : la jauge survivra à la fin du tour. Capturer ne fait jamais
+// perdre la faction qui joue : son tour continue.
+export function captureZone(state, content, unitId) {
+  if (winningTeam(state) !== null) return { state, status: "game_over" };
+  const unit = unitById(state, unitId);
+  if (!unit) return { state, status: "unknown_unit" };
+  if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
+  if (unit.status === "done") return { state, status: "already_done" };
+  const plan = captureForecast(state, content, unitId);
+  if (!plan) return { state, status: "cannot_capture" };
+
+  const { zone, progress, threshold, complete } = plan;
+  const type = content.zones[zone.type];
+  // Prise : la zone change de faction ; sinon, sa jauge monte.
+  const after = !complete
+    ? { ...zone, capture: progress }
+    : { ...zone, faction: unit.faction, capture: 0, type: type.headquarters ? type.fallback : zone.type };
+  let next = updateUnit(state, unitId, { status: "done", passed: false, captured: true });
+  next = { ...next, zones: next.zones.map((other) => (other === zone ? after : other)) };
+  // Un quartier général appartient toujours à une faction (core/game.js) :
+  // le prendre la fait perdre.
+  const defeated = complete && type.headquarters ? [zone.faction] : [];
+  next = defeatFactions(next, content, defeated);
+  return { state: next, status: "ok", zone, progress, threshold, complete, defeated, winner: winningTeam(next) };
+}
+
 // La faction qui joue finit son tour : la suivante dans l'ordre de jeu, en
 // sautant les factions qui ont perdu, prend la main ; ses unités
 // redeviennent prêtes, sans marque de tour passé, et elle touche son revenu
@@ -151,9 +200,11 @@ export function attackUnit(state, content, attackerId, targetId) {
 // (newRound : un nouveau tour global vient de commencer).
 // `rules` : les valeurs des règles (config/rules.js), celles du jeu par
 // défaut.
+// En fin de tour, la jauge d'une zone se vide si l'unité de la faction qui
+// finit son tour, posée dessus, n'a pas capturé pendant ce tour
+// (doc/rules.md/"Capture").
 // Viendront ici, dans l'ordre des règles (doc/rules.md/"Déroulement d'un
-// tour") : la jauge de capture vidée en fin de tour, puis en début de tour la
-// vérification de la défaite (une zone de recrutement prise entre-temps), et,
+// tour") : en début de tour la vérification de la défaite (une zone de recrutement prise entre-temps), et,
 // après les fonds, les réparations et le réapprovisionnement. Tant qu'une faction ne
 // perd que ses unités, et seulement par une attaque, la vérification après
 // chaque attaque suffit (une carte qui donnerait une faction sans unité,
@@ -171,25 +222,38 @@ export function endTurn(state, content, rules = RULES) {
 // cas, mais une autre reste toujours, puisque l'adversaire de l'attaque a
 // survécu ou que sa faction a encore des unités).
 function passTurn(state, content, rules) {
+  // Fin du tour de la faction qui joue : les jauges qu'elle n'a pas
+  // entretenues se vident, et ses marques de capture s'effacent.
+  const leaving = state.currentFaction;
+  const zones = state.zones.map((zone) => {
+    if (zone.capture === 0) return zone;
+    const unit = state.units.find((other) => other.x === zone.x && other.y === zone.y);
+    return unit.faction === leaving && !unit.captured ? { ...zone, capture: 0 } : zone;
+  });
   const count = state.factions.length;
   const index = state.factions.findIndex((faction) => faction.id === state.currentFaction);
   let step = 1;
   while (state.factions[(index + step) % count].defeated) step += 1;
   const newRound = index + step >= count;
   const currentFaction = state.factions[(index + step) % count].id;
-  const units = state.units.map((unit) =>
-    unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit
-  );
-  const next = { ...state, units, currentFaction, turn: newRound ? state.turn + 1 : state.turn };
+  const units = state.units.map((unit) => {
+    if (unit.captured) return { ...unit, captured: false };
+    return unit.faction === currentFaction && (unit.status !== "ready" || unit.passed) ? { ...unit, status: "ready", passed: false } : unit;
+  });
+  const next = { ...state, units, zones, currentFaction, turn: newRound ? state.turn + 1 : state.turn };
   return { state: collectIncome(next, content, currentFaction, rules), newRound };
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
-// proposer : -> ["move", "attack", "pass"], ou une partie de cette liste, ou
+// proposer : -> ["move", "capture", "attack", "pass"], ou une partie de cette liste, ou
 // [] (partie gagnée, unité inconnue, d'une autre faction que celle qui joue,
 // ou qui a fini son tour).
 //   move   : se déplacer, si l'unité est prête et qu'au moins une case autre
 //            que la sienne lui est accessible ;
+//   capture : capturer, si la zone de sa case est capturable par elle
+//            (core/capture.js/captureForecast). Avant l'attaque : c'est le
+//            geste qu'une unité qui capture fait le plus souvent sur une
+//            zone ;
 //   attack : attaquer, si au moins une unité est attaquable de sa case
 //            (core/combat.js/attackTargets) ;
 //   pass : passer son tour, si elle ne l'a pas déjà passé. Toujours en
@@ -206,6 +270,7 @@ export function availableActions(state, content, unitId) {
   // La case de départ est toujours accessible (coût 0) : il faut en trouver
   // une SECONDE pour qu'il y ait un déplacement possible.
   if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
+  if (captureForecast(state, content, unitId) !== null) actions.push("capture");
   if (attackTargets(state, content, unitId).length > 0) actions.push("attack");
   if (!unit.passed) actions.push("pass");
   return actions;
@@ -215,6 +280,38 @@ export function availableActions(state, content, unitId) {
 // dans l'ordre des ids : ce qui reste à jouer avant de finir le tour.
 export function unitsAbleToAct(state) {
   return state.units.filter((unit) => unit.faction === state.currentFaction && unit.status !== "done" && !unit.passed);
+}
+
+// Les factions `factionIds` perdent (doc/rules.md/"Victoire et défaite") :
+// marquées vaincues, leurs unités retirées, leurs zones neutres avec
+// l'intégrité qu'elles avaient, un quartier général changé en son type de
+// repli. Les jauges des zones qu'elles capturaient se vident. -> le nouvel
+// état (le même objet sans faction à vaincre). Passer la main, si la faction
+// qui joue a perdu, reste à l'appelant.
+function defeatFactions(state, content, factionIds) {
+  if (factionIds.length === 0) return state;
+  const factions = state.factions.map((faction) => (factionIds.includes(faction.id) ? { ...faction, defeated: true } : faction));
+  const units = state.units.filter((unit) => !factionIds.includes(unit.faction));
+  const zones = state.zones.map((zone) => {
+    if (!factionIds.includes(zone.faction)) return zone;
+    const type = content.zones[zone.type];
+    return { ...zone, faction: null, type: type.headquarters ? type.fallback : zone.type };
+  });
+  return dropAbandonedCaptures({ ...state, factions, units, zones }, content);
+}
+
+// Vide la jauge des zones dont l'unité qui capturait n'est plus là : case
+// vide, ou une unité qui ne capture pas ou qui est alliée de la zone (une
+// capture en cours le demande, core/game.js). -> le nouvel état, ou le même
+// objet si aucune jauge ne change.
+function dropAbandonedCaptures(state, content) {
+  const abandoned = (zone) => {
+    if (zone.capture === 0) return false;
+    const unit = state.units.find((other) => other.x === zone.x && other.y === zone.y);
+    return !unit || !content.units[unit.type].capture || (zone.faction !== null && areAllied(state, zone.faction, unit.faction));
+  };
+  if (!state.zones.some(abandoned)) return state;
+  return { ...state, zones: state.zones.map((zone) => (abandoned(zone) ? { ...zone, capture: 0 } : zone)) };
 }
 
 // Un nouvel état où l'unité `unitId` a reçu les champs de `changes` ; les

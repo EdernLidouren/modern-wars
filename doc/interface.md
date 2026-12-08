@@ -68,11 +68,19 @@ Ctrl : le navigateur en garde la plupart (Ctrl+F cherche dans la page).
 
 Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les actions que le
 core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
-« Déplacer » si une case autre que la sienne lui est accessible, « Attaquer » si un
-ennemi est à portée d'une de ses armes utilisables, puis « Passer le tour », avant comme
-après le déplacement. Choisir une action la joue, et le menu se
+« Déplacer » si une case autre que la sienne lui est accessible, « Capturer » si elle
+capture et se tient sur une zone neutre ou ennemie, « Attaquer » si un ennemi est à
+portée d'une de ses armes utilisables, puis « Passer le tour », avant comme après le
+déplacement. Choisir une action la joue, et le menu se
 referme sur son résultat (« Infanterie rouge passe son tour. », puis la case). Échap le
 referme sans rien faire.
+
+« Capturer » dit ce que la capture donnera (`core/capture.js`/`captureForecast`) : la
+jauge atteinte, « Capturer : 100 sur 200 », ou « Capturer : prise » quand elle achève
+la zone. Le compte rendu, suivi de la case, reprend la jauge (« Capture : 100 sur
+200. ») ou nomme la zone prise d'après son ancien propriétaire, ce que le joueur vient
+de lui prendre : « Ville verte en J - 6 appartient désormais à la faction rouge ! »
+L'unité a fini son tour.
 
 Une unité qui a passé son tour ne compte plus parmi celles qui peuvent agir, mais
 Entrée sur elle rouvre son menu, sans « Passer le tour » : le joueur peut changer
@@ -134,8 +142,9 @@ annonces.
 
 ## Victoire
 
-Une faction qui n'a plus d'unité est éliminée (« Faction verte éliminée. », à la suite
-du compte rendu), et sautée dans l'ordre de jeu. Si c'est la faction qui joue (son
+Une faction qui n'a plus d'unité, ou dont le quartier général est pris, est éliminée
+(« Faction verte éliminée. », à la suite du compte rendu), et sautée dans l'ordre de
+jeu ; ses unités disparaissent et ses zones deviennent neutres. Si c'est la faction qui joue (son
 attaquant tombé à la riposte), son tour se finit, et le suivant s'annonce. Quand une
 seule équipe reste, un menu qui ne se ferme pas l'annonce, après le compte rendu :
 « Victoire : faction rouge. », et sa seule entrée, « Retour au menu principal », y

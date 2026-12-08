@@ -77,6 +77,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   de ses zones (valeurs provisoires), plafonnés à 3000. La touche R les dit, avec
   l'estimation du prochain revenu : « Fonds de guerre 1200 sur 3000 : +250 en début
   de tour. » Sauvegarde en version 6, avec sa migration.
+- Capture : l'infanterie capture une zone neutre ou ennemie depuis le menu d'actions
+  (« Capturer : 100 sur 200 », « Capturer : prise »). La jauge se vide si l'unité part,
+  tombe, ou passe son tour sans capturer. Une zone prise passe à la faction de l'unité
+  (« Ville verte en J - 6 appartient désormais à la faction rouge ! ») ; le quartier
+  général pris devient une ville du preneur et élimine sa faction. Une faction vaincue
+  perd ses unités, et ses zones deviennent neutres (son quartier général, une ville).
+  Sauvegarde en version 7, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa
