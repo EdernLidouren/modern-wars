@@ -129,6 +129,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   Le compte rendu de l'attaque annonce la montée (« Tank léger rouge 1 passe au niveau
   1 ! »), l'historique la garde, et L dit le niveau et l'expérience de l'unité.
   Sauvegarde en version 10, avec sa migration.
+- Bonus : une seule liste de sources par unité (formation, vétérance, couverture),
+  additionnée par le combat et dite au joueur. B donne le total de chaque catégorie
+  (« Offensif : global +10 %, tank +20 %. Défensif : global +5 %. »), Maj+B ouvre leur
+  détail, source par source. Une unité et une zone sur la case : un menu de choix
+  d'abord. Un malus prend le vrai signe moins.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

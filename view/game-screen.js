@@ -54,7 +54,8 @@ import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
 import { unitById, zoneAt, captureThreshold, incomeOf, areAllied, MAX_INTEGRITY } from "../core/game.js";
 import { RULES } from "../config/rules.js";
-import { WEAPON_SLOTS } from "../core/content.js";
+import { WEAPON_SLOTS, ALL_CLASSES } from "../core/content.js";
+import { unitBonuses, zoneBonuses, bonusCategories, BONUS_KINDS } from "../core/bonuses.js";
 import { INTERFACE } from "../config/interface.js";
 import { visibleUnits } from "../core/visibility.js";
 import { reachableCells, movementLeft } from "../core/movement.js";
@@ -351,6 +352,50 @@ function weaponsInfo(content, unit) {
   }).reduce(withSentence, null);
 }
 
+// --- Les bonus ------------------------------------------------------------------
+
+// Ce dont B et Maj+B parlent : une chose de la case, { unit } ou { zone }.
+
+// Ses sources de bonus (core/bonuses.js), celles que le combat additionne.
+function subjectBonuses(state, content, subject) {
+  return subject.unit ? unitBonuses(state, content, subject.unit) : zoneBonuses(subject.zone);
+}
+
+// Son nom, comme sur la case.
+function subjectName(subject) {
+  return subject.unit ? unitName(subject.unit) : zoneName(subject.zone);
+}
+
+// Contre quoi vaut une catégorie : « global », ou le nom d'une classe.
+function againstName(against) {
+  return against === ALL_CLASSES ? t("game.bonus.all") : t(`class.${against}.name`);
+}
+
+// Un pourcentage signé : « +10 », « −10 », « 0 ». Le vrai signe moins
+// (U+2212), collé au nombre : le lecteur d'écran et le braille le lisent
+// « moins », là où le trait d'union se tait ou se lit « tiret ».
+const MINUS_SIGN = String.fromCharCode(0x2212);
+function signed(value) {
+  if (value === 0) return "0";
+  return value > 0 ? `+${value}` : `${MINUS_SIGN}${-value}`;
+}
+
+// B : le total de chaque catégorie, sans celles qui font 0, offensif puis
+// défensif : « Offensif : global +10 %, tank +20 %. Défensif : global
+// +5 %. » ; « Aucun bonus. » sans rien à dire.
+function bonusInfo(state, content, subject) {
+  const categories = bonusCategories(content, subjectBonuses(state, content, subject)).filter((category) => category.total !== 0);
+  if (categories.length === 0) return t("game.bonus.none");
+  return BONUS_KINDS.map((kind) => {
+    const own = categories.filter((category) => category.kind === kind);
+    if (own.length === 0) return null;
+    // Des virgules, pas une liste du gabarit : elle finirait par « et », et
+    // chaque total se lit comme un élément à part.
+    const entries = own.map((category) => t("game.bonus.entry", { against: againstName(category.against), value: signed(category.total) })).join(", ");
+    return t("game.bonus.kind", { kind, entries });
+  }).reduce(withSentence, null);
+}
+
 // --- L'historique ---------------------------------------------------------------
 
 // Ce que dit une entrée de l'historique (core/history.js), rendue au moment
@@ -463,6 +508,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // serait sinon écrasé par la réannonce de l'écran (doc/accessibility.md/
   // "Parler").
   let notice = null;
+  // Ce que fait l'écran à son prochain retour au sommet, AU LIEU de redire
+  // la case : le geste choisi dans un menu de choix qui vient de se
+  // refermer (voir onBonusAction). null : le retour ordinaire.
+  let onReturn = null;
   // Le début d'un tour reste à annoncer, à la prochaine entrée.
   let turnPending = true;
   // L'historique s'ouvrira de lui-même à la prochaine entrée : un tour
@@ -661,7 +710,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // --- Touches d'information, dans tous les modes ------------------------------
 
   // Les touches de la table `info` : la case (Retour arrière), ce qu'elle
-  // porte (F, V, A, S, D, L, W), le tour (T) et les fonds (R). Sans rien à dire
+  // porte (F, V, A, S, D, L, W, B), le tour (T) et les fonds (R). Sans rien à dire
   // ici : le son de refus seul.
   function onInfoAction(action, state) {
     const { x, y } = ui.cursor;
@@ -669,6 +718,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const zone = zoneAt(state, x, y);
     if (action === "weaponsMenu") {
       openWeaponsMenu(unit);
+      return;
+    }
+    if (action === "bonuses" || action === "bonusesMenu") {
+      onBonusAction(action, unit, zone);
       return;
     }
     const texts = {
@@ -689,6 +742,69 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     announce(text, { assertive: true });
+  }
+
+  // B et Maj+B (doc/interface.md/"Informations"). Une seule chose sur la
+  // case : B dit ses bonus, Maj+B en ouvre le détail. Une unité ET une zone :
+  // un menu de choix d'abord ; Entrée sur l'une le referme, puis fait ce que
+  // la touche aurait fait sur elle seule. Rien sur la case : le son de refus.
+  function onBonusAction(action, unit, zone) {
+    const subjects = [];
+    if (unit) subjects.push({ unit });
+    if (zone) subjects.push({ zone });
+    if (subjects.length === 0) {
+      playMenuSound("refusal");
+      return;
+    }
+    const act =
+      action === "bonuses" ? (subject) => announce(bonusInfo(getSession(), content, subject), { assertive: true }) : (subject) => openBonusMenu(subject);
+    if (subjects.length === 1) {
+      act(subjects[0]);
+      return;
+    }
+    const menu = {
+      title: "game.bonus.choice.title",
+      closable: true,
+      entries: subjects.map((subject) => ({
+        label: "game.bonus.choice.entry",
+        labelParams: { name: subjectName(subject) },
+        // Le menu se referme, et l'écran de partie, revenu au sommet, fait
+        // ce geste AU LIEU de redire la case (voir onReturn).
+        onActivate: () => {
+          onReturn = () => act(subject);
+          popScreen();
+        },
+      })),
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // Maj+B : le détail des bonus d'une chose de la case, un menu à en-têtes
+  // (view/heading-menu.js). Un en-tête par catégorie, avec son total
+  // (« Offensif, global : +15 % »), suivi de chacune de ses sources
+  // (« Vétérance : +5 % ») ; une catégorie dont les sources s'annulent y
+  // reste, à 0. Sans aucun bonus : le son de refus et « Aucun bonus. ».
+  function openBonusMenu(subject) {
+    const categories = bonusCategories(content, subjectBonuses(getSession(), content, subject));
+    if (categories.length === 0) {
+      playMenuSound("refusal");
+      announce(t("game.bonus.none"), { assertive: true });
+      return;
+    }
+    const entries = [];
+    const headings = [];
+    for (const category of categories) {
+      headings.push(entries.length);
+      entries.push({
+        label: "game.bonus_menu.heading",
+        labelParams: { kind: category.kind, against: againstName(category.against), total: signed(category.total) },
+      });
+      for (const source of category.sources) {
+        entries.push({ label: "game.bonus_menu.source", labelParams: { source: source.source, value: signed(source.value) } });
+      }
+    }
+    const menu = { title: "game.bonus_menu.title", titleParams: { name: subjectName(subject) }, closable: true, entries };
+    pushScreen(makeHeadingMenuScreen(menu, headings, t));
   }
 
   // Maj+W : le détail des armes de l'unité de la case (doc/interface.md/
@@ -1149,6 +1265,12 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         notice = null;
         turnPending = false;
         openHistoryMenu(state, { notice: intro, atStart: true });
+        return;
+      }
+      if (onReturn) {
+        const reply = onReturn;
+        onReturn = null;
+        reply();
         return;
       }
       let text = currentLine(state);

@@ -218,9 +218,19 @@ de suite ; le message commence par le nom de l'événement.
 - **Mouvement** : les points de mouvement disponibles par tour.
 - **Vision** : le champ de vision, au moins 1.
 - **Niveau et expérience** : voir la section dédiée.
-- **Bonus et malus** : d'attaque et de défense, globaux ou propres à une classe adverse,
-  intrinsèques ou donnés par le niveau. Par exemple, le tank antiaérien a un bonus de
-  défense de 60 % contre les hélicoptères.
+- **Bonus et malus** : offensifs (d'attaque) ou défensifs, globaux ou propres à une
+  classe adverse. Par exemple, le tank antiaérien a un bonus de défense de 60 % contre
+  les hélicoptères. Ils viennent de plusieurs **sources**, toutes additionnées :
+  - la **formation** : les bonus propres au type d'unité, dans ses données ;
+  - la **vétérance** : le bonus de son niveau (voir « Niveaux et expérience ») ;
+  - la **couverture** : celle de sa case, zone ou terrain, toujours défensive et
+    globale, pour une unité de surface seulement (voir « Combat »).
+
+  Une catégorie, c'est un sens (offensif ou défensif) et une cible (globale ou une
+  classe) ; son total est la somme de ses sources, entiers positifs ou négatifs. Plus
+  tard, d'autres sources s'y ajouteront (commandement, effets...). La liste des
+  sources est celle que le combat additionne et celle que le joueur entend :
+  `core/bonuses.js`.
 - **Munitions** : une seule jauge par unité, comme une réserve de mana. Chaque tir de
   l'arme principale en prélève 1, l'arme secondaire n'en prélève aucune : c'est
   l'emplacement qui décide, jamais l'arme elle-même. Le joueur sait ainsi, sans rien
@@ -350,7 +360,7 @@ de suite ; le message commence par le nom de l'événement.
   neutralisé l'autre gagne son point, et monte de niveau sur-le-champ si elle l'atteint.
 - **Bonus par niveau**, qui se remplacent sans se cumuler : niveau 1, 5 % d'attaque
   globale ; niveau 2, 10 % d'attaque globale ; niveau 3, 20 % d'attaque globale et 20 %
-  de défense globale. Ils s'ajoutent aux bonus intrinsèques de l'unité : tous les bonus
+  de défense globale. Ils s'ajoutent aux bonus de formation de l'unité : tous les bonus
   et malus d'une même catégorie se somment (voir « Combat »).
 - **Valeurs** : `config/rules.js` (`levels` : les bonus de chaque niveau, de 0 au
   maximum ; leur nombre fixe le niveau maximum).
@@ -414,10 +424,10 @@ de suite ; le message commence par le nom de l'événement.
 - **Formule** : dégâts = dégâts de base de l'arme × intégrité de l'attaquant ×
   (1 + attaque) × (1 − défense).
 - **Attaque** : la somme des bonus et malus d'attaque de l'attaquant qui s'appliquent
-  (globaux et contre la classe de la cible, intrinsèques et de niveau). Le facteur (1 + attaque) est borné à 0 au
+  (globaux et contre la classe de la cible, de formation et de vétérance). Le facteur (1 + attaque) est borné à 0 au
   minimum : un malus ne soigne jamais la cible.
 - **Défense** : la couverture de la cible, plus ses bonus et malus de défense qui
-  s'appliquent (intrinsèques et de niveau). Le total est borné entre 0 et 100 %.
+  s'appliquent (de formation et de vétérance). Le total est borné entre 0 et 100 %.
 - **Arrondi** : aucun arrondi intermédiaire. Le résultat est arrondi une seule fois, à
   la fin, à l'entier le plus proche (0,5 vers le haut).
 - **Dégâts nuls** : une défense de 100 % donne 0 dégât. L'attaque reste permise, et

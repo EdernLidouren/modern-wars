@@ -61,7 +61,7 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 | `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes ; au moins 1 pour une unité qui a une arme principale |
 | `units` | `cost` | facultatif, `null` par défaut : le coût de recrutement en fonds de guerre, entier d'au moins 0. Sans coût, aucune zone ne peut recruter l'unité. |
 | `units` | `weapons` | facultatif, aucune par défaut : `{ primary?, secondary? }`, l'identifiant d'une arme de la table `weapons` à chaque emplacement (`{ "primary": "light_cannon", "secondary": "light_machine_gun" }`) |
-| `units` | `attackBonus`, `defenseBonus` | facultatifs, aucun par défaut : `{ all?: n, <classe>?: n }`, des pourcentages entiers, négatifs pour un malus. `all` vaut contre toute classe ; une classe, contre elle seule : la classe de la cible pour l'attaque, celle de l'attaquant pour la défense. |
+| `units` | `attackBonus`, `defenseBonus` | facultatifs, aucun par défaut : les bonus de **formation** (`doc/rules.md`/"Les unités"), `{ all?: n, <classe>?: n }`, des pourcentages entiers, négatifs pour un malus. `all` vaut contre toute classe ; une classe, contre elle seule : la classe de la cible pour l'attaque, celle de l'attaquant pour la défense. |
 
 Une arme, dans la table `weapons` :
 

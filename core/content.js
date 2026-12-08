@@ -117,7 +117,7 @@ const SLOT_AMMO_COSTS = { primary: 1, secondary: 0 };
 
 // La clé d'un bonus qui vaut contre toute classe : jamais un identifiant de
 // classe, pour qu'aucune clé ne soit ambiguë.
-const ALL_CLASSES = "all";
+export const ALL_CLASSES = "all";
 
 // Valide le contenu brut et rend le registre : une copie PROFONDÉMENT GELÉE,
 // pour qu'aucune règle ne puisse le modifier par mégarde (il est partagé par
@@ -291,12 +291,6 @@ function validateBonus(raw, where, classes, fail) {
     bonus[key] = value;
   }
   return bonus;
-}
-
-// Le total d'un bonus contre une classe : celui qui vaut contre toute classe,
-// plus celui propre à cette classe.
-export function bonusAgainst(bonus, classId) {
-  return (bonus[ALL_CLASSES] ?? 0) + (bonus[classId] ?? 0);
 }
 
 // --- Lectures du registre -------------------------------------------------

@@ -71,6 +71,8 @@ export const INFO_BINDINGS = defineBindings("info", {
   level: { keys: ["l"], mods: [] },
   weapons: { keys: ["w"], mods: [] },
   weaponsMenu: { keys: ["w"], mods: ["shift"] },
+  bonuses: { keys: ["b"], mods: [] },
+  bonusesMenu: { keys: ["b"], mods: ["shift"] },
   turnInfo: { keys: ["t"], mods: [] },
   funds: { keys: ["r"], mods: [] },
 });

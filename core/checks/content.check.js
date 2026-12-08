@@ -5,7 +5,7 @@
 // chaque langue. Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js content`).
 
-import { validateContent, bonusAgainst } from "../content.js";
+import { validateContent } from "../content.js";
 import { throws } from "../../lib/check.js";
 import { CONTENT } from "../../data/content/index.js";
 import { LOCALE_TABLES, GRAMMAR, t, nameRef, setLocale, getLocale, setI18nWarningHandler } from "../../data/i18n/index.js";
@@ -64,8 +64,6 @@ export default function checkContent(run) {
     expected.zones.town.fallback = null;
     expected.zones.town.recruits = [];
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
-    run("bonus total contre une classe : toute classe + la sienne", -5, bonusAgainst(content.units.gunner.attackBonus, "troop"));
-    run("bonus total contre une classe sans bonus propre", 5, bonusAgainst(content.units.gunner.attackBonus, "rover"));
     run("registre gelé : une table", true, Object.isFrozen(content.terrains));
     run("registre gelé : une entrée en profondeur", true, Object.isFrozen(content.terrains.field.moveCosts));
     run("terrain impraticable pour tous : permis", true, Object.keys(content.terrains.cliff.moveCosts).length === 0);

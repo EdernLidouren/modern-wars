@@ -8,10 +8,10 @@
 // dégâts ne sont arrondis qu'une fois, à la fin, et la prévision dit
 // exactement ce que l'attaque fera.
 
-import { unitById, areAllied, groundAt, MAX_INTEGRITY } from "./game.js";
-import { WEAPON_SLOTS, bonusAgainst, layerOf } from "./content.js";
+import { unitById, areAllied, MAX_INTEGRITY } from "./game.js";
+import { WEAPON_SLOTS } from "./content.js";
+import { unitBonuses, bonusTotal } from "./bonuses.js";
 import { visibleUnits } from "./visibility.js";
-import { RULES } from "../config/rules.js";
 
 // La distance entre deux cases, en nombre de pas orthogonaux : celle des
 // portées d'arme.
@@ -32,23 +32,22 @@ export function inWeaponRange(content, unit, x, y) {
 // (doc/rules.md/"Combat", formule) : dégâts de base × intégrité de
 // l'attaquant × (1 + attaque) × (1 − défense), arrondi une seule fois à
 // l'entier le plus proche, 0,5 vers le haut.
-//   attaque : ses bonus contre la classe de la cible, plus le bonus
-//             d'attaque de son niveau (config/rules.js, `levels`) ; le
-//             facteur (1 + attaque) ne descend pas sous 0 ;
-//   défense : la couverture du sol de la cible, sa zone ou son terrain
-//             (unités de surface seulement), plus ses bonus contre la classe
-//             de l'attaquant, plus le bonus de défense de son niveau ;
-//             bornée de 0 à 100 %.
-// Tous les bonus s'ajoutent : une somme d'entiers, positifs ou négatifs.
+//   attaque : la somme des bonus offensifs de l'attaquant qui valent contre
+//             la classe de la cible ; le facteur (1 + attaque) ne descend
+//             pas sous 0 ;
+//   défense : la somme des bonus défensifs de la cible qui valent contre la
+//             classe de l'attaquant, couverture comprise ; bornée de 0 à
+//             100 %.
+// Les bonus et leurs sources (formation, vétérance, couverture) viennent de
+// core/bonuses.js, la même liste que le joueur entend (touches B et Maj+B).
 // Tous les termes sont des pourcentages entiers : le produit se fait sur des
 // entiers, divisé une seule fois.
 export function damageOf(state, content, attacker, target, weapon) {
   const attackerType = content.units[attacker.type];
   const targetType = content.units[target.type];
   const base = weapon.damage[targetType.class] ?? 0;
-  const attack = Math.max(0, 100 + bonusAgainst(attackerType.attackBonus, targetType.class) + RULES.levels[attacker.level].attack);
-  const cover = layerOf(content, target.type) === "surface" ? groundAt(state, content, target.x, target.y).cover : 0;
-  const defense = Math.min(100, Math.max(0, cover + bonusAgainst(targetType.defenseBonus, attackerType.class) + RULES.levels[target.level].defense));
+  const attack = Math.max(0, 100 + bonusTotal(unitBonuses(state, content, attacker), "attack", targetType.class));
+  const defense = Math.min(100, Math.max(0, bonusTotal(unitBonuses(state, content, target), "defense", attackerType.class)));
   const numerator = base * attacker.integrity * attack * (100 - defense);
   const denominator = MAX_INTEGRITY * 100 * 100;
   // Arrondi au plus proche, 0,5 vers le haut, en entiers : floor(n / d + 1/2).

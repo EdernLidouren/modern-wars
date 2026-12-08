@@ -16,6 +16,8 @@
   "help.headings.nextHeading": "Next heading",
   "help.headings.previousHeading": "Previous heading",
   "help.info.ammo": "Tell the unit's ammunition",
+  "help.info.bonuses": "Tell the bonuses of the unit or zone, by category",
+  "help.info.bonusesMenu": "Open the details of the unit's or zone's bonuses",
   "help.info.faction": "Tell the faction of the unit or zone, and its relation to yours",
   "help.info.funds": "Tell the war funds of the faction playing",
   "help.info.integrity": "Tell the integrity and the class",

@@ -60,7 +60,7 @@ Le mode par défaut, table `map`.
   repart de l'autre bout, avec le son `wrap` et l'étoile. Sans unité en attente :
   « Aucune unité ne peut encore agir. », son de refus. Touches provisoires, choisies
   sur un clavier AZERTY : en QWERTY, les deux-points demandent Maj et ne répondent pas.
-- **Les touches d'information** (Retour arrière, F, V, A, S, D, L, W, T, R) : voir
+- **Les touches d'information** (Retour arrière, F, V, A, S, D, L, W, B, T, R) : voir
   « Informations ».
 - **H** : l'historique de ce qui s'est passé depuis son dernier tour (voir
   « L'historique »). Maj+H reste l'aide des touches.
@@ -121,12 +121,27 @@ sans annonce, comme Entrée.
   hélicoptère ». Ce qu'elle coûte en munitions ne se dit pas : l'en-tête dit déjà son
   emplacement (`doc/rules.md`/"Les unités"). Des lignes en lecture seule ; Échap
   referme. Sans unité : le son de refus ; sans arme : le refus et « Aucun armement. ».
+- **B** : le total de chaque catégorie de bonus (`doc/rules.md`/"Les unités"),
+  offensif puis défensif, global d'abord puis par classe, sans celles qui font 0 :
+  « Offensif : global +10 %, tank +20 %. Défensif : global +5 %. » Le point sépare les
+  deux sens, la virgule les totaux d'un sens. Un malus prend le vrai signe moins
+  (U+2212), collé au nombre : « −10 % » se lit « moins » au lecteur d'écran comme en
+  braille. Sans bonus : « Aucun bonus. » Une zone n'en a pas encore.
+- **Maj+B** : le détail des bonus, un menu à en-têtes titré « Bonus : tank léger
+  rouge 1 ». Un en-tête par catégorie, avec son total (« Offensif, global : +5 % »),
+  suivi de chacune de ses sources, formation, vétérance puis couverture
+  (« Vétérance : +5 % »). Une catégorie dont les sources s'annulent y reste, à 0.
+  Sans bonus : le son de refus et « Aucun bonus. ».
+- **Une unité et une zone sur la case** : B comme Maj+B ouvrent d'abord un menu de
+  choix, « Bonus de la case », qui liste l'unité puis la zone. Entrée sur l'une le
+  referme, puis fait ce que la touche aurait fait sur elle seule : dire ses bonus (B),
+  ou ouvrir leur détail (Maj+B). Échap referme sans rien faire, et la case se redit.
+  Une case vide : le son de refus.
 - **T** : le tour et la faction qui joue.
 - **R** : les fonds de guerre de la faction qui joue, sur le plafond, puis ce que ses
   zones actuelles lui rapporteront au début de son prochain tour, base comprise :
   « Fonds de guerre 1200 sur 3000 : +250 en début de tour. »
 
-Plus tard : B (bonus) et Maj+B (leur menu détaillé).
 
 ## Le menu d'actions
 
@@ -312,7 +327,7 @@ vu), et un son par entrée au survol.
 
 ## Menus à en-têtes
 
-L'historique et le menu des armes (Maj+W) ont des en-têtes : des lignes en lecture seule, qui
+L'historique, le menu des armes (Maj+W) et celui des bonus (Maj+B) ont des en-têtes : des lignes en lecture seule, qui
 découpent le menu (un tour, une arme). **Tab et Maj+Tab** (table `headings`) amènent le
 curseur à l'en-tête suivant ou précédent, et le disent. Sans en-tête dans ce sens, il
 ne bouge pas : son `block` et ligne redite étoilée, comme au bout d'un menu.
