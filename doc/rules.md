@@ -82,6 +82,9 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   (mode histoire, par exemple). Les règles ci-dessus couvrent tous les cas : sans
   quartier général, seule la défaite par épuisement s'applique ; sans zone de
   recrutement, la faction perd dès qu'elle n'a plus d'unité.
+- **Défaite pendant son propre tour** : une faction peut perdre alors qu'elle joue (sa
+  dernière unité tombe à la riposte). Son tour s'arrête là, et la faction suivante
+  encore en jeu prend la main.
 - **Faction vaincue** : ses unités restantes sont retirées de la partie, ses zones
   redeviennent neutres en gardant leur intégrité, et son éventuel quartier général
   devient une zone par défaut (une ville), neutre.
@@ -502,8 +505,15 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
 - **Furtivité** : « pas d'ennemi adjacent » est un invariant, vérifié après chaque
   transaction, quelle que soit la façon dont l'adjacence est apparue.
 - **Règles réglables** : lues dans `config/rules.js` (à créer), une valeur par règle.
-- **Gestes du tour** : `core/turn.js` (`moveUnit`, `passUnit`, `endTurn`), des
-  transactions qui rendent le nouvel état ou un refus nommé. `availableActions` dit
+- **Gestes du tour** : `core/turn.js` (`moveUnit`, `passUnit`, `attackUnit`,
+  `endTurn`), des transactions qui rendent le nouvel état ou un refus nommé. Une
+  partie gagnée (`core/game.js`/`winningTeam`) les refuse toutes.
+- **Calcul du combat** : `core/combat.js` (`forecast`, `attackTargets`). La prévision
+  est exacte : `attackUnit` joue exactement ce qu'elle a annoncé, et la vue l'annonce
+  avant le geste.
+- **Défaite, pour l'instant** : sans zone de recrutement, une faction perd dès qu'elle
+  n'a plus d'unité, vérifié après chaque attaque (la seule façon de perdre une unité).
+  La vérification du début de tour viendra avec les zones de recrutement. `availableActions` dit
   ce qu'une unité peut faire maintenant, dans l'ordre où le proposer : l'interface en
   fait son menu, l'IA s'en servira ; une action proposée est toujours acceptée par sa
   transaction. Rester sur place n'est pas

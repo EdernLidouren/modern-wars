@@ -215,6 +215,14 @@ export function areAllied(state, factionA, factionB) {
   return teamOf(factionA) === teamOf(factionB);
 }
 
+// L'équipe gagnante, ou null tant que la partie continue : une partie est
+// gagnée quand toutes les factions encore en jeu sont d'une même équipe
+// (doc/rules.md/"Victoire et défaite").
+export function winningTeam(state) {
+  const teams = new Set(state.factions.filter((faction) => !faction.defeated).map((faction) => faction.team));
+  return teams.size === 1 ? [...teams][0] : null;
+}
+
 // --- Validation -------------------------------------------------------------
 
 // LA vérification de forme, partagée par la carte et la sauvegarde : rend la
@@ -271,6 +279,7 @@ function findStateProblem(state, content) {
     previousId = unit.id;
     if (!isContentId(content.units, unit.type)) return `${where} : type « ${unit.type} » inconnu.`;
     if (!factionIds.has(unit.faction)) return `${where} : faction « ${unit.faction} » inconnue.`;
+    if (factions.find((faction) => faction.id === unit.faction).defeated) return `${where} : sa faction « ${unit.faction} » a perdu, ses unités sont retirées.`;
     if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
     if (typeof unit.passed !== "boolean") return `${where} : passed doit être vrai ou faux.`;
     if (unit.passed && unit.status === "done") return `${where} : une unité au tour fini ne peut pas avoir passé son tour.`;

@@ -1,0 +1,198 @@
+// Vérifications du core — domaine « combat ». Le calcul du combat
+// (core/combat.js) : la formule des dégâts et son arrondi, la couverture, les
+// bonus et leurs bornes, le choix de l'arme, la prévision avec sa riposte, et
+// les cibles d'une unité ; dont l'exemple chiffré de doc/rules.md/"Combat".
+// La transaction d'attaque, elle, est vérifiée avec les autres gestes du tour
+// (domaine « turn »). Lancées par core/checks/index.js/runChecks
+// (`node tools/run-checks.js combat`).
+
+import { distance, damageOf, bestWeapon, forecast, attackTargets } from "../combat.js";
+import { createGame, unitById } from "../game.js";
+import { validateContent } from "../content.js";
+
+// Un contenu à part, aux valeurs choisies pour les cas à vérifier.
+// Raccourci : une arme au contact, utilisable après un déplacement.
+const melee = (ammoCost, damage) => ({ minRange: 1, maxRange: 1, ammoCost, afterMove: true, damage });
+const content = validateContent({
+  factions: { red: {}, green: {}, blue: {} },
+  classes: { troop: {}, armor: {}, copter: {} },
+  locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" }, rotor: { layer: "air" } },
+  terrains: {
+    field: { moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 0 },
+    forest: { moveCosts: { foot: 1, tread: 2, rotor: 1 }, cover: 30 },
+  },
+  units: {
+    // Deux armes : la principale contre les blindés, à égalité avec la
+    // secondaire contre l'infanterie.
+    gunner: {
+      class: "troop",
+      locomotion: "foot",
+      movement: 3,
+      ammo: 2,
+      weapons: { primary: melee(1, { armor: 60, troop: 40 }), secondary: melee(0, { troop: 40, copter: 20 }) },
+    },
+    tank: { class: "armor", locomotion: "tread", movement: 3, weapons: { secondary: melee(0, { troop: 50, armor: 30 }) } },
+    // Tir à distance, pas après un déplacement.
+    artillery: {
+      class: "armor",
+      locomotion: "tread",
+      movement: 3,
+      ammo: 3,
+      weapons: { primary: { minRange: 2, maxRange: 3, ammoCost: 1, afterMove: false, damage: { troop: 50, armor: 50 } } },
+    },
+    // L'exemple de doc/rules.md/"Combat" : le tank antiaérien et
+    // l'hélicoptère (dont le bonus de défense tient lieu du niveau 3).
+    aa: { class: "armor", locomotion: "tread", movement: 3, ammo: 2, attackBonus: { copter: 10 }, weapons: { primary: melee(1, { copter: 75 }) } },
+    copter: { class: "copter", locomotion: "rotor", movement: 3, ammo: 1, defenseBonus: { all: 20 }, weapons: { primary: melee(1, { armor: 45 }) } },
+    // Deux armes identiques et gratuites : la principale l'emporte.
+    twin: { class: "troop", locomotion: "foot", movement: 3, weapons: { primary: melee(0, { troop: 30 }), secondary: melee(0, { troop: 30 }) } },
+    // Les bornes de la formule.
+    weak: { class: "troop", locomotion: "foot", movement: 3, attackBonus: { all: -150 }, weapons: { secondary: melee(0, { troop: 40 }) } },
+    fortress: { class: "armor", locomotion: "tread", movement: 3, defenseBonus: { all: 150 } },
+    frail: { class: "troop", locomotion: "foot", movement: 3, defenseBonus: { all: -50 } },
+  },
+});
+
+// Une partie sur deux lignes de champs, une forêt en (2, 0). `units` :
+// [type, faction, x, y, changes?], ids dans cet ordre ; `changes` retouche
+// l'unité (intégrité, munitions, statut). Le rouge et le bleu sont alliés,
+// le vert est leur ennemi.
+function scene(units) {
+  const state = createGame(
+    {
+      terrain: [
+        ["field", "field", "forest", "field", "field", "field"],
+        ["field", "field", "field", "field", "field", "field"],
+      ],
+      factions: [{ id: "red", team: "west" }, { id: "green" }, { id: "blue", team: "west" }],
+      units: units.map(([type, faction, x, y]) => ({ type, faction, x, y })),
+    },
+    content
+  );
+  units.forEach(([, , , , changes], i) => Object.assign(state.units[i], changes ?? {}));
+  return state;
+}
+
+export default function checkCombat(run) {
+  run.section("distance", () => {
+    run("même case", 0, distance({ x: 2, y: 1 }, { x: 2, y: 1 }));
+    run("en pas orthogonaux", 3, distance({ x: 0, y: 0 }, { x: 2, y: 1 }));
+  });
+
+  run.section("formule des dégâts", () => {
+    // Le tireur en (1, 1), chaque cible à côté : la formule ne regarde pas
+    // la portée, seulement les deux unités et le terrain de la cible.
+    const state = scene([
+      ["gunner", "red", 1, 1],
+      ["gunner", "green", 3, 0],
+      ["gunner", "green", 2, 0],
+      ["copter", "green", 0, 0],
+      ["weak", "red", 4, 1],
+      ["fortress", "green", 5, 0],
+      ["frail", "green", 5, 1],
+    ]);
+    const [gunner, onField, inForest, copter, weak, fortress, frail] = state.units;
+    const secondary = content.units.gunner.weapons.secondary;
+    const dmg = (attacker, target, weapon = secondary) => damageOf(state, content, attacker, target, weapon);
+    run("indemne, sans couverture ni bonus : les dégâts de base", 40, dmg(gunner, onField));
+    run("couverture de la forêt : 30 % de moins", 28, dmg(gunner, inForest));
+    run("une unité aérienne ne profite pas de la couverture : 20 × 0,80 (son bonus de défense)", 16, dmg(gunner, { ...copter, x: 2, y: 0 }));
+    const half = { damage: { troop: 25 } };
+    run("arrondi : 12,5 vers le haut", 13, dmg({ ...gunner, integrity: 50 }, onField, half));
+    run("arrondi : 12,25 vers le bas", 12, dmg({ ...gunner, integrity: 49 }, onField, half));
+    run("l'intégrité de l'attaquant compte : 40 × 0,34", 14, dmg({ ...gunner, integrity: 34 }, onField));
+    run("un malus d'attaque ne descend pas sous 0", 0, dmg(weak, onField, content.units.weak.weapons.secondary));
+    run("une défense au-delà de 100 % est bornée : 0 dégât", 0, dmg(gunner, fortress, content.units.gunner.weapons.primary));
+    run("une défense négative est bornée à 0 : jamais plus que les dégâts de base", 40, dmg(gunner, frail));
+    run("une classe absente des dégâts de l'arme : 0", 0, dmg(gunner, fortress));
+  });
+
+  run.section("choix de l'arme", () => {
+    const state = scene([
+      ["gunner", "red", 1, 0],
+      ["tank", "green", 0, 0],
+      ["gunner", "green", 1, 1],
+      ["twin", "red", 4, 0],
+      ["gunner", "green", 4, 1],
+      ["artillery", "red", 3, 1],
+    ]);
+    const [gunner, tank, foe, twin, twinFoe, artillery] = state.units;
+    const pick = (attacker, target, options) => {
+      const best = bestWeapon(state, content, attacker, target, options);
+      return best && { slot: best.slot, damage: best.damage };
+    };
+    run.same("la plus forte : la principale contre un blindé", { slot: "primary", damage: 60 }, pick(gunner, tank));
+    run.same("égalité stricte : celle qui ne coûte pas de munitions", { slot: "secondary", damage: 40 }, pick(gunner, foe));
+    run.same("égalité, toutes deux gratuites : la principale", { slot: "primary", damage: 30 }, pick(twin, twinFoe));
+    run("sans munitions, et sans autre arme qui vise sa classe : aucune", null, pick({ ...gunner, ammo: 0 }, tank));
+    run.same("sans munitions : l'arme gratuite reste", { slot: "secondary", damage: 40 }, pick({ ...gunner, ammo: 0 }, foe));
+    run("hors de portée : aucune", null, pick(gunner, twinFoe));
+    // L'artillerie en (3, 1) : portée de 2 à 3.
+    run.same("à distance, portée 2 : oui", { slot: "primary", damage: 50 }, pick(artillery, { ...foe, x: 1, y: 1 }));
+    run.same("à distance, portée 3 : oui", { slot: "primary", damage: 50 }, pick(artillery, { ...foe, x: 0, y: 1 }));
+    run("à distance, au contact (sous la portée minimale) : aucune", null, pick(artillery, twinFoe));
+    run("à distance, après un déplacement : aucune", null, pick({ ...artillery, status: "moved" }, { ...foe, x: 1, y: 1 }));
+    run.same("à distance, après un déplacement, en riposte : oui", { slot: "primary", damage: 50 }, pick({ ...artillery, status: "moved" }, { ...foe, x: 1, y: 1 }, { riposte: true }));
+  });
+
+  run.section("prévision et riposte", () => {
+    // doc/rules.md/"Combat", l'exemple : 75 × 1 × 1,10 × 0,80 = 66,
+    // l'hélicoptère tombe à 34 et riposte : 45 × 0,34 = 15,3, soit 15.
+    const example = scene([
+      ["aa", "red", 3, 0],
+      ["copter", "green", 4, 0],
+    ]);
+    run.same(
+      "l'exemple des règles : 66 dégâts, riposte de 15",
+      { slot: "primary", damage: 66, lethal: false, riposte: { slot: "primary", damage: 15, lethal: false } },
+      forecast(example, content, 1, 2)
+    );
+    const wounded = (integrity, ammo = 1) => scene([["aa", "red", 3, 0], ["copter", "green", 4, 0, { integrity, ammo }]]);
+    run.same("fatale : pas de riposte", { slot: "primary", damage: 66, lethal: true, riposte: null }, forecast(wounded(66), content, 1, 2));
+    run.same(
+      "survit de justesse : riposte à 1 d'intégrité, 0 dégât",
+      { slot: "primary", damage: 66, lethal: false, riposte: { slot: "primary", damage: 0, lethal: false } },
+      forecast(wounded(67), content, 1, 2)
+    );
+    run("sans munitions, pas de riposte", null, forecast(wounded(100, 0), content, 1, 2).riposte);
+    // La riposte peut être fatale : l'attaquant, presque détruit.
+    const reckless = scene([["aa", "red", 3, 0, { integrity: 10 }], ["copter", "green", 4, 0]]);
+    // 75 × 0,10 × 1,10 × 0,80 = 6,6 : 7 dégâts, l'hélicoptère à 93 ;
+    // 45 × 0,93 = 41,85 : 42, plus que les 10 de l'attaquant.
+    run.same(
+      "riposte fatale",
+      { slot: "primary", damage: 7, lethal: false, riposte: { slot: "primary", damage: 42, lethal: true } },
+      forecast(reckless, content, 1, 2)
+    );
+    const various = scene([
+      ["gunner", "red", 1, 0],
+      ["fortress", "green", 0, 0],
+      ["artillery", "green", 1, 1],
+      ["tank", "blue", 2, 0],
+    ]);
+    run.same(
+      "défense pleine : l'attaque reste permise, à 0 dégât ; une cible sans arme ne riposte pas",
+      { slot: "primary", damage: 0, lethal: false, riposte: null },
+      forecast(various, content, 1, 2)
+    );
+    run("une cible qui ne peut pas tirer au contact : pas de riposte", null, forecast(various, content, 1, 3).riposte);
+    run("une unité alliée : pas d'attaque", null, forecast(various, content, 1, 4));
+    run("une unité de sa faction : pas d'attaque", null, forecast(scene([["gunner", "red", 0, 0], ["gunner", "red", 1, 0], ["gunner", "green", 5, 1]]), content, 1, 2));
+    run("une unité inconnue : pas d'attaque", null, forecast(various, content, 1, 99));
+    run("aucune arme ne vise la cible : pas d'attaque", null, forecast(scene([["aa", "red", 0, 0], ["gunner", "green", 1, 0]]), content, 1, 2));
+  });
+
+  run.section("cibles d'une unité", () => {
+    const state = scene([
+      ["tank", "green", 0, 0],
+      ["gunner", "red", 1, 0],
+      ["gunner", "blue", 2, 0],
+      ["copter", "green", 1, 1],
+      ["gunner", "green", 4, 0],
+    ]);
+    run.same("les ennemis à portée qu'une arme vise, dans l'ordre des ids", [1, 4], attackTargets(state, content, 2).map((unit) => unit.id));
+    run.same("une unité sans arme : aucune", [], attackTargets(scene([["frail", "red", 0, 0], ["gunner", "green", 1, 0]]), content, 1));
+    run.same("une unité inconnue : aucune", [], attackTargets(state, content, 99));
+    run("les cibles sont les unités de l'état", unitById(state, 1), attackTargets(state, content, 2)[0]);
+  });
+}

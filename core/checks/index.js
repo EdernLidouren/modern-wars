@@ -16,7 +16,8 @@
 // Trois sortes de domaines, par le même point d'entrée (une seule commande, un
 // seul récapitulatif) : ceux du core du jeu, à côté de ce fichier
 // (./<domaine>.check.js — le contenu du jeu, "content", l'état de partie et les cartes, "game", les
-// déplacements et la vue de faction, "movement", les gestes du tour, "turn") ;
+// déplacements et la vue de faction, "movement", le calcul du combat,
+// "combat", les gestes du tour, "turn") ;
 // le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
 // (lib/checks/).
 //
@@ -32,6 +33,7 @@ import checkI18nContent from "./i18n-content.check.js";
 import checkContent from "./content.check.js";
 import checkGame from "./game.check.js";
 import checkMovement from "./movement.check.js";
+import checkCombat from "./combat.check.js";
 import checkTurn from "./turn.check.js";
 // Domaines de lib/ (mécanismes portables).
 import checkI18n from "../../lib/checks/i18n.check.js";
@@ -49,6 +51,7 @@ const SUITES = [
   { name: "content", check: checkContent },
   { name: "game", check: checkGame },
   { name: "movement", check: checkMovement },
+  { name: "combat", check: checkCombat },
   { name: "turn", check: checkTurn },
   { name: "i18n-content", check: checkI18nContent },
   { name: "i18n", check: checkI18n },

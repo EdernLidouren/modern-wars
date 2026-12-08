@@ -149,6 +149,7 @@ export default function checkGame(run) {
     invalid("marque de défaite absente", (state) => delete state.factions[0].defeated);
     invalid("marque de défaite qui n'est pas vrai ou faux", (state) => (state.factions[0].defeated = 0));
     invalid("la faction qui joue a perdu", (state) => (state.factions[0].defeated = true));
+    invalid("une unité d'une faction qui a perdu", (state) => (state.factions[1].defeated = true));
     invalid("deux unités sur la même case", (state) => {
       state.units[2].x = 0;
       state.units[2].y = 0;
@@ -157,8 +158,9 @@ export default function checkGame(run) {
     const damaged = structuredClone(fresh);
     damaged.units[0].integrity = 1;
     damaged.units[1].ammo = 0;
+    damaged.units.pop();
     damaged.factions[1].defeated = true;
-    run("valide : abîmée, à court de munitions, une faction qui ne joue pas a perdu", true, validateGameState(damaged, content).success);
+    run("valide : abîmée, à court de munitions, une faction qui ne joue pas a perdu, sans unité", true, validateGameState(damaged, content).success);
   });
 
   run.section("migrations de la sauvegarde", () => {

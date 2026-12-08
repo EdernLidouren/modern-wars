@@ -1,11 +1,11 @@
 // Vérifications du core — domaine « turn ». Les gestes du tour
-// (core/turn.js) : déplacer, passer son tour, finir le tour, avec chacun de leurs
-// refus ; les actions proposées à une unité ; l'état reste valide après chaque geste, et une même suite de gestes
+// (core/turn.js) : déplacer, passer son tour, attaquer, finir le tour, avec
+// chacun de leurs refus ; la défaite et la victoire ; les actions proposées à une unité ; l'état reste valide après chaque geste, et une même suite de gestes
 // donne toujours le même état. Lancées par core/checks/index.js/runChecks
 // (`node tools/run-checks.js turn`).
 
-import { moveUnit, passUnit, endTurn, availableActions, unitsAbleToAct } from "../turn.js";
-import { createGame, validateGameState, unitById } from "../game.js";
+import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct } from "../turn.js";
+import { createGame, validateGameState, unitById, winningTeam } from "../game.js";
 import { validateContent } from "../content.js";
 
 const content = validateContent({
@@ -13,7 +13,21 @@ const content = validateContent({
   classes: { troop: {} },
   locomotions: { foot: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: {}, cover: 0 } },
-  units: { soldier: { class: "troop", locomotion: "foot", movement: 2 } },
+  units: {
+    soldier: { class: "troop", locomotion: "foot", movement: 2 },
+    // Une arme principale qui coûte sa seule munition, une secondaire
+    // gratuite et plus faible.
+    fighter: {
+      class: "troop",
+      locomotion: "foot",
+      movement: 2,
+      ammo: 1,
+      weapons: {
+        primary: { minRange: 1, maxRange: 1, ammoCost: 1, afterMove: true, damage: { troop: 60 } },
+        secondary: { minRange: 1, maxRange: 1, ammoCost: 0, afterMove: true, damage: { troop: 30 } },
+      },
+    },
+  },
 });
 
 // Une ligne de 5 champs puis de l'eau : rouge en 0 et 1, vert en 4, bleu en
@@ -48,6 +62,28 @@ function blocked() {
     },
     content
   );
+}
+
+// Un duel sur deux lignes de 5 champs : un combattant rouge en (0, 0)
+// (id 1) face à un combattant vert en (1, 0) (id 2) ; avec `blue`, un
+// soldat bleu loin d'eux en (4, 1) (id 3), une troisième équipe. `green`
+// retouche le combattant vert (intégrité...), `red` le rouge.
+function duel({ blue = true, red = {}, green = {} } = {}) {
+  const state = createGame(
+    {
+      terrain: [Array(5).fill("field"), Array(5).fill("field")],
+      factions: [{ id: "red" }, { id: "green" }, ...(blue ? [{ id: "blue" }] : [])],
+      units: [
+        { type: "fighter", faction: "red", x: 0, y: 0 },
+        { type: "fighter", faction: "green", x: 1, y: 0 },
+        ...(blue ? [{ type: "soldier", faction: "blue", x: 4, y: 1 }] : []),
+      ],
+    },
+    content
+  );
+  Object.assign(state.units[0], red);
+  Object.assign(state.units[1], green);
+  return state;
 }
 
 // Une copie de `state` où l'unité `unitId` a fini son tour. Aucun geste ne
@@ -115,6 +151,92 @@ export default function checkTurn(run) {
     run("refusé : case de départ, même après avoir passé", "same_cell", changed.status);
   });
 
+  run.section("attaquer", () => {
+    const start = duel();
+    const result = attackUnit(start, content, 1, 2);
+    run("accepté", "ok", result.status);
+    // 60 de la principale ; la riposte, de la principale aussi, à 40
+    // d'intégrité : 60 × 0,40 = 24.
+    run.same("l'attaque : la principale, 60 dégâts", { slot: "primary", damage: 60, before: 100, after: 40 }, result.attack);
+    run.same("la riposte : 24 dégâts", { slot: "primary", damage: 24, before: 100, after: 76 }, result.riposte);
+    run.same(
+      "l'attaquant : tour fini, abîmé, sa munition tirée",
+      { status: "done", passed: false, integrity: 76, ammo: 0 },
+      (({ status, passed, integrity, ammo }) => ({ status, passed, integrity, ammo }))(unitById(result.state, 1))
+    );
+    run.same("la cible : abîmée, sa munition tirée en riposte", { status: "ready", integrity: 40, ammo: 0 }, (({ status, integrity, ammo }) => ({ status, integrity, ammo }))(unitById(result.state, 2)));
+    run.same("personne n'a perdu, la partie continue", { defeated: [], winner: null, turnEnded: null }, { defeated: result.defeated, winner: result.winner, turnEnded: result.turnEnded });
+    run("l'état reste valide", true, validateGameState(result.state, content).success);
+    run("l'état d'origine n'est pas modifié", 100, unitById(start, 2).integrity);
+    run("les autres unités ne sont pas recopiées", unitById(start, 3), unitById(result.state, 3));
+    const passedFirst = attackUnit(passUnit(start, 1).state, content, 1, 2);
+    run("après avoir passé son tour : accepté, la marque s'efface", false, unitById(passedFirst.state, 1).passed);
+    const moved = moveUnit(duel({ green: { x: 2, y: 1 } }), content, 1, 1, 1);
+    run("après un déplacement : accepté", "ok", attackUnit(moved.state, content, 1, 2).status);
+    const dry = attackUnit(duel({ red: { ammo: 0 } }), content, 1, 2);
+    run.same("sans munitions : l'arme gratuite, plus faible", { slot: "secondary", damage: 30, before: 100, after: 70 }, dry.attack);
+    run("sans munitions : rien n'est prélevé", 0, unitById(dry.state, 1).ammo);
+  });
+
+  run.section("attaquer : refus", () => {
+    const start = duel();
+    const refused = (label, expected, result) => {
+      run(`refusé : ${label}`, expected, result.status);
+      run(`refusé : ${label}, même état`, start, result.state);
+    };
+    refused("attaquant inconnu", "unknown_unit", attackUnit(start, content, 99, 2));
+    refused("attaquant d'une autre faction", "not_your_turn", attackUnit(start, content, 2, 1));
+    refused("cible inconnue", "cannot_attack", attackUnit(start, content, 1, 99));
+    refused("cible hors de portée", "cannot_attack", attackUnit(start, content, 1, 3));
+    refused("cible de sa faction", "cannot_attack", attackUnit(start, content, 1, 1));
+    const done = attackUnit(start, content, 1, 2).state;
+    run("refusé : tour fini", "already_done", attackUnit(done, content, 1, 2).status);
+    run("refusé : un soldat sans arme", "cannot_attack", attackUnit(endTurn(endTurn(start).state).state, content, 3, 2).status);
+  });
+
+  run.section("défaite et victoire", () => {
+    // Le vert, à 50, tombe sous les 60 de l'attaque : il est retiré, sans
+    // riposte, et sa faction, sans plus aucune unité, a perdu.
+    const lethal = attackUnit(duel({ green: { integrity: 50 } }), content, 1, 2);
+    run.same("neutralisée : 0, pas de riposte", { after: 0, riposte: null }, { after: lethal.attack.after, riposte: lethal.riposte });
+    run("neutralisée : retirée de la partie", null, unitById(lethal.state, 2));
+    run.same("sa faction a perdu", ["green"], lethal.defeated);
+    run("marquée dans l'état", true, lethal.state.factions[1].defeated);
+    run("deux équipes restent : pas de vainqueur", null, lethal.winner);
+    run("l'état reste valide", true, validateGameState(lethal.state, content).success);
+    const toBlue = endTurn(lethal.state);
+    run("fin du tour : la faction qui a perdu est sautée", "blue", toBlue.state.currentFaction);
+    const toRed = endTurn(toBlue.state);
+    run.same("puis retour au rouge, tour 2", { faction: "red", newRound: true, turn: 2 }, { faction: toRed.state.currentFaction, newRound: toRed.newRound, turn: toRed.state.turn });
+
+    // Le dernier adversaire tombe : la partie est gagnée.
+    const won = attackUnit(duel({ blue: false, green: { integrity: 50 } }), content, 1, 2);
+    run("victoire : l'équipe du rouge", "red", won.winner);
+    run("victoire : l'état la dit aussi", "red", winningTeam(won.state));
+    run("victoire : l'état reste valide", true, validateGameState(won.state, content).success);
+    run("partie gagnée : plus de déplacement", "game_over", moveUnit(won.state, content, 1, 0, 1).status);
+    run("partie gagnée : plus de tour passé", "game_over", passUnit(won.state, 1).status);
+    run("partie gagnée : plus d'attaque", "game_over", attackUnit(won.state, content, 1, 2).status);
+    run("partie gagnée : plus de fin de tour", "game_over", endTurn(won.state).status);
+    run("partie gagnée : même état", won.state, endTurn(won.state).state);
+    run.same("partie gagnée : plus aucune action", [], availableActions(won.state, content, 1));
+    run("partie en cours : pas de vainqueur", null, winningTeam(duel()));
+
+    // L'attaquant, à 10, tombe à la riposte (56 dégâts) : sa faction, qui
+    // jouait, a perdu, et son tour passe à la suivante.
+    const fallen = attackUnit(duel({ red: { integrity: 10 } }), content, 1, 2);
+    run.same("l'attaquant tombe à la riposte", { riposteAfter: 0, attacker: null }, { riposteAfter: fallen.riposte.after, attacker: unitById(fallen.state, 1) });
+    run.same("sa faction a perdu", ["red"], fallen.defeated);
+    run.same("son tour s'est fini de lui-même", { newRound: false }, fallen.turnEnded);
+    run("la suivante joue", "green", fallen.state.currentFaction);
+    run("deux équipes restent : pas de vainqueur", null, fallen.winner);
+    run("l'état reste valide", true, validateGameState(fallen.state, content).success);
+    const fallenAlone = attackUnit(duel({ blue: false, red: { integrity: 10 } }), content, 1, 2);
+    run("seul contre seul : l'équipe de la cible gagne", "green", fallenAlone.winner);
+    run("seul contre seul : la faction courante n'est jamais une faction vaincue", "green", fallenAlone.state.currentFaction);
+    run("seul contre seul : l'état reste valide", true, validateGameState(fallenAlone.state, content).success);
+  });
+
   run.section("finir le tour", () => {
     const played = passUnit(finished(moveUnit(fresh(), content, 2, 2, 0).state, 1), 2).state;
     const second = endTurn(played);
@@ -152,6 +274,13 @@ export default function checkTurn(run) {
     run.same("tour fini : rien", [], availableActions(finished(start, 2), content, 2));
     run.same("unité d'une autre faction : rien", [], availableActions(start, content, 3));
     run.same("unité inconnue : rien", [], availableActions(start, content, 99));
+    const armed = duel();
+    run.same("un ennemi à portée : attaquer, entre se déplacer et passer", ["move", "attack", "pass"], availableActions(armed, content, 1));
+    run.same("sans ennemi à portée : pas d'attaque", ["move", "pass"], availableActions(duel({ green: { x: 3, y: 0 } }), content, 1));
+    const closed = moveUnit(duel({ green: { x: 2, y: 0 } }), content, 1, 1, 0).state;
+    run.same("déplacée au contact : attaquer, passer", ["attack", "pass"], availableActions(closed, content, 1));
+    run("proposée puis jouée : attaquer", "ok", attackUnit(closed, content, 1, 2).status);
+    run.same("une unité sans arme : jamais d'attaque", ["move", "pass"], availableActions(endTurn(endTurn(armed).state).state, content, 3));
     // Une action proposée est toujours acceptée par sa transaction.
     run("proposée puis jouée : passer son tour", "ok", passUnit(moved, 2).status);
     run.same("à jouer : les unités de la faction qui joue, ni finies ni passées", [1, 2], unitsAbleToAct(start).map((unit) => unit.id));
@@ -183,6 +312,19 @@ export default function checkTurn(run) {
     };
     const first = play();
     run.same("chaque geste de la suite est accepté", Array(7).fill("ok"), statuses);
+    // Avec des combats : attaque, riposte, puis contre-attaque du vert.
+    const fight = () => {
+      let state = duel();
+      state = step(attackUnit(state, content, 1, 2));
+      state = step(endTurn(state));
+      state = step(attackUnit(state, content, 2, 1));
+      state = step(endTurn(state));
+      return state;
+    };
+    statuses.length = 0;
+    const fought = fight();
+    run.same("chaque combat de la suite est accepté", Array(4).fill("ok"), statuses);
+    run("mêmes combats, même sauvegarde", JSON.stringify(fought), JSON.stringify(fight()));
     run("même suite de gestes, même sauvegarde", JSON.stringify(first), JSON.stringify(play()));
     run.same("état final : tour 2, l'unité revenue en arrière", { turn: 2, x: 1, status: "moved" }, { turn: first.turn, x: unitById(first, 2).x, status: unitById(first, 2).status });
   });
