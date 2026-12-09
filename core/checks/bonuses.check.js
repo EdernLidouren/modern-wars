@@ -94,11 +94,16 @@ export default function checkBonuses(run) {
       50,
       unitBonuses(state, content, sheltered).find((source) => source.source === "cover").value
     );
+    run(
+      "sans couverture (une unité à bord) : aucune source de couverture",
+      false,
+      unitBonuses(state, content, sheltered, { withCover: false }).some((source) => source.source === "cover")
+    );
     const level1 = { ...RULES, levels: [{ attack: 0, defense: 0 }, { attack: 7, defense: -3 }] };
     run.same(
       "les valeurs de vétérance viennent des règles reçues",
       [7, -3],
-      unitBonuses(state, content, { ...rookie, level: 1 }, level1)
+      unitBonuses(state, content, { ...rookie, level: 1 }, {}, level1)
         .filter((source) => source.source === "veterancy")
         .map((source) => source.value)
     );
@@ -117,7 +122,7 @@ export default function checkBonuses(run) {
     // Une vétérance défensive qui annule la couverture de la forêt.
     const rules = { ...RULES, levels: [{ attack: 0, defense: 0 }, { attack: 7, defense: -30 }] };
     const state = scene([["veteran", 1, 1]]);
-    const sources = unitBonuses(state, content, state.units[0], rules);
+    const sources = unitBonuses(state, content, state.units[0], {}, rules);
     const vet = 7;
     run("offensif contre une classe : toute classe plus la sienne", 5 - 10 + vet, bonusTotal(sources, "attack", "troop"));
     run("offensif contre une classe sans bonus propre", 5 + vet, bonusTotal(sources, "attack", "armor"));

@@ -32,8 +32,9 @@ export const BONUS_KINDS = ["attack", "defense"];
 
 // Les sources de bonus de `unit`, à sa case : formation, vétérance,
 // couverture, chacune contre toute classe d'abord, puis dans l'ordre des
-// classes du contenu.
-export function unitBonuses(state, content, unit, rules = RULES) {
+// classes du contenu. `withCover` faux : sans la couverture, pour une unité
+// sans case (à bord d'un transport), qu'aucun sol ne couvre.
+export function unitBonuses(state, content, unit, { withCover = true } = {}, rules = RULES) {
   const type = content.units[unit.type];
   const level = rules.levels[unit.level];
   const sources = [
@@ -44,7 +45,7 @@ export function unitBonuses(state, content, unit, rules = RULES) {
   ];
   // Les unités aériennes ne profitent jamais de la couverture
   // (doc/rules.md/"Combat").
-  if (layerOf(content, unit.type) === "surface") {
+  if (withCover && layerOf(content, unit.type) === "surface") {
     sources.push({ source: "cover", kind: "defense", against: ALL_CLASSES, value: groundAt(state, content, unit.x, unit.y).cover });
   }
   return sources.filter((source) => source.value !== 0);

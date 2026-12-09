@@ -46,11 +46,16 @@ helpSections: () => [{ id: "map" }, { id: "debug", include: (action) => isDebugE
 - `id` : une table déclarée par `defineBindings` ; l'ordre des sections est l'ordre de
   lecture, puis celui des actions dans chaque table.
 - `include(action)` (facultatif) : filtre de pertinence.
+- `without` (facultatif) : l'id d'une table résolue AVANT celle-ci, qui l'emporte : les
+  touches qu'elle prend avec les mêmes modificateurs ne se disent pas dans cette
+  section, et une action qui n'en garde aucune disparaît (`lib/input.js`/
+  `withoutClaimedKeys`).
 
 | Écran | Sections |
 |---|---|
 | L'écran de partie (`view/game-screen.js`) | `map` en explorant, `target` en visant une destination, `attack` en visant une cible, `unload` en visant où débarquer ; puis, dans tous les modes, `cursor` (les flèches), `scanner` et `info` |
-| Tout menu (`lib/menu.js`) | `menu`, sans ce qui ne sert à rien dans CE menu : gauche et droite sans entrée réglable, Ctrl+gauche et droite sans curseur gradué, Ctrl+haut et bas sans entrée vide, Échap dans un menu qu'on ne ferme pas ainsi |
+| Tout menu (`lib/menu.js`) | `menu`, sans ce qui ne sert à rien dans CE menu : gauche et droite sans entrée réglable, Ctrl+gauche et droite sans curseur gradué, Ctrl+haut et bas sans entrée vide, Échap dans un menu qu'on ne ferme pas ainsi ; puis, si le menu a ses touches propres (`menu.keys`), leur table, et `menu` tait les touches qu'elle prend |
+| Le menu de recrutement | `menu` sans Espace, puis `recruit` (Espace : la fiche du type) |
 | Toujours, à la suite | `global` (`main.js`) |
 
 Un écran SANS `helpSections` n'ouvre pas d'aide : c'est voulu pour un écran vide posé

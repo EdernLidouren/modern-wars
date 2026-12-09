@@ -39,6 +39,14 @@ Bâti sur le kit de jeu accessible, version 0.1.0, lui-même extrait de Templeto
 d'exploration audio du même auteur) au commit `399fcc4`. Une amélioration de `lib/`
 faite d'un côté se reporte à la main de l'autre, en comparant les deux dossiers.
 
+Écarts de `lib/` avec le kit, à reporter dans Templeton :
+
+- **Les touches propres à un menu** (2026-12-09) : `menu.keys = { id, onAction }` dans
+  `lib/menu.js`, une table résolue avant celle des menus (ici, Espace qui ouvre une fiche
+  au lieu de valider) ; la section d'aide `without` dans `lib/help.js`, qui tait les
+  touches qu'une autre table prend ; `withoutClaimedKeys` dans `lib/input.js`. Avec leurs
+  vérifications (`lib/checks/menu.check.js`, `help.check.js`, `input.check.js`).
+
 ## Licence
 
 Le code est sous licence MIT (`LICENSE`). Les sons et musiques ont chacun leur licence,

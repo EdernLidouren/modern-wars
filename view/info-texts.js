@@ -115,11 +115,17 @@ export function weaponLines(content, unitType) {
 }
 
 
-// Ce dont B et Maj+B parlent : une chose de la case, { unit } ou { zone }.
+
+// Ce dont B, Maj+B et les fiches parlent : { unit, aboard? } ou { zone }.
+// `aboard` : une unité à bord d'un transport, sans case à elle.
 
 // Ses sources de bonus (core/bonuses.js), celles que le combat additionne.
+// Une unité à bord ne prend la couverture d'aucun sol : ses bonus sont ses
+// seuls bonus propres (entraînement, vétérance).
 export function subjectBonuses(state, content, subject) {
-  return subject.unit ? unitBonuses(state, content, subject.unit) : zoneBonuses(content, subject.zone);
+  if (subject.zone) return zoneBonuses(content, subject.zone);
+  if (subject.aboard) return unitBonuses(state, content, subject.unit, { withCover: false });
+  return unitBonuses(state, content, subject.unit);
 }
 
 // Son nom, comme sur la case.

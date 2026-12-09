@@ -115,10 +115,11 @@ export const INFO_BINDINGS = defineBindings("info", {
   sheet: { keys: [" "], mods: [] },
 });
 
-// Le menu de recrutement, en plus de la navigation des menus (lib/menu.js) :
-// Espace ouvre la fiche du type sélectionné au lieu de le recruter, comme
-// partout Espace informe et Entrée agit.
-export const RECRUIT_BINDINGS = defineBindings("recruit", {
+// Le menu de recrutement, en plus de la navigation des menus (lib/menu.js,
+// `menu.keys`, qui la résout d'abord) : Espace ouvre la fiche du type
+// sélectionné au lieu de le recruter, comme partout Espace informe et Entrée
+// agit. L'aide des menus tait alors Espace pour valider.
+defineBindings("recruit", {
   sheet: { keys: [" "], mods: [] },
 });
 

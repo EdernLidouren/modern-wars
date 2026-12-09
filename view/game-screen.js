@@ -72,7 +72,7 @@ import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, e
 import { embarkTargets, unloadOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RECRUIT_BINDINGS } from "./input.js";
+import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS } from "./input.js";
 import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
@@ -846,33 +846,23 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
   function openRecruitMenu(state, x, y, options) {
     const faction = state.factions.find((f) => f.id === state.currentFaction);
+    const zoneType = zoneAt(state, x, y).type;
     const menu = {
       title: "game.recruit.title",
       titleParams: { funds: faction.funds },
       closable: true,
+      // Espace : la fiche du type sélectionné (RECRUIT_BINDINGS), au lieu
+      // de le recruter.
+      keys: { id: "recruit", onAction: (action, index) => openSheet(typeSheet(content, zoneType, options[index].type)) },
       entries: options.map((option) => ({
         label: "game.recruit.entry",
         labelParams: { unit: nameRef(`unit.${option.type}.name`), cost: option.cost, affordable: option.affordable ? "yes" : "no" },
         onActivate: () => recruit(x, y, option.type),
       })),
     };
-    // Espace : la fiche du type sélectionné (RECRUIT_BINDINGS), avant la
-    // navigation du menu, où Espace recruterait.
-    const inner = makeMenuScreen(menu, t);
-    const zoneType = zoneAt(state, x, y).type;
-    pushScreen({
-      ...inner,
-      onKeyDown(event) {
-        if (resolveAction(RECRUIT_BINDINGS, event.key, event.mods)) {
-          event.preventDefault();
-          openSheet(typeSheet(content, zoneType, options[menu.cursor].type));
-          return;
-        }
-        inner.onKeyDown(event);
-      },
-      helpSections: () => [...inner.helpSections(), { id: "recruit" }],
-    });
+    pushScreen(makeMenuScreen(menu, t));
   }
+
 
   function recruit(x, y, unitType) {
     const result = recruitUnit(getSession(), content, x, y, unitType);

@@ -17,11 +17,10 @@ import { unitName, withIntegrity, zoneName, knownZoneAt, inSight } from "./game-
 
 // L'unité `unit`, que la faction qui joue voit, ou qu'elle sait à bord de
 // `carrier`. Une unité à bord n'a ni case ni état du tour : son mouvement se
-// dit sans ce qu'il en reste, et ses bonus sont pris à la case de son
-// transport, où elle est.
+// dit sans ce qu'il en reste, et ses bonus sans couverture, qu'elle ne
+// prend d'aucun sol (`aboard`, view/info-texts.js/subjectBonuses).
 export function unitSheet(state, content, unit, carrier = null) {
   const type = content.units[unit.type];
-  const placed = carrier ? { ...unit, x: carrier.x, y: carrier.y } : unit;
   const movement = carrier
     ? t("game.sheet.movement", { movement: type.movement, locomotion: nameRef(`locomotion.${type.locomotion}.name`) })
     : movementInfo(state, content, unit);
@@ -34,7 +33,7 @@ export function unitSheet(state, content, unit, carrier = null) {
     ammoInfo(content, unit),
     levelInfo(unit),
     ...weaponLines(content, unit.type),
-    bonusInfo(state, content, { unit: placed }),
+    bonusInfo(state, content, { unit, aboard: carrier !== null }),
     ...abilityLines(content, unit.type),
   ];
   // Ce qu'il porte : à sa faction et à ses alliés seulement.

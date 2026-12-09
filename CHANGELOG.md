@@ -5,7 +5,8 @@
 Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 
 - Le kit entier sert de base : `lib/` y est identique, pour que les échanges avec
-  Templeton restent une simple comparaison de dossiers.
+  Templeton restent une simple comparaison de dossiers. Les écarts, quand il en faut,
+  sont listés dans `README.md`/"Provenance", pour être reportés.
 - Noms propres au projet : titre du jeu, clés de stockage des préférences et de la
   sauvegarde, noms des fichiers exportés.
 - Grille : l'origine est en haut à gauche, la ligne du haut est la 1, et le curseur du
@@ -245,7 +246,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Les fiches : Espace informe, Entrée agit. Espace ouvre la fiche de la case, une
   information par ligne, celle du sol tout de suite sur une case sans unité, sinon après
   un choix entre l'unité, ce qu'elle transporte et le sol. Dans le menu de recrutement,
-  la fiche du type sélectionné.
+  la fiche du type sélectionné, et l'aide (F1) de ce menu ne propose plus Espace pour
+  valider. Premier écart de `lib/` avec le kit : un menu peut avoir ses touches propres.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

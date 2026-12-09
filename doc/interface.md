@@ -282,7 +282,7 @@ ouvert. Entrée sur un type abordable le recrute et referme le menu sur le compt
 rendu, puis la case : « Recrutement : infanterie rouge 2. Fonds de guerre : 150.
 Infanterie rouge 2 en C - 1, base rouge, tour fini ». L'unité recrutée a fini son tour.
 Échap referme le menu sans rien faire. **Espace** ouvre la fiche du type sélectionné,
-sans le recruter (table `recruit`, l'écran du menu enveloppé sans toucher au kit) : son
+sans le recruter (table `recruit`, les touches propres du menu, `lib/menu.js`/`menu.keys`) : son
 prix dans cette zone, sa classe, son mouvement, sa vision, ses munitions, ses armes et
 ce qu'il sait faire.
 
@@ -303,7 +303,7 @@ Contenu :
   tour), vision, munitions, niveau, chaque arme, bonus, ce qu'elle sait faire (capturer,
   réapprovisionner, transporter), son chargement, sa furtivité. Une unité à bord dit son
   transport (« À bord de chaland rouge 1. ») et son mouvement sans ce qu'il en reste ; ses
-  bonus sont ceux de la case de son transport.
+  bonus sans couverture, qu'elle ne prend d'aucun sol.
 - **Zone** : faction, intégrité et classe, jauge de capture en cours, quartier général,
   revenu, unités recrutées avec leur prix ici, classes réparées et réapprovisionnées,
   coût de sa réparation, vision, bonus (fortifications), puis ce que fait son sol.
