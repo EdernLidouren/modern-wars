@@ -4,7 +4,8 @@
 // Lancées par core/checks/index.js/runChecks (`node tools/run-checks.js game`).
 
 import { RULES } from "../../config/rules.js";
-import { createGame, validateGameState, STATE_VERSION, stateMigrations, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold, incomeOf, collectIncome, freeUnitNumber } from "../game.js";
+import { createGame, validateGameState, STATE_VERSION, MAX_INTEGRITY, zoneAt, groundAt, captureThreshold, incomeOf, collectIncome, freeUnitNumber } from "../game.js";
+import { stateMigrations } from "../migrations.js";
 import { validateContent } from "../content.js";
 import { throws, auditNonSerializable } from "../../lib/check.js";
 import { MAPS } from "../../data/maps/index.js";

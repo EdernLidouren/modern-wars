@@ -8,7 +8,8 @@
 
 import { pruneHistory } from "../history.js";
 import { moveUnit, attackUnit, captureZone, recruitUnit, passUnit, endTurn } from "../turn.js";
-import { createGame, validateGameState, stateMigrations, zoneAt } from "../game.js";
+import { createGame, validateGameState, zoneAt } from "../game.js";
+import { stateMigrations } from "../migrations.js";
 import { validateContent } from "../content.js";
 
 // Un contenu à part : un fantassin qui capture et se bat, un tank qui le

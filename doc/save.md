@@ -103,7 +103,7 @@ forme (un champ renommé, ajouté, restructuré) :
 
 1. monter `STATE_VERSION` dans `core/game.js`, à côté de la forme de l'état ;
 2. ajouter la migration de l'ancienne version vers la nouvelle dans
-   `stateMigrations(content)` : sa clé 2 lit un état de la version 2 et rend un état
+   `stateMigrations(content)` (`core/migrations.js`) : sa clé 2 lit un état de la version 2 et rend un état
    de la version 3 (chaque unité reçoit `passed: false`). Le contenu est fourni,
    comme partout dans le core : la migration 3 -> 4 y lit la réserve de munitions de
    chaque type d'unité. Elle reçoit une donnée pas encore validée : elle ne suppose

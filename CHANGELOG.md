@@ -214,6 +214,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   avec sa migration.
 - Option « Terrain après chaque coordonnée dans l'historique » (Options > Partie,
   activée par défaut) : désactivée, le sol ne suit que la case où une unité arrive.
+- Refacto, sans changement de comportement : les textes de l'écran de partie sortent
+  dans trois modules (`view/game-texts.js`, `view/info-texts.js`,
+  `view/history-text.js`) ; une table de touches `cursor` partagée par tous les modes,
+  avec sa section d'aide ; une entrée par mode de visée (`AIMS`) ; les refus communs
+  des gestes d'une unité dans le core (`actingUnit`) ; les migrations de l'état dans
+  `core/migrations.js`.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

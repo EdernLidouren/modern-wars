@@ -7,7 +7,8 @@
 // débarquement d'un transport interrompu. Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js transport`).
 
-import { createGame, validateGameState, stateMigrations, unitById, allUnits, freeUnitNumber } from "../game.js";
+import { createGame, validateGameState, unitById, allUnits, freeUnitNumber } from "../game.js";
+import { stateMigrations } from "../migrations.js";
 import { attackUnit, endTurn, embarkUnit, unloadUnit, availableActions } from "../turn.js";
 import { embarkTargets, unloadOptions } from "../transport.js";
 import { validateContent } from "../content.js";

@@ -5,11 +5,12 @@
 // module ne fait que les relier au disque et au son.
 //
 // La version de la forme de l'état et ses migrations vivent avec l'état, dans
-// le core (core/game.js/STATE_VERSION, stateMigrations), où elles se
+// le core (core/game.js/STATE_VERSION, core/migrations.js/stateMigrations), où elles se
 // vérifient au terminal (doc/save.md/"Changer la forme de l'état").
 
 import { createSaveStore } from "../lib/save-store.js";
-import { validateGameState, STATE_VERSION, stateMigrations } from "../core/game.js";
+import { validateGameState, STATE_VERSION } from "../core/game.js";
+import { stateMigrations } from "../core/migrations.js";
 import { CONTENT } from "../data/content/index.js";
 import { playInterfaceSound } from "./menu-sounds.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";

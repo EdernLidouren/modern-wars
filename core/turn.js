@@ -104,10 +104,8 @@ import { embarkTargets, unloadOptions } from "./transport.js";
 // `rules` : les règles réglables (zones ennemies infranchissables), celles du
 // jeu par défaut.
 export function moveUnit(state, content, unitId, x, y, rules = RULES) {
-  if (winningTeam(state) !== null) return { state, status: "game_over" };
-  const unit = unitById(state, unitId);
-  if (!unit) return { state, status: "unknown_unit" };
-  if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
+  const { unit, refused } = actingUnit(state, unitId, { checkDone: false });
+  if (refused) return refused;
   if (unit.status !== "ready") return { state, status: "cannot_move" };
   if (unit.x === x && unit.y === y) return { state, status: "same_cell" };
   const destination = reachableCells(state, content, unitId, rules).find((cell) => cell.x === x && cell.y === y);
@@ -279,11 +277,8 @@ function lastFreeIndex(state, content, unit, path, reached) {
 // agir (unitsAbleToAct). Son prochain geste efface la marque.
 // -> { state, status }.
 export function passUnit(state, unitId) {
-  if (winningTeam(state) !== null) return { state, status: "game_over" };
-  const unit = unitById(state, unitId);
-  if (!unit) return { state, status: "unknown_unit" };
-  if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
-  if (unit.status === "done") return { state, status: "already_done" };
+  const { unit, refused } = actingUnit(state, unitId);
+  if (refused) return refused;
   if (unit.passed) return { state, status: "already_passed" };
   return { state: updateUnit(state, unitId, { passed: true }), status: "ok" };
 }
@@ -309,11 +304,8 @@ export function passUnit(state, unitId) {
 // Chaque tir coûte ses munitions, riposte comprise. L'attaquant a fini son
 // tour, sans marque de tour passé.
 export function attackUnit(state, content, attackerId, targetId) {
-  if (winningTeam(state) !== null) return { state, status: "game_over" };
-  const attacker = unitById(state, attackerId);
-  if (!attacker) return { state, status: "unknown_unit" };
-  if (attacker.faction !== state.currentFaction) return { state, status: "not_your_turn" };
-  if (attacker.status === "done") return { state, status: "already_done" };
+  const { unit: attacker, refused } = actingUnit(state, attackerId);
+  if (refused) return refused;
   const plan = forecast(state, content, attackerId, targetId);
   if (!plan) return { state, status: "cannot_attack" };
 
@@ -421,11 +413,8 @@ function gainExperience(unit) {
 // capture : la jauge survivra à la fin du tour. Capturer ne fait jamais
 // perdre la faction qui joue : son tour continue.
 export function captureZone(state, content, unitId) {
-  if (winningTeam(state) !== null) return { state, status: "game_over" };
-  const unit = unitById(state, unitId);
-  if (!unit) return { state, status: "unknown_unit" };
-  if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
-  if (unit.status === "done") return { state, status: "already_done" };
+  const { unit, refused } = actingUnit(state, unitId);
+  if (refused) return refused;
   const plan = captureForecast(state, content, unitId);
   if (!plan) return { state, status: "cannot_capture" };
 
@@ -511,11 +500,8 @@ export function recruitUnit(state, content, x, y, unitType) {
 // a fini son tour. -> { state, status: "ok" } | { state, status: <refus> }.
 // Une unité qui capturait laisse la jauge se vider.
 export function embarkUnit(state, content, unitId, transportId) {
-  if (winningTeam(state) !== null) return { state, status: "game_over" };
-  const unit = unitById(state, unitId);
-  if (!unit) return { state, status: "unknown_unit" };
-  if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
-  if (unit.status === "done") return { state, status: "already_done" };
+  const { unit, refused } = actingUnit(state, unitId);
+  if (refused) return refused;
   if (!embarkTargets(state, content, unitId).includes(transportId)) return { state, status: "cannot_embark" };
 
   const transport = unitById(state, transportId);
@@ -549,11 +535,8 @@ export function embarkUnit(state, content, unitId, transportId) {
 //   defeated, winner : comme pour moveUnit (une unité posée sur la dernière
 //              zone de recrutement d'une faction sans unité l'élimine).
 export function unloadUnit(state, content, transportId, unitId, x, y) {
-  if (winningTeam(state) !== null) return { state, status: "game_over" };
-  const transport = unitById(state, transportId);
-  if (!transport) return { state, status: "unknown_unit" };
-  if (transport.faction !== state.currentFaction) return { state, status: "not_your_turn" };
-  if (transport.status === "done") return { state, status: "already_done" };
+  const { unit: transport, refused } = actingUnit(state, transportId);
+  if (refused) return refused;
   const carried = transport.cargo.find((unit) => unit.id === unitId);
   if (!carried) return { state, status: "not_aboard" };
   const option = unloadOptions(state, content, transportId).find((entry) => entry.unitId === unitId);
@@ -764,9 +747,6 @@ function dropAbandonedCaptures(state, content) {
   return { ...state, zones: state.zones.map((zone) => (abandoned(zone) ? { ...zone, capture: 0 } : zone)) };
 }
 
-// Un nouvel état où l'unité `unitId` a reçu les champs de `changes` ; les
-// autres unités sont partagées telles quelles (l'état n'est jamais modifié
-// en place, une copie superficielle suffit).
 // L'état où les unités furtives exposées sont découvertes (core/stealth.js/
 // revealExposed), chacune racontée dans les journaux (« reveal »), d'après
 // la vision d'après : on les voit découvertes. -> { state, revealed }, les
@@ -778,6 +758,25 @@ function discover(state, content) {
   return { state: told, revealed: revealed.map((unit) => unit.id) };
 }
 
+// Les refus communs aux gestes d'une unité, dans leur ordre : la partie est
+// gagnée, l'unité est inconnue, d'une autre faction que celle qui joue, ou a
+// fini son tour (voir l'en-tête). -> { unit, refused: null } si elle peut
+// jouer, sinon { unit: null, refused: { state, status } }, le refus tout
+// prêt à rendre. `checkDone` faux : le tour fini n'est pas vérifié ici
+// (moveUnit le refuse à sa façon, « cannot_move »).
+function actingUnit(state, unitId, { checkDone = true } = {}) {
+  const refuse = (status) => ({ unit: null, refused: { state, status } });
+  if (winningTeam(state) !== null) return refuse("game_over");
+  const unit = unitById(state, unitId);
+  if (!unit) return refuse("unknown_unit");
+  if (unit.faction !== state.currentFaction) return refuse("not_your_turn");
+  if (checkDone && unit.status === "done") return refuse("already_done");
+  return { unit, refused: null };
+}
+
+// Un nouvel état où l'unité `unitId` a reçu les champs de `changes` ; les
+// autres unités sont partagées telles quelles (l'état n'est jamais modifié
+// en place, une copie superficielle suffit).
 function updateUnit(state, unitId, changes) {
   return { ...state, units: state.units.map((unit) => (unit.id === unitId ? { ...unit, ...changes } : unit)) };
 }
