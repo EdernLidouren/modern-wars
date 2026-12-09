@@ -80,7 +80,11 @@ Le mode par défaut, table `map`.
 - **Point-virgule** : le curseur va sur l'unité désignée, et dit sa case. Si elle ne
   peut plus agir, ou qu'aucune n'a encore été désignée, il va sur l'unité en attente
   suivante, qui devient la désignée.
-- Sans unité en attente, ces trois touches disent « Plus aucune unité en mesure d'agir
+- **Tab et Maj+Tab** : les deux d'un coup, désigner l'unité en attente suivante ou
+  précédente (dans le même ordre, à partir du même repère) ET y amener le curseur, qui
+  dit sa case. Au bout de la liste, l'autre bout, avec le son `wrap` et l'étoile.
+  Ctrl+Tab et Ctrl+Maj+Tab restent au navigateur.
+- Sans unité en attente, ces cinq touches disent « Plus aucune unité en mesure d'agir
   ce tour. », avec le son de refus. Touches provisoires, choisies sur un clavier
   AZERTY, où elles se suivent : en QWERTY, les deux-points demandent Maj et ne
   répondent pas.
@@ -189,7 +193,7 @@ Quatre niveaux, chacun bouclant, avec le son et l'étoile du bouclage des menus 
 |---|---|---|
 | Ctrl+Maj+Page précédente / suivante | catégorie | « Vos unités, 13 éléments, 3 sous-catégories. », puis le premier élément |
 | Maj+Page précédente / suivante | sous-catégorie | « Unités ennemies, aériennes, 4 éléments. », puis le premier élément |
-| Page précédente / suivante | élément | « Chasseur vert 1 en A - 2, forêt, 3,2 nord-est, élément 3 sur 5, 1 sur 2. » |
+| Page précédente / suivante | élément | « Chasseur vert 1 en A - 2, forêt, 3,2 nord-est, 1 sur 2. » |
 | Alt+Page précédente / suivante | exemplaire de l'élément | « Chasseur vert 2 (32 %) en D - 8, mer, 12,5 sud, 2 sur 2. » |
 
 - **Catégories** : vos unités, unités alliées, unités ennemies, vos zones, zones
@@ -201,9 +205,10 @@ Quatre niveaux, chacun bouclant, avec le son et l'étoile du bouclage des menus 
   leur locomotion, `doc/content.md`). Zones : bases (elles recrutent), stratégiques (le
   quartier général), économiques (les autres, qui ne font que rapporter).
 - **Élément** : un type d'une seule faction (« chasseur vert ») ; les factions ne se
-  mêlent jamais. Il se dit sur son exemplaire le plus proche, suivi de sa place parmi les
-  éléments et de celle de l'exemplaire. Une unité se dit comme sur sa case, une zone
-  comme sa case vide, même si une unité l'occupe.
+  mêlent jamais. Il se dit sur son exemplaire le plus proche, suivi de la place de
+  l'exemplaire ; celle de l'élément ne se dit pas, elle chargeait l'annonce pour peu
+  d'usage. Une unité se dit comme sur sa case, une zone comme sa case vide, même si une
+  unité l'occupe.
 - **Ordre** : les éléments par leur exemplaire le plus proche du curseur, les
   exemplaires du plus proche au plus loin (à vol d'oiseau, puis en cases, puis dans
   l'ordre de lecture). Il se calcule en entrant dans une catégorie ou une
@@ -216,8 +221,8 @@ Quatre niveaux, chacun bouclant, avec le son et l'étoile du bouclage des menus 
 
 Les autres touches, sur l'exemplaire sélectionné :
 
-- **Fin** : la distance en cases, celle des portées et du déplacement (« 4 cases. »),
-  ou « ici ». **Maj+Fin** : la distance à vol d'oiseau et la direction.
+- **Fin** : la distance en cases, celle des portées et du déplacement, et la direction
+  (« 4 cases, nord-est. »), ou « ici ». **Maj+Fin** : la distance à vol d'oiseau et la direction.
 - **Origine** : le curseur saute sur l'exemplaire et dit la case, comme une flèche (le
   son de refus compris, hors de portée en visant). **Maj+Origine** : il revient où il
   était avant ce saut ; une seule case est gardée.

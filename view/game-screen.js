@@ -773,6 +773,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       goToPickedUnit(state);
       return;
     }
+    if (action === "previousPlayable" || action === "nextPlayable") {
+      jumpToWaitingUnit(state, action === "nextPlayable" ? 1 : -1);
+      return;
+    }
     if (action === "endTurn") {
       requestEndTurn();
       return;
@@ -900,6 +904,23 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const unit = picked ?? nextWaitingUnit(state, waiting, 1).unit;
     pick(unit);
     ui.cursor = { x: unit.x, y: unit.y };
+    announce(currentLine(state), { assertive: true });
+  }
+
+  // Tab et Maj+Tab : l'unité en attente suivante ou précédente devient la
+  // désignée, ET le curseur y va, avec sa case. Au bout de la liste, l'autre
+  // bout, avec le son « wrap » et l'étoile, comme virgule et deux-points.
+  function jumpToWaitingUnit(state, direction) {
+    const waiting = waitingUnits(state);
+    if (refuseNoWaitingUnit(waiting)) return;
+    const { unit, wrapped } = nextWaitingUnit(state, waiting, direction);
+    pick(unit);
+    ui.cursor = { x: unit.x, y: unit.y };
+    if (wrapped) {
+      playMenuSound("wrap");
+      announceMenuLine(currentLine(state), true);
+      return;
+    }
     announce(currentLine(state), { assertive: true });
   }
 

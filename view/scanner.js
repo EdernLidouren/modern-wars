@@ -147,25 +147,12 @@ export function makeScanner({ content, getCursor, placeCursor }) {
       sub.subcategory === null
         ? t("scanner.category", { category, count: sub.elements.length, subcategories: node.subcategories.length - 1 })
         : t("scanner.subcategory", { category, subcategory: t(`scanner.subcategory.${sub.subcategory}`), count: sub.elements.length });
-    return `${head} ${elementText(state, sub.elements, 0, 0)}`;
+    return `${head} ${copyText(state, sub.elements[0].entries, 0)}`;
   }
 
-  // L'élément d'index `elementIndex`, sur son exemplaire `entryIndex` : ce
-  // qu'il est, où il est par rapport au curseur, sa place parmi les éléments,
-  // puis celle de l'exemplaire.
-  function elementText(state, elements, elementIndex, entryIndex) {
-    const { entries } = elements[elementIndex];
-    return t("scanner.element", {
-      thing: entryText(state, entries[entryIndex]),
-      where: straightText(entries[entryIndex]),
-      index: elementIndex + 1,
-      total: elements.length,
-      copy: entryIndex + 1,
-      copies: entries.length,
-    });
-  }
-
-  // L'exemplaire seul, après Alt+PageUp ou Alt+PageDown.
+  // L'exemplaire d'index `entryIndex` d'un élément : ce qu'il est, où il est
+  // par rapport au curseur, puis sa place parmi les exemplaires. La place de
+  // l'élément ne se dit pas : elle charge l'annonce pour peu d'usage.
   function copyText(state, entries, entryIndex) {
     return t("scanner.copy", { thing: entryText(state, entries[entryIndex]), where: straightText(entries[entryIndex]), copy: entryIndex + 1, copies: entries.length });
   }
@@ -222,7 +209,7 @@ export function makeScanner({ content, getCursor, placeCursor }) {
       if (!place) return start(state, delta);
       const moved = step(place.elementIndex, delta, place.elements.length);
       select(place, { ...place, elementIndex: moved.index, entryIndex: 0 });
-      say(elementText(state, place.elements, moved.index, 0), moved.wrapped);
+      say(copyText(state, place.elements[moved.index].entries, 0), moved.wrapped);
       return true;
     },
     // Un autre exemplaire de l'élément.
@@ -278,8 +265,11 @@ export function makeScanner({ content, getCursor, placeCursor }) {
       back = { ...getCursor() };
       placeCursor(state, entry.x, entry.y);
     } else if (action === "steps") {
+      // En cases, comme les portées et le déplacement, et la direction pour
+      // savoir où chercher.
       const steps = stepDistance(getCursor(), entry);
-      announce(steps === 0 ? t("scanner.here") : t("scanner.steps", { steps }), { assertive: true });
+      const direction = directionOf(getCursor(), entry);
+      announce(steps === 0 ? t("scanner.here") : t("scanner.steps", { steps, direction: t(`scanner.direction.${direction}`) }), { assertive: true });
     } else if (action === "straight") {
       announce(straightText(entry), { assertive: true });
     }

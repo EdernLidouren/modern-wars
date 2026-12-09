@@ -57,6 +57,11 @@ export const MAP_BINDINGS = defineBindings("map", {
   previousUnit: { keys: [","], mods: [] },
   nextUnit: { keys: [":"], mods: [] },
   goToUnit: { keys: [";"], mods: [] },
+  // Tab et Maj+Tab : désigner ET y aller d'un coup. Ctrl+Tab et
+  // Ctrl+Maj+Tab (changer d'onglet) ne correspondent pas : le navigateur les
+  // garde.
+  nextPlayable: { keys: ["Tab"], mods: [] },
+  previousPlayable: { keys: ["Tab"], mods: ["shift"] },
   history: { keys: ["h"], mods: [] },
   endTurn: { keys: ["f"], mods: ["shift"] },
   save: { keys: ["s"], mods: ["shift"] },

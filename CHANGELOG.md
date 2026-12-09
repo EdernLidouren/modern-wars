@@ -236,10 +236,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Le scanner : repérer au clavier ce que sa faction connaît de la carte, dans tous les
   modes de la carte. Catégories (Ctrl+Maj+Page précédente / suivante), sous-catégories
   (Maj), éléments, un type d'une faction (Page précédente / suivante seules), et leurs
-  exemplaires (Alt), rangés depuis le curseur. Fin dit la distance en cases, Maj+Fin à
-  vol d'oiseau et la direction, Origine y amène le curseur, Maj+Origine l'y ramène.
+  exemplaires (Alt), rangés depuis le curseur. Fin dit la distance en cases et la
+  direction, Maj+Fin la distance à vol d'oiseau et la direction, Origine y amène le curseur, Maj+Origine l'y ramène.
   Chaque locomotion a sa famille (terrestre, aérienne, navale). Le relevé vient du core
   (`core/survey.js`), que l'IA lira aussi.
+- Tab et Maj+Tab : le curseur sur l'unité en attente suivante ou précédente, qui
+  devient la désignée.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa
