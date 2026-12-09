@@ -268,6 +268,57 @@ brouillard ni de la furtivité.
   leurs valeurs de départ au chargement du jeu, et passent d'un tour et d'une faction à
   l'autre.
 
+## Les menaces
+
+La vision tactique : ce qu'un joueur voyant lirait dans des zones colorées qui se
+chevauchent, résumé case par case (`view/threats.js`). Table `threats`, résolue avant
+celle du mode : elle sert en explorant comme en visant, et c'est en choisissant une
+destination qu'elle prend tout son sens.
+
+**La carte des menaces** vient du core (`core/threats.js`), pour tous les camps, et l'IA
+la lira aussi. Pour chaque unité et chaque arme, les cases qu'elle peut frapper à son
+prochain tour :
+
+- une arme qui tire après un déplacement : la portée (de son minimum à son maximum)
+  depuis chaque case où l'unité peut aller avec tout son mouvement, la sienne comprise ;
+- une arme qui ne tire pas après un déplacement : la portée depuis sa seule case ;
+- une arme principale sans munitions : rien.
+
+Une **estimation**, jamais une promesse : chaque unité est prise seule, avec son
+intégrité actuelle, sans les autres qui lui prendraient sa case ni la riposte qui la
+blesserait. Elle se calcule d'après ce que sait la faction qui joue : seules menacent
+les unités qu'elle voit (ni unité furtive cachée, ni unité dans le brouillard), et
+leurs trajets passent par ce qu'elle sait de la carte. Ses propres unités barrent le
+passage à l'ennemi, sauf une unité furtive cachée, que l'ennemi ne voit pas. Le niveau
+d'une menace contre une unité, ce sont les dégâts estimés de la meilleure arme contre
+elle posée sur la case, la couverture de la case comprise ; une arme qui ne peut pas
+viser sa classe ne la menace pas.
+
+**C** passe d'un mode à l'autre et le dit (« Menaces : ciblées. »). Le mode ajoute la
+menace à la fin de l'annonce de chaque case, et se tait quand il n'y a rien :
+
+| Mode | Ajout à l'annonce d'une case |
+|---|---|
+| désactivées | rien (au départ) |
+| ennemies | « 3 menaces » : les unités ennemies qui peuvent frapper la case |
+| ciblées | « menace 68 % » : le plus gros dégât estimé contre le SUJET posé sur la case ; sans sujet, comme « ennemies » |
+| alliées | sur un ennemi visible, « 80 % possible » : le plus gros dégât qu'on peut lui infliger ; ailleurs, « 2 alliés à portée » |
+
+Le sujet : l'unité qui vise (une destination, une cible, un débarquement), sinon l'unité
+désignée (Tab, virgule, deux-points) si elle est encore là.
+
+- **X** : les menaces de la case du curseur selon le mode (les alliées en mode allié,
+  les ennemies sinon) : « Menaces sur G - 5 : tank léger vert 1, canon léger, 68 %, 4
+  cases sud-est ; … ». Avec un sujet, la meilleure arme de chaque unité et ses dégâts,
+  de la plus forte à la plus faible ; sans sujet, toutes les armes qui atteignent la
+  case, par unité. « Aucune menace. », « Aucun allié à portée. » sinon.
+- **Maj+X** : la même liste dans un menu ; Entrée referme le menu et amène le curseur
+  sur l'unité (Maj+Origine le ramène, avec la case de retour du scanner), Espace ouvre
+  sa fiche (table `threatList`, les touches propres du menu). Sans menace, la même
+  phrase que X.
+
+Le mode est de la présentation : jamais sauvegardé, désactivé au chargement du jeu.
+
 ## Le menu d'actions
 
 Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les actions que le
@@ -609,6 +660,6 @@ menu, sans toucher au kit.
 
 ## Ce qui n'est pas sauvegardé
 
-La position du curseur, le mode, l'unité qui vise, la sélection du scanner et les réglages du radar sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
+La position du curseur, le mode, l'unité qui vise, la sélection du scanner, les réglages du radar et le mode des menaces sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
 sauvegarde (`doc/save.md`). Une partie reprise repart en exploration, le curseur placé
 comme à l'entrée en partie.

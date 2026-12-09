@@ -191,6 +191,6 @@ function isZone(target) {
 
 // La classe d'une cible, unité ou zone : ce que regarde la table de dégâts
 // d'une arme.
-function classOf(content, target) {
+export function classOf(content, target) {
   return isZone(target) ? content.zones[target.type].class : content.units[target.type].class;
 }

@@ -192,5 +192,21 @@
   "scanner.subcategory.economic": "économiques",
   "scanner.subcategory.land": "terrestres",
   "scanner.subcategory.sea": "navales",
-  "scanner.subcategory.strategic": "stratégiques"
+  "scanner.subcategory.strategic": "stratégiques",
+  "threats.allied_count": "{count, plural, one {# allié à portée} other {# alliés à portée}}",
+  "threats.allied_damage": "{damage} % possible",
+  "threats.count": "{count, plural, one {# menace} other {# menaces}}",
+  "threats.damage": "menace {damage} %",
+  "threats.item": "{unit}, {weapons, list}, {where}",
+  "threats.item_damage": "{unit}, {weapons, list}, {damage} %, {where}",
+  "threats.line": "{line}, {threat}",
+  "threats.list": "{title} : {items}.",
+  "threats.mode.allied": "alliées",
+  "threats.mode.enemy": "ennemies",
+  "threats.mode.off": "désactivées",
+  "threats.mode.targeted": "ciblées",
+  "threats.mode_set": "Menaces : {mode}.",
+  "threats.none": "Aucune menace.",
+  "threats.none_allied": "Aucun allié à portée.",
+  "threats.title": "{side, select, allied {Alliés à portée de} other {Menaces sur}} {coordinate}"
 }

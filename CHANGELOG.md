@@ -252,6 +252,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   Z et Maj+Z), parmi des cibles choisies une à la fois (Q : unités ennemies, les siennes
   et alliées, zones ennemies, les siennes et alliées, zones neutres). E le dit, Maj+E
   en fait un menu où Entrée amène le curseur et Espace ouvre la fiche.
+- La vision tactique : la carte des menaces du core (`core/threats.js`), pour tous les
+  camps, d'après ce que sait la faction. C change de mode (désactivées, ennemies,
+  ciblées, alliées), qui ajoute la menace à l'annonce des cases (« 3 menaces »,
+  « menace 68 % » contre l'unité qui vise ou celle désignée, « 2 alliés à portée »,
+  « 80 % possible » sur un ennemi). X dit les menaces de la case, Maj+X en fait un menu.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

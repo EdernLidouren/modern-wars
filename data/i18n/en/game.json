@@ -192,5 +192,21 @@
   "scanner.subcategory.economic": "economic",
   "scanner.subcategory.land": "land",
   "scanner.subcategory.sea": "naval",
-  "scanner.subcategory.strategic": "strategic"
+  "scanner.subcategory.strategic": "strategic",
+  "threats.allied_count": "{count, plural, one {# ally in range} other {# allies in range}}",
+  "threats.allied_damage": "{damage}% possible",
+  "threats.count": "{count, plural, one {# threat} other {# threats}}",
+  "threats.damage": "threat {damage}%",
+  "threats.item": "{unit}, {weapons, list}, {where}",
+  "threats.item_damage": "{unit}, {weapons, list}, {damage}%, {where}",
+  "threats.line": "{line}, {threat}",
+  "threats.list": "{title}: {items}.",
+  "threats.mode.allied": "allied",
+  "threats.mode.enemy": "enemy",
+  "threats.mode.off": "off",
+  "threats.mode.targeted": "targeted",
+  "threats.mode_set": "Threats: {mode}.",
+  "threats.none": "No threat.",
+  "threats.none_allied": "No ally in range.",
+  "threats.title": "{side, select, allied {Allies in range of} other {Threats on}} {coordinate}"
 }

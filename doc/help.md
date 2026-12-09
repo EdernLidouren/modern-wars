@@ -21,7 +21,7 @@ des textes (`core/checks/i18n-content.check.js`, donc `node tools/verify.js`) si
 une action sans sa phrase, une touche sans son nom, et une phrase restée sans raccourci
 après un renommage.
 
-Tables actuelles : `global`, `cursor`, `map`, `target`, `attack`, `unload`, `scanner`, `radar`, `info`, `recruit`, `radarResults` et `headings`
+Tables actuelles : `global`, `cursor`, `map`, `target`, `attack`, `unload`, `scanner`, `radar`, `threats`, `info`, `recruit`, `radarResults`, `threatList` et `headings`
 (`view/input.js`), `menu` (`lib/menu.js`). Une
 table déclarée dans un nouveau module ajoute l'import de ce module en tête de
 `core/checks/i18n-content.check.js`, pour que la vérification la voie.
@@ -53,10 +53,11 @@ helpSections: () => [{ id: "map" }, { id: "debug", include: (action) => isDebugE
 
 | Écran | Sections |
 |---|---|
-| L'écran de partie (`view/game-screen.js`) | `map` en explorant, `target` en visant une destination, `attack` en visant une cible, `unload` en visant où débarquer ; puis, dans tous les modes, `cursor` (les flèches), `scanner`, `radar` et `info` |
+| L'écran de partie (`view/game-screen.js`) | `map` en explorant, `target` en visant une destination, `attack` en visant une cible, `unload` en visant où débarquer ; puis, dans tous les modes, `cursor` (les flèches), `scanner`, `radar`, `threats` et `info` |
 | Tout menu (`lib/menu.js`) | `menu`, sans ce qui ne sert à rien dans CE menu : gauche et droite sans entrée réglable, Ctrl+gauche et droite sans curseur gradué, Ctrl+haut et bas sans entrée vide, Échap dans un menu qu'on ne ferme pas ainsi ; puis, si le menu a ses touches propres (`menu.keys`), leur table, et `menu` tait les touches qu'elle prend |
 | Le menu de recrutement | `menu` sans Espace, puis `recruit` (Espace : la fiche du type) |
 | Le menu des résultats du radar | `menu` sans Espace, puis `radarResults` (Espace : la fiche du résultat) |
+| Le menu des menaces d'une case | `menu` sans Espace, puis `threatList` (Espace : la fiche de l'unité) |
 | Toujours, à la suite | `global` (`main.js`) |
 
 Un écran SANS `helpSections` n'ouvre pas d'aide : c'est voulu pour un écran vide posé

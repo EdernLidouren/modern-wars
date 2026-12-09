@@ -1,0 +1,97 @@
+// LA VISION TACTIQUE — les menaces de la carte, dites au joueur
+// (doc/interface.md/"Les menaces"). Ce qu'un joueur voyant lirait dans des
+// zones colorées qui se chevauchent, résumé case par case : un mode (C) qui
+// ajoute la menace à l'annonce de chaque case survolée, et le détail sur
+// demande (X, Maj+X). Le calcul est au core (core/threats.js) ; ce fichier ne
+// garde que le mode, de la présentation pure, jamais sauvegardée.
+//
+// Quatre modes, dans l'ordre de C :
+//   off      : rien ;
+//   enemy    : combien d'unités ennemies peuvent frapper la case ;
+//   targeted : le plus gros dégât estimé contre le SUJET posé sur la case
+//              (l'unité qui vise, sinon l'unité désignée), et sans sujet,
+//              comme enemy ;
+//   allied   : sur un ennemi visible, le plus gros dégât qu'on peut lui
+//              infliger ; ailleurs, combien de ses unités et d'alliés
+//              peuvent frapper la case.
+
+import { threatMap, threatsAt } from "../core/threats.js";
+import { directionOf, stepDistance } from "../core/survey.js";
+import { unitById, areAllied } from "../core/game.js";
+import { t } from "../data/i18n/index.js";
+import { announce } from "../lib/announce.js";
+import { unitName, withIntegrity, unitAt, coordinateOf } from "./game-texts.js";
+
+export const THREAT_MODES = ["off", "enemy", "targeted", "allied"];
+
+// `content` : le registre ; `subjectOf(state)` : l'unité de la faction qui
+// joue dont la menace ciblée parle, ou null.
+// -> { onCycle(), cellText(state, x, y), detailsOf(state, x, y) }.
+export function makeThreatView({ content, subjectOf }) {
+  let mode = "off";
+  // La carte du dernier état et du dernier savoir demandés : un nouvel état
+  // (chaque geste en rend un) ou une autre faction, et elle se recalcule.
+  let cache = { state: null, viewer: null, map: null };
+
+  function mapOf(state) {
+    if (cache.state !== state || cache.viewer !== state.currentFaction) {
+      cache = { state, viewer: state.currentFaction, map: threatMap(state, content, state.currentFaction) };
+    }
+    return cache.map;
+  }
+
+  // Ce que le mode demande à la carte sur (x, y) : le côté et le sujet.
+  function queryOf(state, x, y) {
+    if (mode === "allied") {
+      const enemy = unitAt(state, content, x, y);
+      const target = enemy && !areAllied(state, enemy.faction, state.currentFaction) ? enemy : null;
+      return { side: "allied", subject: target };
+    }
+    return { side: "enemy", subject: mode === "targeted" ? subjectOf(state) : null };
+  }
+
+  // C : le mode suivant, dit.
+  function onCycle() {
+    mode = THREAT_MODES[(THREAT_MODES.indexOf(mode) + 1) % THREAT_MODES.length];
+    announce(t("threats.mode_set", { mode: t(`threats.mode.${mode}`) }), { assertive: true });
+  }
+
+  // Ce que le mode ajoute à l'annonce de la case (x, y), ou null : rien à
+  // dire (mode désactivé, aucune menace).
+  function cellText(state, x, y) {
+    if (mode === "off") return null;
+    const query = queryOf(state, x, y);
+    const threats = threatsAt(state, content, mapOf(state), x, y, query);
+    if (threats.length === 0) return null;
+    if (query.side === "allied") {
+      return query.subject ? t("threats.allied_damage", { damage: threats[0].damage }) : t("threats.allied_count", { count: threats.length });
+    }
+    return query.subject ? t("threats.damage", { damage: threats[0].damage }) : t("threats.count", { count: threats.length });
+  }
+
+  // X et Maj+X : le détail des menaces de la case (x, y) selon le mode (les
+  // alliées en mode allié, les ennemies sinon), de la plus forte à la plus
+  // faible quand il y a un sujet. -> { title, empty, items: [{ unitId, x, y,
+  // text }] }, `empty` : la phrase à dire s'il n'y a rien.
+  function detailsOf(state, x, y) {
+    const query = queryOf(state, x, y);
+    const threats = threatsAt(state, content, mapOf(state), x, y, query);
+    const allied = query.side === "allied";
+    const items = threats.map((threat) => {
+      const unit = unitById(state, threat.unitId);
+      const slots = threat.slot === null ? threat.slots : [threat.slot];
+      const weapons = slots.map((slot) => t(`weapon.${content.units[unit.type].weapons[slot].id}.name`));
+      const steps = stepDistance({ x, y }, unit);
+      const where = steps === 0 ? t("scanner.here") : t("radar.distance", { steps, direction: t(`scanner.direction.${directionOf({ x, y }, unit)}`) });
+      const head = { unit: withIntegrity(unitName(unit), unit), weapons, where };
+      return { unitId: unit.id, x: unit.x, y: unit.y, text: threat.damage === null ? t("threats.item", head) : t("threats.item_damage", { ...head, damage: threat.damage }) };
+    });
+    return {
+      title: t("threats.title", { side: allied ? "allied" : "enemy", coordinate: coordinateOf(state, x, y) }),
+      empty: t(allied ? "threats.none_allied" : "threats.none"),
+      items,
+    };
+  }
+
+  return { onCycle, cellText, detailsOf };
+}

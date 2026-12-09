@@ -72,7 +72,8 @@ import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, e
 import { embarkTargets, unloadOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS } from "./input.js";
+import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS, THREAT_BINDINGS } from "./input.js";
+import { makeThreatView } from "./threats.js";
 import { makeRadar, RADAR_TARGETS } from "./radar.js";
 import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
@@ -246,6 +247,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   const scanner = makeScanner({ content, getCursor: () => ui.cursor, placeCursor: (state, x, y) => moveCursor(state, x, y) });
   // Le radar (view/radar.js) : ce qui entoure le curseur ; ses deux menus
   // sont ceux de l'écran.
+  // La vision tactique (view/threats.js) : son sujet, l'unité qui vise,
+  // sinon l'unité désignée encore là (Tab, virgule, deux-points).
+  const threatView = makeThreatView({
+    content,
+    subjectOf: (state) => {
+      if (ui.target) return unitById(state, ui.target.unitId);
+      if (!ui.picked || ui.picked.faction !== state.currentFaction) return null;
+      return unitById(state, ui.picked.id) ?? null;
+    },
+  });
   const radar = makeRadar({ content, getCursor: () => ui.cursor, openResults: (state, sweep) => openRadarResults(state, sweep), openTargets: () => openRadarTargets() });
 
   // Pose un nouvel état de partie, rendu par une transaction.
@@ -305,10 +316,14 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
   // Ce que dit la case du curseur dans le mode courant : la case, ou ce
   // qu'en fait le mode « viser » en cours (AIMS).
+  // La vision tactique, si elle est active, y ajoute la menace de la case
+  // (view/threats.js), en dernier.
   function currentLine(state) {
     const { x, y } = ui.cursor;
     const base = cellText(state, content, x, y);
-    return ui.target ? AIMS[ui.target.kind].line(state, x, y, base) : base;
+    const line = ui.target ? AIMS[ui.target.kind].line(state, x, y, base) : base;
+    const threat = threatView.cellText(state, x, y);
+    return threat ? t("threats.line", { line, threat }) : line;
   }
 
   // Les modes « viser », un par sorte de cible (`ui.target.kind`). Chacun :
@@ -844,6 +859,44 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         ...cargo.map((carried) => choice(withIntegrity(unitName(carried), carried), () => unitSheet(state, content, carried, unit))),
         choice(groundText(state, content, x, y), () => groundSheet(state, content, x, y)),
       ],
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // C, X et Maj+X : la vision tactique. X dit les menaces de la case du
+  // curseur ; Maj+X en fait un menu, où Entrée amène le curseur sur l'unité
+  // et Espace ouvre sa fiche. Sans menace : la même phrase dans les deux cas.
+  function onThreatAction(action, state) {
+    if (action === "cycleMode") {
+      threatView.onCycle();
+      return;
+    }
+    const { x, y } = ui.cursor;
+    const details = threatView.detailsOf(state, x, y);
+    if (details.items.length === 0) {
+      announce(details.empty, { assertive: true });
+      return;
+    }
+    if (action === "list") {
+      announce(t("threats.list", { title: details.title, items: details.items.map((item) => item.text).join(" ; ") }), { assertive: true });
+      return;
+    }
+    const menu = {
+      title: "game.entry",
+      titleParams: { text: details.title },
+      closable: true,
+      keys: { id: "threatList", onAction: (_action, index) => openSheet(unitSheet(state, content, unitById(state, details.items[index].unitId))) },
+      entries: details.items.map((item) => ({
+        label: "game.entry",
+        labelParams: { text: item.text },
+        onActivate: () => {
+          onReturn = () => {
+            scanner.rememberCursor();
+            moveCursor(getSession(), item.x, item.y);
+          };
+          popScreen();
+        },
+      })),
     };
     pushScreen(makeMenuScreen(menu, t));
   }
@@ -1487,6 +1540,12 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         scanner.onAction(scan, state);
         return;
       }
+      const threat = resolveAction(THREAT_BINDINGS, event.key, event.mods);
+      if (threat) {
+        event.preventDefault();
+        onThreatAction(threat, state);
+        return;
+      }
       const sweep = resolveAction(RADAR_BINDINGS, event.key, event.mods);
       if (sweep) {
         event.preventDefault();
@@ -1527,7 +1586,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
     // Aide des touches (lib/help.js) : la table du mode courant ; les touches
     // globales sont ajoutées par main.js.
-    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "scanner" }, { id: "radar" }, { id: "info" }],
+    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "scanner" }, { id: "radar" }, { id: "threats" }, { id: "info" }],
 
     setNotice(text) {
       notice = text;

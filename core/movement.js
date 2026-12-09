@@ -61,20 +61,30 @@ export function movementLeft(state, content, unit) {
 // la transaction de déplacement.
 // `rules` : les règles réglables, celles du jeu par défaut ; les
 // vérifications passent les leurs.
-export function reachableCells(state, content, unitId, rules = RULES) {
+// `viewer` : la faction d'après le savoir de laquelle calculer, celle de
+// l'unité par défaut. Une autre, pour prévoir où ira une unité qui n'est pas
+// à elle (core/threats.js) : sans rien apprendre de ce qu'elle ne sait pas.
+// Une unité furtive cachée ne compte jamais pour une unité qui n'est pas de
+// son camp : elle ne la voit pas.
+// `fullMovement` : tout le mouvement du type, ce qu'aura l'unité à son
+// prochain tour, même si elle a déjà servi dans celui-ci.
+export function reachableCells(state, content, unitId, rules = RULES, { viewer = null, fullMovement = false } = {}) {
   const unit = unitById(state, unitId);
   const width = state.terrain[0].length;
   const height = state.terrain.length;
+  const knower = viewer ?? unit.faction;
   // Ce qui reste après une interruption, pour une unité de la faction qui
   // joue ; tout son mouvement pour une autre (voir movementLeft).
-  const budget = content.units[unit.type].movement - (unit.faction === state.currentFaction ? unit.spent : 0);
+  const spent = unit.faction === state.currentFaction && !fullMovement ? unit.spent : 0;
+  const budget = content.units[unit.type].movement - spent;
   const layer = layerOf(content, unit.type);
 
-  // Ce que la case contient, VU par la faction de l'unité : rien, une unité
+  // Ce que la case contient, VU par la faction qui sait : rien, une unité
   // qu'on traverse sans s'arrêter, ou un ennemi de la même couche qui bloque.
   const occupants = new Map();
-  for (const other of visibleUnits(state, content, unit.faction)) {
+  for (const other of visibleUnits(state, content, knower)) {
     if (other.id === unit.id) continue;
+    if (other.hidden && !areAllied(state, unit.faction, other.faction)) continue;
     const blocks = !areAllied(state, unit.faction, other.faction) && layerOf(content, other.type) === layer;
     occupants.set(other.y * width + other.x, blocks ? "block" : "pass");
   }
@@ -84,7 +94,7 @@ export function reachableCells(state, content, unitId, rules = RULES) {
   const capturer = content.units[unit.type].capture;
   const enemyZones = new Map();
   for (const zone of state.zones) {
-    const owner = knownFaction(zone, unit.faction);
+    const owner = knownFaction(zone, knower);
     if (capturer || owner === null || areAllied(state, unit.faction, owner)) continue;
     const blocks = layer === "surface" && rules.enemyZonesBlock;
     enemyZones.set(zone.y * width + zone.x, blocks ? "block" : "pass");

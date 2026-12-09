@@ -103,6 +103,23 @@ export const RADAR_BINDINGS = defineBindings("radar", {
   targets: { keys: ["q"], mods: [] },
 });
 
+// La VISION TACTIQUE (view/threats.js, doc/interface.md/"Les menaces") : C
+// change le mode, qui ajoute la menace à l'annonce des cases ; X dit les
+// menaces de la case, Maj+X en fait un menu. Le même dans tous les modes,
+// résolu AVANT la table du mode, avec sa propre section d'aide.
+export const THREAT_BINDINGS = defineBindings("threats", {
+  cycleMode: { keys: ["c"], mods: [] },
+  list: { keys: ["x"], mods: [] },
+  listMenu: { keys: ["x"], mods: ["shift"] },
+});
+
+// Le menu des menaces d'une case, en plus de la navigation des menus
+// (lib/menu.js, `menu.keys`) : Espace ouvre la fiche de l'unité, Entrée y
+// amène le curseur.
+defineBindings("threatList", {
+  sheet: { keys: [" "], mods: [] },
+});
+
 // Le menu des résultats du radar, en plus de la navigation des menus
 // (lib/menu.js, `menu.keys`) : Espace ouvre la fiche de la case du
 // résultat, Entrée y amène le curseur.
