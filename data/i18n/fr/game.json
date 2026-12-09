@@ -152,7 +152,7 @@
   "game.zone_capture": "{zone}, capture {progress} sur {threshold}",
   "geography.everywhere": "{locomotions, list} : toute la carte.",
   "geography.none": "Aucune locomotion ne peut se tenir ici.",
-  "geography.region": "{locomotions, list} : {cells, plural, one {# case} other {# cases}}, {zones, plural, =0 {aucune zone} one {# zone} other {# zones}}.",
+  "geography.region": "{locomotions, list} : {cells, plural, one {# case} other {# cases}}, {zones, plural, =0 {aucune zone} one {# zone} other {# zones}}{island, select, yes {, île} other {}}.",
   "radar.distance": "{steps, plural, one {# case} other {# cases}} {direction}",
   "radar.item": "{thing}, {where}",
   "radar.nothing": "Rayon {range}, {targets} : rien.",

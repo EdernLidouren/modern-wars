@@ -6,7 +6,7 @@
 // core/checks/index.js/runChecks (`node tools/run-checks.js regions`).
 
 import { gridNeighbors, gridComponents } from "../grid.js";
-import { accessRegions, regionOf, regionsAt } from "../regions.js";
+import { accessRegions, regionOf, regionsAt, recruitRegions, isIsland } from "../regions.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -26,16 +26,21 @@ const content = validateContent({
     sea: { moveCosts: { ship: 1, rotor: 1 }, cover: 0 },
   },
   zones: {
+    // La caserne recrute l'infanterie et les chenilles.
+    barracks: { class: "structure", moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 20, production: 0, recruits: ["grunt", "tank"] },
     city: { class: "structure", moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 20, production: 0 },
     // Le port : sur la côte, aux navires comme aux unités terrestres.
     port: { class: "structure", moveCosts: { foot: 1, tread: 1, ship: 1, rotor: 1 }, cover: 20, production: 0 },
   },
   weapons: {},
-  units: { grunt: { class: "troop", locomotion: "foot", movement: 3 } },
+  units: {
+    grunt: { class: "troop", locomotion: "foot", movement: 3, cost: 100 },
+    tank: { class: "troop", locomotion: "tread", movement: 3, cost: 300 },
+  },
 });
 
 // Une carte d'après des lignes de lettres : . plaine, ^ montagne, ~ mer ;
-// `zones` : [type, x, y]. Une unité rouge et une verte, pour que la partie
+// `zones` : [type, x, y, faction?]. Une unité rouge et une verte, pour que la partie
 // soit valide, posées sur les cases `at` (par défaut (0, 0) et (1, 0)) : les
 // régions ne les regardent pas.
 const LETTERS = { ".": "plain", "^": "mountain", "~": "sea" };
@@ -46,7 +51,7 @@ function board(rows, zones = [], at = [[0, 0], [1, 0]]) {
       fog: false,
       factions: [{ id: "red" }, { id: "green" }],
       units: ["red", "green"].map((faction, i) => ({ type: "grunt", faction, x: at[i][0], y: at[i][1] })),
-      zones: zones.map(([type, x, y]) => ({ type, x, y })),
+      zones: zones.map(([type, x, y, faction]) => (faction ? { type, x, y, faction } : { type, x, y })),
     },
     content
   );
@@ -108,5 +113,22 @@ export default function checkRegions(run) {
     // Sans montagnes, l'infanterie et les chenilles partagent tout.
     const open = accessRegions(board(["...", "~~~"]), content);
     run.same("les mêmes cases : un seul groupe", ["foot+tread", "rotor"], regionsAt(open, 0, 0).map((group) => group.locomotions.join("+")));
+  });
+
+  run.section("les îles", () => {
+    // La caserne rouge à l'ouest ; une vallée fermée aux chenilles à l'est,
+    // avec une ville ; au sud, la mer, où le rouge ne recrute rien.
+    const state = board(["..^..", "..^..", "~~~~~"], [["barracks", 0, 0, "red"], ["city", 4, 0]], [[1, 0], [0, 1]]);
+    const analysis = accessRegions(state, content);
+    const red = recruitRegions(state, content, analysis, "red");
+    run.same("où le rouge recrute : une région par locomotion recrutée", { foot: [0], tread: [0] }, Object.fromEntries(Object.entries(red).map(([locomotion, ids]) => [locomotion, [...ids]])));
+    run.same("la vallée, avec une zone, hors de ses régions : une île pour les chenilles", true, isIsland(red, regionOf(analysis, "tread", 4, 0)));
+    run.same("l'infanterie y va à pied : pas une île pour elle", false, isIsland(red, regionOf(analysis, "foot", 4, 0)));
+    run.same("une locomotion qu'il ne recrute nulle part : la question ne se pose pas", null, isIsland(red, regionOf(analysis, "ship", 0, 2)));
+    run.same("le vert ne recrute rien : jamais d'île", {}, recruitRegions(state, content, analysis, "green"));
+    // Sans zone, une région n'est pas une île : rien à y prendre.
+    const empty = board(["..^..", "..^..", "~~~~~"], [["barracks", 0, 0, "red"]], [[1, 0], [0, 1]]);
+    const emptyAnalysis = accessRegions(empty, content);
+    run.same("une région sans zone n'est pas une île", false, isIsland(recruitRegions(empty, content, emptyAnalysis, "red"), regionOf(emptyAnalysis, "tread", 4, 0)));
   });
 }

@@ -188,8 +188,12 @@ qui couvre toute la carte se dit « toute la carte ». De la plus petite région
 grande : la plus petite est la plus contraignante (une vallée, une île), donc dite
 d'abord. Dans la vallée de la carte d'analyse :
 
-« Tank et véhicule : 2 cases, 1 zone. Infanterie : 120 cases, 9 zones. Hélicoptère :
-toute la carte. »
+« Tank et véhicule : 2 cases, 1 zone, île. Infanterie : 120 cases, 9 zones.
+Hélicoptère : toute la carte. »
+
+« île » suit une région qui en est une pour la faction qui joue
+(`doc/map-analysis.md`/"Les îles") : pour des locomotions dites ensemble, quand c'en est
+une pour au moins l'une d'elles, et pour aucune ce n'est pas le cas.
 
 Les locomotions qui ne peuvent pas se tenir sur la case ne sont pas citées. La
 géographie ne regarde ni les unités ni les propriétaires des zones ; elle se garde en

@@ -79,6 +79,41 @@ export function regionsAt(analysis, x, y) {
   return groups;
 }
 
+// Les régions où la faction `factionId` fait naître ses unités : pour chaque
+// locomotion qu'au moins une de ses zones recrute, les numéros des régions
+// qui contiennent une telle zone. Ses zones telles qu'elles SONT : une
+// faction sait toujours ce qui lui appartient.
+// -> { [locomotion]: Set de numéros de région } ; une locomotion qu'aucune
+//   de ses zones ne recrute n'y figure pas.
+export function recruitRegions(state, content, analysis, factionId) {
+  const byLocomotion = {};
+  for (const zone of state.zones) {
+    if (zone.faction !== factionId) continue;
+    for (const unitType of content.zones[zone.type].recruits) {
+      const locomotion = content.units[unitType].locomotion;
+      const region = regionOf(analysis, locomotion, zone.x, zone.y);
+      // Une zone recrute toujours des unités qui peuvent s'y tenir
+      // (doc/content.md) : la région existe. Par prudence, rien sinon.
+      if (region === null) continue;
+      (byLocomotion[locomotion] ??= new Set()).add(region.id);
+    }
+  }
+  return byLocomotion;
+}
+
+// La région `region` (d'une locomotion) est-elle une ÎLE pour la faction
+// dont `recruits` dit où elle recrute (recruitRegions) ? Une île : une
+// région qui contient des zones, mais aucune de ses zones qui recrutent
+// cette locomotion. Ses unités de cette locomotion n'y arrivent donc qu'en
+// transport, et n'en partent pas sans lui (doc/map-analysis.md/"Les îles").
+// -> null quand la question ne se pose pas (la faction ne recrute cette
+//   locomotion nulle part), sinon vrai ou faux.
+export function isIsland(recruits, region) {
+  const home = recruits[region.locomotion];
+  if (home === undefined) return null;
+  return region.zones.length > 0 && !home.has(region.id);
+}
+
 // Les mêmes cases, dans le même ordre (celui de lecture, pour toutes).
 function sameCells(a, b) {
   return a.length === b.length && a.every((cell, i) => cell === b[i]);

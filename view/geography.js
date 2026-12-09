@@ -3,7 +3,7 @@
 // autour de la case du curseur. Le calcul est au core ; ce fichier le garde
 // en cache et le met en phrases.
 
-import { accessRegions, regionsAt } from "../core/regions.js";
+import { accessRegions, regionsAt, regionOf, recruitRegions, isIsland } from "../core/regions.js";
 import { t } from "../data/i18n/index.js";
 
 // `content` : le registre. -> { regionsText(state, x, y) }.
@@ -24,9 +24,14 @@ export function makeGeography({ content }) {
   // G : les régions d'accès de la case (x, y), les locomotions qui partagent
   // la même regroupées, de la plus petite région à la plus grande : la plus
   // petite est la plus contraignante (une vallée, une île), donc dite
-  // d'abord. À égalité, dans l'ordre des locomotions du contenu.
+  // d'abord. À égalité, dans l'ordre des locomotions du contenu. Une île
+  // pour la faction qui joue se dit (core/regions.js/isIsland) : pour un
+  // groupe, quand c'en est une pour au moins une de ses locomotions et pour
+  // aucune ce n'est pas le cas (la question ne se pose pas pour les autres).
+  // Où elle recrute change avec ses zones : recalculé à chaque fois.
   function regionsText(state, x, y) {
     const analysis = analysisOf(state);
+    const recruits = recruitRegions(state, content, analysis, state.currentFaction);
     const total = analysis.width * analysis.height;
     const groups = regionsAt(analysis, x, y).sort((a, b) => a.region.cells.length - b.region.cells.length);
     if (groups.length === 0) return t("geography.none");
@@ -34,7 +39,9 @@ export function makeGeography({ content }) {
       .map(({ locomotions, region }) => {
         const names = locomotions.map((locomotion) => t(`locomotion.${locomotion}.name`));
         if (region.cells.length === total) return t("geography.everywhere", { locomotions: names });
-        return t("geography.region", { locomotions: names, cells: region.cells.length, zones: region.zones.length });
+        const verdicts = locomotions.map((locomotion) => isIsland(recruits, regionOf(analysis, locomotion, x, y)));
+        const island = verdicts.includes(true) && !verdicts.includes(false);
+        return t("geography.region", { locomotions: names, cells: region.cells.length, zones: region.zones.length, island: island ? "yes" : "no" });
       })
       .join(" ");
   }

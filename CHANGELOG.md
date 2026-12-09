@@ -266,6 +266,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   chenilles, trois mers séparées et une langue de terre.
 - G dit les régions d'accès de la case du curseur : la taille et les zones de la région de
   chaque locomotion, de la plus petite à la plus grande.
+- Les îles : une région avec des zones, mais aucune zone de la faction qui recrute sa
+  locomotion ; G le dit (« 4 cases, 2 zones, île »).
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

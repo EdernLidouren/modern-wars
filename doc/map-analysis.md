@@ -43,9 +43,24 @@ d'un port est une région pour les navires ; les airs n'en font souvent qu'une.
 - `regionsAt` regroupe les locomotions dont la région d'une case est exactement la
   même : sur une plaine ouverte, infanterie, chenilles et roues n'en font qu'une.
 
-Ce qu'on en tirera : une île au sens du jeu (des zones qu'une locomotion n'atteint
-pas depuis ses bases, qu'il faudra donc prendre par la mer ou les airs), et pour l'IA,
-l'estimation de ses besoins en transport.
+## Les îles
+
+Une île, au sens du jeu, se juge pour une faction et une locomotion : une région qui
+contient des zones, mais aucune des zones de la faction qui recrutent cette locomotion
+(`core/regions.js`/`isIsland`, d'après `recruitRegions`). Ses unités de cette
+locomotion n'y arrivent qu'en transport, et n'en repartent pas sans lui : la vallée de
+la carte d'analyse est une île pour les tanks rouges, pas pour leur infanterie ; l'île
+du détroit en est une pour les deux.
+
+- Une région sans zone n'est jamais une île : il n'y a rien à y prendre (un lac, une
+  baie).
+- Une locomotion que la faction ne recrute nulle part : la question ne se pose pas
+  (`null`), ni île ni terre ferme.
+- Les zones de la faction telles qu'elles sont : elle sait toujours ce qui lui
+  appartient. L'île change donc avec les captures : prendre le port d'une île en fait
+  une terre ferme pour les navires, une base pour les unités terrestres.
+
+C'est la conclusion dont l'IA aura besoin pour estimer ses besoins en transport.
 
 Voir ce que le core reconnaît sur une carte : `node tools/analyze-map.js`
 (`doc/tools.md`).
