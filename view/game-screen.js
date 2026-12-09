@@ -9,7 +9,7 @@
 // L'écran appelle la transaction, pose l'état rendu (setSession) et annonce
 // d'après ce qu'elle a FAIT.
 //
-// Deux MODES, chacun sa table de touches (view/input.js) :
+// Deux MODES, chacun ses tables de touches (view/input.js) :
 //   map    : explorer. Les flèches déplacent le curseur, qui dit l'unité de
 //            la case (son intégrité si elle est abîmée, son statut si elle est
 //            de la faction qui joue et a déjà servi), le terrain et la
@@ -22,14 +22,16 @@
 //            précédente ou suivante, sans bouger le curseur, et point-virgule
 //            y amène le curseur ; Maj+F finit le tour ; Échap ouvre le menu
 //            pause.
-//   target : viser une case : la destination d'un déplacement (chaque case
+//   viser  : choisir une case, un mode par sorte de cible (AIMS), chacun sa
+//            table : la destination d'un déplacement (`target` : chaque case
 //            dit son coût, « sur place » pour la case de départ, ou « hors de
-//            portée » avec le son de refus), ou la cible d'une attaque (table
-//            `attack` : chaque cible valide dit la prévision du combat ; toute
-//            autre case, unité ou non, « hors de portée » hors de la portée
-//            des armes, ou « cible invalide » à portée, avec le son de refus ;
-//            Tab ouvre la liste des cibles valides, d'où Entrée attaque).
-//            Entrée choisit, Échap annule.
+//            portée » avec le son de refus), la cible d'une attaque (`attack` :
+//            chaque cible valide dit la prévision du combat ; toute autre
+//            case « hors de portée » ou « cible invalide », avec le son de
+//            refus), ou où débarquer (`unload`). Tab ouvre la liste des choix
+//            valides quand le mode en a une. Entrée choisit, Échap annule.
+// Les flèches (table `cursor`) et les informations (table `info`) sont les
+// mêmes dans tous les modes, résolues avant la table du mode.
 //
 // VICTOIRE : quand une attaque ou une capture laisse une seule équipe en
 // jeu, un menu le dit, et sa seule entrée ramène au menu principal.
@@ -275,22 +277,66 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     while (enterCount === before && activeScreen() && activeScreen() !== screen) popScreen();
   }
 
-  // Ce que dit la case du curseur dans le mode courant.
+  // Ce que dit la case du curseur dans le mode courant : la case, ou ce
+  // qu'en fait le mode « viser » en cours (AIMS).
   function currentLine(state) {
     const { x, y } = ui.cursor;
     const base = cellText(state, content, x, y);
-    if (!ui.target) return base;
-    if (ui.target.kind === "attack") {
-      const target = attackTargetAt(state, x, y);
-      if (target) return forecastText(state, target);
-      return t(isInAttackRange(state, x, y) ? "game.attack.invalid" : "game.attack.out_of_range", { cell: base });
-    }
-    if (ui.target.kind === "unload") return targetCell(x, y) ? base : t("game.unload.invalid", { cell: base });
-    const cell = targetCell(x, y);
-    if (!cell) return t("game.target.out_of_range", { cell: base });
-    if (cell.cost === 0) return t("game.target.stay", { cell: base });
-    return t("game.target.cost", { cell: base, cost: cell.cost });
+    return ui.target ? AIMS[ui.target.kind].line(state, x, y, base) : base;
   }
+
+  // Les modes « viser », un par sorte de cible (`ui.target.kind`). Chacun :
+  //   bindings  : sa table de touches (view/input.js), et `help`, son id
+  //               pour l'aide (F1) ;
+  //   line(state, x, y, base) : ce que dit la case (x, y), `base` étant
+  //               ce qu'elle dit en explorant ;
+  //   aimable(state, x, y) : la case peut-elle être choisie ? Sinon, le son
+  //               de refus au passage du curseur ;
+  //   confirm(state) : Entrée sur la case du curseur ;
+  //   list(state) : Tab, la liste des choix valides (absent : pas de Tab) ;
+  //   cancelled : ce que dit Échap, avant la case de l'unité.
+  // Ajouter une sorte de cible, c'est ajouter une entrée ici, sa table de
+  // touches et ses textes.
+  const AIMS = {
+    // Une destination : chaque case accessible dit son coût.
+    move: {
+      bindings: TARGET_BINDINGS,
+      help: "target",
+      line: (state, x, y, base) => {
+        const cell = targetCell(x, y);
+        if (!cell) return t("game.target.out_of_range", { cell: base });
+        if (cell.cost === 0) return t("game.target.stay", { cell: base });
+        return t("game.target.cost", { cell: base, cost: cell.cost });
+      },
+      aimable: (state, x, y) => targetCell(x, y) !== null,
+      confirm: (state) => confirmMove(state),
+      cancelled: "game.move_cancelled",
+    },
+    // Une cible : chaque cible valide dit la prévision du combat.
+    attack: {
+      bindings: ATTACK_BINDINGS,
+      help: "attack",
+      line: (state, x, y, base) => {
+        const target = attackTargetAt(state, x, y);
+        if (target) return forecastText(state, target);
+        return t(isInAttackRange(state, x, y) ? "game.attack.invalid" : "game.attack.out_of_range", { cell: base });
+      },
+      aimable: (state, x, y) => attackTargetAt(state, x, y) !== null,
+      confirm: (state) => confirmAttack(state),
+      list: (state) => openTargetList(state),
+      cancelled: "game.attack.cancelled",
+    },
+    // Où débarquer : une case de débarquement se dit comme en explorant.
+    unload: {
+      bindings: UNLOAD_BINDINGS,
+      help: "unload",
+      line: (state, x, y, base) => (targetCell(x, y) ? base : t("game.unload.invalid", { cell: base })),
+      aimable: (state, x, y) => targetCell(x, y) !== null,
+      confirm: (state) => confirmUnload(state),
+      list: (state) => openUnloadList(state),
+      cancelled: "game.unload.cancelled",
+    },
+  };
 
   // La case accessible (x, y) du déplacement en cours, ou la case de
   // débarquement (x, y), ou null.
@@ -322,11 +368,6 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // La case (x, y) est-elle à la portée des armes de l'unité qui attaque ?
   function isInAttackRange(state, x, y) {
     return inWeaponRange(content, unitById(state, ui.target.unitId), x, y);
-  }
-
-  // La case du curseur peut-elle être choisie dans le mode « viser » ?
-  function isAimable(state, x, y) {
-    return ui.target.kind === "attack" ? attackTargetAt(state, x, y) !== null : targetCell(x, y) !== null;
   }
 
   // Le menu des actions de l'unité : une entrée par action que le core
@@ -820,26 +861,21 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
   // --- Touches, mode « viser » -----------------------------------------------
 
+  // Les touches du mode « viser » en cours (AIMS) : Échap annule et ramène
+  // le curseur sur l'unité, Tab ouvre la liste des choix valides, Entrée
+  // choisit la case.
   function onTargetAction(action, state) {
-    const { unitId, kind } = ui.target;
+    const aim = AIMS[ui.target.kind];
     if (action === "cancel") {
-      const unit = unitById(state, unitId);
+      const unit = unitById(state, ui.target.unitId);
       ui.target = null;
       ui.cursor = { x: unit.x, y: unit.y };
       playMenuSound("cancel");
-      const cancelled = t({ attack: "game.attack.cancelled", unload: "game.unload.cancelled", move: "game.move_cancelled" }[kind]);
-      announce(joinSentences(cancelled, currentLine(state)), { assertive: true });
+      announce(joinSentences(t(aim.cancelled), currentLine(state)), { assertive: true });
       return;
     }
-    if (action === "targetList") {
-      if (kind === "unload") openUnloadList(state);
-      else openTargetList(state);
-      return;
-    }
-    if (action !== "confirm") return;
-    if (kind === "attack") confirmAttack(state);
-    else if (kind === "unload") confirmUnload(state);
-    else confirmMove(state);
+    if (action === "targetList" && aim.list) aim.list(state);
+    else if (action === "confirm") aim.confirm(state);
   }
 
   // Entrée sur une case, en visant une destination.
@@ -1251,7 +1287,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         onInfoAction(info, state);
         return;
       }
-      const bindings = !ui.target ? MAP_BINDINGS : { attack: ATTACK_BINDINGS, unload: UNLOAD_BINDINGS, move: TARGET_BINDINGS }[ui.target.kind];
+      const bindings = ui.target ? AIMS[ui.target.kind].bindings : MAP_BINDINGS;
       // Le curseur, le même dans tous les modes, puis la table du mode.
       const action = resolveAction(CURSOR_BINDINGS, event.key, event.mods) ?? resolveAction(bindings, event.key, event.mods);
       if (!action) return;
@@ -1275,7 +1311,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         // explorant, sur une de ses unités qui ne peut plus agir, ou sur une
         // case dans le brouillard (un son à lui viendra).
         const refused = ui.target
-          ? !isAimable(state, x, y)
+          ? !AIMS[ui.target.kind].aimable(state, x, y)
           : isSpentOwnUnit(state, unitAt(state, content, x, y)) || !inSight(state, content, x, y);
         if (refused) playMenuSound("refusal");
         announce(currentLine(state), { assertive: true });
@@ -1287,7 +1323,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
     // Aide des touches (lib/help.js) : la table du mode courant ; les touches
     // globales sont ajoutées par main.js.
-    helpSections: () => [{ id: !ui.target ? "map" : { attack: "attack", unload: "unload", move: "target" }[ui.target.kind] }, { id: "cursor" }, { id: "info" }],
+    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "info" }],
 
     setNotice(text) {
       notice = text;
