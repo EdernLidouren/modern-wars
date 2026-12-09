@@ -301,8 +301,8 @@ menace à la fin de l'annonce de chaque case, et se tait quand il n'y a rien :
 |---|---|
 | désactivées | rien (au départ) |
 | ennemies | « 3 menaces » : les unités ennemies qui peuvent frapper la case |
-| ciblées | « menace 68 % » : le plus gros dégât estimé contre le SUJET posé sur la case ; sans sujet, comme « ennemies » |
-| alliées | sur un ennemi visible, « 80 % possible » : le plus gros dégât qu'on peut lui infliger ; ailleurs, « 2 alliés à portée » |
+| ciblées | « menace 68 %, 3 menaces » : le plus gros dégât estimé contre le SUJET posé sur la case, puis combien d'unités ennemies peuvent l'y atteindre ; sans sujet, comme « ennemies » |
+| alliées | sur un ennemi visible, « 80 % possible, 2 alliés à portée » : le plus gros dégât qu'on peut lui infliger, puis combien des siens le peuvent ; ailleurs, « 2 alliés à portée » |
 
 Le sujet : l'unité qui vise (une destination, une cible, un débarquement), sinon l'unité
 désignée (Tab, virgule, deux-points) si elle est encore là.

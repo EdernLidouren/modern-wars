@@ -9,10 +9,12 @@
 //   off      : rien ;
 //   enemy    : combien d'unités ennemies peuvent frapper la case ;
 //   targeted : le plus gros dégât estimé contre le SUJET posé sur la case
-//              (l'unité qui vise, sinon l'unité désignée), et sans sujet,
-//              comme enemy ;
+//              (l'unité qui vise, sinon l'unité désignée), puis combien
+//              d'unités ennemies peuvent l'y atteindre ; sans sujet, comme
+//              enemy ;
 //   allied   : sur un ennemi visible, le plus gros dégât qu'on peut lui
-//              infliger ; ailleurs, combien de ses unités et d'alliés
+//              infliger, puis combien des siens le peuvent ; ailleurs,
+//              combien de ses unités et d'alliés
 //              peuvent frapper la case.
 
 import { threatMap, threatsAt } from "../core/threats.js";
@@ -63,10 +65,13 @@ export function makeThreatView({ content, subjectOf }) {
     const query = queryOf(state, x, y);
     const threats = threatsAt(state, content, mapOf(state), x, y, query);
     if (threats.length === 0) return null;
+    // Avec un sujet, le plus gros dégât d'abord, puis le nombre d'unités qui
+    // peuvent l'atteindre : l'ordre d'idée, puis l'ampleur.
+    const count = threats.length;
     if (query.side === "allied") {
-      return query.subject ? t("threats.allied_damage", { damage: threats[0].damage }) : t("threats.allied_count", { count: threats.length });
+      return query.subject ? t("threats.allied_damage", { damage: threats[0].damage, count }) : t("threats.allied_count", { count });
     }
-    return query.subject ? t("threats.damage", { damage: threats[0].damage }) : t("threats.count", { count: threats.length });
+    return query.subject ? t("threats.damage", { damage: threats[0].damage, count }) : t("threats.count", { count });
   }
 
   // X et Maj+X : le détail des menaces de la case (x, y) selon le mode (les
