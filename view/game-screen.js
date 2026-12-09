@@ -59,7 +59,7 @@ import { resolveAction } from "../lib/input.js";
 import { pushScreen, popScreen, activeScreen } from "../lib/screens.js";
 import { makeMenuScreen, announceMenuLine } from "../lib/menu.js";
 import { t, nameRef } from "../data/i18n/index.js";
-import { unitById, incomeOf } from "../core/game.js";
+import { unitById, incomeOf, areAllied, zoneAt } from "../core/game.js";
 import { RULES } from "../config/rules.js";
 import { WEAPON_SLOTS } from "../core/content.js";
 import { bonusCategories } from "../core/bonuses.js";
@@ -72,7 +72,8 @@ import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, e
 import { embarkTargets, unloadOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS } from "./input.js";
+import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RECRUIT_BINDINGS } from "./input.js";
+import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
@@ -606,6 +607,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       onBonusAction(action, unit, zone);
       return;
     }
+    if (action === "sheet") {
+      openCellSheet(state, x, y, unit);
+      return;
+    }
     const texts = {
       whereAmI: () => currentLine(state),
       turnInfo: () => turnText(state),
@@ -804,6 +809,41 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // pour que le joueur sache ce que la zone propose : Entrée y est refusé. Un
   // recrutement referme le menu sur son compte rendu (« Recrutement :
   // infanterie rouge. Fonds de guerre : 450. »), puis la case.
+  // Une fiche (view/sheets.js) : un menu simple, son titre puis une
+  // information par ligne, en lecture seule.
+  function openSheet({ title, lines }) {
+    const menu = {
+      title: "game.entry",
+      titleParams: { text: title },
+      closable: true,
+      entries: lines.map((text) => ({ label: "game.entry", labelParams: { text } })),
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // Espace sur la case (x, y) : la fiche de son sol, tout de suite si
+  // personne ne l'occupe ; sinon un menu de choix, l'unité, ce qu'elle
+  // transporte (à sa faction et à ses alliés seulement, comme sur la case),
+  // puis le sol. La fiche s'ouvre par-dessus le choix : Échap y revient.
+  function openCellSheet(state, x, y, unit) {
+    if (!unit) {
+      openSheet(groundSheet(state, content, x, y));
+      return;
+    }
+    const cargo = areAllied(state, unit.faction, state.currentFaction) ? unit.cargo : [];
+    const choice = (text, sheet) => ({ label: "game.entry", labelParams: { text }, onActivate: () => openSheet(sheet()) });
+    const menu = {
+      title: "game.sheet.choice",
+      closable: true,
+      entries: [
+        choice(withIntegrity(unitName(unit), unit), () => unitSheet(state, content, unit)),
+        ...cargo.map((carried) => choice(withIntegrity(unitName(carried), carried), () => unitSheet(state, content, carried, unit))),
+        choice(groundText(state, content, x, y), () => groundSheet(state, content, x, y)),
+      ],
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
   function openRecruitMenu(state, x, y, options) {
     const faction = state.factions.find((f) => f.id === state.currentFaction);
     const menu = {
@@ -816,7 +856,22 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         onActivate: () => recruit(x, y, option.type),
       })),
     };
-    pushScreen(makeMenuScreen(menu, t));
+    // Espace : la fiche du type sélectionné (RECRUIT_BINDINGS), avant la
+    // navigation du menu, où Espace recruterait.
+    const inner = makeMenuScreen(menu, t);
+    const zoneType = zoneAt(state, x, y).type;
+    pushScreen({
+      ...inner,
+      onKeyDown(event) {
+        if (resolveAction(RECRUIT_BINDINGS, event.key, event.mods)) {
+          event.preventDefault();
+          openSheet(typeSheet(content, zoneType, options[menu.cursor].type));
+          return;
+        }
+        inner.onKeyDown(event);
+      },
+      helpSections: () => [...inner.helpSections(), { id: "recruit" }],
+    });
   }
 
   function recruit(x, y, unitType) {

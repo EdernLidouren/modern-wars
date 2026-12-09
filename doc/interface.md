@@ -61,7 +61,7 @@ Le mode par défaut, table `map`.
   `cursorJump`), arrêté au bord de la carte s'il est plus près. La case d'arrivée se
   dit comme après une flèche. Aussi en visant une case.
 - **Le bord** de la carte : son `block`, et la case redite précédée d'une étoile.
-- **Entrée** (ou Espace) :
+- **Entrée** :
   - sur une unité de la faction qui joue : le menu de ses actions ;
   - sur une unité de cette faction qui n'a plus rien à faire : « Infanterie rouge 1 a
     fini son tour. » (ou « a passé son tour. » si elle s'est déplacée avant de le
@@ -89,7 +89,9 @@ Le mode par défaut, table `map`.
   AZERTY, où elles se suivent : en QWERTY, les deux-points demandent Maj et ne
   répondent pas.
 - **Les touches d'information** (Retour arrière, F, V, A, S, D, L, W, B, T, R) : voir
-  « Informations ».
+  « Informations ». **Espace** : la fiche de la case, voir « Les fiches ».
+- **Espace informe, Entrée agit**, partout : sur la carte, en visant, et dans le menu de
+  recrutement. Espace ne double donc plus Entrée, sauf dans les autres menus (`lib/menu.js`).
 - **H** : l'historique de ce qui s'est passé depuis son dernier tour (voir
   « L'historique »). Maj+H reste l'aide des touches.
 - **Maj+F** : finir le tour (voir « Tours et factions »).
@@ -279,7 +281,38 @@ Entrée y répond « Fonds insuffisants. », avec le son de refus, et le menu re
 ouvert. Entrée sur un type abordable le recrute et referme le menu sur le compte
 rendu, puis la case : « Recrutement : infanterie rouge 2. Fonds de guerre : 150.
 Infanterie rouge 2 en C - 1, base rouge, tour fini ». L'unité recrutée a fini son tour.
-Échap referme le menu sans rien faire.
+Échap referme le menu sans rien faire. **Espace** ouvre la fiche du type sélectionné,
+sans le recruter (table `recruit`, l'écran du menu enveloppé sans toucher au kit) : son
+prix dans cette zone, sa classe, son mouvement, sa vision, ses munitions, ses armes et
+ce qu'il sait faire.
+
+## Les fiches
+
+Espace (table `info`, dans tous les modes) : tout ce qu'on peut savoir d'une chose de la
+case, une information par ligne, dans un menu simple, en lecture seule, titré du nom de
+la chose (`view/sheets.js`). Échap le referme.
+
+- **Case sans unité** : la fiche de son sol s'ouvre tout de suite.
+- **Case occupée** : d'abord un menu de choix, « Consulter » : l'unité, ce qu'elle
+  transporte (à sa faction et à ses alliés seulement, comme sur la case), puis le sol.
+  La fiche s'ouvre par-dessus : Échap revient au choix.
+
+Contenu :
+
+- **Unité** : faction, intégrité et classe, mouvement (restant, locomotion, état du
+  tour), vision, munitions, niveau, chaque arme, bonus, ce qu'elle sait faire (capturer,
+  réapprovisionner, transporter), son chargement, sa furtivité. Une unité à bord dit son
+  transport (« À bord de chaland rouge 1. ») et son mouvement sans ce qu'il en reste ; ses
+  bonus sont ceux de la case de son transport.
+- **Zone** : faction, intégrité et classe, jauge de capture en cours, quartier général,
+  revenu, unités recrutées avec leur prix ici, classes réparées et réapprovisionnées,
+  coût de sa réparation, vision, bonus (fortifications), puis ce que fait son sol.
+- **Terrain**, et le sol d'une zone : couverture, furtivité, débarquement maritime, coût
+  de déplacement par locomotion, locomotions qui ne peuvent pas y entrer.
+- **Type recrutable** (depuis le menu de recrutement) : voir « Recruter ».
+
+Les mêmes règles que les touches d'information : une zone dans le brouillard dit
+« Hors de vue : intégrité et capture inconnues. » au lieu de ces valeurs.
 
 ## Viser une case
 

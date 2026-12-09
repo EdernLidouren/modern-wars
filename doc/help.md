@@ -21,7 +21,7 @@ des textes (`core/checks/i18n-content.check.js`, donc `node tools/verify.js`) si
 une action sans sa phrase, une touche sans son nom, et une phrase restée sans raccourci
 après un renommage.
 
-Tables actuelles : `global`, `cursor`, `map`, `target`, `attack`, `unload`, `scanner`, `info` et `headings`
+Tables actuelles : `global`, `cursor`, `map`, `target`, `attack`, `unload`, `scanner`, `info`, `recruit` et `headings`
 (`view/input.js`), `menu` (`lib/menu.js`). Une
 table déclarée dans un nouveau module ajoute l'import de ce module en tête de
 `core/checks/i18n-content.check.js`, pour que la vérification la voie.

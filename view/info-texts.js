@@ -96,15 +96,22 @@ export function levelInfo(unit) {
 // tait (« portée 3 ») ; sinon « portée 2 à 4 », ou « portée 2 exactement ».
 export function weaponsInfo(content, unit) {
   if (!unit) return null;
-  const weapons = content.units[unit.type].weapons;
-  if (WEAPON_SLOTS.every((slot) => !weapons[slot])) return t("game.info.no_weapons");
+  return weaponLines(content, unit.type).reduce(withSentence, null);
+}
+
+// Les phrases de W pour un type d'unité, une par emplacement (« Aucune arme
+// secondaire. » comprise), ou la seule « Aucun armement. ». Aussi lues ligne
+// à ligne par les fiches (view/sheets.js).
+export function weaponLines(content, unitType) {
+  const weapons = content.units[unitType].weapons;
+  if (WEAPON_SLOTS.every((slot) => !weapons[slot])) return [t("game.info.no_weapons")];
   const MISSING = { primary: "game.info.no_primary", secondary: "game.info.no_secondary" };
   return WEAPON_SLOTS.map((slot) => {
     const weapon = weapons[slot];
     if (!weapon) return t(MISSING[slot]);
     const range = weapon.minRange === 1 ? "simple" : weapon.minRange === weapon.maxRange ? "exact" : "span";
     return t("game.info.weapon", { weapon: nameRef(`weapon.${weapon.id}.name`), range, min: weapon.minRange, max: weapon.maxRange });
-  }).reduce(withSentence, null);
+  });
 }
 
 

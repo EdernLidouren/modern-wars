@@ -53,7 +53,7 @@ export const CURSOR_BINDINGS = defineBindings("cursor", {
 // QWERTY, les deux-points demandent Maj et ne répondent donc pas
 // (modificateurs exacts, lib/input.js).
 export const MAP_BINDINGS = defineBindings("map", {
-  act: { keys: ["Enter", " "], mods: [] },
+  act: { keys: ["Enter"], mods: [] },
   previousUnit: { keys: [","], mods: [] },
   nextUnit: { keys: [":"], mods: [] },
   goToUnit: { keys: [";"], mods: [] },
@@ -111,6 +111,15 @@ export const INFO_BINDINGS = defineBindings("info", {
   bonusesMenu: { keys: ["b"], mods: ["shift"] },
   turnInfo: { keys: ["t"], mods: [] },
   funds: { keys: ["r"], mods: [] },
+  // Espace informe, Entrée agit : la fiche de la case (view/sheets.js).
+  sheet: { keys: [" "], mods: [] },
+});
+
+// Le menu de recrutement, en plus de la navigation des menus (lib/menu.js) :
+// Espace ouvre la fiche du type sélectionné au lieu de le recruter, comme
+// partout Espace informe et Entrée agit.
+export const RECRUIT_BINDINGS = defineBindings("recruit", {
+  sheet: { keys: [" "], mods: [] },
 });
 
 // Le même écran quand il faut VISER une case (la destination d'un
@@ -118,7 +127,7 @@ export const INFO_BINDINGS = defineBindings("info", {
 // annule. Une table à part, pour que
 // l'aide (F1) dise ce que font Entrée et Échap ICI.
 export const TARGET_BINDINGS = defineBindings("target", {
-  confirm: { keys: ["Enter", " "], mods: [] },
+  confirm: { keys: ["Enter"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });
 
@@ -126,7 +135,7 @@ export const TARGET_BINDINGS = defineBindings("target", {
 // des cases de débarquement. Une table à part pour que l'aide dise ce que
 // liste Tab ici.
 export const UNLOAD_BINDINGS = defineBindings("unload", {
-  confirm: { keys: ["Enter", " "], mods: [] },
+  confirm: { keys: ["Enter"], mods: [] },
   targetList: { keys: ["Tab"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });
@@ -143,7 +152,7 @@ export const HEADING_BINDINGS = defineBindings("headings", {
 // la liste des cibles valides. Une table à part : Tab ne veut rien dire en
 // visant une destination, et l'aide ne doit pas le proposer là.
 export const ATTACK_BINDINGS = defineBindings("attack", {
-  confirm: { keys: ["Enter", " "], mods: [] },
+  confirm: { keys: ["Enter"], mods: [] },
   targetList: { keys: ["Tab"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });

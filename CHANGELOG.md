@@ -242,6 +242,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   (`core/survey.js`), que l'IA lira aussi.
 - Tab et Maj+Tab : le curseur sur l'unité en attente suivante ou précédente, qui
   devient la désignée.
+- Les fiches : Espace informe, Entrée agit. Espace ouvre la fiche de la case, une
+  information par ligne, celle du sol tout de suite sur une case sans unité, sinon après
+  un choix entre l'unité, ce qu'elle transporte et le sol. Dans le menu de recrutement,
+  la fiche du type sélectionné.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

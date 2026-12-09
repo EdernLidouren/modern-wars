@@ -1,0 +1,127 @@
+// LES FICHES — tout ce qu'on peut savoir d'une chose, une information par
+// ligne, dans un menu simple (Espace, doc/interface.md/"Les fiches") : une
+// unité, une zone, un terrain, ou un type d'unité qu'on peut recruter. Des
+// fonctions pures, qui rendent { title, lines } ; l'écran de partie en fait
+// le menu (view/game-screen.js).
+//
+// Une fiche ne dit que ce que la faction qui joue sait, sous les mêmes
+// règles que les touches d'information (view/info-texts.js) : le chargement
+// d'un transport ennemi ne se dit pas, ni l'intégrité ou la jauge de
+// capture d'une zone dans le brouillard.
+
+import { t, nameRef } from "../data/i18n/index.js";
+import { areAllied, captureThreshold } from "../core/game.js";
+import { recruitPrice } from "../core/content.js";
+import { factionInfo, integrityInfo, ammoInfo, visionInfo, movementInfo, levelInfo, weaponLines, bonusInfo } from "./info-texts.js";
+import { unitName, withIntegrity, zoneName, knownZoneAt, inSight } from "./game-texts.js";
+
+// L'unité `unit`, que la faction qui joue voit, ou qu'elle sait à bord de
+// `carrier`. Une unité à bord n'a ni case ni état du tour : son mouvement se
+// dit sans ce qu'il en reste, et ses bonus sont pris à la case de son
+// transport, où elle est.
+export function unitSheet(state, content, unit, carrier = null) {
+  const type = content.units[unit.type];
+  const placed = carrier ? { ...unit, x: carrier.x, y: carrier.y } : unit;
+  const movement = carrier
+    ? t("game.sheet.movement", { movement: type.movement, locomotion: nameRef(`locomotion.${type.locomotion}.name`) })
+    : movementInfo(state, content, unit);
+  const lines = [
+    factionInfo(state, unit, null),
+    integrityInfo(content, unit, null),
+    ...(carrier ? [t("game.sheet.aboard", { transport: unitName(carrier) })] : []),
+    movement,
+    visionInfo(state, content, unit, null),
+    ammoInfo(content, unit),
+    levelInfo(unit),
+    ...weaponLines(content, unit.type),
+    bonusInfo(state, content, { unit: placed }),
+    ...abilityLines(content, unit.type),
+  ];
+  // Ce qu'il porte : à sa faction et à ses alliés seulement.
+  if (type.transport && areAllied(state, unit.faction, state.currentFaction)) {
+    lines.push(unit.cargo.length > 0 ? t("game.sheet.cargo", { units: unit.cargo.map((carried) => withIntegrity(unitName(carried), carried)) }) : t("game.sheet.no_cargo"));
+  }
+  if (unit.hidden) lines.push(t("game.sheet.hidden"));
+  return { title: withIntegrity(unitName(unit), unit), lines };
+}
+
+// Le type d'unité `unitType`, tel que la zone de type `zoneType` le recrute.
+export function typeSheet(content, zoneType, unitType) {
+  const type = content.units[unitType];
+  const lines = [
+    t("game.sheet.price", { cost: recruitPrice(content, zoneType, unitType) }),
+    t("game.sheet.class", { class: nameRef(`class.${type.class}.name`) }),
+    t("game.sheet.movement", { movement: type.movement, locomotion: nameRef(`locomotion.${type.locomotion}.name`) }),
+    t("game.info.vision", { vision: type.vision }),
+    type.ammo === 0 ? t("game.info.no_ammo") : t("game.sheet.ammo", { ammo: type.ammo }),
+    ...weaponLines(content, unitType),
+    ...abilityLines(content, unitType),
+  ];
+  return { title: t(`unit.${unitType}.name`), lines };
+}
+
+// Le sol de la case (x, y) : sa zone, telle que la faction la connaît, ou
+// son terrain.
+export function groundSheet(state, content, x, y) {
+  const zone = knownZoneAt(state, x, y);
+  if (!zone) {
+    const terrain = state.terrain[y][x];
+    return { title: t(`terrain.${terrain}.name`), lines: groundLines(content, content.terrains[terrain]) };
+  }
+  const type = content.zones[zone.type];
+  const seen = inSight(state, content, x, y);
+  const lines = [factionInfo(state, null, zone)];
+  // Ce qui change sans qu'on le voie ne se dit que de ce qu'on voit.
+  if (seen) {
+    lines.push(integrityInfo(content, null, zone));
+    if (zone.capture > 0) lines.push(t("game.capture.progress", { progress: zone.capture, threshold: captureThreshold(zone) }));
+  } else {
+    lines.push(t("game.sheet.out_of_sight"));
+  }
+  if (type.headquarters) lines.push(t("game.sheet.headquarters"));
+  if (type.production > 0) lines.push(t("game.sheet.production", { production: type.production }));
+  if (type.recruits.length > 0) {
+    lines.push(t("game.sheet.recruits", { units: type.recruits.map((unitType) => t("game.sheet.recruit_item", { unit: nameRef(`unit.${unitType}.name`), cost: recruitPrice(content, zone.type, unitType) })) }));
+  }
+  if (type.repairs.length > 0) lines.push(t("game.sheet.repairs", { classes: type.repairs.map((classId) => t(`class.${classId}.name`)) }));
+  if (type.resupplies.length > 0) lines.push(t("game.sheet.resupplies", { classes: type.resupplies.map((classId) => t(`class.${classId}.name`)) }));
+  if (type.repairCost > 0) lines.push(t("game.sheet.repair_cost", { cost: type.repairCost }));
+  lines.push(visionInfo(state, content, null, zone));
+  lines.push(bonusInfo(state, content, { zone }));
+  lines.push(...groundLines(content, type));
+  return { title: seen ? withIntegrity(zoneName(zone), zone) : zoneName(zone), lines };
+}
+
+// Ce que fait un sol, zone ou terrain : sa couverture, ce qu'il permet, ce
+// que coûte d'y entrer pour chaque locomotion, et qui ne le peut pas.
+function groundLines(content, ground) {
+  const locomotions = Object.keys(content.locomotions);
+  const name = (id) => t(`locomotion.${id}.name`);
+  const lines = [t("game.sheet.cover", { cover: ground.cover })];
+  if (ground.conceals) lines.push(t("game.sheet.conceals"));
+  if (ground.landing) lines.push(t("game.sheet.landing"));
+  const allowed = locomotions.filter((id) => ground.moveCosts[id] !== undefined);
+  const blocked = locomotions.filter((id) => ground.moveCosts[id] === undefined);
+  if (allowed.length > 0) lines.push(t("game.sheet.move_costs", { costs: allowed.map((id) => t("game.sheet.move_cost", { locomotion: name(id), cost: ground.moveCosts[id] })) }));
+  if (blocked.length > 0) lines.push(t("game.sheet.impassable", { locomotions: blocked.map(name) }));
+  return lines;
+}
+
+// Ce que sait faire un type d'unité au-delà du combat : capturer,
+// réapprovisionner, transporter.
+function abilityLines(content, unitType) {
+  const type = content.units[unitType];
+  const lines = [];
+  if (type.capture) lines.push(t("game.sheet.captures"));
+  if (type.resupply) lines.push(t("game.sheet.resupply"));
+  if (type.transport) {
+    const { capacity, locomotions, naval } = type.transport;
+    lines.push(t("game.sheet.transport", { capacity, locomotions: locomotions.map((id) => t(`locomotion.${id}.name`)) }));
+    if (naval) {
+      const named = (table, prefix) => Object.entries(table).filter(([, ground]) => ground.landing).map(([id]) => t(`${prefix}.${id}.name`));
+      const landing = [...named(content.terrains, "terrain"), ...named(content.zones, "zone")];
+      lines.push(t("game.sheet.naval", { grounds: landing }));
+    }
+  }
+  return lines;
+}
