@@ -640,6 +640,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       whereAmI: () => currentLine(state),
       turnInfo: () => turnText(state),
       geography: () => geography.regionsText(state, x, y),
+      landscape: () => geography.terrainText(state, x, y),
       route: () => routeText(state, x, y, false),
       routeKnown: () => routeText(state, x, y, true),
       funds: () => fundsText(state, content),

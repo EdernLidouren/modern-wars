@@ -149,6 +149,7 @@ export const INFO_BINDINGS = defineBindings("info", {
   bonusesMenu: { keys: ["b"], mods: ["shift"] },
   turnInfo: { keys: ["t"], mods: [] },
   geography: { keys: ["g"], mods: [] },
+  landscape: { keys: ["g"], mods: ["shift"] },
   route: { keys: ["i"], mods: [] },
   routeKnown: { keys: ["i"], mods: ["shift"] },
   funds: { keys: ["r"], mods: [] },

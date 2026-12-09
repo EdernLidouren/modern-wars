@@ -5,8 +5,8 @@
 // locomotions qui partagent la même, regroupées. Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js regions`).
 
-import { gridNeighbors, gridComponents } from "../grid.js";
-import { accessRegions, regionOf, regionsAt, recruitRegions, isIsland } from "../regions.js";
+import { gridNeighbors, gridNeighborsWithCorners, gridComponents, gridRegions } from "../grid.js";
+import { accessRegions, regionOf, regionsAt, recruitRegions, isIsland, terrainRegions, terrainRegionAt } from "../regions.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -130,5 +130,27 @@ export default function checkRegions(run) {
     const empty = board(["..^..", "..^..", "~~~~~"], [["barracks", 0, 0, "red"]], [[1, 0], [0, 1]]);
     const emptyAnalysis = accessRegions(empty, content);
     run.same("une région sans zone n'est pas une île", false, isIsland(recruitRegions(empty, content, emptyAnalysis, "red"), regionOf(emptyAnalysis, "tread", 4, 0)));
+  });
+
+  run.section("les régions par clé", () => {
+    run.same("les 8 voisines d'une case du milieu", [0, 1, 2, 3, 5, 6, 7, 8], gridNeighborsWithCorners(4, 3, 3));
+    run.same("les voisines d'un coin, coins compris", [1, 3, 4], gridNeighborsWithCorners(0, 3, 3));
+    // Un damier de 2 sur 2 : a b / b a.
+    const checker = (x, y) => ((x + y) % 2 === 0 ? "a" : "b");
+    run.same("sans les coins : quatre régions", 4, gridRegions(2, 2, checker).regions.length);
+    run.same("avec les coins : deux", [["a", [0, 3]], ["b", [1, 2]]], gridRegions(2, 2, checker, { diagonals: true }).regions.map((region) => [region.key, region.cells]));
+    run.same("une clé nulle : hors de toute région", [-1, 0], [...gridRegions(2, 1, (x) => (x === 0 ? null : "a")).labels]);
+  });
+
+  run.section("les régions de terrain", () => {
+    // Deux bois qui se touchent par un coin, une montagne seule, la mer.
+    const state = board(["^...", ".^..", "~~~~"]);
+    const landscape = terrainRegions(state);
+    run.same("par terrain, coins compris", ["mountain:0,5", "plain:1,2,3,4,6,7", "sea:8,9,10,11"], landscape.regions.map((region) => `${region.terrain}:${region.cells.join(",")}`));
+    run.same("la région d'une case", "mountain", terrainRegionAt(landscape, 1, 1).terrain);
+    run.same("son rectangle", { minX: 0, minY: 0, maxX: 1, maxY: 1 }, terrainRegionAt(landscape, 0, 0).box);
+    // Une zone sur la case ne change pas son terrain.
+    const zoned = terrainRegions(board(["....", "~~~~"], [["city", 1, 0]]));
+    run.same("le terrain sous les zones", 4, terrainRegionAt(zoned, 1, 0).cells.length);
   });
 }

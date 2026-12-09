@@ -3,18 +3,21 @@
 // doc/map-analysis.md) reconnaît autour de la case du curseur. Le calcul est au core ; ce fichier le garde
 // en cache et le met en phrases.
 
-import { accessRegions, regionsAt, regionOf, recruitRegions, isIsland } from "../core/regions.js";
+import { accessRegions, regionsAt, regionOf, recruitRegions, isIsland, terrainRegions, terrainRegionAt } from "../core/regions.js";
 import { turnsTo } from "../core/routes.js";
 import { t } from "../data/i18n/index.js";
 import { unitName, coordinateOf } from "./game-texts.js";
 import { joinSentences } from "../lib/announce.js";
 
-// `content` : le registre. -> { regionsText(state, x, y), routeText(state, unit, x, y, known) }.
+// `content` : le registre.
+// -> { regionsText(state, x, y), terrainText(state, x, y), routeText(state, unit, x, y, known) }.
 export function makeGeography({ content }) {
   // L'analyse de la dernière carte demandée. La géographie ne dépend que du
   // terrain et du type des zones : elle ne se recalcule qu'au changement de
   // partie, ou quand un quartier général tombe et change de type.
   let cache = { terrain: null, zoneTypes: null, analysis: null };
+  // Le paysage ne dépend que du terrain, qui ne change jamais en partie.
+  let landscapeCache = { terrain: null, landscape: null };
 
   function analysisOf(state) {
     const zoneTypes = state.zones.map((zone) => zone.type).join(",");
@@ -71,5 +74,27 @@ export function makeGeography({ content }) {
     return joinSentences(t(`routes.blocked.${reason}`, { unit: name }), closest);
   }
 
-  return { regionsText, routeText };
+  // Maj+G : la région de terrain de la case (x, y) (core/regions.js/
+  // terrainRegions) : son terrain, sa taille, le rectangle qui la contient
+  // (ses coins nord-ouest et sud-est), et sa forme quand elle est nettement
+  // étirée (au moins deux fois plus haute que large, ou l'inverse).
+  function terrainText(state, x, y) {
+    if (landscapeCache.terrain !== state.terrain) landscapeCache = { terrain: state.terrain, landscape: terrainRegions(state) };
+    const region = terrainRegionAt(landscapeCache.landscape, x, y);
+    const name = t(`terrain.${region.terrain}.name`);
+    if (region.cells.length === 1) return t("geography.terrain_single", { terrain: name });
+    const { minX, minY, maxX, maxY } = region.box;
+    const columns = maxX - minX + 1;
+    const rows = maxY - minY + 1;
+    const shape = rows >= 2 * columns ? "tall" : columns >= 2 * rows ? "wide" : "none";
+    return t("geography.terrain", {
+      terrain: name,
+      cells: region.cells.length,
+      from: coordinateOf(state, minX, minY),
+      to: coordinateOf(state, maxX, maxY),
+      shape,
+    });
+  }
+
+  return { regionsText, terrainText, routeText };
 }

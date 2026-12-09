@@ -1,7 +1,8 @@
 # L'analyse de la carte
 
-Ce que le core reconnaît de la carte au-delà d'une case : sa géographie, les
-itinéraires, et plus tard ses groupes d'unités et ses passages. Ce qu'un joueur voyant saisit d'un coup d'œil,
+Ce que le core reconnaît de la carte au-delà d'une case : sa géographie (régions
+d'accès, îles, paysage), les itinéraires, et plus tard ses groupes d'unités et ses
+passages. Ce qu'un joueur voyant saisit d'un coup d'œil,
 et ce que l'IA doit savoir pour décider : les deux posent les mêmes questions, le core
 y répond une fois pour les deux. La carte des menaces, de la même famille, est décrite
 avec la vision tactique (`doc/interface.md`/"Les menaces").
@@ -64,6 +65,23 @@ C'est la conclusion dont l'IA aura besoin pour estimer ses besoins en transport.
 
 Voir ce que le core reconnaît sur une carte : `node tools/analyze-map.js`
 (`doc/tools.md`).
+
+## Les régions de terrain
+
+`core/regions.js`/`terrainRegions` : le paysage de la carte, les cases voisines du même
+terrain (`core/grid.js`/`gridRegions`). Ses forêts, où se cacher ; ses chaînes de
+montagnes, qui barrent ; ses mers ; son réseau de routes.
+
+- **Par type de terrain exact.** Chaque terrain du contenu est déjà sa propre famille ;
+  un champ de regroupement viendra le jour où deux terrains devront compter ensemble
+  (colline et montagne).
+- **Coins compris** : deux bois qui se touchent par un coin font une seule forêt (8
+  voisines, `gridNeighborsWithCorners`), quand un déplacement n'en a que 4. Une route
+  droite coupe encore une forêt en deux ; la tolérance aux trous viendra s'il le faut,
+  sur de vraies cartes.
+- **Le terrain sous les zones** : une ville bâtie en forêt reste dans la forêt. Jamais
+  les unités : le paysage ne change jamais en partie.
+- Chaque région : son terrain, ses cases, le rectangle qui la contient.
 
 ## Les itinéraires
 

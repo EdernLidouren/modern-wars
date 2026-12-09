@@ -204,6 +204,12 @@ géographie ne regarde ni les unités ni les propriétaires des zones ; elle se 
 cache et ne se recalcule que si le type d'une zone change (la chute d'un quartier
 général).
 
+**Maj+G** dit la région de terrain de la case (`doc/map-analysis.md`/"Les régions de
+terrain") : son terrain, sa taille, le rectangle qui la contient (de son coin nord-ouest
+à son coin sud-est), et sa forme quand elle est nettement allongée, au moins deux fois
+plus haute que large ou l'inverse : « Montagne, 10 cases, de B - 1 à E - 3. », « Route,
+8 cases, de L - 2 à N - 7, en long du nord au sud. », « Forêt, 1 case seule. »
+
 **I** et **Maj+I** : l'itinéraire jusqu'à la case du curseur, en tours, de l'unité qui
 vise (celle qui se déplace, qui attaque, le transport qui débarque), sinon de l'unité
 désignée : une des siennes (Tab, virgule, deux-points) encore sur la carte, ou une unité

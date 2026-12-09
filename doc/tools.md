@@ -34,7 +34,8 @@ autonome (il construit ses propres données) ; chaque nouveau domaine a sa ligne
 
 Ce que le core reconnaît de la géographie d'une carte (`doc/map-analysis.md`), en
 texte : ses régions d'accès, les locomotions qui partagent la même regroupées, leur
-taille, leur étendue et leurs zones avec leur propriétaire au départ.
+taille, leur étendue et leurs zones avec leur propriétaire au départ ; puis ses régions
+de terrain, par terrain, de la plus grande à la plus petite.
 `node tools/analyze-map.js test` pour certaines cartes seulement.
 
 ## Textes

@@ -276,6 +276,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   ce que sait la faction qui joue) et point-virgule.
 - Une case inaccessible : l'itinéraire dit aussi la case la plus proche où finir, en combien
   de tours, et combien d'autres sont à égale distance.
+- Les régions de terrain (`core/regions.js`/`terrainRegions`) : le paysage, les cases voisines
+  du même terrain, coins compris. Maj+G dit celle de la case, sa taille, son étendue et sa
+  forme ; `tools/analyze-map.js` les liste.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

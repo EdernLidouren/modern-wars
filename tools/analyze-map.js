@@ -7,7 +7,8 @@
 //
 // Pour chaque carte : ses régions d'accès (core/regions.js), les locomotions
 // dont la région est la même regroupées, avec leur taille, leur étendue et
-// leurs zones. Les coordonnées sont celles du jeu par défaut (colonnes en
+// leurs zones ; puis ses régions de terrain, par terrain, de la plus grande
+// à la plus petite. Les coordonnées sont celles du jeu par défaut (colonnes en
 // lettres, lignes comptées depuis le haut).
 
 import { installFileFetch } from "./node-fetch.js";
@@ -17,7 +18,7 @@ installFileFetch();
 const { CONTENT } = await import("../data/content/index.js");
 const { MAPS } = await import("../data/maps/index.js");
 const { createGame } = await import("../core/game.js");
-const { accessRegions } = await import("../core/regions.js");
+const { accessRegions, terrainRegions } = await import("../core/regions.js");
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((id) => !(id in MAPS));
@@ -55,6 +56,19 @@ for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : Object.
       `- ${locomotions.join(", ")} : ${region.cells.length} ${region.cells.length > 1 ? "cases" : "case"}, de ${at(minX, minY)} à ${at(maxX, maxY)}` +
         (zones.length > 0 ? `, ${zones.length} ${zones.length > 1 ? "zones" : "zone"} : ${zones.join(" ; ")}.` : ", aucune zone.")
     );
+  }
+  console.log("Régions de terrain :");
+  const landscape = terrainRegions(state);
+  const byTerrain = {};
+  for (const region of landscape.regions) (byTerrain[region.terrain] ??= []).push(region);
+  for (const [terrain, regions] of Object.entries(byTerrain).sort(([a], [b]) => a.localeCompare(b))) {
+    const sizes = [...regions]
+      .sort((a, b) => b.cells.length - a.cells.length || a.id - b.id)
+      .map((region) => {
+        const { minX, minY, maxX, maxY } = region.box;
+        return region.cells.length === 1 ? `1 case en ${at(minX, minY)}` : `${region.cells.length} cases de ${at(minX, minY)} à ${at(maxX, maxY)}`;
+      });
+    console.log(`- ${terrain}, ${regions.length} ${regions.length > 1 ? "régions" : "région"} : ${sizes.join(" ; ")}.`);
   }
   console.log("");
 }

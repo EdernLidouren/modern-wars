@@ -154,6 +154,8 @@
   "geography.everywhere": "{locomotions, list}: the whole map.",
   "geography.none": "No locomotion can stand here.",
   "geography.region": "{locomotions, list}: {cells, plural, one {# cell} other {# cells}}, {zones, plural, =0 {no zone} one {# zone} other {# zones}}{island, select, yes {, island} other {}}.",
+  "geography.terrain": "{terrain}, {cells} cells, from {from} to {to}{shape, select, tall {, stretching north to south} wide {, stretching west to east} other {}}.",
+  "geography.terrain_single": "{terrain}, a single cell.",
   "radar.distance": "{steps, plural, one {# cell} other {# cells}} {direction}",
   "radar.item": "{thing}, {where}",
   "radar.nothing": "Range {range}, {targets}: nothing.",
