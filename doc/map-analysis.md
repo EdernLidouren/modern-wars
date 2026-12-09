@@ -1,7 +1,7 @@
 # L'analyse de la carte
 
-Ce que le core reconnaît de la carte au-delà d'une case : sa géographie, et plus tard
-ses groupes d'unités et ses passages. Ce qu'un joueur voyant saisit d'un coup d'œil,
+Ce que le core reconnaît de la carte au-delà d'une case : sa géographie, les
+itinéraires, et plus tard ses groupes d'unités et ses passages. Ce qu'un joueur voyant saisit d'un coup d'œil,
 et ce que l'IA doit savoir pour décider : les deux posent les mêmes questions, le core
 y répond une fois pour les deux. La carte des menaces, de la même famille, est décrite
 avec la vision tactique (`doc/interface.md`/"Les menaces").
@@ -64,6 +64,37 @@ C'est la conclusion dont l'IA aura besoin pour estimer ses besoins en transport.
 
 Voir ce que le core reconnaît sur une carte : `node tools/analyze-map.js`
 (`doc/tools.md`).
+
+## Les itinéraires
+
+`core/routes.js`/`turnsTo` : en combien de tours une unité de la carte rejoint une case,
+ou ce qui l'en empêche. La question du joueur avant chaque plan, et celle de l'IA pour
+planifier : savoir ce qui bloque lui dira quelles options lui restent (un transport
+naval ou aérien pour une autre région, un détour pour des ennemis).
+
+- **Deux savoirs.** En géographie seule, le terrain et les zones, ni les unités ni les
+  propriétaires : valable partout, même dans le brouillard. Avec ce que sait la faction
+  de l'unité (`known`), les obstacles des déplacements en plus
+  (`core/movement.js`/`knownObstacles`, `doc/rules.md`/"Empilement et traversée") : les
+  ennemis vus de sa couche barrent la route, ses unités et celles de ses alliés se
+  traversent, une zone ennemie connue bloque une unité de surface ou ne se survole que
+  sans s'y arrêter. Une photographie : les unités bougeront d'ici là.
+- **Les tours.** 0 : l'unité y est ; 1 : avec ce qui lui reste ce tour-ci (son
+  mouvement moins ce qu'une interruption lui a pris, rien si elle a fini, tout son
+  mouvement pour une unité d'une autre faction) ; puis un tour de plus par mouvement
+  complet. Le coût d'une case ne se coupe pas entre deux tours, et un tour finit sur une
+  case où l'unité peut s'arrêter : ni sur une unité qu'on voit, ni sur une zone
+  ennemie (avec le savoir de la faction).
+- **Ce qui empêche**, la première raison qui vaut : le sol impraticable (`ground`), une
+  autre région d'accès (`region`, un transport est nécessaire), puis avec le savoir de
+  la faction une case occupée (`occupied`), une zone ennemie où elle ne peut pas
+  s'arrêter (`zone`), des ennemis ou zones ennemies connus qui barrent tous les chemins
+  (`blocked`). En géographie seule, `movement` : une case de passage coûte plus que
+  tout son mouvement (rare).
+
+Le calcul : un Dijkstra sur les couples (case, tour), qui garde à chacun les points
+dépensés dans le tour ; depuis chacun, entrer dans une voisine si les points suffisent,
+ou finir le tour sur place si l'on peut s'y arrêter.
 
 ## La carte d'analyse
 

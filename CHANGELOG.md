@@ -268,6 +268,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   chaque locomotion, de la plus petite à la plus grande.
 - Les îles : une région avec des zones, mais aucune zone de la faction qui recrute sa
   locomotion ; G le dit (« 4 cases, 2 zones, île »).
+- Les itinéraires (`core/routes.js`) : en combien de tours une unité rejoint une case, ou ce
+  qui l'en empêche (sol, autre région, case occupée, zone ennemie, ennemis connus). I le
+  dit par la géographie seule, Maj+I avec ce que sait la faction, pour l'unité qui vise
+  ou l'unité désignée.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

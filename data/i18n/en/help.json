@@ -24,6 +24,8 @@
   "help.info.integrity": "Tell the integrity and the class",
   "help.info.level": "Tell the unit's level and experience",
   "help.info.movement": "Tell the movement left, the locomotion and the status",
+  "help.info.route": "Route: in how many turns the designated or aiming unit reaches the cell, by geography alone",
+  "help.info.routeKnown": "Route with the known units and zones",
   "help.info.sheet": "Cell sheet: its ground, or a choice between the unit, what it carries and the ground",
   "help.info.turnInfo": "Tell the turn and the faction playing",
   "help.info.vision": "Tell the vision range",

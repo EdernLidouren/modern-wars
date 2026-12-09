@@ -77,28 +77,7 @@ export function reachableCells(state, content, unitId, rules = RULES, { viewer =
   // joue ; tout son mouvement pour une autre (voir movementLeft).
   const spent = unit.faction === state.currentFaction && !fullMovement ? unit.spent : 0;
   const budget = content.units[unit.type].movement - spent;
-  const layer = layerOf(content, unit.type);
-
-  // Ce que la case contient, VU par la faction qui sait : rien, une unité
-  // qu'on traverse sans s'arrêter, ou un ennemi de la même couche qui bloque.
-  const occupants = new Map();
-  for (const other of visibleUnits(state, content, knower)) {
-    if (other.id === unit.id) continue;
-    if (other.hidden && !areAllied(state, unit.faction, other.faction)) continue;
-    const blocks = !areAllied(state, unit.faction, other.faction) && layerOf(content, other.type) === layer;
-    occupants.set(other.y * width + other.x, blocks ? "block" : "pass");
-  }
-
-  // Les zones ennemies : celles où l'unité ne peut pas s'arrêter (« pass »),
-  // ou pas même passer (« block »). Une unité qui capture n'en a aucune.
-  const capturer = content.units[unit.type].capture;
-  const enemyZones = new Map();
-  for (const zone of state.zones) {
-    const owner = knownFaction(zone, knower);
-    if (capturer || owner === null || areAllied(state, unit.faction, owner)) continue;
-    const blocks = layer === "surface" && rules.enemyZonesBlock;
-    enemyZones.set(zone.y * width + zone.x, blocks ? "block" : "pass");
-  }
+  const { occupants, enemyZones } = knownObstacles(state, content, unit, knower, rules);
 
   // Dijkstra sur les ÉTATS (case, dernière direction) : le nombre de
   // changements de direction dépend de la direction d'arrivée, donc deux
@@ -166,6 +145,39 @@ export function reachableCells(state, content, unitId, rules = RULES, { viewer =
   return [...byCell.values()]
     .sort((a, b) => a.cell - b.cell)
     .map((label) => ({ x: label.cell % width, y: Math.floor(label.cell / width), cost: label.cost, path: label.cells }));
+}
+
+// Ce qui gêne `unit` sur la carte, d'après ce que sait la faction `knower`
+// (doc/rules.md/"Empilement et traversée"). Partagé par les déplacements et
+// les itinéraires (core/routes.js).
+// -> { occupants, enemyZones }, deux Map indexées par case (y * width + x) :
+//   occupants  : les unités vues, « pass » (on traverse sans s'arrêter) ou
+//                « block » (un ennemi de sa couche) ; ni l'unité elle-même,
+//                ni une unité furtive cachée hors de son camp, qu'elle ne
+//                voit pas ;
+//   enemyZones : les zones ennemies connues, « pass » (on survole sans
+//                s'arrêter) ou « block » (une unité de surface, si la règle
+//                le veut) ; aucune pour une unité qui capture.
+// Une case de l'une ou l'autre n'est jamais une destination.
+export function knownObstacles(state, content, unit, knower, rules = RULES) {
+  const width = state.terrain[0].length;
+  const layer = layerOf(content, unit.type);
+  const occupants = new Map();
+  for (const other of visibleUnits(state, content, knower)) {
+    if (other.id === unit.id) continue;
+    if (other.hidden && !areAllied(state, unit.faction, other.faction)) continue;
+    const blocks = !areAllied(state, unit.faction, other.faction) && layerOf(content, other.type) === layer;
+    occupants.set(other.y * width + other.x, blocks ? "block" : "pass");
+  }
+  const capturer = content.units[unit.type].capture;
+  const enemyZones = new Map();
+  for (const zone of state.zones) {
+    const owner = knownFaction(zone, knower);
+    if (capturer || owner === null || areAllied(state, unit.faction, owner)) continue;
+    const blocks = layer === "surface" && rules.enemyZonesBlock;
+    enemyZones.set(zone.y * width + zone.x, blocks ? "block" : "pass");
+  }
+  return { occupants, enemyZones };
 }
 
 // Ordre des chemins : coût, puis nombre de changements de direction, puis

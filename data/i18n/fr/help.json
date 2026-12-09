@@ -24,6 +24,8 @@
   "help.info.integrity": "Dire l'intégrité et la classe",
   "help.info.level": "Dire le niveau et l'expérience de l'unité",
   "help.info.movement": "Dire le mouvement restant, la locomotion et le statut",
+  "help.info.route": "Itinéraire : en combien de tours l'unité désignée ou qui vise rejoint la case, par la géographie seule",
+  "help.info.routeKnown": "Itinéraire avec les unités et les zones connues",
   "help.info.sheet": "Fiche de la case : son sol, ou un choix entre l'unité, ce qu'elle transporte et le sol",
   "help.info.turnInfo": "Dire le tour et la faction qui joue",
   "help.info.vision": "Dire le champ de vision",

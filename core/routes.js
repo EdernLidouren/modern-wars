@@ -1,0 +1,117 @@
+// LES ITINÉRAIRES — en combien de tours une unité peut-elle rejoindre une
+// case, et sinon, qu'est-ce qui l'en empêche (doc/map-analysis.md/"Les
+// itinéraires"). La question que se pose le joueur avant chaque plan, et
+// celle de l'IA pour planifier : savoir ce qui bloque (de l'eau, une
+// montagne, des ennemis) lui dira quelles options lui restent (un transport
+// naval ou aérien, un détour).
+//
+// Deux savoirs :
+//   géographique (known: false) : le terrain et les zones, jamais les unités
+//                ni les propriétaires des zones ; valable partout, même dans
+//                le brouillard, puisque le terrain est toujours connu ;
+//   connu (known: true) : en plus, ce que la faction de l'unité sait de la
+//                carte (core/movement.js/knownObstacles) : les ennemis vus
+//                de sa couche barrent la route, ses unités et celles de ses
+//                alliés se traversent, les zones ennemies connues bloquent ou
+//                ne se survolent que sans s'y arrêter. Une photographie :
+//                les unités bougeront d'ici là.
+//
+// Les tours se comptent honnêtement : le coût d'une case ne se coupe pas
+// entre deux tours, et un tour finit sur une case où l'unité peut s'arrêter.
+
+import { moveCost } from "./content.js";
+import { groundAt } from "./game.js";
+import { movementLeft, knownObstacles } from "./movement.js";
+import { gridNeighbors } from "./grid.js";
+import { accessRegions, regionOf } from "./regions.js";
+import { RULES } from "../config/rules.js";
+
+// En combien de tours `unit`, une unité SUR LA CARTE, rejoint (to.x, to.y)
+// depuis sa case. Le premier tour est celui qui lui reste : ce que son
+// mouvement lui laisse si elle est à la faction qui joue (core/movement.js/
+// movementLeft), tout son mouvement sinon. `analysis` : les régions d'accès
+// déjà calculées (core/regions.js/accessRegions), pour qui en pose beaucoup
+// de suite ; calculées ici sinon.
+// -> { turns, reason } :
+//   turns  : 0 (elle y est), 1 (ce tour-ci), 2 (au suivant)..., ou null ;
+//   reason : null si elle y arrive ; sinon, ce qui l'en empêche, la première
+//            raison qui vaut, dans cet ordre :
+//              "ground"   : le sol de la case lui est impraticable ;
+//              "region"   : la case est dans une autre de ses régions
+//                           d'accès, il faut un transport ;
+//              "occupied" : (connu) une unité qu'on voit occupe la case ;
+//              "zone"     : (connu) une zone ennemie où elle ne peut pas
+//                           s'arrêter ;
+//              "blocked"  : (connu) les ennemis ou zones ennemies connus
+//                           barrent tous les chemins ;
+//              "movement" : (géographie) aucun chemin, faute d'un mouvement
+//                           assez grand pour entrer dans une case qui le
+//                           sépare de la cible (rare).
+export function turnsTo(state, content, unit, to, { known = false, rules = RULES, analysis = null } = {}) {
+  const width = state.terrain[0].length;
+  const height = state.terrain.length;
+  const start = unit.y * width + unit.x;
+  const target = to.y * width + to.x;
+  if (start === target) return { turns: 0, reason: null };
+
+  const locomotion = content.units[unit.type].locomotion;
+  const cost = (index) => moveCost(content, unit.type, groundAt(state, content, index % width, Math.floor(index / width)));
+  if (cost(target) === null) return { turns: null, reason: "ground" };
+  const regions = analysis ?? accessRegions(state, content);
+  if (regionOf(regions, locomotion, unit.x, unit.y).id !== regionOf(regions, locomotion, to.x, to.y).id) {
+    return { turns: null, reason: "region" };
+  }
+
+  const obstacles = known ? knownObstacles(state, content, unit, unit.faction, rules) : null;
+  if (known && obstacles.occupants.has(target)) return { turns: null, reason: "occupied" };
+  if (known && obstacles.enemyZones.has(target)) return { turns: null, reason: "zone" };
+  const passable = (index) => !known || (obstacles.occupants.get(index) !== "block" && obstacles.enemyZones.get(index) !== "block");
+  // Où un tour peut finir : le départ, ou une case libre de toute unité
+  // vue et de toute zone ennemie (connu) ; partout en géographie.
+  const stoppable = (index) => index === start || !known || (!obstacles.occupants.has(index) && !obstacles.enemyZones.has(index));
+
+  const movement = content.units[unit.type].movement;
+  const left = movementLeft(state, content, unit);
+
+  // Dijkstra sur les ÉTATS (case, tour) : à chacun, les points déjà dépensés
+  // dans ce tour, le moins possible. Ordre : le tour, puis les points. Deux
+  // gestes depuis un état : entrer dans une voisine si les points du tour
+  // suffisent, ou FINIR LE TOUR sur sa case, si l'on peut s'y arrêter, pour
+  // repartir au tour suivant avec tout son mouvement. Deux tours différents
+  // sur une même case restent deux états : on ne peut pas toujours s'arrêter
+  // là où l'on passe, un tour plus tôt n'est donc pas toujours meilleur.
+  // Finir un tour sur une case ne sert qu'une fois, au plus tôt (les états
+  // sortent dans l'ordre des tours) : la recherche reste finie, même quand
+  // la cible ne s'atteint pas.
+  const keyOf = (cell, turn) => `${cell}:${turn}`;
+  const first = { cell: start, turn: 1, used: movement - left };
+  const open = new Map([[keyOf(start, 1), first]]);
+  const done = new Set();
+  const rested = new Set();
+  const offer = (reached) => {
+    const key = keyOf(reached.cell, reached.turn);
+    if (done.has(key)) return;
+    const queued = open.get(key);
+    if (queued === undefined || reached.used < queued.used) open.set(key, reached);
+  };
+  while (open.size > 0) {
+    let current = null;
+    for (const candidate of open.values()) {
+      if (current === null || candidate.turn < current.turn || (candidate.turn === current.turn && candidate.used < current.used)) current = candidate;
+    }
+    const currentKey = keyOf(current.cell, current.turn);
+    open.delete(currentKey);
+    done.add(currentKey);
+    if (current.cell === target) return { turns: current.turn, reason: null };
+    if (stoppable(current.cell) && !rested.has(current.cell)) {
+      rested.add(current.cell);
+      offer({ cell: current.cell, turn: current.turn + 1, used: 0 });
+    }
+    for (const next of gridNeighbors(current.cell, width, height)) {
+      const step = cost(next);
+      if (step === null || !passable(next) || current.used + step > movement) continue;
+      offer({ cell: next, turn: current.turn, used: current.used + step });
+    }
+  }
+  return { turns: null, reason: known ? "blocked" : "movement" };
+}

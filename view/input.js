@@ -149,6 +149,8 @@ export const INFO_BINDINGS = defineBindings("info", {
   bonusesMenu: { keys: ["b"], mods: ["shift"] },
   turnInfo: { keys: ["t"], mods: [] },
   geography: { keys: ["g"], mods: [] },
+  route: { keys: ["i"], mods: [] },
+  routeKnown: { keys: ["i"], mods: ["shift"] },
   funds: { keys: ["r"], mods: [] },
   // Espace informe, Entrée agit : la fiche de la case (view/sheets.js).
   sheet: { keys: [" "], mods: [] },

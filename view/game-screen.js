@@ -639,6 +639,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       whereAmI: () => currentLine(state),
       turnInfo: () => turnText(state),
       geography: () => geography.regionsText(state, x, y),
+      route: () => routeText(state, x, y, false),
+      routeKnown: () => routeText(state, x, y, true),
       funds: () => fundsText(state, content),
       faction: () => (unit || zone ? factionInfo(state, unit, zone) : null),
       integrity: () => (unit || zoneInSight ? integrityInfo(content, unit, zoneInSight) : null),
@@ -654,6 +656,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     announce(text, { assertive: true });
+  }
+
+  // I et Maj+I : l'itinéraire de l'unité qui vise (celle qui se déplace,
+  // attaque, ou le transport qui débarque), sinon de l'unité désignée encore
+  // sur la carte, jusqu'à la case (x, y). Sans unité : une phrase le dit.
+  function routeText(state, x, y, known) {
+    const picked = ui.picked && ui.picked.faction === state.currentFaction ? unitById(state, ui.picked.id) : null;
+    const unit = ui.target ? unitById(state, ui.target.unitId) : picked;
+    if (!unit) return t("routes.no_unit");
+    return geography.routeText(state, unit, x, y, known);
   }
 
   // B et Maj+B (doc/interface.md/"Informations"). Une seule chose sur la

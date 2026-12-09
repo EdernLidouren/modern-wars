@@ -200,6 +200,19 @@ géographie ne regarde ni les unités ni les propriétaires des zones ; elle se 
 cache et ne se recalcule que si le type d'une zone change (la chute d'un quartier
 général).
 
+**I** et **Maj+I** : l'itinéraire jusqu'à la case du curseur, en tours, de l'unité qui
+vise (celle qui se déplace, qui attaque, le transport qui débarque), sinon de l'unité
+désignée (Tab, virgule, deux-points) encore sur la carte (`doc/map-analysis.md`/"Les
+itinéraires"). I par la géographie seule, valable même dans le brouillard ; Maj+I avec
+les unités et les zones que la faction connaît.
+
+- « Tank léger rouge 1 : 3 tours. » ; 1 tour, c'est ce tour-ci ; « déjà sur place. »
+  sur sa propre case.
+- Sinon, ce qui l'en empêche : « inaccessible, terrain impraticable », « une autre
+  région, transport nécessaire », puis avec Maj+I « case occupée », « zone ennemie »,
+  « bloqué par les unités ou les zones ennemies connues ».
+- Sans unité : « Aucune unité désignée. »
+
 ## Le scanner
 
 Repérer ce que la faction qui joue connaît de la carte, et y amener le curseur : une

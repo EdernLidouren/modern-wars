@@ -1,12 +1,14 @@
 // LA GÉOGRAPHIE, dite au joueur (doc/interface.md/"La géographie") : ce que
-// l'analyse de la carte (core/regions.js, doc/map-analysis.md) reconnaît
-// autour de la case du curseur. Le calcul est au core ; ce fichier le garde
+// l'analyse de la carte (core/regions.js, core/routes.js,
+// doc/map-analysis.md) reconnaît autour de la case du curseur. Le calcul est au core ; ce fichier le garde
 // en cache et le met en phrases.
 
 import { accessRegions, regionsAt, regionOf, recruitRegions, isIsland } from "../core/regions.js";
+import { turnsTo } from "../core/routes.js";
 import { t } from "../data/i18n/index.js";
+import { unitName } from "./game-texts.js";
 
-// `content` : le registre. -> { regionsText(state, x, y) }.
+// `content` : le registre. -> { regionsText(state, x, y), routeText(state, unit, x, y, known) }.
 export function makeGeography({ content }) {
   // L'analyse de la dernière carte demandée. La géographie ne dépend que du
   // terrain et du type des zones : elle ne se recalcule qu'au changement de
@@ -46,5 +48,17 @@ export function makeGeography({ content }) {
       .join(" ");
   }
 
-  return { regionsText };
+  // I et Maj+I : en combien de tours `unit` (une unité de la faction qui
+  // joue, sur la carte) rejoint (x, y), ou ce qui l'en empêche
+  // (core/routes.js/turnsTo) : en géographie seule (I), ou avec ce que sait
+  // la faction (Maj+I, `known`).
+  function routeText(state, unit, x, y, known) {
+    const { turns, reason } = turnsTo(state, content, unit, { x, y }, { known, analysis: analysisOf(state) });
+    const name = unitName(unit);
+    if (turns === 0) return t("routes.here", { unit: name });
+    if (turns !== null) return t("routes.turns", { unit: name, turns });
+    return t(`routes.blocked.${reason}`, { unit: name });
+  }
+
+  return { regionsText, routeText };
 }
