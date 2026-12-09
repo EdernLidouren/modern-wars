@@ -1,6 +1,9 @@
 # L'écran de partie
 
-Ce que le joueur entend et fait pendant une partie : `view/game-screen.js`. Les règles
+Ce que le joueur entend et fait pendant une partie : `view/game-screen.js`, qui
+s'appuie sur trois modules de textes, des fonctions pures de l'état : les noms et la
+ligne de case (`view/game-texts.js`), les touches d'information (`view/info-texts.js`)
+et les entrées de l'historique (`view/history-text.js`). Les règles
 qu'il applique viennent du core (`doc/rules.md`) ; les règles générales des annonces et
 des sons, de `doc/accessibility.md`. Les touches de chaque mode sont dans leurs tables
 (`view/input.js`), et l'aide (F1) les lit : `doc/help.md`.
