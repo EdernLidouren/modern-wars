@@ -174,6 +174,7 @@
   "routes.blocked.region": "{unit}: unreachable, another region, transport needed.",
   "routes.blocked.zone": "{unit}: unreachable, enemy zone.",
   "routes.here": "{unit}: already there.",
+  "routes.nearest": "Closest: {coordinate}, {steps, plural, one {# cell away} other {# cells away}}, {turns, plural, =0 {already there} one {# turn} other {# turns}}{others, plural, =0 {} one {, and # other cell as close} other {, and # other cells as close}}.",
   "routes.no_unit": "No unit designated.",
   "routes.out_of_sight": "Designated unit out of sight.",
   "routes.turns": "{unit}: {turns, plural, one {# turn} other {# turns}}.",

@@ -23,6 +23,7 @@ import { moveCost } from "./content.js";
 import { groundAt } from "./game.js";
 import { movementLeft, knownObstacles } from "./movement.js";
 import { gridNeighbors } from "./grid.js";
+import { distance } from "./combat.js";
 import { accessRegions, regionOf } from "./regions.js";
 import { RULES } from "../config/rules.js";
 
@@ -35,7 +36,7 @@ import { RULES } from "../config/rules.js";
 // rien apprendre de ce que l'ennemi sait. `analysis` : les régions d'accès
 // déjà calculées (core/regions.js/accessRegions), pour qui en pose beaucoup
 // de suite ; calculées ici sinon.
-// -> { turns, reason } :
+// -> { turns, reason, nearest } :
 //   turns  : 0 (elle y est), 1 (ce tour-ci), 2 (au suivant)..., ou null ;
 //   reason : null si elle y arrive ; sinon, ce qui l'en empêche, la première
 //            raison qui vaut, dans cet ordre :
@@ -49,25 +50,34 @@ import { RULES } from "../config/rules.js";
 //                           barrent tous les chemins ;
 //              "movement" : (géographie) aucun chemin, faute d'un mouvement
 //                           assez grand pour entrer dans une case qui le
-//                           sépare de la cible (rare).
+//                           sépare de la cible (rare) ;
+//   nearest : null si elle y arrive ; sinon, les cases où elle peut finir
+//            son déplacement les PLUS PROCHES de la cible (en cases, la
+//            mesure des portées), [{ x, y, steps, turns }] : `steps` leur
+//            distance à la cible, `turns` les tours pour y arriver ; toutes
+//            à la même distance, de la plus vite atteinte à la plus lente,
+//            puis dans l'ordre de lecture. Sa propre case en fait partie (0
+//            tour) : elle y est peut-être déjà au plus près. La côte d'en
+//            face d'une île, la case devant un ennemi qui barre la route :
+//            où l'attendre, où le transport viendra la chercher.
 export function turnsTo(state, content, unit, to, { known = false, viewer = null, rules = RULES, analysis = null } = {}) {
   const width = state.terrain[0].length;
   const height = state.terrain.length;
   const start = unit.y * width + unit.x;
   const target = to.y * width + to.x;
-  if (start === target) return { turns: 0, reason: null };
+  if (start === target) return { turns: 0, reason: null, nearest: null };
 
   const locomotion = content.units[unit.type].locomotion;
   const cost = (index) => moveCost(content, unit.type, groundAt(state, content, index % width, Math.floor(index / width)));
-  if (cost(target) === null) return { turns: null, reason: "ground" };
-  const regions = analysis ?? accessRegions(state, content);
-  if (regionOf(regions, locomotion, unit.x, unit.y).id !== regionOf(regions, locomotion, to.x, to.y).id) {
-    return { turns: null, reason: "region" };
-  }
-
   const obstacles = known ? knownObstacles(state, content, unit, viewer ?? unit.faction, rules) : null;
-  if (known && obstacles.occupants.has(target)) return { turns: null, reason: "occupied" };
-  if (known && obstacles.enemyZones.has(target)) return { turns: null, reason: "zone" };
+  // Ce qui rend la cible inaccessible avant même de chercher un chemin. On
+  // cherche quand même : pour les cases les plus proches.
+  const regions = analysis ?? accessRegions(state, content);
+  let reason = null;
+  if (cost(target) === null) reason = "ground";
+  else if (regionOf(regions, locomotion, unit.x, unit.y).id !== regionOf(regions, locomotion, to.x, to.y).id) reason = "region";
+  else if (known && obstacles.occupants.has(target)) reason = "occupied";
+  else if (known && obstacles.enemyZones.has(target)) reason = "zone";
   const passable = (index) => !known || (obstacles.occupants.get(index) !== "block" && obstacles.enemyZones.get(index) !== "block");
   // Où un tour peut finir : le départ, ou une case libre de toute unité
   // vue et de toute zone ennemie (connu) ; partout en géographie.
@@ -91,6 +101,9 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
   const open = new Map([[keyOf(start, 1), first]]);
   const done = new Set();
   const rested = new Set();
+  // Le premier tour où chaque case sort de la recherche : le plus tôt où
+  // l'unité y est (les états sortent dans l'ordre des tours).
+  const firstTurn = new Map();
   const offer = (reached) => {
     const key = keyOf(reached.cell, reached.turn);
     if (done.has(key)) return;
@@ -105,7 +118,8 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
     const currentKey = keyOf(current.cell, current.turn);
     open.delete(currentKey);
     done.add(currentKey);
-    if (current.cell === target) return { turns: current.turn, reason: null };
+    if (!firstTurn.has(current.cell)) firstTurn.set(current.cell, current.turn);
+    if (current.cell === target && reason === null) return { turns: current.turn, reason: null, nearest: null };
     if (stoppable(current.cell) && !rested.has(current.cell)) {
       rested.add(current.cell);
       offer({ cell: current.cell, turn: current.turn + 1, used: 0 });
@@ -116,5 +130,16 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
       offer({ cell: next, turn: current.turn, used: current.used + step });
     }
   }
-  return { turns: null, reason: known ? "blocked" : "movement" };
+  // Inaccessible : les cases où finir le plus près de la cible. Celle de
+  // départ compte pour 0 tour, l'unité y est déjà.
+  const places = [...firstTurn]
+    .filter(([cell]) => cell !== target && stoppable(cell))
+    .map(([cell, turn]) => ({ x: cell % width, y: Math.floor(cell / width), turns: cell === start ? 0 : turn }))
+    .map((place) => ({ ...place, steps: distance(place, to) }));
+  const closest = Math.min(...places.map((place) => place.steps));
+  const nearest = places
+    .filter((place) => place.steps === closest)
+    .sort((a, b) => a.turns - b.turns || a.y - b.y || a.x - b.x)
+    .map(({ x, y, steps, turns }) => ({ x, y, steps, turns }));
+  return { turns: null, reason: reason ?? (known ? "blocked" : "movement"), nearest };
 }

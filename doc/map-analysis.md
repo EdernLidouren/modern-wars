@@ -92,6 +92,14 @@ naval ou aérien pour une autre région, un détour pour des ennemis).
   (`blocked`). En géographie seule, `movement` : une case de passage coûte plus que
   tout son mouvement (rare).
 
+- **Au plus près.** Inaccessible, l'itinéraire rend aussi les cases où l'unité peut
+  finir son déplacement les plus proches de la cible (`nearest`), en cases (la mesure
+  des portées) : toutes celles à la plus petite distance, de la plus vite atteinte à la
+  plus lente, puis dans l'ordre de lecture. Sa propre case en fait partie, à 0 tour.
+  La côte d'en face d'une île, où le transport viendra la chercher ; la case devant
+  l'ennemi qui barre la route. Le premier pas vers le placement de l'IA, qui notera ces
+  cases (couverture, menaces) au lieu de les prendre par la seule distance.
+
 Le calcul : un Dijkstra sur les couples (case, tour), qui garde à chacun les points
 dépensés dans le tour ; depuis chacun, entrer dans une voisine si les points suffisent,
 ou finir le tour sur place si l'on peut s'y arrêter.

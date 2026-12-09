@@ -6,7 +6,8 @@
 import { accessRegions, regionsAt, regionOf, recruitRegions, isIsland } from "../core/regions.js";
 import { turnsTo } from "../core/routes.js";
 import { t } from "../data/i18n/index.js";
-import { unitName } from "./game-texts.js";
+import { unitName, coordinateOf } from "./game-texts.js";
+import { joinSentences } from "../lib/announce.js";
 
 // `content` : le registre. -> { regionsText(state, x, y), routeText(state, unit, x, y, known) }.
 export function makeGeography({ content }) {
@@ -53,11 +54,21 @@ export function makeGeography({ content }) {
   // (core/routes.js/turnsTo) : en géographie seule (I), ou avec ce que sait
   // la faction qui joue (Maj+I, `known`), jamais ce que sait une autre.
   function routeText(state, unit, x, y, known) {
-    const { turns, reason } = turnsTo(state, content, unit, { x, y }, { known, viewer: state.currentFaction, analysis: analysisOf(state) });
+    const { turns, reason, nearest } = turnsTo(state, content, unit, { x, y }, { known, viewer: state.currentFaction, analysis: analysisOf(state) });
     const name = unitName(unit);
     if (turns === 0) return t("routes.here", { unit: name });
     if (turns !== null) return t("routes.turns", { unit: name, turns });
-    return t(`routes.blocked.${reason}`, { unit: name });
+    // Inaccessible : ce qui l'en empêche, puis la case la plus proche où
+    // elle peut finir (la plus vite atteinte), et combien d'autres sont à la
+    // même distance.
+    const [best] = nearest;
+    const closest = t("routes.nearest", {
+      coordinate: coordinateOf(state, best.x, best.y),
+      steps: best.steps,
+      turns: best.turns,
+      others: nearest.length - 1,
+    });
+    return joinSentences(t(`routes.blocked.${reason}`, { unit: name }), closest);
   }
 
   return { regionsText, routeText };

@@ -218,6 +218,10 @@ quartier général en 2 tours ? »
 - Sinon, ce qui l'en empêche : « inaccessible, terrain impraticable », « une autre
   région, transport nécessaire », puis avec Maj+I « case occupée », « zone ennemie »,
   « bloqué par les unités ou les zones ennemies connues ».
+- Inaccessible, la phrase suit avec la case où finir la plus proche de la cible, la plus
+  vite atteinte, et combien d'autres sont à la même distance : « Tank léger rouge 1 :
+  inaccessible, une autre région, transport nécessaire. Au plus près : G - 3, à 1 case,
+  2 tours, et 1 autre case à égale distance. » (« sur place » si elle y est déjà).
 - Sans unité : « Aucune unité désignée. » ; une unité adverse désignée qu'on ne voit
   plus : « Unité désignée hors de vue. »
 

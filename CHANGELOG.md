@@ -274,6 +274,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   ou l'unité désignée.
 - Entrée sur une unité adverse ou alliée la désigne, pour son itinéraire (I, Maj+I, d'après
   ce que sait la faction qui joue) et point-virgule.
+- Une case inaccessible : l'itinéraire dit aussi la case la plus proche où finir, en combien
+  de tours, et combien d'autres sont à égale distance.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

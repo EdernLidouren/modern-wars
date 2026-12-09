@@ -174,6 +174,7 @@
   "routes.blocked.region": "{unit} : inaccessible, une autre région, transport nécessaire.",
   "routes.blocked.zone": "{unit} : inaccessible, zone ennemie.",
   "routes.here": "{unit} : déjà sur place.",
+  "routes.nearest": "Au plus près : {coordinate}, {steps, plural, one {à # case} other {à # cases}}, {turns, plural, =0 {sur place} one {# tour} other {# tours}}{others, plural, =0 {} one {, et # autre case à égale distance} other {, et # autres cases à égale distance}}.",
   "routes.no_unit": "Aucune unité désignée.",
   "routes.out_of_sight": "Unité désignée hors de vue.",
   "routes.turns": "{unit} : {turns, plural, one {# tour} other {# tours}}.",

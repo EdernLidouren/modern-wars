@@ -110,4 +110,21 @@ export default function checkRoutes(run) {
     run.same("une zone ennemie connue bloque une unité de surface", "blocked", route(zone, 1, 3, 0, { known: true }));
     run.same("on ne finit pas sur une zone ennemie", "zone", route(zone, 1, 4, 0, { known: true }));
   });
+
+  run.section("au plus près d'une cible inaccessible", () => {
+    const near = (state, unitId, x, y, options) =>
+      turnsTo(state, content, state.units.find((unit) => unit.id === unitId), { x, y }, options).nearest?.map((place) => `${place.x},${place.y}:${place.steps}:${place.turns}`) ?? null;
+    const valley = board(["..^..", "..^..", "~~~~~"], [["tank", "red", 0, 0], ["grunt", "green", 4, 1]]);
+    run.same("atteinte : pas de case au plus près", null, near(valley, 1, 1, 0));
+    run.same("un sol impraticable : la côte", ["0,1:1:1"], near(valley, 1, 0, 2));
+    run.same("une autre région : le bord de la sienne", ["1,0:3:1"], near(valley, 1, 4, 0));
+    const line = board([".....", "~~~~~"], [["grunt", "red", 0, 0], ["grunt", "green", 2, 0], ["copter", "blue", 4, 1]]);
+    run.same("un ennemi sur la cible : la case devant lui", ["1,0:1:1"], near(line, 1, 2, 0, { known: true }));
+    // L'allié bleu en 2 se traverse : les deux cases autour de lui sont à
+    // égale distance, la plus vite atteinte d'abord.
+    const ally = board([".....", "~~~~~"], [["grunt", "red", 0, 0], ["grunt", "blue", 2, 0], ["copter", "green", 4, 1]]);
+    run.same("plusieurs cases à égale distance : la plus vite atteinte d'abord", ["1,0:1:1", "3,0:1:2"], near(ally, 1, 2, 0, { known: true }));
+    const stuck = board(["~.~", "~~~"], [["grunt", "red", 1, 0], ["copter", "green", 0, 1]]);
+    run.same("déjà au plus près : sa propre case, 0 tour", ["1,0:1:0"], near(stuck, 1, 1, 1));
+  });
 }
