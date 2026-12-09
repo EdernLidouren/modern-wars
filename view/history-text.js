@@ -100,6 +100,14 @@ export function historyText(state, event) {
         ...outcome,
       });
     }
+    // L'attaque d'une zone : la zone se nomme elle-même, sans sol à
+    // ajouter ; le tireur, comme pour une attaque d'unité.
+    case "zoneAttack": {
+      if (event.zone === null) return say("history.zone_attack_blind", { unit: unitName(event.unit), from: at(event.from), fromGround: ground("from") });
+      const outcome = { zone: zoneName(event.zone), at: at(event.at), before: event.before, after: event.after, neutralized: event.neutralized ? "yes" : "no" };
+      if (event.from === null) return say("history.zone_attack_unseen", { attacker: nameRef(`unit.${event.unit.type}.name`), ...outcome });
+      return say("history.zone_attack", { unit: unitName(event.unit), from: at(event.from), fromGround: ground("from"), ...outcome });
+    }
     // Une capture, une zone prise, un recrutement, la réparation d'une zone
     // nomment déjà la zone de leur case : pas de sol à ajouter.
     case "capture":
@@ -158,6 +166,9 @@ export function historyCell(event) {
     case "riposte":
       // Le tireur, s'il a été vu ; sinon sa cible.
       return event.from ?? event.to;
+    case "zoneAttack":
+      // Le tireur, s'il a été vu ; sinon la zone.
+      return event.from ?? event.at;
     case "capture":
     case "taken":
     case "recruit":

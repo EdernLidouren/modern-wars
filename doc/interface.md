@@ -267,17 +267,23 @@ attaque, `unload` pour la case d'un débarquement.
   - une **cible valide**, la prévision du combat : « tank léger vert 3 en C - 4, forêt :
     45 dégâts, riposte 12 », « 45 dégâts (fatal), aucune riposte », ou « aucune
     riposte » quand la cible ne peut pas répondre. La prévision est exacte
-    (`core/combat.js`/`forecast`) : l'attaque fera ce qu'elle dit ;
+    (`core/combat.js`/`forecast`) : l'attaque fera ce qu'elle dit. Une **zone
+    attaquable** se dit par elle-même, même sous une unité de son camp, puisque c'est
+    elle que le tir touche : « Ville verte (60 %) en I - 6 : 25 dégâts », « 25 dégâts
+    (devient neutre) » quand elle tombera à 0 (`zoneForecast`). Une zone ne riposte
+    pas : rien n'en est dit. Une unité ennemie visible sur une zone est la cible, et
+    la case ne propose qu'elle (`doc/rules.md`/"Les zones") ;
   - **« hors de portée »** : la case est hors de la portée de toutes les armes de
     l'unité (`core/combat.js`/`inWeaponRange`, la géométrie seule), qu'elle porte une
     unité ou non ;
   - **« cible invalide »** : la case est à portée, mais rien n'y est attaquable (case
-    vide, unité amie ou alliée, aucune arme adéquate : classe, munitions, tir après un
-    déplacement).
+    vide, unité amie ou alliée, zone neutre, alliée ou hors de vue, aucune arme
+    adéquate : classe, munitions, tir après un déplacement).
 
   Les deux dernières jouent le son de refus. Le joueur mesure ainsi sa zone d'action
   en promenant le curseur, cases vides comprises.
-- **Tab** : la liste des cibles valides, titrée « Cibles », dans l'ordre de lecture.
+- **Tab** : la liste des cibles valides, unités et zones mêlées, titrée « Cibles »,
+  dans l'ordre de lecture.
   Chaque entrée se dit comme au survol (« Infanterie verte 1 en C - 2, plaine : 63 dégâts,
   riposte 5 ») ; Entrée attaque directement, Échap revient à la carte, toujours en
   visant.
@@ -287,7 +293,9 @@ attaque, `unload` pour la case d'un débarquement.
   factions éliminées : « Infanterie verte 1 : 100 % à 37 %. Riposte : tank léger rouge
   1, 100 % à 95 %. », ou « Infanterie verte 1 : 30 % à 0 %, hors de combat. Tank léger
   rouge 1 passe au niveau 1 ! », suivi de la case du curseur, revenu sur l'unité qui a
-  attaqué. Une unité à 0 est « hors de combat », et retirée de la carte.
+  attaqué. Une unité à 0 est « hors de combat », et retirée de la carte. Sur une
+  zone, l'intégrité de la zone avant et après, nommée par sa faction d'alors, puis
+  les factions éliminées : « Ville verte : 20 % à 0 %, devient neutre. ».
   L'attaquant a fini son tour.
 - **Entrée ailleurs** : « Hors de portée. » ou « Cible invalide. », son de refus.
 - **Échap** : « Attaque annulée. », le curseur revient sur l'unité, en exploration ;
@@ -409,6 +417,11 @@ B - 1 attaque tank léger vert 2 en C - 1 : 100 % à 40 %. »).
     invisible attaque infanterie rouge 1 en B - 1, forêt : 100 % à 40 %. » ; une cible
     qu'on ne voit pas, sans case ni dégâts : « Infanterie rouge 1 en B - 1, forêt,
     attaque une unité invisible. » ;
+  - l'attaque d'une zone, sur le même modèle, la zone nommée par sa faction d'alors :
+    « Tank léger rouge 1 en I - 5, route, attaque ville verte en I - 6 : 20 % à 0 %,
+    devient neutre. », « Artillerie invisible attaque ville verte en I - 6 : … », ou
+    « … attaque une zone hors de vue. » Le propriétaire de la zone la sait toujours
+    touchée ;
   - une capture en cours : « Infanterie rouge 1 en E - 4 capture ville neutre : 100
     sur 200. » ; une zone prise, sur le modèle du compte rendu de capture : « Ville
     verte en J - 6 appartient désormais à la faction rouge ! » ;
@@ -442,7 +455,8 @@ B - 1 attaque tank léger vert 2 en C - 1 : 100 % à 40 %. »).
   en-têtes »).
 - **Entrée sur un évènement** : le menu se referme et le curseur va sur sa case
   (la dernière case vue d'un déplacement, la case de l'unité qui attaque ou riposte, ou
-  celle de sa cible si le tireur n'a pas été vu, la zone capturée ou qui recrute), qui
+  celle de sa cible, unité ou zone, si le tireur n'a pas été vu, la zone capturée ou
+  qui recrute), qui
   se dit. Une élimination n'a pas de case : Entrée la
   redit.
 - **Ouvert par H**, le curseur part de l'entrée la plus récente ; Échap referme.

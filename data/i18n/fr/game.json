@@ -18,6 +18,8 @@
   "game.attack.refused_invalid": "Cible invalide.",
   "game.attack.refused_range": "Hors de portée.",
   "game.attack.riposte": "Riposte : {unit}, {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
+  "game.attack.zone_forecast": "{zone} en {coordinate} : {damage, plural, one {# dégât} other {# dégâts}}{neutralized, select, yes { (devient neutre)} other {}}",
+  "game.attack.zone_hit": "{zone} : {before} % à {after} %{neutralized, select, yes {, devient neutre} other {}}.",
   "game.barred": "Zone ennemie sur le chemin : {zone} en {coordinate}.",
   "game.block": "Blocage : {unit}.",
   "game.bonus.all": "global",

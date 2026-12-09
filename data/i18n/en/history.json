@@ -29,5 +29,8 @@
   "history.turn": "{faction}'s turn",
   "history.unit_at": "{unit} at {coordinate}{grounds, select, all {, {ground}} other {}}",
   "history.unload": "{unit} at {at}{grounds, select, all {, {atGround},} other {}} unloads {cargo} at {to}, {toGround}.",
-  "history.unload_unseen": "{cargo} unloaded at {to}, {toGround}, from a transport out of sight."
+  "history.unload_unseen": "{cargo} unloaded at {to}, {toGround}, from a transport out of sight.",
+  "history.zone_attack": "{unit} at {from}{grounds, select, all {, {fromGround},} other {}} attacks {zone} at {at}: {before}% to {after}%{neutralized, select, yes {, becomes neutral} other {}}.",
+  "history.zone_attack_blind": "{unit} at {from}{grounds, select, all {, {fromGround},} other {}} attacks a zone out of sight.",
+  "history.zone_attack_unseen": "Unseen {attacker} attacks {zone} at {at}: {before}% to {after}%{neutralized, select, yes {, becomes neutral} other {}}."
 }

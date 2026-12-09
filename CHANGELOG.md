@@ -226,6 +226,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   menu des armes (Maj+W) les liste. Une zone a ses fortifications, des bonus de
   défense (+20 % pour le quartier général), que disent B et Maj+B ; V dit sa classe.
 - Une zone peut faire son propre prix au recrutement (`prices`).
+- Attaquer une zone ennemie qu'on voit : elle s'ajoute aux cibles de la visée
+  d'attaque et à la liste Tab, avec sa prévision (« 25 dégâts (devient neutre) »). Pas
+  de riposte, pas d'expérience ; une zone laissée à 0 devient neutre, sauf le quartier
+  général, qui reste à sa faction et se capture alors en un tour. Une unité ennemie
+  visible sur la zone la protège, une unité furtive cachée non. La jauge d'une capture
+  en cours est gardée, même au-delà du seuil abaissé : la prochaine capture conclut.
+  L'historique raconte l'attaque ; son propriétaire la sait toujours.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

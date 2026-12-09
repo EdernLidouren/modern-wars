@@ -29,5 +29,8 @@
   "history.turn": "Tour de la {faction}",
   "history.unit_at": "{unit} en {coordinate}{grounds, select, all {, {ground}} other {}}",
   "history.unload": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} débarque {cargo} en {to}, {toGround}.",
-  "history.unload_unseen": "{cargo} débarque en {to}, {toGround}, d'un transport hors de vue."
+  "history.unload_unseen": "{cargo} débarque en {to}, {toGround}, d'un transport hors de vue.",
+  "history.zone_attack": "{unit} en {from}{grounds, select, all {, {fromGround},} other {}} attaque {zone} en {at} : {before} % à {after} %{neutralized, select, yes {, devient neutre} other {}}.",
+  "history.zone_attack_blind": "{unit} en {from}{grounds, select, all {, {fromGround},} other {}} attaque une zone hors de vue.",
+  "history.zone_attack_unseen": "{attacker} invisible attaque {zone} en {at} : {before} % à {after} %{neutralized, select, yes {, devient neutre} other {}}."
 }

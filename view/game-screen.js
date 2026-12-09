@@ -65,10 +65,10 @@ import { WEAPON_SLOTS } from "../core/content.js";
 import { bonusCategories } from "../core/bonuses.js";
 import { INTERFACE } from "../config/interface.js";
 import { reachableCells } from "../core/movement.js";
-import { forecast, attackTargets, inWeaponRange } from "../core/combat.js";
+import { forecast, attackTargets, attackableZones, zoneForecast, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
-import { moveUnit, passUnit, attackUnit, captureZone, recruitUnit, embarkUnit, unloadUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { embarkTargets, unloadOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
@@ -201,8 +201,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   //            (import) : tout se recalcule.
   //   target : en mode « viser », sinon null :
   //            { kind: "move", unitId, cells } (les cases accessibles,
-  //            core/movement.js), { kind: "attack", unitId, targetIds }
-  //            (les unités attaquables, core/combat.js), ou { kind:
+  //            core/movement.js), { kind: "attack", unitId, targetIds,
+  //            zoneCells } (les unités et les cases des zones attaquables,
+  //            core/combat.js), ou { kind:
   //            "unload", unitId, cargoId, cells } (le transport, l'unité à
   //            débarquer et ses cases, core/transport.js/unloadOptions).
   // `cursors` : la case où chaque faction a laissé le curseur à la fin de son
@@ -312,16 +313,19 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       confirm: (state) => confirmMove(state),
       cancelled: "game.move_cancelled",
     },
-    // Une cible : chaque cible valide dit la prévision du combat.
+    // Une cible, unité ou zone : chaque cible valide dit la prévision du
+    // combat. Une unité visible sur une zone est la cible : sa case ne
+    // propose jamais les deux (core/combat.js).
     attack: {
       bindings: ATTACK_BINDINGS,
       help: "attack",
       line: (state, x, y, base) => {
         const target = attackTargetAt(state, x, y);
         if (target) return forecastText(state, target);
+        if (isZoneTarget(x, y)) return zoneForecastText(state, x, y);
         return t(isInAttackRange(state, x, y) ? "game.attack.invalid" : "game.attack.out_of_range", { cell: base });
       },
-      aimable: (state, x, y) => attackTargetAt(state, x, y) !== null,
+      aimable: (state, x, y) => attackTargetAt(state, x, y) !== null || isZoneTarget(x, y),
       confirm: (state) => confirmAttack(state),
       list: (state) => openTargetList(state),
       cancelled: "game.attack.cancelled",
@@ -348,6 +352,25 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   function attackTargetAt(state, x, y) {
     const unit = unitAt(state, content, x, y);
     return unit && ui.target.targetIds.includes(unit.id) ? unit : null;
+  }
+
+  // La case (x, y) porte-t-elle une zone attaquable, de l'attaque en cours ?
+  function isZoneTarget(x, y) {
+    return ui.target.zoneCells.some((cell) => cell.x === x && cell.y === y);
+  }
+
+  // La zone attaquable en (x, y) suivie de la prévision : « ville verte
+  // (60 %) en D - 1 : 45 dégâts (devient neutre) ». La zone d'abord, même
+  // sous une unité de son camp : c'est elle que le tir touche. Une zone ne
+  // riposte pas : rien à en dire.
+  function zoneForecastText(state, x, y) {
+    const plan = zoneForecast(state, content, ui.target.unitId, x, y);
+    return t("game.attack.zone_forecast", {
+      zone: groundText(state, content, x, y),
+      coordinate: coordinateOf(state, x, y),
+      damage: plan.damage,
+      neutralized: plan.neutralized ? "yes" : "no",
+    });
   }
 
   // La case de la cible `target` suivie de la prévision du combat : « tank
@@ -424,10 +447,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // lecture, et la prévision s'entend tout de suite.
     attack(unitId) {
       const state = getSession();
-      const targets = byReadingOrder(attackTargets(state, content, unitId));
+      const targets = attackTargets(state, content, unitId);
+      const zoneCells = attackableZones(state, content, unitId).map(({ x, y }) => ({ x, y }));
       const unit = unitById(state, unitId);
-      ui.target = { kind: "attack", unitId, targetIds: targets.map((target) => target.id) };
-      const start = pref("attackCursorOnTarget") ? targets[0] : unit;
+      ui.target = { kind: "attack", unitId, targetIds: targets.map((target) => target.id), zoneCells };
+      const start = pref("attackCursorOnTarget") ? byReadingOrder([...targets, ...zoneCells])[0] : unit;
       ui.cursor = { x: start.x, y: start.y };
       notice = t("game.attack.prompt");
     },
@@ -943,23 +967,29 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   }
 
   // Entrée sur une case, en visant une cible : l'attaque si la case porte une
-  // cible valide, sinon le refus, qui dit pourquoi.
+  // cible valide, unité ou zone, sinon le refus, qui dit pourquoi.
   function confirmAttack(state) {
     const { x, y } = ui.cursor;
     const target = attackTargetAt(state, x, y);
-    if (!target) {
-      playMenuSound("refusal");
-      announce(t(isInAttackRange(state, x, y) ? "game.attack.refused_invalid" : "game.attack.refused_range"), { assertive: true });
+    if (target) {
+      performAttack(state, target);
       return;
     }
-    performAttack(state, target);
+    if (isZoneTarget(x, y)) {
+      performZoneAttack(state, x, y);
+      return;
+    }
+    playMenuSound("refusal");
+    announce(t(isInAttackRange(state, x, y) ? "game.attack.refused_invalid" : "game.attack.refused_range"), { assertive: true });
   }
 
-  // La liste des cibles valides (Tab), dans l'ordre de lecture : chacune dit
-  // sa case et la prévision, comme au survol, et Entrée l'attaque. Échap
-  // revient à la carte, toujours en visant, le curseur où il était.
+  // La liste des cibles valides (Tab), unités et zones mêlées dans l'ordre
+  // de lecture : chacune dit sa case et la prévision, comme au survol, et
+  // Entrée l'attaque. Échap revient à la carte, toujours en visant, le
+  // curseur où il était.
   function openTargetList(state) {
-    const targets = byReadingOrder(ui.target.targetIds.map((id) => unitById(state, id)));
+    const units = ui.target.targetIds.map((id) => unitById(state, id)).map((unit) => ({ x: unit.x, y: unit.y, unit }));
+    const targets = byReadingOrder([...units, ...ui.target.zoneCells]);
     const menu = {
       title: "game.attack.list.title",
       closable: true,
@@ -967,11 +997,42 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         // Un texte déjà composé, passé tel quel par un gabarit qui ne fait
         // que le recopier.
         label: "game.attack.list.entry",
-        labelParams: { text: forecastText(state, target) },
-        onActivate: () => performAttack(getSession(), target),
+        labelParams: { text: target.unit ? forecastText(state, target.unit) : zoneForecastText(state, target.x, target.y) },
+        onActivate: () => (target.unit ? performAttack(getSession(), target.unit) : performZoneAttack(getSession(), target.x, target.y)),
       })),
     };
     pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // La zone en (x, y) est attaquée, et le compte rendu dit son intégrité
+  // avant et après, et si elle devient neutre, puis les factions éliminées
+  // (une zone de recrutement perdue peut épuiser une faction). Le curseur
+  // revient sur la case de l'unité qui a attaqué ; une partie gagnée ouvre
+  // le menu de victoire. La faction qui joue ne perd jamais à ce geste.
+  function performZoneAttack(state, x, y) {
+    const { unitId } = ui.target;
+    const attacker = unitById(state, unitId);
+    const result = attackZone(state, content, unitId, x, y);
+    if (result.status !== "ok") {
+      refuseUnexpected(result.status);
+      return;
+    }
+    ui.target = null;
+    ui.cursor = { x: attacker.x, y: attacker.y };
+    commit(result.state);
+    playMenuSound("select");
+    // La zone nommée d'après l'état d'AVANT : sa faction d'alors.
+    const { before, after, neutralized } = result.attack;
+    const report = withSentence(
+      t("game.attack.zone_hit", { zone: zoneName(result.zone), before, after, neutralized: neutralized ? "yes" : "no" }),
+      defeatsText(result.defeated)
+    );
+    if (result.winner !== null) {
+      openVictoryMenu(result.state, result.winner, report);
+      return;
+    }
+    notice = report;
+    revealSelf();
   }
 
   // L'attaque est jouée sur `target`, et son compte rendu dit les dégâts

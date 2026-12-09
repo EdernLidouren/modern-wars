@@ -18,6 +18,8 @@
   "game.attack.refused_invalid": "Invalid target.",
   "game.attack.refused_range": "Out of range.",
   "game.attack.riposte": "Counterattack: {unit}, {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
+  "game.attack.zone_forecast": "{zone} at {coordinate}: {damage} damage{neutralized, select, yes { (becomes neutral)} other {}}",
+  "game.attack.zone_hit": "{zone}: {before}% to {after}%{neutralized, select, yes {, becomes neutral} other {}}.",
   "game.barred": "Enemy zone in the way: {zone} at {coordinate}.",
   "game.block": "Blocked: {unit}.",
   "game.bonus.all": "global",
