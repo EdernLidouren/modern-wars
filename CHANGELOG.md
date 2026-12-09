@@ -196,6 +196,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   choisie en cachait une, l'unité reste à bord. Chaque geste a son entrée de journal :
   l'ennemi voit une unité embarquer ou apparaître sur une case qu'il voit, jamais ce
   que porte un transport.
+- Transport, troisième étape (l'écran de partie) : « Embarquer » et « Débarquer » dans le
+  menu d'actions. Embarquer monte dans le seul transport possible, ou dans celui choisi
+  dans une liste. Débarquer choisit l'unité à bord s'il y en a plusieurs, puis vise sa
+  case, Tab listant les cases de débarquement. La case d'un transport de son camp dit
+  ce qu'il porte, avec l'intégrité ; l'historique raconte embarquements et
+  débarquements, à moitié pour l'ennemi.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

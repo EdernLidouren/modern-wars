@@ -80,7 +80,7 @@ export const INFO_BINDINGS = defineBindings("info", {
 });
 
 // Le même écran quand il faut VISER une case (la destination d'un
-// déplacement ; plus tard celle d'un débarquement...) : les mêmes touches
+// déplacement) : les mêmes touches
 // pour le curseur, Entrée choisit, Échap annule. Une table à part, pour que
 // l'aide (F1) dise ce que font Entrée et Échap ICI.
 export const TARGET_BINDINGS = defineBindings("target", {
@@ -93,6 +93,23 @@ export const TARGET_BINDINGS = defineBindings("target", {
   jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
   jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
+  cancel: { keys: ["Escape"], mods: [] },
+});
+
+// Viser où débarquer : comme TARGET_BINDINGS, plus Tab, qui ouvre la liste
+// des cases de débarquement. Une table à part pour que l'aide dise ce que
+// liste Tab ici.
+export const UNLOAD_BINDINGS = defineBindings("unload", {
+  up: { keys: ["ArrowUp"], mods: [] },
+  down: { keys: ["ArrowDown"], mods: [] },
+  left: { keys: ["ArrowLeft"], mods: [] },
+  right: { keys: ["ArrowRight"], mods: [] },
+  jumpUp: { keys: ["ArrowUp"], mods: ["ctrl"] },
+  jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
+  jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
+  jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
+  confirm: { keys: ["Enter", " "], mods: [] },
+  targetList: { keys: ["Tab"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });
 

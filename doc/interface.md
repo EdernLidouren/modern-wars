@@ -34,6 +34,11 @@ Le mode par défaut, table `map`.
   - unité furtive de son camp (`doc/rules.md`/"Visibilité") : « furtivité » après le
     terrain (« infanterie rouge 1 en D - 3, forêt, furtivité, déplacement fait ») ;
     une unité ennemie furtive ne se voit pas, la case se dit vide ;
+  - transport chargé de sa faction ou d'une faction alliée : ce qu'il porte, après le
+    terrain et la furtivité, chaque unité avec son intégrité (même option) :
+    « chaland rouge 1 en K - 2, plage, transporte infanterie rouge 2 (70 %) ».
+    L'ennemi voit le transport, jamais son chargement (`doc/rules.md`/"Transport
+    d'unités") ; un transport vide ne dit rien de plus ;
   - unité de la faction qui joue qui a déjà servi : où elle en est, en dernier
     (« infanterie rouge 1 en A - 1, plaine, déplacement fait », « ..., déplacement
     interrompu » (`doc/rules.md`/"Vocabulaire"), « ..., tour passé »,
@@ -168,8 +173,9 @@ Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les acti
 core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
 « Déplacer » si une case autre que la sienne lui est accessible, « Capturer » si elle
 capture et se tient sur une zone neutre ou ennemie, « Attaquer » si un ennemi est à
-portée d'une de ses armes utilisables, puis « Passer le tour », avant comme après le
-déplacement. Choisir une action la joue, et le menu se
+portée d'une de ses armes utilisables, « Débarquer » si c'est un transport qui peut
+poser une des unités à son bord, « Embarquer » si un transport adjacent peut la prendre,
+puis « Passer le tour », avant comme après le déplacement. Choisir une action la joue, et le menu se
 referme sur son résultat (« Infanterie rouge 1 passe son tour. », puis la case). Échap le
 referme sans rien faire.
 
@@ -179,6 +185,18 @@ la zone. Le compte rendu, suivi de la case, reprend la jauge (« Capture : 100 s
 200. ») ou nomme la zone prise d'après son ancien propriétaire, ce que le joueur vient
 de lui prendre : « Ville verte en J - 6 appartient désormais à la faction rouge ! »
 L'unité a fini son tour.
+
+« Embarquer » (`core/transport.js`/`embarkTargets`) : avec un seul transport possible,
+le cas courant, l'unité y monte tout de suite ; avec plusieurs, un menu « Transports »
+les liste, chacun dit par sa case, et Échap revient au menu d'actions. Le compte rendu,
+« Infanterie rouge 1 embarque dans chaland rouge 1. », est suivi de la case du
+transport, où le curseur est parti : l'unité n'a plus de case. Le transport a fini son
+tour.
+
+« Débarquer » : avec une seule unité à bord qui peut descendre, l'écran passe tout de
+suite à « Où débarquer » (voir « Viser une case ») ; avec plusieurs, un menu
+« Débarquer » les liste, chacune avec son intégrité, et Échap revient au menu
+d'actions.
 
 Une unité qui a passé son tour ne compte plus parmi celles qui peuvent agir, mais
 Entrée sur elle rouvre son menu, sans « Passer le tour » : le joueur peut changer
@@ -199,8 +217,7 @@ Infanterie rouge 2 en C - 1, base rouge, tour fini ». L'unité recrutée a fini
 ## Viser une case
 
 Table `target` pour la destination d'un déplacement, `attack` pour la cible d'une
-attaque ; plus tard celle d'un débarquement, qui reprendra ce même mode avec ses propres
-annonces.
+attaque, `unload` pour la case d'un débarquement.
 
 ### Une destination
 
@@ -270,6 +287,28 @@ annonces.
 - **Entrée ailleurs** : « Hors de portée. » ou « Cible invalide. », son de refus.
 - **Échap** : « Attaque annulée. », le curseur revient sur l'unité, en exploration ;
   Entrée sur elle rouvre son menu.
+
+### Où débarquer
+
+- Le curseur reste sur le transport, sur « Choisissez où débarquer infanterie rouge
+  2. », et parcourt toute la carte. Une case de débarquement (`core/transport.js`/
+  `unloadOptions` : adjacente, où l'unité pourrait finir un déplacement, d'après ce que
+  voit sa faction) se dit comme en explorant ; toute autre case ajoute « débarquement
+  impossible », avec le son de refus.
+- **Tab** : la liste des cases de débarquement, titrée « Cases de débarquement », dans
+  l'ordre de lecture, chacune dite comme au survol ; Entrée y débarque, Échap revient à
+  la carte, toujours en visant.
+- **Entrée** sur une case de débarquement : l'unité y est posée, au tour fini, et le
+  transport a fini son tour. Le compte rendu, puis la case du curseur, resté sur le
+  transport : « Infanterie rouge 2 débarque en J - 2. », suivi des unités furtives
+  débusquées par l'arrêt du transport ou par elle (« Débusquage : … »). Si la case
+  cachait une unité ennemie, ce qui n'arrive qu'à un transport interrompu
+  (`doc/rules.md`/"Transport d'unités") : son débusquage, puis l'échec, avec le son de
+  refus : « Débusquage : infanterie verte 1 en C - 9. Débarquement impossible. »
+  L'unité reste à bord.
+- **Entrée ailleurs** : « Impossible de débarquer ici. », son de refus.
+- **Échap** : « Débarquement annulé. », le curseur revient sur le transport, en
+  exploration.
 
 ## Victoire
 
@@ -363,6 +402,13 @@ détruite depuis reste nommable.
     rouge 1 en C - 8 tombe sur infanterie verte 1 en C - 9. », « Blocage :
     hélicoptère rouge 1 en C - 8 ne peut pas s'arrêter sur tank léger vert 2 en
     C - 9. » ;
+  - un embarquement : « Infanterie rouge 1 en J - 2 embarque dans chaland rouge 1 en
+    K - 2. » ; un débarquement : « Chaland rouge 1 en K - 2 débarque infanterie rouge 2
+    en J - 2. ». L'ennemi n'en sait que ce qu'il voit : une unité qui embarque sur une
+    case qu'il voit, une unité qui apparaît sur une case qu'il voit, et le transport
+    s'il le voit aussi ; sinon « … embarque dans un transport hors de vue. »,
+    « Infanterie rouge 2 débarque en J - 2, d'un transport hors de vue. ». Entrée amène
+    le curseur sur le transport, ou sur la case du débarquement ;
   - une élimination : « Faction verte éliminée. » ;
   - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank
     léger rouge 1 en A - 2, 50 % à 70 %, coût 120. » ; un réapprovisionnement :

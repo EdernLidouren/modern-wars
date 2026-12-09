@@ -5,6 +5,8 @@
   "history.attack_unseen": "Unseen {attacker} attacks {target} at {to}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
   "history.block": "Blocked: {unit} cannot stop on {enemy}.",
   "history.capture": "{unit} at {coordinate} captures {zone}: {progress} of {threshold}.",
+  "history.embark": "{unit} at {at} boards {transport} at {transportAt}.",
+  "history.embark_unseen": "{unit} at {at} boards a transport out of sight.",
   "history.empty": "History is empty.",
   "history.entry": "{text}",
   "history.levelUp": "{unit} at {coordinate} reaches level {level}!",
@@ -24,5 +26,7 @@
   "history.riposte_unseen": "Unseen {attacker} strikes back at {target} at {to}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
   "history.round": "Turn {turn}",
   "history.title": "History",
-  "history.turn": "{faction}'s turn"
+  "history.turn": "{faction}'s turn",
+  "history.unload": "{unit} at {at} unloads {cargo} at {to}.",
+  "history.unload_unseen": "{cargo} unloaded at {to} from a transport out of sight."
 }

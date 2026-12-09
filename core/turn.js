@@ -661,7 +661,8 @@ function passTurn(state, content, rules) {
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
-// proposer : -> ["move", "capture", "attack", "pass"], ou une partie de cette liste, ou
+// proposer : -> ["move", "capture", "attack", "unload", "embark", "pass"], ou une
+// partie de cette liste, ou
 // [] (partie gagnée, unité inconnue, d'une autre faction que celle qui joue,
 // ou qui a fini son tour).
 //   move   : se déplacer, si l'unité est prête et qu'au moins une case autre
@@ -672,6 +673,10 @@ function passTurn(state, content, rules) {
 //            zone ;
 //   attack : attaquer, si au moins une unité est attaquable de sa case
 //            (core/combat.js/attackTargets) ;
+//   unload : débarquer, si c'est un transport qui peut poser au moins une
+//            des unités à son bord (core/transport.js/unloadOptions) ;
+//   embark : embarquer, si au moins un transport adjacent peut la prendre
+//            (core/transport.js/embarkTargets) ;
 //   pass : passer son tour, si elle ne l'a pas déjà passé. Toujours en
 //          dernier : c'est le choix de ne rien faire.
 // Une unité qui a passé son tour garde ses autres actions : le joueur peut
@@ -688,6 +693,8 @@ export function availableActions(state, content, unitId) {
   if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
   if (captureForecast(state, content, unitId) !== null) actions.push("capture");
   if (attackTargets(state, content, unitId).length > 0) actions.push("attack");
+  if (unloadOptions(state, content, unitId).length > 0) actions.push("unload");
+  if (embarkTargets(state, content, unitId).length > 0) actions.push("embark");
   if (!unit.passed) actions.push("pass");
   return actions;
 }

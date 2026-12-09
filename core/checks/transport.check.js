@@ -8,7 +8,7 @@
 // core/checks/index.js/runChecks (`node tools/run-checks.js transport`).
 
 import { createGame, validateGameState, unitById, allUnits, freeUnitNumber } from "../game.js";
-import { attackUnit, endTurn, embarkUnit, unloadUnit } from "../turn.js";
+import { attackUnit, endTurn, embarkUnit, unloadUnit, availableActions } from "../turn.js";
 import { embarkTargets, unloadOptions } from "../transport.js";
 import { validateContent } from "../content.js";
 import { MAPS } from "../../data/maps/index.js";
@@ -270,6 +270,24 @@ export default function checkTransport(run) {
     beyond.units[1].hidden = true;
     const flushed = unloadUnit(beyond, content, 1, 2, 2, 0);
     run.same("l'unité posée débusque sa voisine", [true, [3]], [flushed.unloaded, flushed.revealed]);
+  });
+
+  run.section("les actions proposées", () => {
+    // Le soldat rouge 1 en (0, 0), le camion rouge 2 en (1, 0), qui porte
+    // le soldat 3.
+    const start = scene([
+      { type: "soldier", faction: "red", x: 0, y: 0 },
+      { type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] },
+    ]);
+    run.same("le camion porte déjà un soldat : le premier ne peut pas embarquer", ["move", "pass"], availableActions(start, content, 1));
+    run.same("le camion peut débarquer", ["move", "unload", "pass"], availableActions(start, content, 2));
+    const unloaded = unloadUnit(start, content, 2, 3, 2, 0).state;
+    run.same("une fois débarqué, le camion n'a plus rien à faire", [], availableActions(unloaded, content, 2));
+    run.same("ni le soldat débarqué", [], availableActions(unloaded, content, 3));
+    const empty = scene([{ type: "soldier", faction: "red", x: 0, y: 0 }, { type: "truck", faction: "red", x: 1, y: 0 }]);
+    run.same("un camion vide à côté : embarquer", ["move", "embark", "pass"], availableActions(empty, content, 1));
+    // Chaque action proposée est acceptée par sa transaction.
+    run("embarquer, proposé puis accepté", "ok", embarkUnit(empty, content, 1, 2).status);
   });
 
   run.section("ce qu'en voit l'ennemi", () => {

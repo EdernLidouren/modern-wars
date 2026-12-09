@@ -76,4 +76,7 @@ Des sons du jeu qui en empruntent un autre pour l'instant, en attendant le leur 
   `block` pour l'instant (`doc/interface.md`/"Une destination").
 - **embuscade** : `refusal` pour l'instant ; **blocage** : `cancel` pour l'instant
   (`doc/interface.md`/"Une destination").
+- **débarquement impossible** (la case cachait une unité ennemie) : `refusal` pour
+  l'instant ; embarquer et débarquer jouent le son de validation, `select`
+  (`doc/interface.md`/"Où débarquer").
 - **débusquage** d'une unité furtive : aucun son pour l'instant, seulement le message.
