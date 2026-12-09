@@ -187,6 +187,15 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   chargement. Contenu de test : le génie transporte une infanterie, un nouveau chaland
   en porte deux, une plage. La carte de test a deux plages, un génie et un chaland
   chargé d'une infanterie par faction. Sauvegarde en version 15, avec sa migration.
+- Transport, deuxième étape (le core) : embarquer, action de l'unité, dans un transport
+  adjacent de sa faction qui l'accepte et a de la place ; le transport a alors fini
+  son tour. Débarquer, action du transport, sur une case adjacente où l'unité pourrait
+  finir un déplacement ; l'unité débarquée et le transport ont fini leur tour. Un
+  transport naval ne le fait que sur un sol de débarquement maritime. Débarquer est un
+  arrêt : un transport interrompu débusque d'abord ses voisines furtives, et si la case
+  choisie en cachait une, l'unité reste à bord. Chaque geste a son entrée de journal :
+  l'ennemi voit une unité embarquer ou apparaître sur une case qu'il voit, jamais ce
+  que porte un transport.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

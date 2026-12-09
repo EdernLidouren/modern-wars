@@ -50,7 +50,13 @@
 //             déplaçait, arrêtée en `at`, et l'unité ennemie cachée qu'elle
 //             a heurtée, en `enemyAt`, désormais repérée (core/turn.js/
 //             moveUnit) ;
-//   block   : même forme : un blocage.
+//   block   : même forme : un blocage ;
+//   embark  : { unit, at, transport, transportAt } une unité qui embarque,
+//             de sa case, dans un transport, en sa case ; un transport non
+//             vu, à rien (`transport`, `transportAt` : null) ;
+//   unload  : { unit, at, cargo, to } un transport, en sa case, qui débarque
+//             une unité en `to` ; un transport non vu, à rien (`unit`,
+//             `at` : null).
 //
 // Une unité furtive ennemie ne se voit pas, même sur une case vue : ce
 // qu'elle fait sans se déplacer (tirer, capturer, monter de niveau) se
@@ -138,6 +144,21 @@ function witness(event, { sees, seesUnit, ownSide }) {
       return ownSide(event.unit.faction) || ownSide(event.zone.faction) || seesUnit(event.at) ? event : null;
     case "taken":
       return ownSide(event.faction) || ownSide(event.zone.faction) || sees(event.at) ? event : null;
+    case "embark": {
+      // Vue de qui voit la case de l'unité, le transport s'il le voit aussi.
+      if (ownSide(event.unit.faction)) return event;
+      if (!seesUnit(event.at)) return null;
+      const carrier = seesUnit(event.transportAt);
+      return { ...event, transport: carrier ? event.transport : null, transportAt: carrier ? event.transportAt : null };
+    }
+    case "unload": {
+      // Vue de qui voit la case où l'unité apparaît, le transport s'il le
+      // voit aussi : ce qu'il porte ne se voit qu'en sortant.
+      if (ownSide(event.cargo.faction)) return event;
+      if (!sees(event.to)) return null;
+      const carrier = seesUnit(event.at);
+      return { ...event, unit: carrier ? event.unit : null, at: carrier ? event.at : null };
+    }
     case "ambush":
     case "block":
       return ownSide(event.unit.faction) || ownSide(event.enemy.faction) || sees(event.at) || sees(event.enemyAt) ? event : null;
@@ -213,6 +234,8 @@ const SHAPES = {
   reveal: { unit: "unit", at: "cell" },
   ambush: { unit: "unit", at: "cell", enemy: "unit", enemyAt: "cell" },
   block: { unit: "unit", at: "cell", enemy: "unit", enemyAt: "cell" },
+  embark: { unit: "unit", at: "cell", transport: "unitOrNull", transportAt: "cellOrNull" },
+  unload: { unit: "unitOrNull", at: "cellOrNull", cargo: "unit", to: "cell" },
 };
 
 // Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue
@@ -230,6 +253,8 @@ const COHERENCE = {
   move: (event) => (!event.end && event.ground !== null ? "zone d'arrivée sans arrivée vue" : null),
   attack: shotCoherence,
   riposte: shotCoherence,
+  embark: (event) => ((event.transport === null) !== (event.transportAt === null) ? "transport et case vus ensemble" : null),
+  unload: (event) => ((event.unit === null) !== (event.at === null) ? "transport et case vus ensemble" : null),
 };
 
 // La première faute des journaux relus, ou null. `context` :

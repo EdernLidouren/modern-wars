@@ -1,12 +1,15 @@
 // Vérifications du core — domaine « transport ». Le chargement des
 // transports (doc/rules.md/"Transport d'unités") : sa forme dans l'état
 // (core/game.js, `cargo`), celle d'une carte, les ids et numéros qu'il
-// partage avec la carte, le transport neutralisé avec son chargement, et le
-// réapprovisionnement qui passe au chargement (core/upkeep.js). Lancées par
+// partage avec la carte, le transport neutralisé avec son chargement, le
+// réapprovisionnement qui passe au chargement (core/upkeep.js), et les
+// gestes : embarquer, débarquer (core/transport.js, core/turn.js), avec le
+// débarquement d'un transport interrompu. Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js transport`).
 
 import { createGame, validateGameState, unitById, allUnits, freeUnitNumber } from "../game.js";
-import { attackUnit, endTurn } from "../turn.js";
+import { attackUnit, endTurn, embarkUnit, unloadUnit } from "../turn.js";
+import { embarkTargets, unloadOptions } from "../transport.js";
 import { validateContent } from "../content.js";
 import { MAPS } from "../../data/maps/index.js";
 import { CONTENT } from "../../data/content/index.js";
@@ -44,14 +47,15 @@ const content = validateContent({
 });
 
 // Une rangée de 8 cases : du champ de 0 à 3, une rive en 4, de l'eau de 5 à
-// 7. `units` : les unités de la carte ; un soldat bleu, loin en (3, 0),
-// garde le bleu en jeu.
-function scene(units, zones = []) {
+// 7. `units` : les unités de la carte ; un soldat bleu, en `blue` ((3, 0) par
+// défaut), garde le bleu en jeu.
+function scene(units, zones = [], { fog = false, blue = 3 } = {}) {
   return createGame(
     {
       terrain: [["field", "field", "field", "field", "shore", "water", "water", "water"]],
+      fog,
       factions: [{ id: "red" }, { id: "blue" }],
-      units: [...units, { type: "soldier", faction: "blue", x: 3, y: 0 }],
+      units: [...units, { type: "soldier", faction: "blue", x: blue, y: 0 }],
       zones,
     },
     content
@@ -166,6 +170,127 @@ export default function checkTransport(run) {
     const repaired = endTurn(endTurn(damaged, content).state, content).state;
     run("le transport est réparé", 70, unitById(repaired, 1).integrity);
     run("son chargement non", 50, unitById(repaired, 1).cargo[0].integrity);
+  });
+
+  run.section("où embarquer", () => {
+    const soldier = (x) => ({ type: "soldier", faction: "red", x, y: 0 });
+    const truck = (x, cargo) => ({ type: "truck", faction: "red", x, y: 0, ...(cargo ? { cargo } : {}) });
+    const targets = (units, options) => embarkTargets(scene(units, [], options), content, 1);
+    run.same("un soldat à côté d'un camion vide", [2], targets([soldier(0), truck(1)]));
+    run.same("pas à deux cases", [], targets([soldier(0), truck(2)]));
+    run.same("pas dans un camion plein", [], targets([soldier(0), truck(1, [{ type: "soldier" }])]));
+    run.same("pas dans un camion d'une autre faction", [], targets([soldier(0), { type: "truck", faction: "blue", x: 1, y: 0 }]));
+    run.same("pas une locomotion refusée : un camion dans un camion", [], targets([truck(0), truck(1)]));
+    // La barge navale : sur la rive (4, 0), oui ; sur l'eau (5, 0), non.
+    const barge = (x) => ({ type: "barge", faction: "red", x, y: 0 });
+    run.same("dans une barge sur la rive", [2], targets([soldier(3), barge(4)], { blue: 0 }));
+    run.same("pas dans une barge sur l'eau", [], targets([{ type: "truck", faction: "red", x: 4, y: 0 }, barge(5)], { blue: 0 }));
+    run.same("un camion vide dans une barge sur la rive", [2], targets([truck(3), barge(4)], { blue: 0 }));
+    run.same("pas un camion chargé : rien ne s'imbrique", [], targets([truck(3, [{ type: "soldier" }]), barge(4)], { blue: 0 }));
+    const finished = scene([soldier(0), truck(1)]);
+    finished.units[0].status = "done";
+    run.same("pas une unité au tour fini", [], embarkTargets(finished, content, 1));
+  });
+
+  run.section("embarquer", () => {
+    // Le soldat rouge 1 en (0, 0) embarque dans le camion 2 en (1, 0).
+    const start = scene([{ type: "soldier", faction: "red", x: 0, y: 0 }, { type: "truck", faction: "red", x: 1, y: 0 }]);
+    const result = embarkUnit(start, content, 1, 2);
+    run("accepté", "ok", result.status);
+    run("il quitte la carte", null, unitById(result.state, 1));
+    run.same("à bord, ce qui dure", [{ id: 1, type: "soldier", faction: "red", number: 1, integrity: 100, ammo: 2, level: 0, experience: 0 }], unitById(result.state, 2).cargo);
+    run("le camion a fini son tour", "done", unitById(result.state, 2).status);
+    run.same("raconté", { kind: "embark", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 0, y: 0 }, transport: { faction: "red", type: "truck", number: 1 }, transportAt: { x: 1, y: 0 } }, result.state.journals.red.at(-1));
+    run("un état valide", "valide", validity(result.state));
+    run("refusé : un transport qui ne convient pas", "cannot_embark", embarkUnit(start, content, 1, 3).status);
+    run("refusé : déjà à bord (plus sur la carte)", "unknown_unit", embarkUnit(result.state, content, 1, 2).status);
+    run("refusé : pas son tour", "not_your_turn", embarkUnit(start, content, 3, 2).status);
+    const finished = structuredClone(start);
+    finished.units[0].status = "done";
+    run("refusé : tour fini", "already_done", embarkUnit(finished, content, 1, 2).status);
+    run("un refus rend le même état", start, embarkUnit(start, content, 1, 3).state);
+  });
+
+  run.section("où débarquer", () => {
+    // Le camion rouge 1 en (1, 0) porte le soldat 2.
+    const loadedTruck = (others = [], zones = [], options) => scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }, ...others], zones, options);
+    run.same("à l'ouest et à l'est", [{ unitId: 2, cells: [{ x: 2, y: 0 }, { x: 0, y: 0 }] }], unloadOptions(loadedTruck(), content, 1));
+    run.same("pas sur une unité vue", [{ x: 0, y: 0 }], unloadOptions(loadedTruck([{ type: "soldier", faction: "red", x: 2, y: 0 }]), content, 1)[0].cells);
+    run.same("pas sur une zone ennemie", [{ x: 2, y: 0 }], unloadOptions(loadedTruck([], [{ type: "camp", x: 0, y: 0, faction: "blue" }]), content, 1)[0].cells);
+    run.same("sur une zone neutre, oui", 2, unloadOptions(loadedTruck([], [{ type: "camp", x: 0, y: 0 }]), content, 1)[0].cells.length);
+    const finished = loadedTruck();
+    finished.units[0].status = "done";
+    run.same("pas d'un transport au tour fini", [], unloadOptions(finished, content, 1));
+    // La barge : sur la rive, le soldat descend sur le champ (3, 0), pas
+    // dans l'eau (5, 0) ; sur l'eau, rien.
+    const barge = (x) => scene([{ type: "barge", faction: "red", x, y: 0, cargo: [{ type: "soldier" }] }], [], { blue: 0 });
+    run.same("d'une barge sur la rive : le champ", [{ unitId: 2, cells: [{ x: 3, y: 0 }] }], unloadOptions(barge(4), content, 1));
+    run.same("d'une barge sur l'eau : rien", [], unloadOptions(barge(5), content, 1));
+  });
+
+  run.section("débarquer", () => {
+    const start = scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }]);
+    const result = unloadUnit(start, content, 1, 2, 2, 0);
+    run("accepté", "ok", result.status);
+    run("débarqué", true, result.unloaded);
+    const soldier = unitById(result.state, 2);
+    run.same("posé en (2, 0), tour fini, visible", [2, 0, "done", false], [soldier.x, soldier.y, soldier.status, soldier.hidden]);
+    run.same("le camion vide, tour fini", [[], "done"], [unitById(result.state, 1).cargo, unitById(result.state, 1).status]);
+    run.same("raconté", { kind: "unload", unit: { faction: "red", type: "truck", number: 1 }, at: { x: 1, y: 0 }, cargo: { faction: "red", type: "soldier", number: 1 }, to: { x: 2, y: 0 } }, result.state.journals.red.at(-1));
+    run("un état valide", "valide", validity(result.state));
+    run.same("les unités de la carte, triées par id", [1, 2, 3], result.state.units.map((unit) => unit.id));
+    run("refusé : pas à bord", "not_aboard", unloadUnit(start, content, 1, 3, 2, 0).status);
+    run("refusé : une case qui ne convient pas", "cannot_unload", unloadUnit(start, content, 1, 2, 3, 0).status);
+    run("refusé : tour fini", "already_done", unloadUnit(result.state, content, 1, 2, 0, 0).status);
+  });
+
+  run.section("débarquer : arrêt et débusquage", () => {
+    // Sous le brouillard. Le camion rouge 1, interrompu en (1, 0), porte le
+    // soldat 2 ; le soldat bleu 3, furtif, est à côté de lui en (2, 0).
+    const ambushed = scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true, blue: 2 });
+    ambushed.units[0].halted = true;
+    ambushed.units[1].hidden = true;
+    run("un état valide : un interrompu peut côtoyer un furtif", "valide", validity(ambushed));
+    run("la case du soldat bleu paraît libre", true, unloadOptions(ambushed, content, 1)[0].cells.some((cell) => cell.x === 2));
+    const failed = unloadUnit(ambushed, content, 1, 2, 2, 0);
+    run("accepté", "ok", failed.status);
+    run("pas débarqué", false, failed.unloaded);
+    run.same("l'arrêt du camion débusque le soldat bleu", [3], failed.revealed);
+    run.same("le soldat rouge reste à bord", [2], unitById(failed.state, 1).cargo.map((unit) => unit.id));
+    run.same("le camion a fini son tour, arrêté", ["done", false], [unitById(failed.state, 1).status, unitById(failed.state, 1).halted]);
+    run("un état valide", "valide", validity(failed.state));
+    // Vers l'autre case, libre : débarqué, et le soldat bleu débusqué quand
+    // même par l'arrêt du camion.
+    const elsewhere = unloadUnit(ambushed, content, 1, 2, 0, 0);
+    run.same("ailleurs : débarqué, le soldat bleu débusqué", [true, [3]], [elsewhere.unloaded, elsewhere.revealed]);
+
+    // L'unité débarquée débusque à son tour : le soldat bleu 3, furtif en
+    // (3, 0), à côté de la case (2, 0), loin du camion.
+    const beyond = scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true, blue: 3 });
+    beyond.units[1].hidden = true;
+    const flushed = unloadUnit(beyond, content, 1, 2, 2, 0);
+    run.same("l'unité posée débusque sa voisine", [true, [3]], [flushed.unloaded, flushed.revealed]);
+  });
+
+  run.section("ce qu'en voit l'ennemi", () => {
+    // Sous le brouillard, le soldat bleu en (3, 0) voit à 1 : la case (2, 0),
+    // pas (1, 0).
+    const units = [{ type: "soldier", faction: "red", x: 2, y: 0 }, { type: "truck", faction: "red", x: 1, y: 0 }];
+    const embarked = embarkUnit(scene(units, [], { fog: true }), content, 1, 2);
+    run.same(
+      "il voit le soldat embarquer, pas dans quoi",
+      { kind: "embark", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 2, y: 0 }, transport: null, transportAt: null },
+      embarked.state.journals.blue.at(-1)
+    );
+    run("un journal ainsi réduit est valide", "valide", validity(embarked.state));
+    const unloaded = unloadUnit(scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true }), content, 1, 2, 2, 0);
+    run.same(
+      "il voit le soldat apparaître, pas d'où",
+      { kind: "unload", unit: null, at: null, cargo: { faction: "red", type: "soldier", number: 1 }, to: { x: 2, y: 0 } },
+      unloaded.state.journals.blue.at(-1)
+    );
+    const west = unloadUnit(scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true }), content, 1, 2, 0, 0);
+    run("débarqué hors de sa vue : il n'en sait rien", false, west.state.journals.blue.some((event) => event.kind === "unload"));
   });
 
   run.section("la carte de test", () => {

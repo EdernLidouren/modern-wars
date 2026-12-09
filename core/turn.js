@@ -1,5 +1,5 @@
 // LES GESTES DU TOUR — déplacer une unité, lui faire passer son tour,
-// attaquer, capturer, recruter, finir le tour ;
+// attaquer, capturer, recruter, embarquer, débarquer, finir le tour ;
 // et ce qu'une unité peut encore faire (availableActions), que l'interface et
 // l'IA proposent sans en refaire les règles.
 // Des TRANSACTIONS pures (CLAUDE.md/"Architecture") : chacune prend l'état et
@@ -28,7 +28,12 @@
 //   no_recruitment, not_your_zone, zone_occupied : la case ne permet pas
 //                   de recruter (core/recruit.js/recruitOptions) ;
 //   not_recruitable: la zone ne recrute pas ce type d'unité ;
-//   insufficient_funds : la faction n'a pas de quoi le payer.
+//   insufficient_funds : la faction n'a pas de quoi le payer ;
+//   cannot_embark : le transport n'est pas parmi ceux où l'unité peut
+//                   embarquer (core/transport.js/embarkTargets) ;
+//   not_aboard    : l'unité n'est pas à bord du transport ;
+//   cannot_unload : la case n'est pas parmi celles où le transport peut
+//                   débarquer l'unité (core/transport.js/unloadOptions).
 //
 // Chaque geste accepté raconte ce qu'il a fait dans les journaux de l'état
 // (core/history.js) : déplacement, attaque et riposte, capture, recrutement,
@@ -40,9 +45,9 @@
 // d'ennemi arrêté, ni de zone ennemie. Ce sont l'arrêt d'un déplacement, la
 // prise d'une zone (par une unité interrompue, qui n'exposait rien), le
 // début du tour d'une faction (ses unités interrompues s'arrêtent enfin), et
-// l'attaque au contact d'une unité furtive. Une unité recrutée apparaît sur
-// une zone de sa faction, qui exposait déjà ses voisines. Un geste qui
-// posera une unité ailleurs (un débarquement) passera par discover.
+// l'attaque au contact d'une unité furtive, le débarquement (l'arrêt du
+// transport, puis l'unité débarquée). Une unité recrutée apparaît sur une
+// zone de sa faction, qui exposait déjà ses voisines.
 //
 // Chaque geste qui change la carte finit par refreshKnowledge
 // (core/visibility.js) : c'est là que les factions voient, et apprennent qui
@@ -63,6 +68,7 @@ import { startTurnUpkeep } from "./upkeep.js";
 import { refreshKnowledge, visibleUnits, knownFaction } from "./visibility.js";
 import { layerOf, moveCost } from "./content.js";
 import { canConceal, revealExposed } from "./stealth.js";
+import { embarkTargets, unloadOptions } from "./transport.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
 // (core/movement.js), case par case : la vision de sa faction se recalcule à
@@ -498,6 +504,84 @@ export function recruitUnit(state, content, x, y, unitType) {
     factions: state.factions.map((faction) => (faction.id === state.currentFaction ? { ...faction, funds: faction.funds - option.cost } : faction)),
   };
   return { state: refreshKnowledge(next, content), status: "ok", unitId };
+}
+
+// L'unité `unitId` embarque dans le transport `transportId` (doc/rules.md/
+// "Transport d'unités") : elle quitte sa case et la carte, rangée à son bord
+// avec ce qui dure d'un tour à l'autre (core/game.js, `cargo`). Le transport
+// a fini son tour. -> { state, status: "ok" } | { state, status: <refus> }.
+// Une unité qui capturait laisse la jauge se vider.
+export function embarkUnit(state, content, unitId, transportId) {
+  if (winningTeam(state) !== null) return { state, status: "game_over" };
+  const unit = unitById(state, unitId);
+  if (!unit) return { state, status: "unknown_unit" };
+  if (unit.faction !== state.currentFaction) return { state, status: "not_your_turn" };
+  if (unit.status === "done") return { state, status: "already_done" };
+  if (!embarkTargets(state, content, unitId).includes(transportId)) return { state, status: "cannot_embark" };
+
+  const transport = unitById(state, transportId);
+  // Raconté sur l'état d'avant : qui voyait la case de l'unité l'a vue
+  // embarquer.
+  let next = record(state, content, { kind: "embark", unit: unitRef(unit), at: cellOf(unit), transport: unitRef(transport), transportAt: cellOf(transport) });
+  const { id, type, faction, number, integrity, ammo, level, experience } = unit;
+  const carried = { id, type, faction, number, integrity, ammo, level, experience };
+  next = {
+    ...next,
+    units: next.units
+      .filter((other) => other.id !== unitId)
+      .map((other) => (other.id === transportId ? { ...other, status: "done", passed: false, cargo: [...other.cargo, carried].sort((a, b) => a.id - b.id) } : other)),
+  };
+  return { state: refreshKnowledge(dropAbandonedCaptures(next, content), content), status: "ok" };
+}
+
+// Le transport `transportId` débarque l'unité `unitId`, à son bord, en
+// (x, y) (doc/rules.md/"Transport d'unités"). Débarquer met fin à son
+// déplacement : c'est un arrêt, qui débusque d'abord les unités furtives à
+// côté de lui (un transport interrompu ne l'avait pas fait). Si la case en
+// cachait une, le débarquement n'a pas lieu : l'unité reste à bord, et le
+// transport a fini son tour. Sinon l'unité est posée, au tour fini, visible,
+// et débusque à son tour ses voisines furtives ; le transport a fini son
+// tour.
+// -> { state, status: "ok", unloaded, revealed, defeated, winner } |
+// { state, status: <refus> }.
+//   unloaded : l'unité a été débarquée ;
+//   revealed : les ids des unités ennemies furtives débusquées, par l'arrêt
+//              du transport puis par l'unité posée ;
+//   defeated, winner : comme pour moveUnit (une unité posée sur la dernière
+//              zone de recrutement d'une faction sans unité l'élimine).
+export function unloadUnit(state, content, transportId, unitId, x, y) {
+  if (winningTeam(state) !== null) return { state, status: "game_over" };
+  const transport = unitById(state, transportId);
+  if (!transport) return { state, status: "unknown_unit" };
+  if (transport.faction !== state.currentFaction) return { state, status: "not_your_turn" };
+  if (transport.status === "done") return { state, status: "already_done" };
+  const carried = transport.cargo.find((unit) => unit.id === unitId);
+  if (!carried) return { state, status: "not_aboard" };
+  const option = unloadOptions(state, content, transportId).find((entry) => entry.unitId === unitId);
+  if (!option || !option.cells.some((cell) => cell.x === x && cell.y === y)) return { state, status: "cannot_unload" };
+
+  // L'arrêt du transport.
+  const stopped = discover(updateUnit(state, transportId, { halted: false }), content);
+  let next = stopped.state;
+  const revealed = [...stopped.revealed];
+  const done = { status: "done", passed: false, halted: false };
+  if (next.units.some((unit) => unit.x === x && unit.y === y)) {
+    next = refreshKnowledge(updateUnit(next, transportId, done), content);
+    return { state: next, status: "ok", unloaded: false, revealed, defeated: [], winner: null };
+  }
+  // Raconté avant que l'unité soit posée : qui voyait la case l'a vue
+  // apparaître.
+  next = record(next, content, { kind: "unload", unit: unitRef(transport), at: cellOf(transport), cargo: unitRef(carried), to: { x, y } });
+  const placed = { ...carried, x, y, status: "done", passed: false, captured: false, hidden: false, spent: 0, halted: false, cargo: [] };
+  next = {
+    ...next,
+    units: [...next.units.map((unit) => (unit.id === transportId ? { ...unit, ...done, cargo: unit.cargo.filter((other) => other.id !== unitId) } : unit)), placed].sort((a, b) => a.id - b.id),
+  };
+  const found = discover(next, content);
+  revealed.push(...found.revealed);
+  const settled = settleDefeats(found.state, content);
+  next = refreshKnowledge(settled.state, content);
+  return { state: next, status: "ok", unloaded: true, revealed, defeated: settled.defeated, winner: winningTeam(next) };
 }
 
 // La faction qui joue finit son tour : la suivante dans l'ordre de jeu, en
