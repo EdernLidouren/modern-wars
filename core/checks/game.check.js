@@ -278,10 +278,17 @@ export default function checkGame(run) {
     invalid("intégrité au-dessus du maximum", (state) => (state.zones[0].integrity = 101));
     invalid("intégrité négative", (state) => (state.zones[0].integrity = -1));
     invalid("faction absente", (state) => delete state.zones[0].faction);
-    invalid("jauge de capture au seuil : la zone aurait été capturée", (state) => {
+    invalid("jauge de capture au plus haut seuil : la zone aurait été capturée", (state) => {
       state.units[0].x = 1;
       state.zones[0].capture = 200;
     });
+    // Une zone rasée après une capture commencée : la jauge a atteint le
+    // seuil actuel, l'unité conclura à sa prochaine capture.
+    const razed = structuredClone(zoned);
+    razed.units[0].x = 1;
+    razed.zones[0].integrity = 0;
+    razed.zones[0].capture = 150;
+    run("acceptée : une jauge au-delà du seuil d'une zone endommagée depuis", true, validateGameState(razed, content).success);
     invalid("capture en cours sans unité sur la case", (state) => (state.zones[0].capture = 50));
     invalid("capture en cours par une unité alliée", (state) => {
       state.units[0].x = 1;

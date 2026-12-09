@@ -204,7 +204,9 @@ mêmes noms ; ce point sera réévalué pendant les tests.
     trajet, départ compris, et seulement de la première à la dernière case vue ;
   - une attaque ou une riposte dont elle ne voit pas le tireur le réduit à son type
     d'unité, sans faction, case ni numéro : la nature de l'arme le trahirait ; une
-    cible qu'elle ne voit pas, ni sa case ni ses dégâts ; ni l'un ni l'autre, rien ;
+    cible qu'elle ne voit pas, ni sa case ni ses dégâts ; ni l'un ni l'autre, rien.
+    L'attaque d'une zone de même : son propriétaire la sait toujours touchée, avec son
+    intégrité, même sans voir la case ni le tireur ;
   - une capture, une zone prise, un recrutement ou une montée de niveau, seulement sur
     une case vue ;
   - une élimination, toujours ; les réparations et réapprovisionnements d'un début de
@@ -362,6 +364,20 @@ l'événement.
   la zone. Une zone contrôlée devient neutre quand une attaque la laisse à 0. Une zone
   capturée alors qu'elle était à 0 reste donc contrôlée pendant qu'elle se répare,
   jusqu'à la prochaine attaque qui la laisse à 0.
+- **Quartier général à 0** : une attaque ne le rend jamais neutre. Il reste à sa
+  faction, à 0, et l'infanterie le capture alors en un seul tour : on ne gagne par le
+  quartier général qu'en le capturant.
+- **Attaquer une zone** : la zone est ennemie (une zone neutre ne s'attaque pas), et sa
+  case est VUE de la faction de l'attaquant : ce qu'elle se rappelle d'une zone dans le
+  brouillard ne suffit pas, ce qui donne leur prix aux unités qui voient loin. Une
+  unité ennemie visible sur la zone la protège : c'est elle qu'on vise. Une unité
+  furtive cachée sur la zone ne la protège pas : le tir touche la zone, et l'unité
+  n'est ni touchée ni révélée. Les dégâts suivent la formule du combat (voir
+  « Combat »), sans couverture : seuls comptent les bonus de défense de la zone. Une
+  zone ne riposte pas, et la rendre neutre ne rapporte aucune expérience : l'attaque
+  serait sans risque, donc exploitable. Le tir coûte ses munitions et finit le tour de
+  l'unité, comme une attaque d'unité. Une faction sans unité dont la dernière zone de
+  recrutement devient neutre perd par épuisement.
 - **Intégrité de départ** : 100 pour toutes les zones d'une carte, neutres comprises.
 - **Zones neutres** : elles ne peuvent pas être attaquées et ne se réparent pas. Elles
   gardent leur intégrité : 100 pour une zone neutre d'origine, 0 pour une zone rasée.
@@ -461,6 +477,11 @@ l'événement.
   une zone ennemie dans le tour, l'infanterie la capture en un seul tour, même si la
   zone est devenue neutre entre-temps. Les autres unités préparent, l'infanterie
   conclut.
+- **Seuil atteint par une attaque** : une attaque qui fait baisser l'intégrité fait
+  baisser le seuil, parfois jusqu'à la jauge ou en dessous. La jauge reste telle
+  quelle, et la zone n'est pas prise pour autant : la prochaine action capturer de
+  l'unité conclut, quelle que soit son intégrité. La zone devenue neutre entre-temps
+  garde aussi sa jauge.
 - **Résultat** : la zone passe à la faction de l'unité, sa jauge revient à 0, et elle
   garde l'intégrité qu'elle avait. Elle se répare ensuite au rythme normal.
 - **Jauge vidée** : immédiatement si l'unité de capture quitte la case ou est

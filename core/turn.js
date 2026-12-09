@@ -22,7 +22,9 @@
 //                   déplacement ») ;
 //   unreachable   : la case n'est pas parmi les cases accessibles ;
 //   cannot_attack : la cible n'est pas parmi celles que l'unité peut
-//                   attaquer de sa case (core/combat.js/attackTargets) ;
+//                   attaquer de sa case (core/combat.js/attackTargets), ou
+//                   la zone, parmi celles qu'elle peut attaquer
+//                   (core/combat.js/attackableZones) ;
 //   cannot_capture: l'unité ne peut rien capturer de sa case
 //                   (core/capture.js/captureForecast) ;
 //   no_recruitment, not_your_zone, zone_occupied : la case ne permet pas
@@ -60,7 +62,7 @@
 import { unitById, zoneAt, groundAt, winningTeam, collectIncome, areAllied, freeUnitNumber, MAX_INTEGRITY } from "./game.js";
 import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
-import { forecast, attackTargets } from "./combat.js";
+import { forecast, attackTargets, zoneForecast, attackableZones } from "./combat.js";
 import { captureForecast } from "./capture.js";
 import { recruitOptions } from "./recruit.js";
 import { record, pruneHistory, unitRef, zoneRef, cellOf } from "./history.js";
@@ -385,6 +387,54 @@ export function attackUnit(state, content, attackerId, targetId) {
   return { state: next, status: "ok", attack, riposte, defeated, winner: winningTeam(next), promoted, turnEnded };
 }
 
+// L'unité `attackerId` attaque la zone en (x, y) (doc/rules.md/"Les zones",
+// "Combat"). Tout se joue comme la prévision l'a dit (core/combat.js/
+// zoneForecast) : la zone perd son intégrité, et devient neutre si elle
+// tombe à 0, sauf un quartier général, qui reste à sa faction. Sa jauge de
+// capture reste : l'infanterie qui la capturait conclut sur une zone neutre.
+// -> { state, status: "ok", zone, attack, defeated, winner } |
+// { state, status: <refus> }.
+//   zone     : la zone telle qu'AVANT l'attaque (la vue la nomme d'après son
+//              propriétaire d'alors) ;
+//   attack   : { slot, damage, before, after, neutralized }, la prévision ;
+//   defeated : les factions qui viennent de perdre (une zone de recrutement
+//              rendue neutre peut épuiser une faction sans unité), dans
+//              l'ordre de jeu ; jamais celle qui joue ;
+//   winner   : l'équipe qui vient de gagner, ou null.
+// Une zone ne riposte pas, et la rendre neutre ne rapporte aucune
+// expérience. Le tir coûte ses munitions ; l'attaquant a fini son tour,
+// sans marque de tour passé, et, furtif au contact, est débusqué.
+export function attackZone(state, content, attackerId, x, y) {
+  const { unit: attacker, refused } = actingUnit(state, attackerId);
+  if (refused) return refused;
+  const plan = zoneForecast(state, content, attackerId, x, y);
+  if (!plan) return { state, status: "cannot_attack" };
+
+  const zone = zoneAt(state, x, y);
+  const unmasked = attacker.hidden && Math.abs(attacker.x - x) + Math.abs(attacker.y - y) === 1;
+  const ammo = attacker.ammo - content.units[attacker.type].weapons[plan.slot].ammoCost;
+  const { slot, damage, before, after, neutralized } = plan;
+  const attack = { slot, damage, before, after, neutralized };
+  // Racontée sur l'état d'avant (ce qu'on voyait au moment du tir) ;
+  // débusqué, l'attaquant se raconte d'abord, puis se voit tirer.
+  const seen = unmasked ? updateUnit(state, attackerId, { hidden: false }) : state;
+  const told = record(
+    seen,
+    content,
+    ...(unmasked ? [{ kind: "reveal", unit: unitRef(attacker), at: cellOf(attacker) }] : []),
+    { kind: "zoneAttack", unit: unitRef(attacker), from: cellOf(attacker), zone: zoneRef(zone), at: cellOf(zone), before, after, neutralized }
+  );
+  const changed = {
+    ...updateUnit(told, attackerId, { status: "done", passed: false, ammo, hidden: attacker.hidden && !unmasked }),
+    zones: told.zones.map((other) => (other.x === x && other.y === y ? { ...other, integrity: after, faction: neutralized ? null : other.faction } : other)),
+  };
+  // La défaite par épuisement se vérifie, comme après chaque action : la
+  // faction qui joue n'y perd rien, elle n'a rien perdu.
+  const settled = settleDefeats(changed, content);
+  const next = refreshKnowledge(settled.state, content);
+  return { state: next, status: "ok", zone, attack, defeated: settled.defeated, winner: winningTeam(next) };
+}
+
 // Une neutralisation de plus pour `unit` (doc/rules.md/"Niveaux et
 // expérience") : quand son expérience atteint son niveau plus 1, elle monte
 // d'un niveau et repart de 0. Au niveau maximum (le dernier de
@@ -653,8 +703,8 @@ function passTurn(state, content, rules) {
 //            (core/capture.js/captureForecast). Avant l'attaque : c'est le
 //            geste qu'une unité qui capture fait le plus souvent sur une
 //            zone ;
-//   attack : attaquer, si au moins une unité est attaquable de sa case
-//            (core/combat.js/attackTargets) ;
+//   attack : attaquer, si au moins une unité ou une zone est attaquable de
+//            sa case (core/combat.js/attackTargets, attackableZones) ;
 //   unload : débarquer, si c'est un transport qui peut poser au moins une
 //            des unités à son bord (core/transport.js/unloadOptions) ;
 //   embark : embarquer, si au moins un transport adjacent peut la prendre
@@ -674,7 +724,7 @@ export function availableActions(state, content, unitId) {
   // une SECONDE pour qu'il y ait un déplacement possible.
   if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
   if (captureForecast(state, content, unitId) !== null) actions.push("capture");
-  if (attackTargets(state, content, unitId).length > 0) actions.push("attack");
+  if (attackTargets(state, content, unitId).length > 0 || attackableZones(state, content, unitId).length > 0) actions.push("attack");
   if (unloadOptions(state, content, unitId).length > 0) actions.push("unload");
   if (embarkTargets(state, content, unitId).length > 0) actions.push("embark");
   if (!unit.passed) actions.push("pass");

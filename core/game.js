@@ -66,7 +66,11 @@
 //                    `integrity` : de 0 à MAX_INTEGRITY (une zone rasée
 //                    reste sur la carte, à 0). `capture` : la jauge de
 //                    capture (doc/rules.md/"Capture"), 0 sans capture en
-//                    cours. Un quartier général (core/content.js) appartient
+//                    cours, au plus le plus haut seuil moins 1 (199). Elle
+//                    peut avoir atteint le seuil sans que la zone soit
+//                    prise : une attaque a fait baisser son intégrité, donc
+//                    le seuil, et l'unité qui capture conclura à sa
+//                    prochaine capture. Un quartier général (core/content.js) appartient
 //                    toujours à une faction : neutre, il serait devenu son
 //                    type de repli. `known` : ce que chaque faction sait de
 //                    son propriétaire, { <id de faction>: faction ou null },
@@ -597,8 +601,12 @@ function findStateProblem(state, content) {
     if (!Number.isInteger(zone.integrity) || zone.integrity < 0 || zone.integrity > MAX_INTEGRITY) {
       return `${where} : intégrité ${zone.integrity} hors de 0 à ${MAX_INTEGRITY}.`;
     }
-    if (!Number.isInteger(zone.capture) || zone.capture < 0 || zone.capture >= captureThreshold(zone)) {
-      return `${where} : jauge de capture ${zone.capture} hors de 0 à ${captureThreshold(zone) - 1} (au seuil, la zone aurait été capturée).`;
+    // Le plus haut seuil, celui d'une zone intacte, n'est jamais atteint :
+    // la capture qui l'atteint prend la zone. Le seuil ACTUEL, lui, peut
+    // l'être (voir l'en-tête, `capture`).
+    const highest = captureThreshold({ integrity: MAX_INTEGRITY });
+    if (!Number.isInteger(zone.capture) || zone.capture < 0 || zone.capture >= highest) {
+      return `${where} : jauge de capture ${zone.capture} hors de 0 à ${highest - 1}.`;
     }
     // Ce que savent les factions : une entrée par faction, une faction de la
     // partie ou null. Qu'elles sachent juste où il le faut se vérifie plus

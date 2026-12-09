@@ -31,6 +31,13 @@
 //             cible non vue, à rien (`target`, `to`, `before`, `after` :
 //             null) ;
 //   riposte : même forme : l'unité qui riposte, et l'attaquant qu'elle touche ;
+//   zoneAttack : { unit, from, zone, at, before, after, neutralized } une
+//             attaque de zone : l'unité qui tire, de sa case, sur la zone
+//             d'AVANT, en sa case ; l'intégrité de la zone avant et après ;
+//             `neutralized` : la zone est devenue neutre. Un tireur non vu
+//             est réduit à son type (`from` : null) ; une zone non vue, à
+//             rien (`zone`, `at`, `before`, `after`, `neutralized` : null).
+//             Le propriétaire de la zone sait toujours qu'elle est touchée ;
 //   capture : { unit, at, zone, progress, threshold } une capture en cours ;
 //   taken   : { at, zone, faction }     une zone prise : la zone d'AVANT, et
 //             la faction qui la possède désormais ;
@@ -91,6 +98,7 @@ export const GROUND_FIELDS = {
   move: ["from", "to"],
   attack: ["from", "to"],
   riposte: ["from", "to"],
+  zoneAttack: ["from"],
   repair: ["at"],
   resupply: ["at"],
   levelUp: ["at"],
@@ -164,6 +172,19 @@ function witness(event, { sees, seesUnit, ownSide }) {
         to: hit ? event.to : null,
         before: hit ? event.before : null,
         after: hit ? event.after : null,
+      };
+    }
+    case "zoneAttack": {
+      // La zone se voit sur sa case (pas d'unité à y cacher) ; son
+      // propriétaire la sait touchée même sans voir la case ni le tireur.
+      const shooter = ownSide(event.unit.faction) || seesUnit(event.from);
+      const hit = ownSide(event.zone.faction) || sees(event.at);
+      if (!shooter && !hit) return null;
+      return {
+        ...event,
+        unit: shooter ? event.unit : { type: event.unit.type },
+        from: shooter ? event.from : null,
+        ...(hit ? {} : { zone: null, at: null, before: null, after: null, neutralized: null }),
       };
     }
     case "capture":
@@ -263,6 +284,7 @@ const SHAPES = {
   move: { unit: "unit", from: "cell", to: "cell", start: "boolean", end: "boolean" },
   attack: { unit: "seenUnit", from: "cellOrNull", target: "unitOrNull", to: "cellOrNull", before: "liveIntegrityOrNull", after: "integrityOrNull" },
   riposte: { unit: "seenUnit", from: "cellOrNull", target: "unitOrNull", to: "cellOrNull", before: "liveIntegrityOrNull", after: "integrityOrNull" },
+  zoneAttack: { unit: "seenUnit", from: "cellOrNull", zone: "zoneOrNull", at: "cellOrNull", before: "integrityOrNull", after: "integrityOrNull", neutralized: "booleanOrNull" },
   capture: { unit: "unit", at: "cell", zone: "zone", progress: "count", threshold: "count" },
   taken: { at: "cell", zone: "zone", faction: "faction" },
   recruit: { at: "cell", zone: "zone", unit: "unit" },
@@ -292,6 +314,17 @@ const COHERENCE = {
   // Une zone d'arrivée ne se dit que pour une arrivée vue.
   attack: shotCoherence,
   riposte: shotCoherence,
+  zoneAttack: (event) => {
+    const shooterSeen = Object.hasOwn(event.unit, "faction");
+    if (shooterSeen !== (event.from !== null)) return "tireur et case vus ensemble";
+    const parts = [event.zone, event.at, event.before, event.after, event.neutralized];
+    if (!parts.every((part) => part === null) && !parts.every((part) => part !== null)) return "zone, case et intégrités vues ensemble";
+    if (!shooterSeen && event.zone === null) return "ni tireur ni zone vus";
+    // Une zone neutre ne s'attaque pas ; rendue neutre, elle est à 0.
+    if (event.zone !== null && event.zone.faction === null) return "une zone neutre ne s'attaque pas";
+    if (event.neutralized && event.after !== 0) return "une zone rendue neutre est à 0";
+    return null;
+  },
   embark: (event) => ((event.transport === null) !== (event.transportAt === null) ? "transport et case vus ensemble" : null),
   unload: (event) => ((event.unit === null) !== (event.at === null) ? "transport et case vus ensemble" : null),
 };
@@ -347,6 +380,7 @@ const CHECKS = {
   level: (value) => Number.isInteger(value) && value >= 1 && value < RULES.levels.length,
   count: (value) => Number.isInteger(value) && value >= 0,
   boolean: (value) => typeof value === "boolean",
+  booleanOrNull: (value) => value === null || typeof value === "boolean",
   integrity: (value) => Number.isInteger(value) && value >= 0 && value <= 100,
   liveIntegrity: (value) => Number.isInteger(value) && value >= 1 && value <= 100,
   integrityOrNull: (value) => value === null || CHECKS.integrity(value),
@@ -381,6 +415,7 @@ const CHECKS = {
     typeof value.type === "string" &&
     Object.hasOwn(content.zones, value.type) &&
     (value.faction === null || factionIds.has(value.faction)),
+  zoneOrNull: (value, context) => value === null || CHECKS.zone(value, context),
   groundZone: (value, context) => value === null || CHECKS.zone(value, context),
   // Le sol de chaque case citée : une clé par champ de `fields`, pas une de
   // plus.
