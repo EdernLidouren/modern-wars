@@ -17,7 +17,7 @@
 // seul récapitulatif) : ceux du core du jeu, à côté de ce fichier
 // (./<domaine>.check.js — le contenu du jeu, "content", l'état de partie et les cartes, "game", les
 // déplacements et la vue de faction, "movement", la vision et le brouillard, "visibility", la furtivité, "stealth", le déplacement case par case, "interruption", le transport, "transport", les bonus, "bonuses", le calcul du combat,
-// "combat", l'attaque des zones, "siege", le relevé de la carte, "survey", les menaces, "threats", les régions d'accès, "regions", les itinéraires, "routes", les groupes d'unités, "groups", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history", le début de tour, "upkeep") ;
+// "combat", l'attaque des zones, "siege", le relevé de la carte, "survey", les menaces, "threats", les régions d'accès, "regions", les itinéraires, "routes", les groupes d'unités, "groups", les passages, "passages", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history", le début de tour, "upkeep") ;
 // le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
 // (lib/checks/).
 //
@@ -45,6 +45,7 @@ import checkThreats from "./threats.check.js";
 import checkRegions from "./regions.check.js";
 import checkRoutes from "./routes.check.js";
 import checkGroups from "./groups.check.js";
+import checkPassages from "./passages.check.js";
 import checkCapture from "./capture.check.js";
 import checkRecruit from "./recruit.check.js";
 import checkHistory from "./history.check.js";
@@ -78,6 +79,7 @@ const SUITES = [
   { name: "regions", check: checkRegions },
   { name: "routes", check: checkRoutes },
   { name: "groups", check: checkGroups },
+  { name: "passages", check: checkPassages },
   { name: "turn", check: checkTurn },
   { name: "capture", check: checkCapture },
   { name: "recruit", check: checkRecruit },

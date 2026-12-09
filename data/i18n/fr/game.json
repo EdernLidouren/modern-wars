@@ -157,6 +157,7 @@
   "game.zone_capture": "{zone}, capture {progress} sur {threshold}",
   "geography.everywhere": "{locomotions, list} : toute la carte.",
   "geography.none": "Aucune locomotion ne peut se tenir ici.",
+  "geography.passage": "Passage {width, plural, one {d'une case} other {de # cases}} de large pour {locomotions, list}, {cells, plural, one {# case} other {# cases, de {from} à {to}}}.",
   "geography.region": "{locomotions, list} : {cells, plural, one {# case} other {# cases}}, {zones, plural, =0 {aucune zone} one {# zone} other {# zones}}{island, select, yes {, île} other {}}.",
   "geography.terrain": "{terrain}, {cells} cases, de {from} à {to}{shape, select, tall {, en long du nord au sud} wide {, en long d'ouest en est} other {}}.",
   "geography.terrain_single": "{terrain}, 1 case seule.",

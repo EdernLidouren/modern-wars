@@ -283,6 +283,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   unes des autres, de proche en proche, d'après ce que voit la faction. U dit le groupe de
   l'unité de la case, Maj+U les liste dans un menu pour y amener le curseur. Les noms
   d'unités ont leur pluriel.
+- Les passages (`core/passages.js`) : les goulots d'une ou deux cases de large qui coupent une
+  région d'accès en deux côtés d'au moins 6 cases, entrées comprises. G les dit sur la case.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

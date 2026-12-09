@@ -9,4 +9,8 @@ export const ANALYSIS = {
   // une case vide au plus entre elles. Un groupe se forme de proche en
   // proche (doc/map-analysis.md/"Les groupes d'unités").
   groupLink: 2,
+  // Un passage (doc/map-analysis.md/"Les passages") sépare au moins deux
+  // côtés qui comptent : d'au moins tant de cases. En dessous, ce n'est
+  // qu'un recoin.
+  passageMinSide: 6,
 };

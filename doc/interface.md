@@ -199,6 +199,12 @@ Hélicoptère : toute la carte. »
 (`doc/map-analysis.md`/"Les îles") : pour des locomotions dites ensemble, quand c'en est
 une pour au moins l'une d'elles, et pour aucune ce n'est pas le cas.
 
+Sur un goulot, G dit ensuite ses passages (`doc/map-analysis.md`/"Les passages") : sa
+largeur, les locomotions qu'il concerne et son étendue, sans ses côtés, pour rester
+bref (l'outil d'analyse les donne). Sur la langue de terre de la carte d'analyse :
+« Passage d'une case de large pour infanterie, tank et véhicule, 6 cases, de F - 8 à
+K - 8. »
+
 Les locomotions qui ne peuvent pas se tenir sur la case ne sont pas citées. La
 géographie ne regarde ni les unités ni les propriétaires des zones ; elle se garde en
 cache et ne se recalcule que si le type d'une zone change (la chute d'un quartier

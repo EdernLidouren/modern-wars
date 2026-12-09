@@ -5,6 +5,7 @@
 
 import { accessRegions, regionsAt, regionOf, recruitRegions, isIsland, terrainRegions, terrainRegionAt } from "../core/regions.js";
 import { turnsTo } from "../core/routes.js";
+import { passages, passagesAt } from "../core/passages.js";
 import { unitGroups, groupOf } from "../core/groups.js";
 import { unitById } from "../core/game.js";
 import { directionOf, stepDistance } from "../core/survey.js";
@@ -19,14 +20,15 @@ export function makeGeography({ content }) {
   // L'analyse de la dernière carte demandée. La géographie ne dépend que du
   // terrain et du type des zones : elle ne se recalcule qu'au changement de
   // partie, ou quand un quartier général tombe et change de type.
-  let cache = { terrain: null, zoneTypes: null, analysis: null };
+  let cache = { terrain: null, zoneTypes: null, analysis: null, passages: null };
   // Le paysage ne dépend que du terrain, qui ne change jamais en partie.
   let landscapeCache = { terrain: null, landscape: null };
 
   function analysisOf(state) {
     const zoneTypes = state.zones.map((zone) => zone.type).join(",");
     if (cache.terrain !== state.terrain || cache.zoneTypes !== zoneTypes) {
-      cache = { terrain: state.terrain, zoneTypes, analysis: accessRegions(state, content) };
+      const analysis = accessRegions(state, content);
+      cache = { terrain: state.terrain, zoneTypes, analysis, passages: passages(state, content, analysis) };
     }
     return cache.analysis;
   }
@@ -38,14 +40,15 @@ export function makeGeography({ content }) {
   // pour la faction qui joue se dit (core/regions.js/isIsland) : pour un
   // groupe, quand c'en est une pour au moins une de ses locomotions et pour
   // aucune ce n'est pas le cas (la question ne se pose pas pour les autres).
-  // Où elle recrute change avec ses zones : recalculé à chaque fois.
+  // Où elle recrute change avec ses zones : recalculé à chaque fois. Puis,
+  // sur un goulot, ses passages.
   function regionsText(state, x, y) {
     const analysis = analysisOf(state);
     const recruits = recruitRegions(state, content, analysis, state.currentFaction);
     const total = analysis.width * analysis.height;
     const groups = regionsAt(analysis, x, y).sort((a, b) => a.region.cells.length - b.region.cells.length);
     if (groups.length === 0) return t("geography.none");
-    return groups
+    const regionLines = groups
       .map(({ locomotions, region }) => {
         const names = locomotions.map((locomotion) => t(`locomotion.${locomotion}.name`));
         if (region.cells.length === total) return t("geography.everywhere", { locomotions: names });
@@ -54,6 +57,21 @@ export function makeGeography({ content }) {
         return t("geography.region", { locomotions: names, cells: region.cells.length, zones: region.zones.length, island: island ? "yes" : "no" });
       })
       .join(" ");
+    // Puis les passages de la case (core/passages.js), s'il y en a : où et
+    // pour qui, sans leurs côtés (que l'outil d'analyse et l'IA lisent), pour
+    // rester bref.
+    const passageLines = passagesAt(cache.passages, x, y).map(({ locomotions, passage }) => {
+      const xs = passage.cells.map((cell) => cell % analysis.width);
+      const ys = passage.cells.map((cell) => Math.floor(cell / analysis.width));
+      return t("geography.passage", {
+        locomotions: locomotions.map((locomotion) => t(`locomotion.${locomotion}.name`)),
+        width: passage.width,
+        cells: passage.cells.length,
+        from: coordinateOf(state, Math.min(...xs), Math.min(...ys)),
+        to: coordinateOf(state, Math.max(...xs), Math.max(...ys)),
+      });
+    });
+    return [regionLines, ...passageLines].join(" ");
   }
 
   // I et Maj+I : en combien de tours `unit` (une unité sur la carte, de

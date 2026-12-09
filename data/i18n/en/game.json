@@ -156,6 +156,7 @@
   "game.zone_capture": "{zone}, capture {progress} of {threshold}",
   "geography.everywhere": "{locomotions, list}: the whole map.",
   "geography.none": "No locomotion can stand here.",
+  "geography.passage": "Passage {width, plural, one {one cell} other {# cells}} wide for {locomotions, list}, {cells, plural, one {# cell} other {# cells, from {from} to {to}}}.",
   "geography.region": "{locomotions, list}: {cells, plural, one {# cell} other {# cells}}, {zones, plural, =0 {no zone} one {# zone} other {# zones}}{island, select, yes {, island} other {}}.",
   "geography.terrain": "{terrain}, {cells} cells, from {from} to {to}{shape, select, tall {, stretching north to south} wide {, stretching west to east} other {}}.",
   "geography.terrain_single": "{terrain}, a single cell.",

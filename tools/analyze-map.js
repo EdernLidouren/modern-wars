@@ -8,8 +8,9 @@
 // Pour chaque carte : ses régions d'accès (core/regions.js), les locomotions
 // dont la région est la même regroupées, avec leur taille, leur étendue et
 // leurs zones ; puis ses régions de terrain, par terrain, de la plus grande
-// à la plus petite ; puis ses groupes d'unités au départ, vus par la première
-// faction de la carte (core/groups.js). Les coordonnées sont celles du jeu par défaut (colonnes en
+// à la plus petite ; puis ses passages (core/passages.js), les locomotions
+// au même passage regroupées ; puis ses groupes d'unités au départ, vus par
+// la première faction de la carte (core/groups.js). Les coordonnées sont celles du jeu par défaut (colonnes en
 // lettres, lignes comptées depuis le haut).
 
 import { installFileFetch } from "./node-fetch.js";
@@ -21,6 +22,7 @@ const { MAPS } = await import("../data/maps/index.js");
 const { createGame } = await import("../core/game.js");
 const { accessRegions, terrainRegions } = await import("../core/regions.js");
 const { unitGroups } = await import("../core/groups.js");
+const { passages } = await import("../core/passages.js");
 const { allUnits } = await import("../core/game.js");
 
 const wanted = process.argv.slice(2);
@@ -72,6 +74,23 @@ for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : Object.
         return region.cells.length === 1 ? `1 case en ${at(minX, minY)}` : `${region.cells.length} cases de ${at(minX, minY)} à ${at(maxX, maxY)}`;
       });
     console.log(`- ${terrain}, ${regions.length} ${regions.length > 1 ? "régions" : "région"} : ${sizes.join(" ; ")}.`);
+  }
+  console.log("Passages :");
+  const found = passages(state, CONTENT, analysis);
+  const shared = [];
+  for (const [locomotion, list] of Object.entries(found.byLocomotion)) {
+    for (const passage of list) {
+      const key = `${passage.cells.join(",")}|${passage.sides.map((side) => `${side.cells}:${side.zones}`).join(",")}`;
+      const same = shared.find((entry) => entry.key === key);
+      if (same) same.locomotions.push(locomotion);
+      else shared.push({ key, locomotions: [locomotion], passage });
+    }
+  }
+  if (shared.length === 0) console.log("- aucun.");
+  for (const { locomotions, passage } of shared) {
+    const cells = passage.cells.map((cell) => at(cell % analysis.width, Math.floor(cell / analysis.width))).join(", ");
+    const sides = passage.sides.map((side) => `${side.cells} cases et ${side.zones} ${side.zones > 1 ? "zones" : "zone"}`).join(" / ");
+    console.log(`- ${locomotions.join(", ")} : ${passage.width} ${passage.width > 1 ? "cases" : "case"} de large, en ${cells} ; sépare ${sides}.`);
   }
   const viewer = state.factions[0].id;
   console.log(`Groupes d'unités au départ, vus par ${viewer} :`);

@@ -1,8 +1,7 @@
 # L'analyse de la carte
 
 Ce que le core reconnaît de la carte au-delà d'une case : sa géographie (régions
-d'accès, îles, paysage), les itinéraires, les groupes d'unités, et plus tard ses
-passages. Ce qu'un joueur voyant saisit d'un coup d'œil,
+d'accès, îles, paysage, passages), les itinéraires et les groupes d'unités. Ce qu'un joueur voyant saisit d'un coup d'œil,
 et ce que l'IA doit savoir pour décider : les deux posent les mêmes questions, le core
 y répond une fois pour les deux. La carte des menaces, de la même famille, est décrite
 avec la vision tactique (`doc/interface.md`/"Les menaces").
@@ -24,7 +23,6 @@ bibliothèque, pour garder la maîtrise de l'ordre des résultats :
 - `gridRegions` : les régions de cases voisines de même clé, coins compris ou non
   (`gridNeighborsWithCorners`).
 
-Viendront, à leur étape : les points d'articulation (les passages).
 
 ## Les régions d'accès
 
@@ -147,6 +145,37 @@ qu'une IA décidera de constituer seront autre chose, des intentions gardées da
 l'état : un tank qui attend son hélicoptère et son artillerie forme déjà un groupe
 d'attaque sans être encore à côté d'eux.
 
+## Les passages
+
+`core/passages.js`/`passages` : les goulots, les cases d'une région d'accès dont la
+perte la couperait en deux côtés qui comptent. Un pont, un col, une langue de terre, un
+couloir entre la mer et la montagne : faciles à tenir, impossibles à forcer de front.
+
+- **Par locomotion**, comme les régions : un goulot pour les chenilles n'en est pas un
+  pour l'hélicoptère.
+- **Deux largeurs.** Une case qui coupe seule la région (un point d'articulation, au
+  sens des graphes) ; deux cases proches, à 2 cases au plus l'une de l'autre, qui la
+  coupent ensemble quand aucune ne la coupe seule.
+- **Un passage**, ce sont les cases de passage qui se touchent, coins compris : une
+  langue de terre de quatre cases est un seul passage. Ses deux **entrées** en font
+  partie : la case de chaque bout, côté terre, coupe aussi la région, et c'est là qu'on
+  le tient.
+- **Les côtés qui comptent** : d'au moins 6 cases (`config/analysis.js`/
+  `passageMinSide`). En dessous, ce n'est qu'un recoin, et la case devant chaque port
+  serait un passage.
+- Chaque passage : la région qu'il coupe, ses cases, sa largeur, et les côtés qu'il
+  sépare une fois toutes ses cases retirées (leur taille, leurs zones), du plus grand
+  au plus petit.
+- `passagesAt` regroupe les locomotions dont le passage a les mêmes cases, le même
+  goulot. Leurs côtés peuvent différer : l'infanterie, qui franchit les montagnes,
+  relie souvent de plus grands côtés que les chenilles par la même langue de terre ;
+  chacun garde les siens.
+- La géographie pure : calculés une fois par carte, comme les régions d'accès. Sur une
+  carte de quelques centaines de cases, quelques dizaines de millisecondes.
+
+Pour l'IA, un passage ne sera pas un cas à part, mais une donnée de plus dans le score
+d'une case : on le tient, on évite de s'y engouffrer sous le feu.
+
 ## La carte d'analyse
 
 `data/maps/regions.json` : une carte écrite pour mettre l'analyse à l'épreuve, pas
@@ -159,7 +188,9 @@ détroit et reliées au sud par une langue de terre (un futur passage). On y tro
 - une **île** au milieu du détroit (H - 3 à I - 4), une ville et un port neutres :
   une région terrestre isolée, qu'on n'atteint que par la mer ou les airs ;
 - **trois mers** : le détroit avec les trois ports, un lac fermé à l'est (M - 5 à
-  N - 6) et une baie au sud de la langue de terre (G - 9 à J - 10).
+  N - 6) et une baie au sud de la langue de terre (G - 9 à J - 10) ;
+- **un passage** : la langue de terre (F - 8 à K - 8, entrées comprises), seul lien
+  terrestre entre l'ouest et l'est.
 
 Ce qu'en dit l'outil, régions d'accès (sans l'hélicoptère, qui va partout) :
 
