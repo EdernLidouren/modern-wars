@@ -93,7 +93,7 @@
 
 import { rejectUnknownFields } from "../lib/validate.js";
 import { RULES } from "../config/rules.js";
-import { findJournalsProblem } from "./history.js";
+import { findJournalsProblem, GROUND_FIELDS } from "./history.js";
 import { refreshKnowledge, findKnowledgeProblem } from "./visibility.js";
 
 // Identifiant d'équipe : même écriture que les identifiants du contenu
@@ -196,8 +196,10 @@ export function hasMoved(unit) {
 //  13 : chaque unité porte `hidden` (la furtivité) ;
 //  14 : chaque unité porte `spent` et `halted` (l'interruption) ;
 //  15 : chaque unité porte `cargo` (le transport) ;
-//  16 : les entrées « embark » et « unload » des journaux portent `ground`.
-export const STATE_VERSION = 16;
+//  16 : les entrées « embark » et « unload » des journaux portent `ground` ;
+//  17 : les entrées des journaux gardent le sol de chaque case citée
+//       (`grounds`, core/history.js/GROUND_FIELDS) au lieu de `ground`.
+export const STATE_VERSION = 17;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -291,6 +293,31 @@ export function stateMigrations(content) {
       };
       const journals = Object.fromEntries(
         Object.entries(data.journals).map(([id, journal]) => [id, Array.isArray(journal) ? journal.map(withGround) : journal])
+      );
+      return { ...data, journals };
+    },
+    // Chaque entrée reçoit le sol des cases qu'elle cite : la zone gardée
+    // quand l'entrée en avait une (l'arrivée vue d'un déplacement, la case
+    // du transport, celle du débarquement), sinon celle d'aujourd'hui. Le
+    // champ `ground` disparaît.
+    16: (data) => {
+      if (!isPlainObject(data) || !isPlainObject(data.journals) || !Array.isArray(data.zones)) return data;
+      const zoneOf = (cell) => {
+        const zone = data.zones.find((other) => isPlainObject(other) && other.x === cell.x && other.y === cell.y);
+        return zone ? { type: zone.type, faction: zone.faction } : null;
+      };
+      const kept = { move: "to", embark: "transportAt", unload: "to" };
+      const withGrounds = (event) => {
+        if (!isPlainObject(event) || !Object.hasOwn(GROUND_FIELDS, event.kind)) return event;
+        const { ground, ...rest } = event;
+        const cited = GROUND_FIELDS[event.kind].filter((field) => isPlainObject(event[field]));
+        const grounds = Object.fromEntries(
+          cited.map((field) => [field, field === kept[event.kind] && isPlainObject(ground) ? ground : zoneOf(event[field])])
+        );
+        return { ...rest, grounds };
+      };
+      const journals = Object.fromEntries(
+        Object.entries(data.journals).map(([id, journal]) => [id, Array.isArray(journal) ? journal.map(withGrounds) : journal])
       );
       return { ...data, journals };
     },

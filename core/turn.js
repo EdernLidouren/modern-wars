@@ -130,9 +130,8 @@ export function moveUnit(state, content, unitId, x, y, rules = RULES) {
   // ce que la faction a appris des zones en chemin, qui lui reste.
   // Déplacer une unité qui avait passé son tour, c'est changer d'avis : la
   // marque s'efface. Se déplacer met fin à la furtivité.
-  const ground = zoneAt(state, here.x, here.y);
   let next = moved
-    ? record(state, content, { kind: "move", unit: unitRef(unit), from: cellOf(unit), to: here, ground: ground ? zoneRef(ground) : null, path: traveled })
+    ? record(state, content, { kind: "move", unit: unitRef(unit), from: cellOf(unit), to: here, path: traveled })
     : state;
   next = { ...next, zones: walk.zones };
   // Heurter une unité, même sans avoir quitté sa case, c'est s'être mis en
@@ -522,15 +521,7 @@ export function embarkUnit(state, content, unitId, transportId) {
   const transport = unitById(state, transportId);
   // Raconté sur l'état d'avant : qui voyait la case de l'unité l'a vue
   // embarquer.
-  const ground = zoneAt(state, transport.x, transport.y);
-  let next = record(state, content, {
-    kind: "embark",
-    unit: unitRef(unit),
-    at: cellOf(unit),
-    transport: unitRef(transport),
-    transportAt: cellOf(transport),
-    ground: ground ? zoneRef(ground) : null,
-  });
+  let next = record(state, content, { kind: "embark", unit: unitRef(unit), at: cellOf(unit), transport: unitRef(transport), transportAt: cellOf(transport) });
   const { id, type, faction, number, integrity, ammo, level, experience } = unit;
   const carried = { id, type, faction, number, integrity, ammo, level, experience };
   next = {
@@ -579,8 +570,7 @@ export function unloadUnit(state, content, transportId, unitId, x, y) {
   }
   // Raconté avant que l'unité soit posée : qui voyait la case l'a vue
   // apparaître.
-  const ground = zoneAt(next, x, y);
-  next = record(next, content, { kind: "unload", unit: unitRef(transport), at: cellOf(transport), cargo: unitRef(carried), to: { x, y }, ground: ground ? zoneRef(ground) : null });
+  next = record(next, content, { kind: "unload", unit: unitRef(transport), at: cellOf(transport), cargo: unitRef(carried), to: { x, y } });
   const placed = { ...carried, x, y, status: "done", passed: false, captured: false, hidden: false, spent: 0, halted: false, cargo: [] };
   next = {
     ...next,

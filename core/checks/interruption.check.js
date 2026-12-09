@@ -195,7 +195,7 @@ export default function checkInterruption(run) {
     run.same("le journal rouge : le déplacement, l'embuscade", ["move", "ambush"], kinds(result.state.journals.red).slice(-2));
     run.same(
       "l'embuscade racontée",
-      { kind: "ambush", unit: { faction: "red", type: "scout", number: 1 }, at: { x: 3, y: 1 }, enemy: { faction: "blue", type: "scout", number: 1 }, enemyAt: { x: 4, y: 1 } },
+      { kind: "ambush", unit: { faction: "red", type: "scout", number: 1 }, at: { x: 3, y: 1 }, enemy: { faction: "blue", type: "scout", number: 1 }, enemyAt: { x: 4, y: 1 }, grounds: { at: null, enemyAt: null } },
       result.state.journals.red.at(-1)
     );
     run("le journal bleu aussi", "ambush", result.state.journals.blue.at(-1).kind);

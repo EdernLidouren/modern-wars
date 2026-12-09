@@ -8,7 +8,7 @@
 
 import { pruneHistory } from "../history.js";
 import { moveUnit, attackUnit, captureZone, recruitUnit, passUnit, endTurn } from "../turn.js";
-import { createGame, validateGameState, zoneAt } from "../game.js";
+import { createGame, validateGameState, stateMigrations, zoneAt } from "../game.js";
 import { validateContent } from "../content.js";
 
 // Un contenu à part : un fantassin qui capture et se bat, un tank qui le
@@ -102,10 +102,11 @@ export default function checkHistory(run) {
     run.same("création : les en-têtes du premier tour, dans chaque journal", { red: headers, green: headers }, start.journals);
 
     const moved = moveUnit(start, content, 1, 1, 0).state;
-    const move = { kind: "move", unit: grunt("red"), from: cell(0, 0), to: cell(1, 0), ground: { type: "town", faction: null }, start: true, end: true };
-    run.same("déplacement : l'unité, d'où, où, la zone d'arrivée, vu de bout en bout", [move], added(start, moved));
+    const town = { type: "town", faction: null };
+    const move = { kind: "move", unit: grunt("red"), from: cell(0, 0), to: cell(1, 0), start: true, end: true, grounds: { from: null, to: town } };
+    run.same("déplacement : l'unité, d'où, où, le sol de chaque case, vu de bout en bout", [move], added(start, moved));
     run.same("sans brouillard, l'ennemi le voit pareil", [move], added(start, moved, "green"));
-    run("déplacement sur un terrain : pas de zone", null, added(start, moveUnit(start, content, 3, 1, 1).state)[0].ground);
+    run.same("déplacement sur un terrain : pas de zone", { from: null, to: null }, added(start, moveUnit(start, content, 3, 1, 1).state)[0].grounds);
     run("l'état reste valide", "valide", validity(moved));
 
     // Le fantassin rouge, déplacé en (1, 0), attaque le vert en (2, 0) : 50
@@ -114,8 +115,8 @@ export default function checkHistory(run) {
     run.same(
       "attaque puis riposte, chacune son entrée",
       [
-        { kind: "attack", unit: grunt("red"), from: cell(1, 0), target: grunt("green"), to: cell(2, 0), before: 100, after: 50 },
-        { kind: "riposte", unit: grunt("green"), from: cell(2, 0), target: grunt("red"), to: cell(1, 0), before: 100, after: 75 },
+        { kind: "attack", unit: grunt("red"), from: cell(1, 0), target: grunt("green"), to: cell(2, 0), before: 100, after: 50, grounds: { from: town, to: null } },
+        { kind: "riposte", unit: grunt("green"), from: cell(2, 0), target: grunt("red"), to: cell(1, 0), before: 100, after: 75, grounds: { from: null, to: town } },
       ],
       added(moved, fight)
     );
@@ -150,8 +151,8 @@ export default function checkHistory(run) {
     run.same(
       "neutralisation, montée de niveau et élimination",
       [
-        { kind: "attack", unit: { faction: "red", type: "tank", number: 1 }, from: cell(2, 1), target: grunt("green"), to: cell(2, 0), before: 100, after: 0 },
-        { kind: "levelUp", unit: { faction: "red", type: "tank", number: 1 }, at: cell(2, 1), level: 1 },
+        { kind: "attack", unit: { faction: "red", type: "tank", number: 1 }, from: cell(2, 1), target: grunt("green"), to: cell(2, 0), before: 100, after: 0, grounds: { from: null, to: null } },
+        { kind: "levelUp", unit: { faction: "red", type: "tank", number: 1 }, at: cell(2, 1), level: 1, grounds: { at: null } },
         { kind: "defeat", faction: "green" },
       ],
       added(close, won)
@@ -216,7 +217,7 @@ export default function checkHistory(run) {
       return added(state, result.state, "green").filter((event) => event.kind === "move");
     };
     const runner = { faction: "red", type: "runner", number: 1 };
-    const move = (from, to, start, end) => ({ kind: "move", unit: runner, from, to, ground: null, start, end });
+    const move = (from, to, start, end) => ({ kind: "move", unit: runner, from, to, start, end, grounds: { from: null, to: null } });
     run.same("jamais vu : rien", [], seenBy(0, 1, 3));
     run.same("tout vu", [move(cell(4, 1), cell(6, 1), true, true)], seenBy(4, 1, 6));
     run.same("vu partir, puis perdu", [move(cell(4, 1), cell(6, 1), true, false)], seenBy(4, 1, 9));
@@ -245,17 +246,17 @@ export default function checkHistory(run) {
     const sniper = { faction: "red", type: "sniper", number: 1 };
     run.same(
       "le tireur la voit en entier",
-      [{ kind: "attack", unit: sniper, from: cell(2, 1), target: grunt("green"), to: cell(4, 1), before: 100, after: 50 }],
+      [{ kind: "attack", unit: sniper, from: cell(2, 1), target: grunt("green"), to: cell(4, 1), before: 100, after: 50, grounds: { from: null, to: null } }],
       added(state, fired.state, "red")
     );
     run.same(
       "la cible : le tireur réduit à son type, sans case",
-      [{ kind: "attack", unit: { type: "sniper" }, from: null, target: grunt("green"), to: cell(4, 1), before: 100, after: 50 }],
+      [{ kind: "attack", unit: { type: "sniper" }, from: null, target: grunt("green"), to: cell(4, 1), before: 100, after: 50, grounds: { to: null } }],
       added(state, fired.state, "green")
     );
     run.same(
       "un témoin qui ne voit que le tireur : ni cible, ni case, ni dégâts",
-      [{ kind: "attack", unit: sniper, from: cell(2, 1), target: null, to: null, before: null, after: null }],
+      [{ kind: "attack", unit: sniper, from: cell(2, 1), target: null, to: null, before: null, after: null, grounds: { from: null } }],
       added(state, fired.state, "blue")
     );
     run("l'état reste valide", "valide", validity(fired.state));
@@ -295,7 +296,20 @@ export default function checkHistory(run) {
       run(`refusé : ${label}`, false, validateGameState(state, content).success);
     };
     run("des journaux racontés sont valides", "valide", validity(fine()));
-    const shot = (changes) => (state) => state.journals.red.push({ kind: "attack", unit: grunt("green"), from: cell(2, 0), target: grunt("red"), to: cell(1, 0), before: 100, after: 50, ...changes });
+    // Un déplacement de la version 16 : sa zone d'arrivée, gardée, devient
+    // le sol de `to` ; `from` reçoit celui d'aujourd'hui.
+    const v16 = fine();
+    const moved = v16.journals.red[2];
+    delete moved.grounds;
+    moved.ground = { type: "town", faction: "green" };
+    const migrated = stateMigrations(content)[16](v16).journals.red[2];
+    run.same("16 -> 17 : la zone d'arrivée gardée", { from: null, to: { type: "town", faction: "green" } }, migrated.grounds);
+    // Un tir écrit à la main, avec le sol (un terrain) de chaque case citée.
+    const shot = (changes) => (state) => {
+      const event = { kind: "attack", unit: grunt("green"), from: cell(2, 0), target: grunt("red"), to: cell(1, 0), before: 100, after: 50, ...changes };
+      event.grounds = Object.fromEntries(["from", "to"].filter((field) => event[field] !== null).map((field) => [field, null]));
+      state.journals.red.push(event);
+    };
     const accepted = fine();
     shot({ unit: { type: "tank" }, from: null })(accepted);
     run("accepté : un tireur réduit à son type, sans case", "valide", validity(accepted));
@@ -306,16 +320,23 @@ export default function checkHistory(run) {
     invalid("un journal qui n'est pas une liste", (state) => (state.journals.red = {}));
     invalid("sorte inconnue", (state) => state.journals.red.push({ kind: "dance" }));
     invalid("champ inconnu", (state) => (state.journals.red[2].note = "x"));
-    invalid("champ manquant", (state) => delete state.journals.red[2].ground);
+    invalid("champ manquant", (state) => delete state.journals.red[2].start);
+    invalid("sol absent", (state) => delete state.journals.red[2].grounds);
     invalid("case hors du plateau", (state) => (state.journals.red[2].to = cell(9, 0)));
     invalid("unité d'un type inconnu", (state) => (state.journals.red[2].unit = { faction: "red", type: "ghost", number: 1 }));
     invalid("unité sans numéro", (state) => delete state.journals.red[2].unit.number);
     invalid("faction inconnue", (state) => (state.journals.red[1].faction = "pink"));
-    invalid("zone d'un type inconnu", (state) => (state.journals.red[2].ground = { type: "castle", faction: null }));
-    invalid("zone d'arrivée sans arrivée vue", (state) => (state.journals.red[2].end = false));
+    invalid("zone d'un type inconnu", (state) => (state.journals.red[2].grounds.to = { type: "castle", faction: null }));
+    invalid("le sol d'une case manquant", (state) => delete state.journals.red[2].grounds.from);
+    invalid("le sol d'une case qui n'est pas citée", (state) => (state.journals.red[2].grounds.at = null));
+    invalid("un sol sur une sorte qui n'en a pas", (state) => (state.journals.red[0].grounds = {}));
     invalid("tour à 0", (state) => (state.journals.red[0].turn = 0));
     invalid("tireur réduit à son type, mais avec sa case", shot({ unit: { type: "tank" } }));
     invalid("tireur vu, sans sa case", shot({ from: null }));
+    invalid("le sol d'une case non vue", (state) => {
+      shot({ unit: { type: "tank" }, from: null })(state);
+      state.journals.red.at(-1).grounds.from = null;
+    });
     invalid("cible à moitié vue", shot({ to: null }));
     invalid("ni tireur ni cible vus", shot({ unit: { type: "tank" }, from: null, target: null, to: null, before: null, after: null }));
     invalid("une faction vaincue qui garde un journal", (state) => {

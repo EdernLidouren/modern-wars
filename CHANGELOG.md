@@ -207,6 +207,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   débarquée ; les entrées d'historique d'embarquement et de débarquement disent le sol
   après leur dernière coordonnée (« …, plage. »). Sauvegarde en version 16, avec sa
   migration.
+- Historique : chaque coordonnée est suivie du sol de sa case, zone telle qu'elle était
+  ou terrain (« Infanterie rouge 1 en B - 1, forêt, attaque tank léger vert 2 en C - 1,
+  plaine : … »), dans toutes les entrées qui ne nomment pas déjà leur zone. Chaque
+  entrée garde le sol des cases qu'elle cite (`grounds`). Sauvegarde en version 17,
+  avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

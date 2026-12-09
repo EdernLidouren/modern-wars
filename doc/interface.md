@@ -374,47 +374,57 @@ H lit celui de la faction qui joue. Les évènements sont gardés dans l'état d
 moment. Les unités et les zones y sont nommées telles qu'elles étaient : une unité
 détruite depuis reste nommable.
 
+Chaque coordonnée est suivie du sol de sa case, la zone telle qu'elle était au moment
+des faits ou le terrain : sans plateau à regarder, « plage » situe mieux que « J - 4 ».
+Seules la capture, la zone prise, le recrutement et la réparation d'une zone n'en
+ajoutent pas : ils nomment déjà la zone de leur case.
+
 - **Les entrées** :
-  - un déplacement : « Tank léger vert 2 en A - 3 se déplace en C - 2, plage. » ; sous
-    le brouillard, un déplacement ennemi vu en partie se dit d'après ce qu'on en a vu :
-    - vu partir : « … quitte A - 3 et disparaît dans le brouillard après B - 3. », ou
-      « … quitte A - 3 et disparaît dans le brouillard. » sans autre case vue ;
-    - vu arriver : « … sort du brouillard en B - 2 et s'arrête en C - 2, plage. », ou
-      « … sort du brouillard et s'arrête en C - 2, plage. » vu seulement à l'arrivée ;
-    - vu passer : « … passe de B - 2 à B - 4. », ou « … passe en B - 2. » ;
-  - une attaque, puis sa riposte, chacune son entrée : « Infanterie rouge 1 en B - 1
-    attaque tank léger vert 2 en C - 1 : 100 % à 40 %. », « Tank léger vert 2 en C - 1
-    riposte contre infanterie rouge 1 en B - 1 : 100 % à 70 %. », suivi de « , hors de
-    combat » pour une unité neutralisée. Sous le brouillard, un tireur qu'on ne voit
-    pas est nommé par son seul type : « Tank léger invisible attaque infanterie rouge 1
-    en B - 1 : 100 % à 40 %. » ; une cible qu'on ne voit pas, sans case ni dégâts :
-    « Infanterie rouge 1 en B - 1 attaque une unité invisible. » ;
+  - un déplacement : « Tank léger vert 2 en A - 3, route, se déplace en C - 2,
+    plage. » ; sous le brouillard, un déplacement ennemi vu en partie se dit d'après ce
+    qu'on en a vu :
+    - vu partir : « … quitte A - 3, route, et disparaît dans le brouillard après
+      B - 3, forêt. », ou « … quitte A - 3, route, et disparaît dans le brouillard. »
+      sans autre case vue ;
+    - vu arriver : « … sort du brouillard en B - 2, plaine, et s'arrête en C - 2,
+      plage. », ou « … sort du brouillard et s'arrête en C - 2, plage. » vu seulement à
+      l'arrivée ;
+    - vu passer : « … passe de B - 2, plaine, à B - 4, forêt. », ou « … passe en B - 2,
+      plaine. » ;
+  - une attaque, puis sa riposte, chacune son entrée : « Infanterie rouge 1 en B - 1,
+    forêt, attaque tank léger vert 2 en C - 1, plaine : 100 % à 40 %. », « Tank léger
+    vert 2 en C - 1, plaine, riposte contre infanterie rouge 1 en B - 1, forêt : 100 % à
+    70 %. », suivi de « , hors de combat » pour une unité neutralisée. Sous le
+    brouillard, un tireur qu'on ne voit pas est nommé par son seul type : « Tank léger
+    invisible attaque infanterie rouge 1 en B - 1, forêt : 100 % à 40 %. » ; une cible
+    qu'on ne voit pas, sans case ni dégâts : « Infanterie rouge 1 en B - 1, forêt,
+    attaque une unité invisible. » ;
   - une capture en cours : « Infanterie rouge 1 en E - 4 capture ville neutre : 100
     sur 200. » ; une zone prise, sur le modèle du compte rendu de capture : « Ville
     verte en J - 6 appartient désormais à la faction rouge ! » ;
   - un recrutement : « Port jaune en D - 12 recrute corvette. » (les zones n'ont pas
     de numéro) ;
   - une montée de niveau, après l'attaque qui l'a donnée : « Tank léger rouge 1 en
-    B - 1 passe au niveau 1 ! » ;
-  - une unité furtive débusquée : « Débusquage : infanterie verte 1 en D - 3. » ;
+    B - 1, plaine, passe au niveau 1 ! » ;
+  - une unité furtive débusquée : « Débusquage : infanterie verte 1 en D - 3, forêt. » ;
   - une embuscade ou un blocage, racontés à la faction qui se déplaçait, à celle de
     l'unité heurtée et à qui voit l'une des deux cases : « Embuscade : infanterie
-    rouge 1 en C - 8 tombe sur infanterie verte 1 en C - 9. », « Blocage :
-    hélicoptère rouge 1 en C - 8 ne peut pas s'arrêter sur tank léger vert 2 en
-    C - 9. » ;
-  - un embarquement : « Infanterie rouge 1 en J - 2 embarque dans chaland rouge 1 en
-    K - 2, plage. » ; un débarquement : « Chaland rouge 1 en K - 2 débarque infanterie
-    rouge 2 en J - 2, plaine. ». Le sol suit la dernière coordonnée, comme pour un
-    déplacement : la zone telle qu'elle était, ou le terrain. L'ennemi n'en sait que ce
-    qu'il voit : une unité qui embarque sur une case qu'il voit, une unité qui apparaît
-    sur une case qu'il voit, et le transport s'il le voit aussi ; sinon « … embarque
-    dans un transport hors de vue. », « Infanterie rouge 2 débarque en J - 2, plaine,
-    d'un transport hors de vue. ». Entrée amène
-    le curseur sur le transport, ou sur la case du débarquement ;
+    rouge 1 en C - 8, plaine, tombe sur infanterie verte 1 en C - 9, forêt. »,
+    « Blocage : hélicoptère rouge 1 en C - 8, mer, ne peut pas s'arrêter sur tank léger
+    vert 2 en C - 9, plaine. » ;
+  - un embarquement : « Infanterie rouge 1 en J - 2, plaine, embarque dans chaland
+    rouge 1 en K - 2, plage. » ; un débarquement : « Chaland rouge 1 en K - 2, plage,
+    débarque infanterie rouge 2 en J - 2, plaine. ». L'ennemi n'en sait que ce qu'il
+    voit : une unité qui embarque sur une case qu'il voit, une unité qui apparaît sur
+    une case qu'il voit, et le transport s'il le voit aussi ; sinon « … embarque dans
+    un transport hors de vue. », « Infanterie rouge 2 débarque en J - 2, plaine, d'un
+    transport hors de vue. ». Entrée amène le curseur sur le transport, ou sur la case
+    du débarquement ;
   - une élimination : « Faction verte éliminée. » ;
   - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank
-    léger rouge 1 en A - 2, 50 % à 70 %, coût 120. » ; un réapprovisionnement :
-    « Réapprovisionnement : hélicoptère rouge 1 en C - 2. »
+    léger rouge 1 en A - 2, ville rouge, 50 % à 70 %, coût 120. », « Réparation : ville
+    rouge en A - 2, 50 % à 70 %, coût 60. » ; un réapprovisionnement :
+    « Réapprovisionnement : hélicoptère rouge 1 en C - 2, aéroport rouge. »
 - **Les en-têtes** : « Tour 2 » à chaque nouveau tour global, « Tour de la faction
   verte » au début du tour de chaque faction. Des intercalaires en lecture seule :
   Entrée les redit.

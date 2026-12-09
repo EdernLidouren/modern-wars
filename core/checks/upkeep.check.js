@@ -76,7 +76,7 @@ export default function checkUpkeep(run) {
     run("deux tranches de 30, payées par sa faction", 940, funds(repaired));
     run.same(
       "inscrit dans l'historique",
-      [{ kind: "repair", unit: { faction: "red", type: "tank", number: 1 }, at: { x: 0, y: 0 }, before: 50, after: 70, cost: 60 }],
+      [{ kind: "repair", unit: { faction: "red", type: "tank", number: 1 }, at: { x: 0, y: 0 }, before: 50, after: 70, cost: 60, grounds: { at: { type: "town", faction: "red" } } }],
       added(start, repaired)
     );
     run("l'état reste valide", "valide", validity(repaired));
@@ -150,7 +150,7 @@ export default function checkUpkeep(run) {
     const supplied = upkeep(start);
     run("sur sa ville : munitions pleines", 4, unit(supplied, 4).ammo);
     run("gratuit", 1000, funds(supplied));
-    run.same("inscrit dans l'historique", [{ kind: "resupply", unit: { faction: "red", type: "tank", number: 1 }, at: { x: 0, y: 0 } }], added(start, supplied));
+    run.same("inscrit dans l'historique", [{ kind: "resupply", unit: { faction: "red", type: "tank", number: 1 }, at: { x: 0, y: 0 }, grounds: { at: { type: "town", faction: "red" } } }], added(start, supplied));
     run("l'état reste valide", "valide", validity(supplied));
     run("sur une ville alliée : oui", 4, unit(upkeep(scene([["tank", "red", 1, 0, { ammo: 1 }]])), 4).ammo);
     run("sur une zone qui ne réapprovisionne pas sa classe : non", 1, unit(upkeep(scene([["tank", "red", 4, 0, { ammo: 1 }]])), 4).ammo);

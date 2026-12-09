@@ -20,11 +20,10 @@
 // { x, y }) :
 //   round   : { turn }                  un nouveau tour global (en-tête) ;
 //   turn    : { faction }               le tour d'une faction commence (en-tête) ;
-//   move    : { unit, from, to, ground, start, end } un déplacement, de la
+//   move    : { unit, from, to, start, end } un déplacement, de la
 //             première case où la faction a vu l'unité (`from`) à la
 //             dernière (`to`). `start` : `from` est la case de départ ;
-//             `end` : `to` est l'arrivée, et `ground` la zone d'arrivée
-//             (zoneRef), ou null pour un terrain ou une arrivée non vue ;
+//             `end` : `to` est l'arrivée ;
 //   attack  : { unit, from, target, to, before, after } une attaque : l'unité
 //             qui tire, de sa case, sur la cible, en sa case ; l'intégrité de
 //             la cible avant et après (0 : hors de combat). Un tireur non vu
@@ -51,15 +50,20 @@
 //             a heurtée, en `enemyAt`, désormais repérée (core/turn.js/
 //             moveUnit) ;
 //   block   : même forme : un blocage ;
-//   embark  : { unit, at, transport, transportAt, ground } une unité qui
-//             embarque, de sa case, dans un transport, en sa case, et la
-//             zone de cette case (zoneRef), ou null pour un terrain ; un
-//             transport non vu, à rien (`transport`, `transportAt`,
-//             `ground` : null) ;
-//   unload  : { unit, at, cargo, to, ground } un transport, en sa case, qui
-//             débarque une unité en `to`, et la zone de `to`, ou null pour
-//             un terrain ; un transport non vu, à rien (`unit`, `at` :
-//             null).
+//   embark  : { unit, at, transport, transportAt } une unité qui embarque,
+//             de sa case, dans un transport, en sa case ; un transport non
+//             vu, à rien (`transport`, `transportAt` : null) ;
+//   unload  : { unit, at, cargo, to } un transport, en sa case, qui débarque
+//             une unité en `to` ; un transport non vu, à rien (`unit`,
+//             `at` : null).
+//
+// Le sol des cases citées : les sortes de GROUND_FIELDS portent en plus
+// `grounds`, { <champ>: zoneRef | null }, la zone de chacune de ces cases
+// telle qu'elle était au moment des faits, ou null pour un terrain (qui ne
+// change pas : il se relit sur la carte). Une clé par champ de case non
+// null : une case non vue n'a pas de sol. Les autres sortes nomment déjà la
+// zone de leur case (une capture, une zone prise, un recrutement, la
+// réparation d'une zone), ou n'ont pas de case.
 //
 // Une unité furtive ennemie ne se voit pas, même sur une case vue : ce
 // qu'elle fait sans se déplacer (tirer, capturer, monter de niveau) se
@@ -81,6 +85,22 @@ export function unitRef(unit) {
 }
 
 // Une zone telle qu'on la nomme : son type et sa faction (null : neutre).
+// Les champs de case dont chaque sorte garde le sol (`grounds`, voir
+// l'en-tête).
+export const GROUND_FIELDS = {
+  move: ["from", "to"],
+  attack: ["from", "to"],
+  riposte: ["from", "to"],
+  repair: ["at"],
+  resupply: ["at"],
+  levelUp: ["at"],
+  reveal: ["at"],
+  ambush: ["at", "enemyAt"],
+  block: ["at", "enemyAt"],
+  embark: ["at", "transportAt"],
+  unload: ["at", "to"],
+};
+
 export function zoneRef(zone) {
   return { type: zone.type, faction: zone.faction };
 }
@@ -107,7 +127,10 @@ export function record(state, content, ...events) {
     const hidden = new Set(state.units.filter((unit) => unit.hidden && !ownSide(unit.faction)).map((unit) => cellIndex(state, unit.x, unit.y)));
     const sees = (cell) => cells.has(cellIndex(state, cell.x, cell.y));
     const sight = { sees, seesUnit: (cell) => sees(cell) && !hidden.has(cellIndex(state, cell.x, cell.y)), ownSide };
-    const seen = events.map((event) => witness(event, sight)).filter((event) => event !== null);
+    const seen = events
+      .map((event) => witness(event, sight))
+      .filter((event) => event !== null)
+      .map((event) => withGrounds(state, event));
     if (seen.length > 0) journals[faction.id] = [...journals[faction.id], ...seen];
   }
   return { ...state, journals };
@@ -152,7 +175,7 @@ function witness(event, { sees, seesUnit, ownSide }) {
       if (ownSide(event.unit.faction)) return event;
       if (!seesUnit(event.at)) return null;
       const carrier = seesUnit(event.transportAt);
-      return carrier ? event : { ...event, transport: null, transportAt: null, ground: null };
+      return carrier ? event : { ...event, transport: null, transportAt: null };
     }
     case "unload": {
       // Vue de qui voit la case où l'unité apparaît, le transport s'il le
@@ -181,19 +204,33 @@ function witness(event, { sees, seesUnit, ownSide }) {
   }
 }
 
+// L'évènement `event`, tel qu'une faction l'a vu, avec le sol de ses cases
+// (GROUND_FIELDS) dans `state`, l'état au moment des faits : la vraie zone,
+// sur une case que la faction voyait ou tenait.
+function withGrounds(state, event) {
+  const fields = GROUND_FIELDS[event.kind];
+  if (!fields) return event;
+  const zoneOf = (cell) => {
+    const zone = state.zones.find((other) => other.x === cell.x && other.y === cell.y);
+    return zone ? zoneRef(zone) : null;
+  };
+  const grounds = Object.fromEntries(fields.filter((field) => event[field] !== null).map((field) => [field, zoneOf(event[field])]));
+  return { ...event, grounds };
+}
+
 // Ce qu'une faction voit d'un déplacement : tout, si l'unité est de son
 // équipe ; sinon, de la première à la dernière case du trajet qu'elle voit
 // (départ compris), ou rien si elle n'en voit aucune. Un trajet qui entre
 // et sort plusieurs fois de sa vue garde les deux bouts : le trou du milieu
 // se tait.
-function witnessMove({ unit, from, to, ground, path }, sees, ownSide) {
-  if (ownSide(unit.faction)) return { kind: "move", unit, from, to, ground, start: true, end: true };
+function witnessMove({ unit, from, to, path }, sees, ownSide) {
+  if (ownSide(unit.faction)) return { kind: "move", unit, from, to, start: true, end: true };
   const cells = [from, ...path];
   const first = cells.findIndex(sees);
   if (first < 0) return null;
   const last = cells.findLastIndex(sees);
   const end = last === cells.length - 1;
-  return { kind: "move", unit, from: cells[first], to: cells[last], ground: end ? ground : null, start: first === 0, end };
+  return { kind: "move", unit, from: cells[first], to: cells[last], start: first === 0, end };
 }
 
 // Le journal tel qu'au début d'un tour de `factionId` : sans son tour
@@ -223,7 +260,7 @@ export const HEADER_KINDS = ["round", "turn"];
 const SHAPES = {
   round: { turn: "turn" },
   turn: { faction: "faction" },
-  move: { unit: "unit", from: "cell", to: "cell", ground: "groundZone", start: "boolean", end: "boolean" },
+  move: { unit: "unit", from: "cell", to: "cell", start: "boolean", end: "boolean" },
   attack: { unit: "seenUnit", from: "cellOrNull", target: "unitOrNull", to: "cellOrNull", before: "liveIntegrityOrNull", after: "integrityOrNull" },
   riposte: { unit: "seenUnit", from: "cellOrNull", target: "unitOrNull", to: "cellOrNull", before: "liveIntegrityOrNull", after: "integrityOrNull" },
   capture: { unit: "unit", at: "cell", zone: "zone", progress: "count", threshold: "count" },
@@ -237,8 +274,8 @@ const SHAPES = {
   reveal: { unit: "unit", at: "cell" },
   ambush: { unit: "unit", at: "cell", enemy: "unit", enemyAt: "cell" },
   block: { unit: "unit", at: "cell", enemy: "unit", enemyAt: "cell" },
-  embark: { unit: "unit", at: "cell", transport: "unitOrNull", transportAt: "cellOrNull", ground: "groundZone" },
-  unload: { unit: "unitOrNull", at: "cellOrNull", cargo: "unit", to: "cell", ground: "groundZone" },
+  embark: { unit: "unit", at: "cell", transport: "unitOrNull", transportAt: "cellOrNull" },
+  unload: { unit: "unitOrNull", at: "cellOrNull", cargo: "unit", to: "cell" },
 };
 
 // Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue
@@ -253,13 +290,9 @@ const shotCoherence = (event) => {
 };
 const COHERENCE = {
   // Une zone d'arrivée ne se dit que pour une arrivée vue.
-  move: (event) => (!event.end && event.ground !== null ? "zone d'arrivée sans arrivée vue" : null),
   attack: shotCoherence,
   riposte: shotCoherence,
-  embark: (event) => {
-    if ((event.transport === null) !== (event.transportAt === null)) return "transport et case vus ensemble";
-    return event.transport === null && event.ground !== null ? "zone d'un transport non vu" : null;
-  },
+  embark: (event) => ((event.transport === null) !== (event.transportAt === null) ? "transport et case vus ensemble" : null),
   unload: (event) => ((event.unit === null) !== (event.at === null) ? "transport et case vus ensemble" : null),
 };
 
@@ -292,11 +325,15 @@ function findHistoryProblem(history, context, name) {
     if (!isPlainObject(event)) return `${where} n'est pas un objet.`;
     const shape = SHAPES[event.kind];
     if (!shape) return `${where} : sorte « ${event.kind} » inconnue.`;
-    const fields = ["kind", ...Object.keys(shape)];
+    const grounded = GROUND_FIELDS[event.kind];
+    const fields = ["kind", ...Object.keys(shape), ...(grounded ? ["grounds"] : [])];
     const extra = Object.keys(event).filter((field) => !fields.includes(field));
     if (extra.length > 0) return `${where} : champ(s) inconnu(s) : ${extra.join(", ")}.`;
     for (const [field, check] of Object.entries(shape)) {
       if (!CHECKS[check](event[field], context)) return `${where} (${event.kind}) : ${field} invalide.`;
+    }
+    if (grounded && !CHECKS.grounds(event.grounds, context, grounded.filter((field) => event[field] !== null))) {
+      return `${where} (${event.kind}) : grounds invalide.`;
     }
     const incoherent = COHERENCE[event.kind]?.(event);
     if (incoherent) return `${where} (${event.kind}) : ${incoherent}.`;
@@ -345,6 +382,12 @@ const CHECKS = {
     Object.hasOwn(content.zones, value.type) &&
     (value.faction === null || factionIds.has(value.faction)),
   groundZone: (value, context) => value === null || CHECKS.zone(value, context),
+  // Le sol de chaque case citée : une clé par champ de `fields`, pas une de
+  // plus.
+  grounds: (value, context, fields) =>
+    isPlainObject(value) &&
+    Object.keys(value).length === fields.length &&
+    fields.every((field) => Object.hasOwn(value, field) && CHECKS.groundZone(value[field], context)),
 };
 
 // Deux factions de la même équipe (comme core/visibility.js).

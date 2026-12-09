@@ -162,7 +162,7 @@ export default function checkStealth(run) {
     run.same("en (4, 1), à côté : l'unité rouge 1 découverte", [1], arrived.revealed);
     run("elle n'est plus furtive", false, unitById(arrived.state, 1).hidden);
     run("le bleu la voit", true, ids(arrived.state, "blue").includes(1));
-    run.same("le journal rouge le raconte", { kind: "reveal", unit: { faction: "red", type: "scout", number: 1 }, at: { x: 3, y: 1 } }, arrived.state.journals.red.at(-1));
+    run.same("le journal rouge le raconte", { kind: "reveal", unit: { faction: "red", type: "scout", number: 1 }, at: { x: 3, y: 1 }, grounds: { at: null } }, arrived.state.journals.red.at(-1));
     run("le journal bleu aussi", "reveal", arrived.state.journals.blue.at(-1).kind);
     run("le vert, qui ne voit rien, n'en sait rien", false, arrived.state.journals.green.some((event) => event.kind === "reveal"));
     run("un état après découverte est valide", true, validateGameState(arrived.state, content).success);

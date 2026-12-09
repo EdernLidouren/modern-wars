@@ -127,7 +127,9 @@ copié de l'historique commun pour chaque faction encore en jeu, vide pour une
 dépensé et la marque d'interruption (`spent` à 0, `halted` faux pour une partie
 reprise) ; 15, le chargement des transports (`cargo`, vide pour une partie reprise) ;
 16, la zone des entrées d'embarquement et de débarquement des journaux (`ground`, celle
-de la case du transport ou du débarquement, telle qu'elle est à la reprise).
+de la case du transport ou du débarquement, telle qu'elle est à la reprise) ; 17, le
+sol de chaque case citée par une entrée de journal (`grounds`, qui remplace `ground` :
+la zone gardée quand l'entrée en avait une, sinon celle de la reprise).
 
 Jamais une étape sautée : une sauvegarde de la version 2 passe par 3 puis 4. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.
