@@ -74,6 +74,8 @@
   "game.options.end_turn_review.description": "Before ending a turn, lists the units that can still act. When off, the turn ends without confirmation.",
   "game.options.history_at_turn_start": "History at turn start",
   "game.options.history_at_turn_start.description": "At the start of your turn, opens the history of what happened since your previous turn. When off, the history opens only with the H key.",
+  "game.options.history_grounds": "Ground after each coordinate in the history",
+  "game.options.history_grounds.description": "In the history, gives the terrain or zone after each coordinate. When off, only where a unit arrives: the end of a move, boarding, unloading.",
   "game.options.omit_full_integrity": "Hide the integrity of undamaged units and zones",
   "game.options.omit_full_integrity.description": "Gives the integrity of a unit or a zone only when it is damaged. When off, integrity is always given, 100% included.",
   "game.options.rows_from_bottom": "Rows counted from the bottom",

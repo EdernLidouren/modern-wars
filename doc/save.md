@@ -34,8 +34,8 @@ définition.
 Les préférences du kit : la langue, trois volumes (principal, effets, interface), les
 trois comportements des menus (cyclage, étoile de limite, position) et le son de
 sauvegarde. Celles du jeu, toutes dans Options > Partie
-(`view/menus/game-options-menu.js`) : le déroulé d'une partie, ce que dit la carte
-(intégrité des unités indemnes) et le sens de numérotation des lignes. Ajouter une préférence : `doc/getting-started.md`/"Ajouter une préférence".
+(`view/menus/game-options-menu.js`) : le déroulé d'une partie, ce que disent la carte
+(intégrité des unités indemnes) et l'historique (le sol après chaque coordonnée) et le sens de numérotation des lignes. Ajouter une préférence : `doc/getting-started.md`/"Ajouter une préférence".
 
 ## Sauvegarde de la partie
 

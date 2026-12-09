@@ -74,6 +74,8 @@
   "game.options.end_turn_review.description": "Avant de finir un tour, liste les unités qui peuvent encore agir. Désactivé, le tour se finit sans confirmation.",
   "game.options.history_at_turn_start": "Historique en début de tour",
   "game.options.history_at_turn_start.description": "Au début de votre tour, ouvre l'historique de ce qui s'est passé depuis votre tour précédent. Désactivé, l'historique ne s'ouvre qu'avec la touche H.",
+  "game.options.history_grounds": "Terrain après chaque coordonnée dans l'historique",
+  "game.options.history_grounds.description": "Dans l'historique, dit le terrain ou la zone après chaque coordonnée. Désactivé, seulement là où une unité arrive : la fin d'un déplacement, un embarquement, un débarquement.",
   "game.options.omit_full_integrity": "Taire l'intégrité des unités et des zones indemnes",
   "game.options.omit_full_integrity.description": "Ne dit l'intégrité d'une unité ou d'une zone que si elle est abîmée. Désactivé, l'intégrité est toujours dite, 100 % compris.",
   "game.options.rows_from_bottom": "Lignes comptées depuis le bas",

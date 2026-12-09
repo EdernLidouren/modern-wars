@@ -377,7 +377,12 @@ détruite depuis reste nommable.
 Chaque coordonnée est suivie du sol de sa case, la zone telle qu'elle était au moment
 des faits ou le terrain : sans plateau à regarder, « plage » situe mieux que « J - 4 ».
 Seules la capture, la zone prise, le recrutement et la réparation d'une zone n'en
-ajoutent pas : ils nomment déjà la zone de leur case.
+ajoutent pas : ils nomment déjà la zone de leur case. L'option « Terrain après chaque
+coordonnée dans l'historique » (Options > Partie, `historyGrounds`, activée par défaut)
+le règle : désactivée, le sol ne suit que la case où une unité arrive, la fin d'un
+déplacement vu, la case du transport d'un embarquement et celle d'un débarquement
+(« Tank léger vert 2 en A - 3 se déplace en C - 2, plage. », « Infanterie rouge 1 en
+B - 1 attaque tank léger vert 2 en C - 1 : 100 % à 40 %. »).
 
 - **Les entrées** :
   - un déplacement : « Tank léger vert 2 en A - 3, route, se déplace en C - 2,

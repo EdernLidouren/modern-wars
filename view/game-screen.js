@@ -494,8 +494,12 @@ function moveKey(event) {
 function historyText(state, event) {
   const at = (cell) => coordinateOf(state, cell.x, cell.y);
   // Le sol d'une case citée (core/history.js, `grounds`) : la zone telle
-  // qu'elle était, ou le terrain, qui ne change pas. Il suit toujours la
-  // coordonnée : sans plateau à regarder, « plage » parle plus que « J - 4 ».
+  // qu'elle était, ou le terrain, qui ne change pas. Il suit chaque
+  // coordonnée, ou seulement celle où une unité arrive (préférence
+  // historyGrounds) : chaque gabarit le choisit d'après `grounds`, « all »
+  // ou « arrival ».
+  const mode = pref("historyGrounds") ? "all" : "arrival";
+  const say = (key, params) => t(key, { ...params, grounds: mode });
   const ground = (field) => {
     const zone = event.grounds[field];
     const cell = event[field];
@@ -503,15 +507,15 @@ function historyText(state, event) {
   };
   // Une unité, sa coordonnée et son sol : « infanterie verte 1 en D - 3,
   // forêt ».
-  const placed = (unit, field) => t("history.unit_at", { unit: unitName(unit), coordinate: at(event[field]), ground: ground(field) });
+  const placed = (unit, field) => say("history.unit_at", { unit: unitName(unit), coordinate: at(event[field]), ground: ground(field) });
   const factionName = (id) => t(`faction.${id}.name`);
   switch (event.kind) {
     case "round":
-      return t("history.round", { turn: event.turn });
+      return say("history.round", { turn: event.turn });
     case "turn":
-      return t("history.turn", { faction: factionName(event.faction) });
+      return say("history.turn", { faction: factionName(event.faction) });
     case "move":
-      return t(moveKey(event), {
+      return say(moveKey(event), {
         unit: unitName(event.unit),
         from: at(event.from),
         fromGround: ground("from"),
@@ -525,7 +529,7 @@ function historyText(state, event) {
       // son arme (« Tank léger invisible attaque infanterie rouge 1 en
       // B - 1, plaine : … »).
       if (event.from === null) {
-        return t(`history.${event.kind}_unseen`, {
+        return say(`history.${event.kind}_unseen`, {
           target: unitName(event.target),
           to: at(event.to),
           toGround: ground("to"),
@@ -535,9 +539,9 @@ function historyText(state, event) {
       }
       // Une cible qu'on n'a pas vue : ni sa case, ni ses dégâts.
       if (event.target === null) {
-        return t(`history.${event.kind}_blind`, { unit: unitName(event.unit), from: at(event.from), fromGround: ground("from") });
+        return say(`history.${event.kind}_blind`, { unit: unitName(event.unit), from: at(event.from), fromGround: ground("from") });
       }
-      return t(`history.${event.kind}`, {
+      return say(`history.${event.kind}`, {
         unit: unitName(event.unit),
         from: at(event.from),
         fromGround: ground("from"),
@@ -550,44 +554,44 @@ function historyText(state, event) {
     // Une capture, une zone prise, un recrutement, la réparation d'une zone
     // nomment déjà la zone de leur case : pas de sol à ajouter.
     case "capture":
-      return t("history.capture", { unit: unitName(event.unit), coordinate: at(event.at), zone: zoneName(event.zone), progress: event.progress, threshold: event.threshold });
+      return say("history.capture", { unit: unitName(event.unit), coordinate: at(event.at), zone: zoneName(event.zone), progress: event.progress, threshold: event.threshold });
     case "taken":
       return t("game.capture.taken", { zone: zoneName(event.zone), coordinate: at(event.at), faction: factionName(event.faction) });
     case "recruit":
-      return t("history.recruit", { zone: zoneName(event.zone), coordinate: at(event.at), unit: nameRef(`unit.${event.unit.type}.name`) });
+      return say("history.recruit", { zone: zoneName(event.zone), coordinate: at(event.at), unit: nameRef(`unit.${event.unit.type}.name`) });
     case "defeat":
       return t("game.defeated", { faction: factionName(event.faction) });
     case "repair":
     case "zoneRepair":
-      return t("history.repair", {
+      return say("history.repair", {
         thing: event.kind === "repair" ? placed(event.unit, "at") : t("game.unit_at", { unit: zoneName(event.zone), coordinate: at(event.at) }),
         before: event.before,
         after: event.after,
         cost: event.cost,
       });
     case "resupply":
-      return t("history.resupply", { unit: placed(event.unit, "at") });
+      return say("history.resupply", { unit: placed(event.unit, "at") });
     case "levelUp":
-      return t("history.levelUp", { unit: unitName(event.unit), coordinate: at(event.at), ground: ground("at"), level: event.level });
+      return say("history.levelUp", { unit: unitName(event.unit), coordinate: at(event.at), ground: ground("at"), level: event.level });
     case "reveal":
-      return t("history.reveal", { unit: placed(event.unit, "at") });
+      return say("history.reveal", { unit: placed(event.unit, "at") });
     // Un transport qu'on n'a pas vu : l'unité embarque, ou sort, d'un
     // transport hors de vue.
     case "embark": {
       const params = { unit: unitName(event.unit), at: at(event.at), atGround: ground("at") };
       return event.transport === null
-        ? t("history.embark_unseen", params)
-        : t("history.embark", { ...params, transport: unitName(event.transport), transportAt: at(event.transportAt), transportGround: ground("transportAt") });
+        ? say("history.embark_unseen", params)
+        : say("history.embark", { ...params, transport: unitName(event.transport), transportAt: at(event.transportAt), transportGround: ground("transportAt") });
     }
     case "unload": {
       const params = { cargo: unitName(event.cargo), to: at(event.to), toGround: ground("to") };
       return event.unit === null
-        ? t("history.unload_unseen", params)
-        : t("history.unload", { ...params, unit: unitName(event.unit), at: at(event.at), atGround: ground("at") });
+        ? say("history.unload_unseen", params)
+        : say("history.unload", { ...params, unit: unitName(event.unit), at: at(event.at), atGround: ground("at") });
     }
     case "ambush":
     case "block":
-      return t(`history.${event.kind}`, { unit: placed(event.unit, "at"), enemy: placed(event.enemy, "enemyAt") });
+      return say(`history.${event.kind}`, { unit: placed(event.unit, "at"), enemy: placed(event.enemy, "enemyAt") });
     default:
       throw new Error(`game-screen : évènement d'historique « ${event.kind} » sans texte.`);
   }
