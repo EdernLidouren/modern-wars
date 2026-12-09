@@ -63,6 +63,29 @@ export const MAP_BINDINGS = defineBindings("map", {
   pause: { keys: ["Escape"], mods: [] },
 });
 
+// Le SCANNER (view/scanner.js, doc/interface.md/"Le scanner") : repérer
+// ce que la faction connaît de la carte et y sauter, sans aucune action de
+// jeu. Le même dans tous les modes, résolu AVANT la table du mode, avec sa
+// propre section d'aide. Les quatre niveaux sur la même paire de touches,
+// chacun son modificateur : Ctrl+Maj les catégories (Ctrl+PageUp et
+// Ctrl+PageDown changent d'onglet dans le navigateur, qui ne les laisse pas
+// à la page), Maj les sous-catégories, rien les éléments, Alt les
+// exemplaires.
+export const SCANNER_BINDINGS = defineBindings("scanner", {
+  nextCategory: { keys: ["PageDown"], mods: ["ctrl", "shift"] },
+  previousCategory: { keys: ["PageUp"], mods: ["ctrl", "shift"] },
+  nextSubcategory: { keys: ["PageDown"], mods: ["shift"] },
+  previousSubcategory: { keys: ["PageUp"], mods: ["shift"] },
+  nextElement: { keys: ["PageDown"], mods: [] },
+  previousElement: { keys: ["PageUp"], mods: [] },
+  nextCopy: { keys: ["PageDown"], mods: ["alt"] },
+  previousCopy: { keys: ["PageUp"], mods: ["alt"] },
+  jump: { keys: ["Home"], mods: [] },
+  jumpBack: { keys: ["Home"], mods: ["shift"] },
+  steps: { keys: ["End"], mods: [] },
+  straight: { keys: ["End"], mods: ["shift"] },
+});
+
 // Les INFORMATIONS sur la case du curseur et sur la partie, les mêmes en
 // explorant comme en visant : résolues AVANT la table du mode (view/
 // game-screen.js), elles ne sont déclarées qu'une fois, et l'aide (F1) les

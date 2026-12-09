@@ -15,7 +15,7 @@ import { MAPS } from "../../data/maps/index.js";
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
   classes: { troop: {}, structure: { zone: true } },
-  locomotions: { foot: { layer: "surface" }, hull: { layer: "surface" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, hull: { layer: "surface", family: "sea" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: { hull: 1 }, cover: 0 } },
   zones: { town: { class: "structure", moveCosts: { foot: 1 }, cover: 20, production: 30 }, dock: { class: "structure", moveCosts: { foot: 1, hull: 1 }, cover: 0 } },
   weapons: {},

@@ -17,7 +17,7 @@ function minimal() {
   return {
     factions: { red: {} },
     classes: { troop: {}, rover: {}, structure: { zone: true } },
-    locomotions: { foot: { layer: "surface" }, rotor: { layer: "air" } },
+    locomotions: { foot: { layer: "surface", family: "land" }, rotor: { layer: "air", family: "air" } },
     terrains: { field: { moveCosts: { foot: 1, rotor: 1 }, cover: 10 }, cliff: { moveCosts: {}, cover: 0 } },
     zones: { town: { class: "structure", moveCosts: { foot: 1 }, cover: 20 } },
     weapons: {
@@ -165,6 +165,8 @@ export default function checkContent(run) {
     refused("aptitude de capture non booléenne", (raw) => (raw.units.scout.capture = 1));
     refused("couverture au-delà de 100", (raw) => (raw.terrains.field.cover = 101));
     refused("couverture négative", (raw) => (raw.terrains.field.cover = -1));
+    refused("locomotion sans famille", (raw) => delete raw.locomotions.foot.family);
+    refused("locomotion d'une famille inconnue", (raw) => (raw.locomotions.foot.family = "space"));
     refused("unité sans classe", (raw) => delete raw.units.scout.class);
     refused("unité d'une classe inconnue", (raw) => (raw.units.scout.class = "dragon"));
     refused("munitions négatives", (raw) => (raw.units.gunner.ammo = -1));

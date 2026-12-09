@@ -22,7 +22,7 @@ import { CONTENT } from "../../data/content/index.js";
 const content = validateContent({
   factions: { red: {}, blue: {} },
   classes: { troop: {}, wheel: {}, boat: {}, structure: { zone: true } },
-  locomotions: { foot: { layer: "surface" }, wheels: { layer: "surface" }, hull: { layer: "surface" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, wheels: { layer: "surface", family: "land" }, hull: { layer: "surface", family: "sea" } },
   terrains: {
     field: { moveCosts: { foot: 1, wheels: 1 }, cover: 0 },
     water: { moveCosts: { hull: 1 }, cover: 0 },

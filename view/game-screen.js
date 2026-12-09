@@ -72,7 +72,8 @@ import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, e
 import { embarkTargets, unloadOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS } from "./input.js";
+import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS } from "./input.js";
+import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 import { unitName, numbered, coordinateOf, unitAt, unitProgress, withIntegrity, zoneName, knownZoneAt, inSight, groundText, cellText, byReadingOrder, withSentence, pref } from "./game-texts.js";
@@ -238,6 +239,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // Le nombre d'entrées de l'écran (onEnter) : revealSelf s'arrête dès que
   // l'écran a été révélé, même s'il vient d'ouvrir l'historique par-dessus.
   let enterCount = 0;
+  // Le scanner (view/scanner.js) : il repère, puis pose le curseur comme une
+  // flèche le ferait.
+  const scanner = makeScanner({ content, getCursor: () => ui.cursor, placeCursor: (state, x, y) => moveCursor(state, x, y) });
 
   // Pose un nouvel état de partie, rendu par une transaction.
   function commit(state) {
@@ -255,6 +259,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     ui.cursor = ui.cursors[state.currentFaction] ?? { x: 0, y: 0 };
     ui.cursorOwner = state.currentFaction;
     ui.picked = null;
+    // Un autre tour : la sélection du scanner et sa case de retour sont
+    // celles d'un autre moment, peut-être d'une autre faction.
+    scanner.reset();
     const first = waitingUnits(state)[0];
     if (first && pref("turnStartCursor")) {
       ui.cursor = { x: first.x, y: first.y };
@@ -276,6 +283,19 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     }
     const before = enterCount;
     while (enterCount === before && activeScreen() && activeScreen() !== screen) popScreen();
+  }
+
+  // Pose le curseur en (x, y) et dit la case, comme une flèche : le son de
+  // refus double le texte hors de portée en visant ; en explorant, sur une
+  // de ses unités qui ne peut plus agir, ou sur une case dans le brouillard
+  // (un son à lui viendra).
+  function moveCursor(state, x, y) {
+    ui.cursor = { x, y };
+    const refused = ui.target
+      ? !AIMS[ui.target.kind].aimable(state, x, y)
+      : isSpentOwnUnit(state, unitAt(state, content, x, y)) || !inSight(state, content, x, y);
+    if (refused) playMenuSound("refusal");
+    announce(currentLine(state), { assertive: true });
   }
 
   // Ce que dit la case du curseur dans le mode courant : la case, ou ce
@@ -1341,7 +1361,14 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
     onKeyDown(event) {
       const state = getSession();
-      // Les informations d'abord : les mêmes dans tous les modes.
+      // Le scanner et les informations d'abord : les mêmes dans tous les
+      // modes.
+      const scan = resolveAction(SCANNER_BINDINGS, event.key, event.mods);
+      if (scan) {
+        event.preventDefault();
+        scanner.onAction(scan, state);
+        return;
+      }
       const info = resolveAction(INFO_BINDINGS, event.key, event.mods);
       if (info) {
         event.preventDefault();
@@ -1367,15 +1394,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
           announceMenuLine(currentLine(state), true);
           return;
         }
-        ui.cursor = { x, y };
-        // Le son de refus double le texte : hors de portée en visant ; en
-        // explorant, sur une de ses unités qui ne peut plus agir, ou sur une
-        // case dans le brouillard (un son à lui viendra).
-        const refused = ui.target
-          ? !AIMS[ui.target.kind].aimable(state, x, y)
-          : isSpentOwnUnit(state, unitAt(state, content, x, y)) || !inSight(state, content, x, y);
-        if (refused) playMenuSound("refusal");
-        announce(currentLine(state), { assertive: true });
+        moveCursor(state, x, y);
         return;
       }
       if (ui.target) onTargetAction(action, state);
@@ -1384,7 +1403,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
     // Aide des touches (lib/help.js) : la table du mode courant ; les touches
     // globales sont ajoutées par main.js.
-    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "info" }],
+    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "scanner" }, { id: "info" }],
 
     setNotice(text) {
       notice = text;

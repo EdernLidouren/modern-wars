@@ -19,7 +19,7 @@ const melee = (damage) => ({ minRange: 1, maxRange: 1, afterMove: true, damage }
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
   classes: { troop: {}, armor: {}, light: { zone: true }, fort: { zone: true } },
-  locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, tread: { layer: "surface", family: "land" } },
   terrains: { field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 } },
   zones: {
     // Une couverture qui ne doit jamais compter : une zone ciblée n'en a pas.

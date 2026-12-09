@@ -20,7 +20,13 @@
 //                   arme. Une unité est d'une classe d'unité, une zone d'une
 //                   classe de zone : une arme a une seule table de dégâts,
 //                   que sa cible soit une unité ou une zone.
-//   locomotions : { layer: "surface" | "air" }
+//   locomotions : { layer: "surface" | "air", family: "land" | "air" | "sea" }
+//                 `layer` : la couche, qui règle traversée et embuscade ;
+//                 `family` : la famille, ce que le joueur entend d'une unité
+//                 (terrestre, aérienne, navale : les sous-catégories du
+//                 scanner, doc/interface.md/"Le scanner"). Deux données
+//                 distinctes : un navire et un tank sont tous deux en
+//                 surface.
 //   terrains    : { moveCosts: { <locomotion>: coût entier >= 1 },
 //                   cover: pourcentage entier de 0 à 100,
 //                   conceals?: vrai si une unité de surface peut s'y
@@ -127,6 +133,10 @@ import { rejectUnknownFields } from "../lib/validate.js";
 // règles, donc ce fichier.
 const LAYERS = ["surface", "air"];
 
+// Les familles de locomotion, dans l'ordre où le joueur les entend : une
+// donnée de présentation des unités, sans effet sur les règles.
+export const FAMILIES = ["land", "air", "sea"];
+
 // Un identifiant de contenu : minuscules ASCII, chiffres et soulignés, une
 // lettre en tête. Il sert de morceau de clé de texte (`unit.<id>.name`) et
 // de valeur dans les sauvegardes : une seule écriture possible.
@@ -190,9 +200,10 @@ export function validateContent(raw) {
   const locomotions = {};
   for (const [id, entry] of Object.entries(raw.locomotions)) {
     const where = `locomotions.${id}`;
-    rejectUnknownFields(entry, ["layer"], where, fail);
+    rejectUnknownFields(entry, ["layer", "family"], where, fail);
     if (!LAYERS.includes(entry.layer)) fail(`${where} : couche « ${entry.layer} » inconnue (${LAYERS.join(", ")}).`);
-    locomotions[id] = { layer: entry.layer };
+    if (!FAMILIES.includes(entry.family)) fail(`${where} : famille « ${entry.family} » inconnue (${FAMILIES.join(", ")}).`);
+    locomotions[id] = { layer: entry.layer, family: entry.family };
   }
 
   const terrains = {};

@@ -15,7 +15,7 @@ import { RULES } from "../../config/rules.js";
 const content = validateContent({
   factions: { red: {}, green: {} },
   classes: { troop: {}, armor: {}, copter: {}, structure: { zone: true } },
-  locomotions: { foot: { layer: "surface" }, rotor: { layer: "air" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, rotor: { layer: "air", family: "air" } },
   terrains: {
     field: { moveCosts: { foot: 1, rotor: 1 }, cover: 0 },
     forest: { moveCosts: { foot: 1, rotor: 1 }, cover: 30 },

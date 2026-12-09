@@ -19,7 +19,7 @@ import { RULES } from "../../config/rules.js";
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
   classes: { troop: {}, armor: {}, structure: { zone: true } },
-  locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, tread: { layer: "surface", family: "land" } },
   terrains: { field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 } },
   zones: {
     town: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, repairCost: 20, repairs: ["troop", "armor"], resupplies: ["troop", "armor"] },

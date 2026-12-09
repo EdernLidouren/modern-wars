@@ -48,6 +48,7 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 | `factions` | aucun | la palette des factions possibles, une couleur par entrée (`red`, `green`...) ; une carte y choisit les siennes. L'entrée est vide : elle n'existe que pour son identifiant et ses textes. |
 | `classes` | `zone` | les classes (`infantry`, `tank`, `light_structure`...), qui décident des dégâts reçus de chaque arme. `zone` (facultatif, faux par défaut) : vrai pour une classe de ZONE, faux pour une classe d'unité. Une unité est d'une classe d'unité, une zone d'une classe de zone ; une arme a une seule table de dégâts pour les deux. `all` est réservé (voir les bonus). |
 | `locomotions` | `layer` | `surface` ou `air` : la couche (traversée, embuscade) |
+| `locomotions` | `family` | `land`, `air` ou `sea` : la famille, terrestre, aérienne ou navale, ce que le joueur entend d'une unité (les sous-catégories du scanner, `doc/interface.md`/"Le scanner"). Sans effet sur les règles : un navire et un tank sont tous deux en surface. |
 | `terrains` | `moveCosts` | `{ <locomotion>: coût }`, coût entier d'au moins 1 ; une locomotion absente ne peut ni traverser ni occuper le terrain |
 | `terrains` | `cover` | la couverture, un pourcentage entier de 0 à 100 : réduit les dégâts subis par une unité de surface, jamais aérienne |
 | `terrains` | `conceals` | facultatif, faux par défaut : vrai si une unité de surface peut s'y dissimuler (`doc/rules.md`/"Visibilité") |

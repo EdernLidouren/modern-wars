@@ -121,6 +121,15 @@ export function cellText(state, content, x, y) {
   // Une case occupée par une unité qu'on voit est toujours en vue : seule
   // une case vide peut être dans le brouillard.
   if (!unit) return t("game.cell", { ground, coordinate, fog: inSight(state, content, x, y) ? "no" : "yes" });
+  return unitCellText(state, content, unit);
+}
+
+// Une unité que voit la faction qui joue, dite comme sur sa case (voir
+// cellText) : « tank léger vert 1 (70 %) en C - 4, forêt ». Pour nommer une
+// unité précise, quand la case pourrait en dire une autre.
+export function unitCellText(state, content, unit) {
+  const ground = groundText(state, content, unit.x, unit.y);
+  const coordinate = coordinateOf(state, unit.x, unit.y);
   const progress = unitProgress(unit);
   const status = unit.faction === state.currentFaction ? progress : "ready";
   // « furtivité » : seules les unités de son camp peuvent l'être ici, une

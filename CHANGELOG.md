@@ -233,6 +233,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   visible sur la zone la protège, une unité furtive cachée non. La jauge d'une capture
   en cours est gardée, même au-delà du seuil abaissé : la prochaine capture conclut.
   L'historique raconte l'attaque ; son propriétaire la sait toujours.
+- Le scanner : repérer au clavier ce que sa faction connaît de la carte, dans tous les
+  modes de la carte. Catégories (Ctrl+Maj+Page précédente / suivante), sous-catégories
+  (Maj), éléments, un type d'une faction (Page précédente / suivante seules), et leurs
+  exemplaires (Alt), rangés depuis le curseur. Fin dit la distance en cases, Maj+Fin à
+  vol d'oiseau et la direction, Origine y amène le curseur, Maj+Origine l'y ramène.
+  Chaque locomotion a sa famille (terrestre, aérienne, navale). Le relevé vient du core
+  (`core/survey.js`), que l'IA lira aussi.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

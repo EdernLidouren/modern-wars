@@ -17,7 +17,7 @@ import { validateContent } from "../content.js";
 const content = validateContent({
   factions: { red: {}, blue: {}, green: {} },
   classes: { troop: {}, flyer: {}, structure: { zone: true } },
-  locomotions: { foot: { layer: "surface" }, wing: { layer: "air" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, wing: { layer: "air", family: "air" } },
   terrains: {
     field: { moveCosts: { foot: 1, wing: 1 }, cover: 0 },
     wood: { moveCosts: { foot: 1, wing: 1 }, cover: 0, conceals: true },

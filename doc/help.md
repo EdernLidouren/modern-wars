@@ -21,7 +21,7 @@ des textes (`core/checks/i18n-content.check.js`, donc `node tools/verify.js`) si
 une action sans sa phrase, une touche sans son nom, et une phrase restée sans raccourci
 après un renommage.
 
-Tables actuelles : `global`, `cursor`, `map`, `target`, `attack`, `unload`, `info` et `headings`
+Tables actuelles : `global`, `cursor`, `map`, `target`, `attack`, `unload`, `scanner`, `info` et `headings`
 (`view/input.js`), `menu` (`lib/menu.js`). Une
 table déclarée dans un nouveau module ajoute l'import de ce module en tête de
 `core/checks/i18n-content.check.js`, pour que la vérification la voie.
@@ -49,7 +49,7 @@ helpSections: () => [{ id: "map" }, { id: "debug", include: (action) => isDebugE
 
 | Écran | Sections |
 |---|---|
-| L'écran de partie (`view/game-screen.js`) | `map` en explorant, `target` en visant une destination, `attack` en visant une cible, `unload` en visant où débarquer ; puis, dans tous les modes, `cursor` (les flèches) et `info` |
+| L'écran de partie (`view/game-screen.js`) | `map` en explorant, `target` en visant une destination, `attack` en visant une cible, `unload` en visant où débarquer ; puis, dans tous les modes, `cursor` (les flèches), `scanner` et `info` |
 | Tout menu (`lib/menu.js`) | `menu`, sans ce qui ne sert à rien dans CE menu : gauche et droite sans entrée réglable, Ctrl+gauche et droite sans curseur gradué, Ctrl+haut et bas sans entrée vide, Échap dans un menu qu'on ne ferme pas ainsi |
 | Toujours, à la suite | `global` (`main.js`) |
 

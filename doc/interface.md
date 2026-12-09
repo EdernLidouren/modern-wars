@@ -172,6 +172,63 @@ sans annonce, comme Entrée.
   « Fonds de guerre 1200 sur 3000 : +250 en début de tour. »
 
 
+## Le scanner
+
+Repérer ce que la faction qui joue connaît de la carte, et y amener le curseur : une
+télécommande, sans aucune action de jeu (`view/scanner.js`). Table `scanner`, résolue
+avant celle du mode : il sert en explorant comme en visant (sauter sur l'ennemi le plus
+proche, puis Entrée l'attaque), pas dans les menus, où Origine et Fin vont au bout de la
+liste. Ce qu'il parcourt vient du relevé du core (`core/survey.js`), que l'IA lira aussi :
+une unité ennemie seulement si la faction la voit, jamais une unité furtive cachée ; une
+zone sous le propriétaire que la faction lui connaît. Il ne trahit donc rien du
+brouillard.
+
+Quatre niveaux, chacun bouclant, avec le son et l'étoile du bouclage des menus :
+
+| Touches | Niveau | Ce qu'il dit |
+|---|---|---|
+| Ctrl+Maj+Page précédente / suivante | catégorie | « Vos unités, 13 éléments, 3 sous-catégories. », puis le premier élément |
+| Maj+Page précédente / suivante | sous-catégorie | « Unités ennemies, aériennes, 4 éléments. », puis le premier élément |
+| Page précédente / suivante | élément | « Chasseur vert 1 en A - 2, forêt, 3,2 nord-est, élément 3 sur 5, 1 sur 2. » |
+| Alt+Page précédente / suivante | exemplaire de l'élément | « Chasseur vert 2 (32 %) en D - 8, mer, 12,5 sud, 2 sur 2. » |
+
+- **Catégories** : vos unités, unités alliées, unités ennemies, vos zones, zones
+  alliées, zones ennemies, zones neutres ; une catégorie vide n'existe pas. Ctrl+Maj,
+  parce que Ctrl+Page précédente / suivante change d'onglet dans le navigateur, qui ne
+  les laisse pas à la page.
+- **Sous-catégories** : d'abord la globale, qui mêle toutes les autres et ne se nomme
+  pas, puis les seules non vides. Unités : terrestres, aériennes, navales (la famille de
+  leur locomotion, `doc/content.md`). Zones : bases (elles recrutent), stratégiques (le
+  quartier général), économiques (les autres, qui ne font que rapporter).
+- **Élément** : un type d'une seule faction (« chasseur vert ») ; les factions ne se
+  mêlent jamais. Il se dit sur son exemplaire le plus proche, suivi de sa place parmi les
+  éléments et de celle de l'exemplaire. Une unité se dit comme sur sa case, une zone
+  comme sa case vide, même si une unité l'occupe.
+- **Ordre** : les éléments par leur exemplaire le plus proche du curseur, les
+  exemplaires du plus proche au plus loin (à vol d'oiseau, puis en cases, puis dans
+  l'ordre de lecture). Il se calcule en entrant dans une catégorie ou une
+  sous-catégorie, puis reste FIGÉ tant qu'on y est : après un saut, tout se rangerait
+  sinon autour de la nouvelle case, et les index changeraient sous les doigts. Les
+  distances, elles, partent toujours du curseur.
+- **Distance dans l'annonce** : à vol d'oiseau, une décimale, et la direction parmi huit
+  (le nord en haut de la carte), ou « ici ». Un ordre d'idée pour situer d'un coup,
+  jamais une portée.
+
+Les autres touches, sur l'exemplaire sélectionné :
+
+- **Fin** : la distance en cases, celle des portées et du déplacement (« 4 cases. »),
+  ou « ici ». **Maj+Fin** : la distance à vol d'oiseau et la direction.
+- **Origine** : le curseur saute sur l'exemplaire et dit la case, comme une flèche (le
+  son de refus compris, hors de portée en visant). **Maj+Origine** : il revient où il
+  était avant ce saut ; une seule case est gardée.
+
+La première touche du scanner ouvre la première catégorie (la dernière en reculant).
+Le relevé se relit à chaque touche : une unité tombée ou une zone perdue n'est jamais
+dite, la sélection passe à son voisin, et une catégorie vidée renvoie à la première.
+Rien à repérer, ou Origine et Fin sans sélection, ou Maj+Origine sans saut : le son de
+refus et une phrase qui le dit. La sélection et la case de retour s'oublient à chaque
+tour.
+
 ## Le menu d'actions
 
 Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les actions que le
@@ -482,6 +539,6 @@ menu, sans toucher au kit.
 
 ## Ce qui n'est pas sauvegardé
 
-La position du curseur, le mode et l'unité qui vise sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
+La position du curseur, le mode, l'unité qui vise et la sélection du scanner sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
 sauvegarde (`doc/save.md`). Une partie reprise repart en exploration, le curseur placé
 comme à l'entrée en partie.

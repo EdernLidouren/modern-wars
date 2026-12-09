@@ -1,17 +1,22 @@
 {
   "helicopter": {
-    "layer": "air"
+    "layer": "air",
+    "family": "air"
   },
   "infantry": {
-    "layer": "surface"
+    "layer": "surface",
+    "family": "land"
   },
   "ship": {
-    "layer": "surface"
+    "layer": "surface",
+    "family": "sea"
   },
   "tank": {
-    "layer": "surface"
+    "layer": "surface",
+    "family": "land"
   },
   "vehicle": {
-    "layer": "surface"
+    "layer": "surface",
+    "family": "land"
   }
 }

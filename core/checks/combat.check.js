@@ -20,7 +20,7 @@ const melee = (damage) => ({ minRange: 1, maxRange: 1, afterMove: true, damage }
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
   classes: { troop: {}, armor: {}, copter: {}, structure: { zone: true } },
-  locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" }, rotor: { layer: "air" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, tread: { layer: "surface", family: "land" }, rotor: { layer: "air", family: "air" } },
   terrains: {
     field: { moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 0 },
     forest: { moveCosts: { foot: 1, tread: 2, rotor: 1 }, cover: 30 },
