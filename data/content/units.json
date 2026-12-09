@@ -16,7 +16,13 @@
     "movement": 7,
     "vision": 1,
     "resupply": true,
-    "cost": 500
+    "cost": 500,
+    "transport": {
+      "capacity": 1,
+      "locomotions": [
+        "infantry"
+      ]
+    }
   },
   "helicopter": {
     "class": "helicopter",
@@ -40,6 +46,22 @@
       "secondary": "rifle"
     },
     "cost": 150
+  },
+  "landing_craft": {
+    "class": "ship",
+    "locomotion": "ship",
+    "movement": 6,
+    "vision": 1,
+    "transport": {
+      "capacity": 2,
+      "locomotions": [
+        "infantry",
+        "vehicle",
+        "tank"
+      ],
+      "naval": true
+    },
+    "cost": 800
   },
   "light_tank": {
     "class": "tank",

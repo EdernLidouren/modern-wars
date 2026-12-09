@@ -409,7 +409,7 @@ l'événement.
   réapprovisionnement vient ensuite.
 - **Sources, unités** : en début de tour, chaque unité qui a l'aptitude de
   réapprovisionnement l'applique aux unités compatibles adjacentes (jamais en
-  diagonale) et, plus tard, à celles qu'elle transporte. La compatibilité englobe les
+  diagonale) et à celles qu'elle transporte (voir « Transport d'unités »). La compatibilité englobe les
   unités de sa faction et alliées ; elle pourra porter sur certaines classes. Une
   aptitude de réparation portée par une unité suivra le même modèle, le jour où une
   unité en aura besoin.
@@ -541,20 +541,40 @@ l'événement.
   maximum d'unités transportées et les locomotions acceptées.
 - **Éligibilité** : l'unité a une locomotion acceptée par le transport, et il reste de
   la place.
-- **Embarquement** : c'est une action de l'unité transportée. Elle doit être sur une
-  case adjacente au transport, qui doit être de sa faction. L'unité quitte sa case et la
-  carte, et son tour est terminé. L'embarquement ne consomme ni le déplacement ni
-  l'action du transport.
-- **Débarquement** : c'est une action du transport. L'unité débarquée est placée sur une
-  case adjacente, libre et praticable pour sa locomotion. Le débarquement met fin au
-  tour du transport, et l'unité débarquée ne peut ni se déplacer ni agir ce tour. Si
-  plusieurs unités sont transportées, le joueur choisit laquelle débarquer.
+- **Pas d'imbrication** : seule une unité qui ne transporte rien peut embarquer. Un
+  transport vide peut monter dans un autre ; un transport chargé, jamais.
+- **Embarquement** : c'est une action de l'unité transportée, avant ou après son
+  déplacement. Elle doit être sur une case adjacente au transport, qui doit être de sa
+  faction. L'unité quitte sa case et la carte, et son tour est terminé. Le transport
+  aussi a fini son tour : il ne peut plus ni se déplacer ni agir. Sans cela, une
+  unité pourrait se déplacer, embarquer, être emportée puis débarquée loin en un seul
+  tour. Un transport furtif le reste : il n'a pas bougé.
+- **Débarquement** : c'est une action du transport, avant ou après son déplacement. Si
+  plusieurs unités sont transportées, le joueur choisit laquelle débarquer. Elle est
+  placée sur une case adjacente où elle pourrait finir un déplacement : un sol
+  praticable pour sa locomotion, libre d'après ce que voit sa faction, et pas une zone
+  ennemie, sauf pour une unité qui capture. Le débarquement met fin au tour du
+  transport, et l'unité débarquée ne peut ni se déplacer ni agir ce tour. Elle part
+  visible, et débusque les unités furtives à côté d'elle comme tout arrêt.
+- **Débarquement d'un transport interrompu** : débarquer met fin au déplacement, c'est
+  donc un arrêt. Un transport interrompu (voir « Événements pendant un déplacement »)
+  débusque d'abord les unités furtives à côté de lui. Si la case choisie en cachait
+  une, le débarquement n'a pas lieu : l'unité reste à bord, et le transport a fini son
+  tour, comme après une embuscade (« Débusquage : infanterie verte 1 en C - 9.
+  Débarquement impossible. »). Ailleurs, une case adjacente au transport n'a jamais
+  d'unité furtive : l'arrêt du transport l'aurait débusquée.
 - **Transports maritimes** : ils n'embarquent et ne débarquent que sur un terrain ou une
-  zone qui autorise le débarquement maritime.
+  zone qui autorise le débarquement maritime, la case où se trouve le transport.
+- **Ce qu'on voit du chargement** : sa faction et ses alliés voient ce qu'un transport
+  porte, chaque unité avec son intégrité ; l'ennemi voit le transport, jamais son
+  chargement, brouillard ou non. Une unité à bord ne voit rien : seul son transport
+  voit.
 - **Neutralisation** : si un transport est neutralisé, les unités qu'il transporte le
-  sont aussi.
+  sont aussi. Le neutraliser ne rapporte qu'un point d'expérience.
 - **Réparation et réapprovisionnement** : quand un transport est réapprovisionné, les
-  unités qu'il transporte le sont aussi si elles sont compatibles. Sauf mention
+  unités qu'il transporte le sont aussi si elles sont compatibles : une zone qui
+  réapprovisionne la classe du transport ET celle de l'unité à bord, ou une unité qui
+  réapprovisionne, à côté du transport ou le transport lui-même. Sauf mention
   contraire, elles ne profitent pas de sa réparation.
 
 

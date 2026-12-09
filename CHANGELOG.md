@@ -179,6 +179,14 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   survol d'une unité cachée ne révèle rien. Chacun a son entrée d'historique, et son
   son emprunté en attendant le sien.
 - La carte de test se joue sous le brouillard.
+- Transport, première étape : le contenu dit quelles unités en transportent d'autres
+  (`transport` : places, locomotions acceptées, transport naval) et quels sols
+  permettent le débarquement maritime (`landing`). Une unité à bord est rangée dans son
+  transport, sans case ; elle compte pour les ids et les numéros, disparaît avec son
+  transport neutralisé, et se réapprovisionne avec lui. Une carte peut déclarer un
+  chargement. Contenu de test : le génie transporte une infanterie, un nouveau chaland
+  en porte deux, une plage. La carte de test a deux plages, un génie et un chaland
+  chargé d'une infanterie par faction. Sauvegarde en version 15, avec sa migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

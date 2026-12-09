@@ -15,6 +15,10 @@
     "base": "infanterie",
     "gender": "f"
   },
+  "unit.landing_craft.name": {
+    "base": "chaland",
+    "gender": "m"
+  },
   "unit.light_tank.name": {
     "base": "tank léger",
     "gender": "m"

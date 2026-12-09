@@ -20,13 +20,17 @@
 //   terrains    : { moveCosts: { <locomotion>: coût entier >= 1 },
 //                   cover: pourcentage entier de 0 à 100,
 //                   conceals?: vrai si une unité de surface peut s'y
-//                   dissimuler (faux par défaut) }
+//                   dissimuler (faux par défaut),
+//                   landing?: vrai si un transport naval peut y embarquer et
+//                   débarquer des unités (faux par défaut) }
 //                 une locomotion ABSENTE de moveCosts ne peut ni traverser
 //                 ni occuper ce terrain (doc/rules.md/"Empilement et
 //                 traversée") ; `cover` réduit les dégâts subis par une
 //                 unité de surface (doc/rules.md/"Combat") ; `conceals`
-//                 permet la furtivité (doc/rules.md/"Visibilité").
-//   zones       : { moveCosts, cover, conceals?, production?, headquarters?, fallback?,
+//                 permet la furtivité (doc/rules.md/"Visibilité") ;
+//                 `landing`, le débarquement maritime (doc/rules.md/
+//                 "Transport d'unités").
+//   zones       : { moveCosts, cover, conceals?, landing?, production?, headquarters?, fallback?,
 //                   recruits?, vision?, repairCost?, repairs?, resupplies? }
 //                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
@@ -70,6 +74,14 @@
 //                   >= 0 (null par défaut : une unité qu'aucune zone ne
 //                   recrute),
 //                   weapons?: { primary?: <id d'arme>, secondary?: <id d'arme> },
+//                   transport?: { capacity: entier >= 1, locomotions: [<id
+//                   de locomotion>], naval?: vrai ou faux } — l'unité en
+//                   transporte d'autres (doc/rules.md/"Transport
+//                   d'unités") : au plus `capacity`, dont la locomotion est
+//                   dans `locomotions` (au moins une, sans doublon) ; un
+//                   transport `naval` (faux par défaut) n'embarque et ne
+//                   débarque que sur un sol `landing`. null par défaut : une
+//                   unité qui ne transporte rien.
 //                   attackBonus?: <bonus>, defenseBonus?: <bonus> }
 //                 Dans le registre, chaque emplacement porte l'arme RÉSOLUE,
 //                 recopiée de la table `weapons` avec son `id` et son
@@ -197,7 +209,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "resupply", "ammo", "cost", "weapons", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "resupply", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(classes, entry.class)) fail(`${where} : classe « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -233,6 +245,7 @@ export function validateContent(raw) {
       ammo,
       cost,
       weapons: armament,
+      transport: entry.transport === undefined ? null : validateTransport(entry.transport, `${where}.transport`, locomotions, fail),
       attackBonus: validateBonus(entry.attackBonus ?? {}, `${where}.attackBonus`, classes, fail),
       defenseBonus: validateBonus(entry.defenseBonus ?? {}, `${where}.defenseBonus`, classes, fail),
     };
@@ -254,12 +267,14 @@ export function validateContent(raw) {
 }
 
 // Le SOL d'une case, terrain ou zone (voir l'en-tête) : ses coûts de
-// mouvement, sa couverture et s'il cache, validés et recopiés.
+// mouvement, sa couverture, s'il cache et s'il permet le débarquement
+// maritime, validés et recopiés.
 function validateGround(entry, where, locomotions, fail) {
-  rejectUnknownFields(entry, ["moveCosts", "cover", "conceals"], where, fail);
+  rejectUnknownFields(entry, ["moveCosts", "cover", "conceals", "landing"], where, fail);
   if (!Number.isInteger(entry.cover) || entry.cover < 0 || entry.cover > 100) fail(`${where} : cover doit être un pourcentage entier de 0 à 100.`);
-  const { conceals = false } = entry;
+  const { conceals = false, landing = false } = entry;
   if (typeof conceals !== "boolean") fail(`${where} : conceals doit être vrai ou faux.`);
+  if (typeof landing !== "boolean") fail(`${where} : landing doit être vrai ou faux.`);
   if (!isPlainObject(entry.moveCosts)) fail(`${where} : moveCosts absent ou n'est pas un objet.`);
   const moveCosts = {};
   for (const [locomotion, cost] of Object.entries(entry.moveCosts)) {
@@ -267,7 +282,21 @@ function validateGround(entry, where, locomotions, fail) {
     if (!Number.isInteger(cost) || cost < 1) fail(`${where}.moveCosts.${locomotion} : le coût doit être un entier >= 1 (absent = impraticable).`);
     moveCosts[locomotion] = cost;
   }
-  return { moveCosts, cover: entry.cover, conceals };
+  return { moveCosts, cover: entry.cover, conceals, landing };
+}
+
+// L'aptitude de transport d'une unité (voir l'en-tête), validée et
+// recopiée.
+function validateTransport(raw, where, locomotions, fail) {
+  if (!isPlainObject(raw)) fail(`${where} : ce n'est pas un objet.`);
+  rejectUnknownFields(raw, ["capacity", "locomotions", "naval"], where, fail);
+  if (!Number.isInteger(raw.capacity) || raw.capacity < 1) fail(`${where} : capacity doit être un entier >= 1.`);
+  if (!Array.isArray(raw.locomotions) || raw.locomotions.length === 0) fail(`${where} : locomotions doit être une liste non vide de locomotions.`);
+  for (const id of raw.locomotions) if (typeof id !== "string" || !Object.hasOwn(locomotions, id)) fail(`${where}.locomotions : « ${id} » n'est pas une locomotion.`);
+  if (new Set(raw.locomotions).size !== raw.locomotions.length) fail(`${where}.locomotions : une locomotion en double.`);
+  const naval = raw.naval ?? false;
+  if (typeof naval !== "boolean") fail(`${where} : naval doit être vrai ou faux.`);
+  return { capacity: raw.capacity, locomotions: [...raw.locomotions], naval };
 }
 
 // Une arme de la table `weapons` (voir l'en-tête), validée et recopiée.

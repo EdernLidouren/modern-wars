@@ -51,14 +51,16 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 | `terrains` | `moveCosts` | `{ <locomotion>: coût }`, coût entier d'au moins 1 ; une locomotion absente ne peut ni traverser ni occuper le terrain |
 | `terrains` | `cover` | la couverture, un pourcentage entier de 0 à 100 : réduit les dégâts subis par une unité de surface, jamais aérienne |
 | `terrains` | `conceals` | facultatif, faux par défaut : vrai si une unité de surface peut s'y dissimuler (`doc/rules.md`/"Visibilité") |
-| `zones` | `moveCosts`, `cover`, `conceals`, `production`, `headquarters`, `fallback` | les types de zone (ville, base...), aux mêmes champs que les terrains : une zone REMPLACE le terrain de sa case pour les coûts de mouvement, la couverture et la furtivité. `production` (facultatif, 0 par défaut) : un entier à partir de 0, versé aux fonds de la faction qui la contrôle à chaque début de tour. `headquarters` (facultatif, faux par défaut) : un quartier général, dont la capture élimine sa faction ; il nomme alors dans `fallback` le type de zone qu'il devient, pris ou à la défaite de sa faction, un type qui n'est pas lui-même un quartier général (`"fallback": "city"`). Toute autre zone n'a pas de `fallback`. `recruits` (facultatif, aucun par défaut) : les types d'unité que la zone recrute, une fois chacun, qui ont un coût et une locomotion qui peut se tenir sur la zone, où ils apparaissent. `vision` (facultatif, 1 par défaut) : son champ de vision en cases, entier à partir de 0. `repairCost` (facultatif, 0 par défaut) : ce que coûte chaque tranche de sa propre réparation. `repairs`, `resupplies` (facultatifs, aucune par défaut) : les classes d'unité qu'elle répare, et celles qu'elle réapprovisionne, en début de tour (`doc/rules.md`/"Réparation et réapprovisionnement"), sans doublon. Le prix modifié par une zone viendra quand une zone en aura besoin. Les autres champs d'une zone (recrutement, classe...) viendront avec les règles qui s'en servent. |
+| `terrains` | `landing` | facultatif, faux par défaut : vrai si un transport naval peut y embarquer et débarquer des unités (`doc/rules.md`/"Transport d'unités") |
+| `zones` | `moveCosts`, `cover`, `conceals`, `landing`, `production`, `headquarters`, `fallback` | les types de zone (ville, base...), aux mêmes champs que les terrains : une zone REMPLACE le terrain de sa case pour les coûts de mouvement, la couverture et la furtivité. `production` (facultatif, 0 par défaut) : un entier à partir de 0, versé aux fonds de la faction qui la contrôle à chaque début de tour. `headquarters` (facultatif, faux par défaut) : un quartier général, dont la capture élimine sa faction ; il nomme alors dans `fallback` le type de zone qu'il devient, pris ou à la défaite de sa faction, un type qui n'est pas lui-même un quartier général (`"fallback": "city"`). Toute autre zone n'a pas de `fallback`. `recruits` (facultatif, aucun par défaut) : les types d'unité que la zone recrute, une fois chacun, qui ont un coût et une locomotion qui peut se tenir sur la zone, où ils apparaissent. `vision` (facultatif, 1 par défaut) : son champ de vision en cases, entier à partir de 0. `repairCost` (facultatif, 0 par défaut) : ce que coûte chaque tranche de sa propre réparation. `repairs`, `resupplies` (facultatifs, aucune par défaut) : les classes d'unité qu'elle répare, et celles qu'elle réapprovisionne, en début de tour (`doc/rules.md`/"Réparation et réapprovisionnement"), sans doublon. Le prix modifié par une zone viendra quand une zone en aura besoin. Les autres champs d'une zone (recrutement, classe...) viendront avec les règles qui s'en servent. |
 | `units` | `class` | une classe de la table `classes` |
 | `units` | `locomotion` | une locomotion de la table `locomotions` |
 | `weapons` | `minRange`, `maxRange`, `afterMove`, `damage` | les armes, partagées entre les unités qui les portent (voir ci-dessous) |
 | `units` | `movement` | points de mouvement par tour, entier d'au moins 1 |
 | `units` | `vision` | facultatif, 1 par défaut : son champ de vision en cases, entier d'au moins 1 |
 | `units` | `capture` | facultatif, `false` par défaut : l'unité capture les zones, et peut donc traverser une zone ennemie et s'y arrêter (`doc/rules.md`/"Empilement et traversée") |
-| `units` | `resupply` | facultatif, `false` par défaut : l'unité réapprovisionne, en début de tour, les unités adjacentes de sa faction et alliées |
+| `units` | `resupply` | facultatif, `false` par défaut : l'unité réapprovisionne, en début de tour, les unités adjacentes de sa faction et alliées, et celles qu'elle transporte |
+| `units` | `transport` | facultatif, `null` par défaut : l'unité en transporte d'autres (`doc/rules.md`/"Transport d'unités"), `{ capacity, locomotions, naval? }` : au plus `capacity` (entier d'au moins 1), dont la locomotion est dans `locomotions` (au moins une, sans doublon) ; `naval` (faux par défaut) : n'embarque et ne débarque que sur un sol `landing` (`{ "capacity": 2, "locomotions": ["infantry", "tank"], "naval": true }`) |
 | `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes ; au moins 1 pour une unité qui a une arme principale |
 | `units` | `cost` | facultatif, `null` par défaut : le coût de recrutement en fonds de guerre, entier d'au moins 0. Sans coût, aucune zone ne peut recruter l'unité. |
 | `units` | `weapons` | facultatif, aucune par défaut : `{ primary?, secondary? }`, l'identifiant d'une arme de la table `weapons` à chaque emplacement (`{ "primary": "light_cannon", "secondary": "light_machine_gun" }`) |
@@ -140,11 +142,13 @@ le signale.
 ## Le contenu de test
 
 En attendant les fiches définitives, un petit jeu d'entités sert aux premiers tests :
-plaine, forêt, route, montagne, mer ; ville, base, port, aéroport, quartier général ;
-infanterie (qui capture), tank léger, hélicoptère, corvette, génie (un véhicule sans
-arme qui réapprovisionne ses voisines ; il servira aussi à tester le transport). Ville,
-base et quartier général réparent et réapprovisionnent l'infanterie, les tanks et les
-véhicules ; le port, les navires ; l'aéroport, les hélicoptères.
+plaine, forêt, route, montagne, mer, plage ; ville, base, port, aéroport, quartier
+général ; infanterie (qui capture), tank léger, hélicoptère, corvette, génie (un
+véhicule sans arme qui réapprovisionne ses voisines et transporte une infanterie),
+chaland (un transport naval sans arme, deux places pour l'infanterie, les véhicules
+et les tanks). Ville, base et quartier général réparent et réapprovisionnent
+l'infanterie, les tanks et les véhicules ; le port, les navires ; l'aéroport, les
+hélicoptères. Le port et la plage permettent le débarquement maritime.
 Ses valeurs sont provisoires, armes comprises : de quoi vérifier que le combat
 fonctionne (un fusil pour l'infanterie, deux armes pour le tank et l'hélicoptère, un
 canon à distance pour la corvette, qui ne tire pas après un déplacement), sans rien

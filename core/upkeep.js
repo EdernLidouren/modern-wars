@@ -12,7 +12,12 @@
 //   3. ses unités sont réapprovisionnées (munitions au maximum), gratuitement,
 //      sur une zone de sa faction ou alliée qui réapprovisionne leur classe,
 //      ou à côté d'une unité de sa faction ou alliée qui a l'aptitude
-//      `resupply`.
+//      `resupply`. Juste après chaque transport, son chargement : une unité
+//      à bord est réapprovisionnée quand son transport l'est, si la source
+//      la réapprovisionne aussi (une zone qui réapprovisionne sa classe, une
+//      unité qui réapprovisionne, toujours compatible), et par son
+//      transport s'il a lui-même l'aptitude. La réparation, elle, ne passe
+//      pas au chargement (doc/rules.md/"Transport d'unités").
 // Une unité alliée posée sur l'une de ses zones attend le début du tour de
 // sa propre faction. Chaque réparation et chaque réapprovisionnement fait
 // s'inscrit dans l'historique (core/history.js), juste après l'en-tête du
@@ -98,15 +103,39 @@ function resupplyUnits(state, content, factionId) {
   // alliées.
   const suppliers = state.units.filter((unit) => content.units[unit.type].resupply && areAllied(state, unit.faction, factionId));
   const besideSupplier = (unit) => suppliers.some((other) => other.id !== unit.id && Math.abs(other.x - unit.x) + Math.abs(other.y - unit.y) === 1);
+  const classOf = (unit) => content.units[unit.type].class;
+  const needs = (unit) => unit.ammo < content.units[unit.type].ammo;
   let next = state;
+  // L'unité `unitId` de la carte, ou l'unité `cargoId` à son bord, avec ses
+  // munitions au maximum.
+  const refill = (unitId, cargoId = null) => {
+    const full = (unit) => ({ ...unit, ammo: content.units[unit.type].ammo });
+    next = {
+      ...next,
+      units: next.units.map((unit) => {
+        if (unit.id !== unitId) return unit;
+        if (cargoId === null) return full(unit);
+        return { ...unit, cargo: unit.cargo.map((carried) => (carried.id === cargoId ? full(carried) : carried)) };
+      }),
+    };
+  };
   for (const unit of byReadingOrder(state.units.filter((other) => other.faction === factionId))) {
-    const type = content.units[unit.type];
-    if (unit.ammo >= type.ammo) continue;
     const zone = friendlyZoneUnder(state, unit);
-    const byZone = zone !== null && content.zones[zone.type].resupplies.includes(type.class);
-    if (!byZone && !besideSupplier(unit)) continue;
-    next = { ...next, units: next.units.map((other) => (other.id === unit.id ? { ...other, ammo: type.ammo } : other)) };
-    next = record(next, content, { kind: "resupply", unit: unitRef(unit), at: cellOf(unit) });
+    const zoneResupplies = (thing) => zone !== null && content.zones[zone.type].resupplies.includes(classOf(thing));
+    const beside = besideSupplier(unit);
+    if (needs(unit) && (zoneResupplies(unit) || beside)) {
+      refill(unit.id);
+      next = record(next, content, { kind: "resupply", unit: unitRef(unit), at: cellOf(unit) });
+    }
+    // Le chargement, raconté à la case de son transport.
+    const selfSupplied = content.units[unit.type].resupply;
+    for (const carried of unit.cargo) {
+      if (!needs(carried)) continue;
+      const byZone = zoneResupplies(unit) && zoneResupplies(carried);
+      if (!byZone && !beside && !selfSupplied) continue;
+      refill(unit.id, carried.id);
+      next = record(next, content, { kind: "resupply", unit: unitRef(carried), at: cellOf(unit) });
+    }
   }
   return next;
 }

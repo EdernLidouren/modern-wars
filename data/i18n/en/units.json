@@ -3,5 +3,6 @@
   "unit.engineer.name": "engineer",
   "unit.helicopter.name": "helicopter",
   "unit.infantry.name": "infantry",
+  "unit.landing_craft.name": "landing craft",
   "unit.light_tank.name": "light tank"
 }

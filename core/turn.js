@@ -487,6 +487,7 @@ export function recruitUnit(state, content, x, y, unitType) {
     hidden: false,
     spent: 0,
     halted: false,
+    cargo: [],
   };
   const zone = zoneAt(state, x, y);
   const next = {

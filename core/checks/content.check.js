@@ -45,7 +45,8 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { vision: 1, capture: false, resupply: false, ammo: 0, cost: null, weapons: {}, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { vision: 1, capture: false, resupply: false, ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
+    expected.units.gunner.transport = null;
     expected.units.gunner.capture = false;
     expected.units.gunner.resupply = false;
     expected.units.gunner.cost = null;
@@ -63,10 +64,9 @@ export default function checkContent(run) {
     expected.zones.town.headquarters = false;
     expected.zones.town.fallback = null;
     expected.zones.town.recruits = [];
-    // Un sol cache faux par défaut (doc/content.md).
-    expected.terrains.field.conceals = false;
-    expected.terrains.cliff.conceals = false;
-    expected.zones.town.conceals = false;
+    // Un sol ne cache pas et ne permet pas le débarquement maritime, par
+    // défaut (doc/content.md).
+    for (const ground of [expected.terrains.field, expected.terrains.cliff, expected.zones.town]) Object.assign(ground, { conceals: false, landing: false });
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
     run("registre gelé : une table", true, Object.isFrozen(content.terrains));
     run("registre gelé : une entrée en profondeur", true, Object.isFrozen(content.terrains.field.moveCosts));
@@ -95,6 +95,8 @@ export default function checkContent(run) {
     refused("terrain sans moveCosts", (raw) => delete raw.terrains.field.moveCosts);
     refused("terrain qui cache ni vrai ni faux", (raw) => (raw.terrains.field.conceals = "yes"));
     refused("zone qui cache ni vrai ni faux", (raw) => (raw.zones.town.conceals = 1));
+    refused("terrain de débarquement ni vrai ni faux", (raw) => (raw.terrains.field.landing = "yes"));
+    refused("zone de débarquement ni vrai ni faux", (raw) => (raw.zones.town.landing = 0));
     refused("coût d'une locomotion inconnue", (raw) => (raw.terrains.field.moveCosts.wheels = 1));
     refused("coût hérité du prototype", (raw) => (raw.terrains.field.moveCosts = JSON.parse('{"toString": 1}')));
     refused("coût nul", (raw) => (raw.terrains.field.moveCosts.foot = 0));
@@ -188,6 +190,16 @@ export default function checkContent(run) {
     refused("réparations : pas une liste", (raw) => (raw.zones.town.repairs = "troop"));
     run("unité qui réapprovisionne : acceptée", true, validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, resupply: true } } }).units.scout.resupply);
     refused("aptitude de réapprovisionnement non booléenne", (raw) => (raw.units.scout.resupply = 1));
+    const carrier = (transport) => validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, transport } } }).units.scout.transport;
+    run.same("transport : accepté, naval faux par défaut", { capacity: 2, locomotions: ["foot", "rotor"], naval: false }, carrier({ capacity: 2, locomotions: ["foot", "rotor"] }));
+    run("transport naval : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], naval: true }).naval);
+    refused("transport sans place", (raw) => (raw.units.scout.transport = { capacity: 0, locomotions: ["foot"] }));
+    refused("transport sans locomotion acceptée", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: [] }));
+    refused("transport d'une locomotion inconnue", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["wheels"] }));
+    refused("transport : une locomotion en double", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot", "foot"] }));
+    refused("transport naval ni vrai ni faux", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], naval: "yes" }));
+    refused("transport avec un champ inconnu", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], speed: 2 }));
+    refused("transport qui n'est pas un objet", (raw) => (raw.units.scout.transport = 2));
     refused("bonus contre une classe inconnue", (raw) => (raw.units.gunner.attackBonus.dragon = 10));
     refused("bonus non entier", (raw) => (raw.units.gunner.defenseBonus.rover = 0.5));
   });

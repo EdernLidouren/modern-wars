@@ -103,7 +103,7 @@ export default function checkTurn(run) {
     const start = fresh();
     const result = moveUnit(start, content, 2, 2, 0);
     run("accepté", "ok", result.status);
-    run.same("l'unité est à destination, déplacée", { id: 2, type: "soldier", faction: "red", number: 2, x: 2, y: 0, status: "moved", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false, spent: 1, halted: false }, unitById(result.state, 2));
+    run.same("l'unité est à destination, déplacée", { id: 2, type: "soldier", faction: "red", number: 2, x: 2, y: 0, status: "moved", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false, spent: 1, halted: false, cargo: [] }, unitById(result.state, 2));
     run.same("le chemin suivi", [{ x: 2, y: 0 }], result.path);
     run("raison de l'arrêt : arrivée", "arrived", result.stop);
     run.same("aucune unité révélée", [], result.revealed);

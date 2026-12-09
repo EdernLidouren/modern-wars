@@ -22,7 +22,8 @@
 //                    config/rules.js, s'applique quand ils s'ajoutent : une
 //                    sauvegarde reste lisible si on le baisse).
 //   units          : [{ id, type, faction, number, x, y, status, passed,
-//                    captured, integrity, ammo, level, experience }], triées
+//                    captured, integrity, ammo, level, experience, hidden,
+//                    spent, halted, cargo }], les unités SUR LA CARTE, triées
 //                    par id croissant.
 //                    `number` : son numéro dans les annonces (« tank léger
 //                    vert 3 »), propre à sa faction et à son type, à partir
@@ -40,7 +41,19 @@
 //                    config/rules.js (`levels`) ; `experience` : ses
 //                    neutralisations depuis, de 0 à `level` (la suivante
 //                    la fait monter), toujours 0 au niveau maximum
-//                    (doc/rules.md/"Niveaux et expérience").
+//                    (doc/rules.md/"Niveaux et expérience"). `hidden`,
+//                    `spent`, `halted` : voir UNIT_STATUSES. `cargo` : les
+//                    unités qu'elle transporte (doc/rules.md/"Transport
+//                    d'unités"), triées par id croissant, au plus la
+//                    capacité de son type ([] pour une unité qui ne
+//                    transporte rien). Une unité à bord n'a que ce qui dure
+//                    d'un tour à l'autre : { id, type, faction, number,
+//                    integrity, ammo, level, experience } (CARGO_FIELDS) —
+//                    ni case, ni statut de tour, ni chargement à elle :
+//                    elle n'existe qu'à un seul endroit de l'état, et rien
+//                    ne s'imbrique. Elle est de la faction de son
+//                    transport, d'une locomotion qu'il accepte. Ses ids et
+//                    numéros comptent avec ceux des unités de la carte.
 //   fog            : le brouillard de guerre est actif (doc/rules.md/
 //                    "Visibilité") : vrai ou faux, recopié de la carte. Ce
 //                    que chaque faction voit et sait s'en déduit
@@ -115,7 +128,10 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human"];
-const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience", "hidden", "spent", "halted"];
+const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience", "hidden", "spent", "halted", "cargo"];
+// Une unité à bord d'un transport : ce qui dure d'un tour à l'autre, rien de
+// ce qui tient à une case ou au tour en cours (voir l'en-tête).
+const CARGO_FIELDS = ["id", "type", "faction", "number", "integrity", "ammo", "level", "experience"];
 
 // L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
 // des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
@@ -178,8 +194,9 @@ export function hasMoved(unit) {
 //       (`known`) ;
 //  12 : un journal par faction (`journals`) au lieu d'un historique commun ;
 //  13 : chaque unité porte `hidden` (la furtivité) ;
-//  14 : chaque unité porte `spent` et `halted` (l'interruption).
-export const STATE_VERSION = 14;
+//  14 : chaque unité porte `spent` et `halted` (l'interruption) ;
+//  15 : chaque unité porte `cargo` (le transport).
+export const STATE_VERSION = 15;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -253,11 +270,14 @@ export function stateMigrations(content) {
     // personne n'avait de points dépensés à reprendre, ni de place sans
     // arrêt. (Une unité « moved » le dit déjà : elle ne bouge plus.)
     13: (data) => mapUnits(data, (unit) => ({ ...unit, spent: 0, halted: false })),
+    // Avant le transport, personne ne transportait rien.
+    14: (data) => mapUnits(data, (unit) => ({ ...unit, cargo: [] })),
   };
 }
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
-// cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte ;
+// cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
+// chaque transport suivi de son chargement ;
 // la première faction de la liste joue le tour 1. Toutes les factions sont
 // pilotées au clavier : le choix d'un pilote viendra avec l'IA et l'écran de
 // préparation d'une partie.
@@ -280,7 +300,14 @@ export function createGame(map, content, rules = RULES) {
   });
   map.units.forEach((unit, i) => {
     if (!isPlainObject(unit)) fail(`units[${i}] n'est pas un objet.`);
-    rejectUnknownFields(unit, ["type", "faction", "x", "y"], `units[${i}]`, fail);
+    rejectUnknownFields(unit, ["type", "faction", "x", "y", "cargo"], `units[${i}]`, fail);
+    // Le chargement est facultatif : un transport part vide.
+    if (unit.cargo === undefined) return;
+    if (!Array.isArray(unit.cargo)) fail(`units[${i}].cargo n'est pas une liste.`);
+    unit.cargo.forEach((carried, j) => {
+      if (!isPlainObject(carried)) fail(`units[${i}].cargo[${j}] n'est pas un objet.`);
+      rejectUnknownFields(carried, ["type"], `units[${i}].cargo[${j}]`, fail);
+    });
   });
   // Les zones sont facultatives : une carte n'en a pas forcément.
   const mapZones = map.zones ?? [];
@@ -304,27 +331,7 @@ export function createGame(map, content, rules = RULES) {
     // Sans fonds : la première faction touche son revenu juste après, au
     // début de son premier tour.
     factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human", defeated: false, funds: 0 })),
-    // Indemne et pleinement armée. Un type inconnu reçoit 0 munition le temps
-    // que la validation, juste après, le refuse.
-    // Numérotées dans l'ordre de la carte, par faction et par type.
-    units: numberUnits(map.units).map((unit, i) => ({
-      id: i + 1,
-      type: unit.type,
-      faction: unit.faction,
-      number: unit.number,
-      x: unit.x,
-      y: unit.y,
-      status: "ready",
-      passed: false,
-      captured: false,
-      integrity: MAX_INTEGRITY,
-      ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
-      level: 0,
-      experience: 0,
-      hidden: false,
-      spent: 0,
-      halted: false,
-    })),
+    units: mapUnitsOf(map.units, content),
     // Intactes, sans capture en cours (doc/rules.md/"Les zones"), dans
     // l'ordre de lecture, quel que soit celui de la carte : une seule
     // écriture.
@@ -350,7 +357,7 @@ export function createGame(map, content, rules = RULES) {
         ],
       ])
     ),
-    nextUnitId: map.units.length + 1,
+    nextUnitId: map.units.reduce((count, unit) => count + 1 + (unit.cargo?.length ?? 0), 0) + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
   });
@@ -360,6 +367,34 @@ export function createGame(map, content, rules = RULES) {
   // au début de chacun de ses tours (core/turn.js). Ce que chacune sait des
   // zones est déjà juste : elle les connaît toutes.
   return collectIncome(refreshKnowledge(state, content), content, state.currentFaction, rules);
+}
+
+// Les unités d'une carte (déjà vérifiée en forme), telles que l'état les
+// porte : indemnes et pleinement armées (un type inconnu reçoit 0 munition le
+// temps que la validation, juste après, le refuse), numérotées et
+// identifiées dans l'ordre de la carte, chaque transport suivi de son
+// chargement, qui est de sa faction.
+function mapUnitsOf(units, content) {
+  const flat = units.flatMap((unit) => [unit, ...(unit.cargo ?? []).map((carried) => ({ type: carried.type, faction: unit.faction }))]);
+  // Ce qui dure, pour chacune, dans l'ordre de CARGO_FIELDS.
+  const lasting = numberUnits(flat).map((unit, i) => ({
+    id: i + 1,
+    type: unit.type,
+    faction: unit.faction,
+    number: unit.number,
+    integrity: MAX_INTEGRITY,
+    ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
+    level: 0,
+    experience: 0,
+  }));
+  let next = 0;
+  return units.map((unit) => {
+    const { id, type, faction, number, integrity, ammo, level, experience } = lasting[next];
+    const cargo = lasting.slice(next + 1, next + 1 + (unit.cargo?.length ?? 0));
+    next += 1 + cargo.length;
+    // Dans l'ordre de UNIT_FIELDS : une seule écriture.
+    return { id, type, faction, number, x: unit.x, y: unit.y, status: "ready", passed: false, captured: false, integrity, ammo, level, experience, hidden: false, spent: 0, halted: false, cargo };
+  });
 }
 
 // Validation d'un état relu (sauvegarde, fichier importé : donnée SUSPECTE,
@@ -380,7 +415,7 @@ export function validateGameState(data, content) {
 // faction `factionId` (doc/rules.md/"Les unités") : celui d'une unité
 // disparue resert, pour que les numéros restent courts.
 export function freeUnitNumber(state, factionId, type) {
-  const taken = new Set(state.units.filter((unit) => unit.faction === factionId && unit.type === type).map((unit) => unit.number));
+  const taken = new Set(allUnits(state).filter((unit) => unit.faction === factionId && unit.type === type).map((unit) => unit.number));
   let number = 1;
   while (taken.has(number)) number += 1;
   return number;
@@ -402,7 +437,15 @@ function numberUnits(units) {
 
 // --- Lectures de l'état --------------------------------------------------
 
-// L'unité d'id `id`, ou null.
+// Toutes les unités de la partie : celles de la carte, chacune suivie de son
+// chargement. Ce qui compte les unités sans regarder où elles sont (ids,
+// numéros) lit celle-ci ; tout ce qui tient à la carte lit `state.units`, où
+// une unité à bord n'est pas.
+export function allUnits(state) {
+  return state.units.flatMap((unit) => [unit, ...unit.cargo]);
+}
+
+// L'unité d'id `id` SUR LA CARTE, ou null (une unité à bord n'y est pas).
 export function unitById(state, id) {
   return state.units.find((unit) => unit.id === id) ?? null;
 }
@@ -517,14 +560,13 @@ function findStateProblem(state, content) {
   if (!Array.isArray(units)) return "units : ce doit être une liste.";
   const occupied = new Set();
   const numbers = new Set();
-  let previousId = 0;
-  for (const [i, unit] of units.entries()) {
-    if (!isPlainObject(unit)) return `units[${i}] n'est pas un objet.`;
-    const extra = Object.keys(unit).filter((field) => !UNIT_FIELDS.includes(field));
-    if (extra.length > 0) return `units[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
-    const where = `unité ${unit.id}`;
-    if (!Number.isInteger(unit.id) || unit.id <= previousId) return `units[${i}] : id ${unit.id} invalide (entiers croissants à partir de 1, sans doublon).`;
-    previousId = unit.id;
+  const ids = new Set();
+  // Ce que toute unité porte, sur la carte comme à bord : un id jamais vu,
+  // un type, une faction en jeu, un numéro libre, l'intégrité, les
+  // munitions, le niveau et l'expérience. -> la faute, ou null.
+  const lastingProblem = (unit, where) => {
+    if (ids.has(unit.id)) return `${where} : l'id ${unit.id} est déjà pris.`;
+    ids.add(unit.id);
     if (!isContentId(content.units, unit.type)) return `${where} : type « ${unit.type} » inconnu.`;
     if (!factionIds.has(unit.faction)) return `${where} : faction « ${unit.faction} » inconnue.`;
     if (factions.find((faction) => faction.id === unit.faction).defeated) return `${where} : sa faction « ${unit.faction} » a perdu, ses unités sont retirées.`;
@@ -532,11 +574,6 @@ function findStateProblem(state, content) {
     const numberKey = `${unit.faction}/${unit.type}/${unit.number}`;
     if (numbers.has(numberKey)) return `${where} : le numéro ${unit.number} est déjà pris par une autre unité « ${unit.type} » de sa faction.`;
     numbers.add(numberKey);
-    if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
-    if (typeof unit.passed !== "boolean") return `${where} : passed doit être vrai ou faux.`;
-    if (unit.passed && unit.status === "done") return `${where} : une unité au tour fini ne peut pas avoir passé son tour.`;
-    if (typeof unit.captured !== "boolean") return `${where} : captured doit être vrai ou faux.`;
-    if (unit.captured && unit.status !== "done") return `${where} : une unité qui a capturé a fini son tour.`;
     if (!Number.isInteger(unit.integrity) || unit.integrity < 1 || unit.integrity > MAX_INTEGRITY) {
       return `${where} : intégrité ${unit.integrity} hors de 1 à ${MAX_INTEGRITY}.`;
     }
@@ -548,6 +585,25 @@ function findStateProblem(state, content) {
     if (!Number.isInteger(unit.experience) || unit.experience < 0 || unit.experience > maxExperience) {
       return `${where} : expérience ${unit.experience} hors de 0 à ${maxExperience} au niveau ${unit.level}.`;
     }
+    return null;
+  };
+  let previousId = 0;
+  let highestId = 0;
+  for (const [i, unit] of units.entries()) {
+    if (!isPlainObject(unit)) return `units[${i}] n'est pas un objet.`;
+    const extra = Object.keys(unit).filter((field) => !UNIT_FIELDS.includes(field));
+    if (extra.length > 0) return `units[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
+    const where = `unité ${unit.id}`;
+    if (!Number.isInteger(unit.id) || unit.id <= previousId) return `units[${i}] : id ${unit.id} invalide (entiers croissants à partir de 1, sans doublon).`;
+    previousId = unit.id;
+    highestId = Math.max(highestId, unit.id);
+    const lasting = lastingProblem(unit, where);
+    if (lasting) return lasting;
+    if (!UNIT_STATUSES.includes(unit.status)) return `${where} : statut « ${unit.status} » inconnu (${UNIT_STATUSES.join(", ")}).`;
+    if (typeof unit.passed !== "boolean") return `${where} : passed doit être vrai ou faux.`;
+    if (unit.passed && unit.status === "done") return `${where} : une unité au tour fini ne peut pas avoir passé son tour.`;
+    if (typeof unit.captured !== "boolean") return `${where} : captured doit être vrai ou faux.`;
+    if (unit.captured && unit.status !== "done") return `${where} : une unité qui a capturé a fini son tour.`;
     // Furtive ou non : la dissimulation naturelle a ses conditions
     // (core/stealth.js), mais des capacités pourront rendre furtive sans
     // elles. Seule la forme se vérifie ici.
@@ -561,8 +617,29 @@ function findStateProblem(state, content) {
     const cell = unit.y * width + unit.x;
     if (occupied.has(cell)) return `${where} : la case x=${unit.x}, y=${unit.y} est déjà occupée.`;
     occupied.add(cell);
+    // Le chargement : de sa faction, d'une locomotion acceptée, sans
+    // dépasser la capacité, trié par id, rien d'autre que ce qui dure.
+    if (!Array.isArray(unit.cargo)) return `${where} : cargo doit être une liste.`;
+    const transport = content.units[unit.type].transport;
+    const capacity = transport?.capacity ?? 0;
+    if (unit.cargo.length > capacity) return `${where} : ${unit.cargo.length} unité(s) à bord, pour ${capacity} place(s).`;
+    let previousCargoId = 0;
+    for (const [j, carried] of unit.cargo.entries()) {
+      const aboard = `${where}, à bord`;
+      if (!isPlainObject(carried)) return `${aboard} : cargo[${j}] n'est pas un objet.`;
+      const unknown = Object.keys(carried).filter((field) => !CARGO_FIELDS.includes(field));
+      if (unknown.length > 0) return `${aboard} : cargo[${j}] : champ(s) inconnu(s) : ${unknown.join(", ")}.`;
+      if (!Number.isInteger(carried.id) || carried.id <= previousCargoId) return `${aboard} : cargo[${j}] : id ${carried.id} invalide (entiers croissants, sans doublon).`;
+      previousCargoId = carried.id;
+      highestId = Math.max(highestId, carried.id);
+      const problem = lastingProblem(carried, `unité ${carried.id} (${aboard})`);
+      if (problem) return problem;
+      if (carried.faction !== unit.faction) return `unité ${carried.id} : à bord d'un transport d'une autre faction.`;
+      const locomotion = content.units[carried.type].locomotion;
+      if (!transport.locomotions.includes(locomotion)) return `unité ${carried.id} : sa locomotion « ${locomotion} » n'est pas acceptée par son transport.`;
+    }
   }
-  if (!Number.isInteger(state.nextUnitId) || state.nextUnitId <= previousId) {
+  if (!Number.isInteger(state.nextUnitId) || state.nextUnitId <= highestId) {
     return `nextUnitId : ${state.nextUnitId} doit être un entier supérieur à tous les ids d'unité.`;
   }
 
