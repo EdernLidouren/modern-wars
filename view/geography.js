@@ -48,12 +48,12 @@ export function makeGeography({ content }) {
       .join(" ");
   }
 
-  // I et Maj+I : en combien de tours `unit` (une unité de la faction qui
-  // joue, sur la carte) rejoint (x, y), ou ce qui l'en empêche
+  // I et Maj+I : en combien de tours `unit` (une unité sur la carte, de
+  // n'importe quelle faction) rejoint (x, y), ou ce qui l'en empêche
   // (core/routes.js/turnsTo) : en géographie seule (I), ou avec ce que sait
-  // la faction (Maj+I, `known`).
+  // la faction qui joue (Maj+I, `known`), jamais ce que sait une autre.
   function routeText(state, unit, x, y, known) {
-    const { turns, reason } = turnsTo(state, content, unit, { x, y }, { known, analysis: analysisOf(state) });
+    const { turns, reason } = turnsTo(state, content, unit, { x, y }, { known, viewer: state.currentFaction, analysis: analysisOf(state) });
     const name = unitName(unit);
     if (turns === 0) return t("routes.here", { unit: name });
     if (turns !== null) return t("routes.turns", { unit: name, turns });

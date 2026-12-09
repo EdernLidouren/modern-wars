@@ -9,7 +9,7 @@
 //   géographique (known: false) : le terrain et les zones, jamais les unités
 //                ni les propriétaires des zones ; valable partout, même dans
 //                le brouillard, puisque le terrain est toujours connu ;
-//   connu (known: true) : en plus, ce que la faction de l'unité sait de la
+//   connu (known: true) : en plus, ce que la faction `viewer` sait de la
 //                carte (core/movement.js/knownObstacles) : les ennemis vus
 //                de sa couche barrent la route, ses unités et celles de ses
 //                alliés se traversent, les zones ennemies connues bloquent ou
@@ -29,7 +29,10 @@ import { RULES } from "../config/rules.js";
 // En combien de tours `unit`, une unité SUR LA CARTE, rejoint (to.x, to.y)
 // depuis sa case. Le premier tour est celui qui lui reste : ce que son
 // mouvement lui laisse si elle est à la faction qui joue (core/movement.js/
-// movementLeft), tout son mouvement sinon. `analysis` : les régions d'accès
+// movementLeft), tout son mouvement sinon. `viewer` : la faction d'après le
+// savoir de laquelle compter les obstacles (avec `known`), celle de l'unité
+// par défaut ; celle qui joue, pour l'itinéraire d'une unité ennemie, sans
+// rien apprendre de ce que l'ennemi sait. `analysis` : les régions d'accès
 // déjà calculées (core/regions.js/accessRegions), pour qui en pose beaucoup
 // de suite ; calculées ici sinon.
 // -> { turns, reason } :
@@ -47,7 +50,7 @@ import { RULES } from "../config/rules.js";
 //              "movement" : (géographie) aucun chemin, faute d'un mouvement
 //                           assez grand pour entrer dans une case qui le
 //                           sépare de la cible (rare).
-export function turnsTo(state, content, unit, to, { known = false, rules = RULES, analysis = null } = {}) {
+export function turnsTo(state, content, unit, to, { known = false, viewer = null, rules = RULES, analysis = null } = {}) {
   const width = state.terrain[0].length;
   const height = state.terrain.length;
   const start = unit.y * width + unit.x;
@@ -62,7 +65,7 @@ export function turnsTo(state, content, unit, to, { known = false, rules = RULES
     return { turns: null, reason: "region" };
   }
 
-  const obstacles = known ? knownObstacles(state, content, unit, unit.faction, rules) : null;
+  const obstacles = known ? knownObstacles(state, content, unit, viewer ?? unit.faction, rules) : null;
   if (known && obstacles.occupants.has(target)) return { turns: null, reason: "occupied" };
   if (known && obstacles.enemyZones.has(target)) return { turns: null, reason: "zone" };
   const passable = (index) => !known || (obstacles.occupants.get(index) !== "block" && obstacles.enemyZones.get(index) !== "block");

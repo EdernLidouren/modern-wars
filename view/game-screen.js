@@ -75,6 +75,7 @@ import { saveGame } from "./save-storage.js";
 import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS, THREAT_BINDINGS } from "./input.js";
 import { makeThreatView } from "./threats.js";
 import { makeGeography } from "./geography.js";
+import { visibleUnits } from "../core/visibility.js";
 import { makeRadar, RADAR_TARGETS } from "./radar.js";
 import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
@@ -658,12 +659,25 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     announce(text, { assertive: true });
   }
 
+  // L'unité adverse ou alliée désignée (Entrée), si la faction qui joue la
+  // voit encore, ou null.
+  function designatedOther(state) {
+    if (!ui.picked || ui.picked.faction === state.currentFaction) return null;
+    return visibleUnits(state, content, state.currentFaction).find((unit) => unit.id === ui.picked.id) ?? null;
+  }
+
   // I et Maj+I : l'itinéraire de l'unité qui vise (celle qui se déplace,
-  // attaque, ou le transport qui débarque), sinon de l'unité désignée encore
-  // sur la carte, jusqu'à la case (x, y). Sans unité : une phrase le dit.
+  // attaque, ou le transport qui débarque), sinon de l'unité désignée, à soi
+  // et encore sur la carte, ou adverse ou alliée et encore en vue, jusqu'à
+  // la case (x, y). Sans unité, ou hors de vue : une phrase le dit.
   function routeText(state, x, y, known) {
-    const picked = ui.picked && ui.picked.faction === state.currentFaction ? unitById(state, ui.picked.id) : null;
-    const unit = ui.target ? unitById(state, ui.target.unitId) : picked;
+    let unit = null;
+    if (ui.target) unit = unitById(state, ui.target.unitId);
+    else if (ui.picked?.faction === state.currentFaction) unit = unitById(state, ui.picked.id);
+    else if (ui.picked) {
+      unit = designatedOther(state);
+      if (!unit) return t("routes.out_of_sight");
+    }
     if (!unit) return t("routes.no_unit");
     return geography.routeText(state, unit, x, y, known);
   }
@@ -790,13 +804,18 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
           openRecruitMenu(state, x, y, recruitment.options);
           return;
         }
-        if (recruitment.status === "zone_occupied") {
-          playMenuSound("refusal");
-          announce(t("game.recruit.occupied"), { assertive: true });
+        // Une unité adverse ou alliée : elle devient la désignée, pour
+        // l'itinéraire (I) et point-virgule. Aucune action possible sur
+        // elle : de la présentation pure.
+        if (unit) {
+          pick(unit);
+          const designated = t("game.designated", { unit: unitName(unit) });
+          if (recruitment.status === "zone_occupied") playMenuSound("refusal");
+          announce(recruitment.status === "zone_occupied" ? joinSentences(designated, t("game.recruit.occupied")) : designated, { assertive: true });
           return;
         }
-        // Rien à faire ici (case vide, unité adverse ou alliée) : le son de
-        // refus seul, sans un mot. La case vient d'être dite en y arrivant ;
+        // Rien à faire ici (une case vide) : le son de refus seul, sans un
+        // mot. La case vient d'être dite en y arrivant ;
         // la redire ne ferait que couper ce qui se lisait.
         playMenuSound("refusal");
         return;
@@ -1086,6 +1105,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // peut plus agir (ou qu'aucune ne l'est encore), sur la suivante en
   // attente, qu'elle devient.
   function goToPickedUnit(state) {
+    // Une unité adverse ou alliée désignée, encore en vue : le curseur y va.
+    const other = designatedOther(state);
+    if (other) {
+      ui.cursor = { x: other.x, y: other.y };
+      announce(currentLine(state), { assertive: true });
+      return;
+    }
     const waiting = waitingUnits(state);
     if (refuseNoWaitingUnit(waiting)) return;
     const picked = pickedSpot(state) && waiting.find((unit) => unit.id === ui.picked.id);

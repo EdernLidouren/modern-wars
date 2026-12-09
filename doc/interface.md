@@ -68,10 +68,13 @@ Le mode par défaut, table `map`.
     passer), avec le son de refus ;
   - sur une de ses zones de recrutement libre : le menu de recrutement (voir
     « Recruter ») ;
-  - sur une de ses zones de recrutement occupée par une unité adverse ou alliée :
-    « Zone occupée : recrutement impossible. », avec le son de refus ;
-  - ailleurs (case vide, unité adverse ou alliée) : rien, le son de refus seul, sans
-    annonce. La case vient d'être dite en y arrivant (Retour arrière la redit).
+  - sur une unité adverse ou alliée (qu'on voit) : elle devient l'unité désignée,
+    « Unité désignée : tank léger vert 1. », pour l'itinéraire (I, voir « La
+    géographie ») et point-virgule. Aucune action possible sur elle : c'est de la
+    présentation pure. Sur une de ses zones de recrutement, la phrase suit : « Zone
+    occupée : recrutement impossible. », avec le son de refus ;
+  - ailleurs (case vide) : rien, le son de refus seul, sans annonce. La case vient
+    d'être dite en y arrivant (Retour arrière la redit).
 - **Virgule et deux-points** : désignent l'unité en attente précédente ou suivante (ni
   finie ni passée), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en
   est), à partir de l'unité déjà désignée, ou de la case du curseur s'il n'y en a pas
@@ -79,7 +82,8 @@ Le mode par défaut, table `map`.
   repart de l'autre bout, avec le son `wrap` et l'étoile.
 - **Point-virgule** : le curseur va sur l'unité désignée, et dit sa case. Si elle ne
   peut plus agir, ou qu'aucune n'a encore été désignée, il va sur l'unité en attente
-  suivante, qui devient la désignée.
+  suivante, qui devient la désignée. Une unité adverse ou alliée désignée (Entrée) :
+  le curseur y va tant qu'on la voit.
 - **Tab et Maj+Tab** : les deux d'un coup, désigner l'unité en attente suivante ou
   précédente (dans le même ordre, à partir du même repère) ET y amener le curseur, qui
   dit sa case. Au bout de la liste, l'autre bout, avec le son `wrap` et l'étoile.
@@ -202,16 +206,20 @@ général).
 
 **I** et **Maj+I** : l'itinéraire jusqu'à la case du curseur, en tours, de l'unité qui
 vise (celle qui se déplace, qui attaque, le transport qui débarque), sinon de l'unité
-désignée (Tab, virgule, deux-points) encore sur la carte (`doc/map-analysis.md`/"Les
-itinéraires"). I par la géographie seule, valable même dans le brouillard ; Maj+I avec
-les unités et les zones que la faction connaît.
+désignée : une des siennes (Tab, virgule, deux-points) encore sur la carte, ou une unité
+adverse ou alliée (Entrée) encore en vue (`doc/map-analysis.md`/"Les itinéraires"). I
+par la géographie seule, valable même dans le brouillard ; Maj+I avec les unités et les
+zones que la faction QUI JOUE connaît, jamais ce que sait l'autre. Pour une unité
+adverse, 1 tour, c'est son prochain tour : « ce tank ennemi peut-il atteindre mon
+quartier général en 2 tours ? »
 
 - « Tank léger rouge 1 : 3 tours. » ; 1 tour, c'est ce tour-ci ; « déjà sur place. »
   sur sa propre case.
 - Sinon, ce qui l'en empêche : « inaccessible, terrain impraticable », « une autre
   région, transport nécessaire », puis avec Maj+I « case occupée », « zone ennemie »,
   « bloqué par les unités ou les zones ennemies connues ».
-- Sans unité : « Aucune unité désignée. »
+- Sans unité : « Aucune unité désignée. » ; une unité adverse désignée qu'on ne voit
+  plus : « Unité désignée hors de vue. »
 
 ## Le scanner
 

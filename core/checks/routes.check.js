@@ -39,11 +39,11 @@ const content = validateContent({
 // `units` : [type, faction, x, y, changes?], ids dans cet ordre ; `zones` :
 // [type, x, y, faction?].
 const LETTERS = { ".": "plain", "^": "mountain", "~": "sea" };
-function board(rows, units, zones = []) {
+function board(rows, units, zones = [], { fog = false } = {}) {
   const state = createGame(
     {
       terrain: rows.map((row) => [...row].map((letter) => LETTERS[letter])),
-      fog: false,
+      fog,
       factions: [{ id: "red", team: "west" }, { id: "green" }, { id: "blue", team: "west" }],
       units: units.map(([type, faction, x, y]) => ({ type, faction, x, y })),
       zones: zones.map(([type, x, y, faction]) => (faction ? { type, x, y, faction } : { type, x, y })),
@@ -100,6 +100,12 @@ export default function checkRoutes(run) {
     run.same("on ne finit pas un tour sur un allié", 3, route(ally, 1, 4, 0, { known: true }));
     const above = board([".....", "~~~~~"], [["grunt", "red", 0, 0], ["copter", "green", 1, 0]]);
     run.same("un ennemi d'une autre couche ne bloque pas", 1, route(above, 1, 2, 0, { known: true }));
+    // Sous le brouillard, le vert ne voit pas le fantassin rouge qui lui
+    // barre la route ; le rouge, si : l'itinéraire du vert vu par le rouge
+    // le compte.
+    const fog = board(["^......", "~~~~~~~"], [["grunt", "green", 0, 0], ["grunt", "red", 4, 0], ["copter", "red", 6, 1]], [], { fog: true });
+    run.same("par défaut, le savoir de sa propre faction", 3, route(fog, 1, 6, 0, { known: true }));
+    run.same("vu par une autre faction, son savoir à elle", "blocked", route(fog, 1, 6, 0, { known: true, viewer: "red" }));
     const zone = board([".....", "~~~~~"], [["tank", "red", 0, 0], ["copter", "green", 4, 1]], [["town", 2, 0, "green"], ["town", 4, 0, "green"]]);
     run.same("une zone ennemie connue bloque une unité de surface", "blocked", route(zone, 1, 3, 0, { known: true }));
     run.same("on ne finit pas sur une zone ennemie", "zone", route(zone, 1, 4, 0, { known: true }));
