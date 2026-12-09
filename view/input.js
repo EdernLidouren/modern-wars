@@ -24,21 +24,13 @@ export const GLOBAL_BINDINGS = defineBindings("global", {
   openHelpAlt: { keys: ["h"], mods: ["shift"] },
 });
 
-// L'écran de partie (view/game-screen.js), en exploration : le curseur
-// parcourt la carte, Entrée ouvre les actions de l'unité de la case.
-// Une INFORMATION peut tenir sur une touche seule (H ; celles de la case,
-// INFO_BINDINGS) ; un geste qui engage
-// la partie demande un modificateur (Maj+F, Maj+S), pour qu'une touche frappée par
-// erreur ne joue rien. Jamais Ctrl pour un geste : le navigateur garde la
-// plupart des Ctrl+lettre (Ctrl+F cherche dans la page). Ctrl+flèches, lui,
-// ne sert au navigateur que dans un champ de texte : il fait sauter le
-// curseur de plusieurs cases (config/interface.js/cursorJump), ici comme en
-// visant.
-// Virgule, point-virgule et deux-points : provisoires, choisis sur un clavier
-// AZERTY, où les trois se suivent et se tapent sans Maj ; sur un clavier
-// QWERTY, les deux-points demandent Maj et ne répondent donc pas
-// (modificateurs exacts, lib/input.js).
-export const MAP_BINDINGS = defineBindings("map", {
+// Le CURSEUR de l'écran de partie (view/game-screen.js), le même dans tous
+// les modes : les flèches le déplacent d'une case, Ctrl+flèches le font
+// sauter de plusieurs (config/interface.js/cursorJump). Ctrl+flèches ne sert
+// au navigateur que dans un champ de texte. Résolue AVANT la table du mode,
+// comme INFO_BINDINGS : déclarée une fois, et l'aide (F1) la donne dans sa
+// propre section.
+export const CURSOR_BINDINGS = defineBindings("cursor", {
   up: { keys: ["ArrowUp"], mods: [] },
   down: { keys: ["ArrowDown"], mods: [] },
   left: { keys: ["ArrowLeft"], mods: [] },
@@ -47,6 +39,20 @@ export const MAP_BINDINGS = defineBindings("map", {
   jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
   jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
   jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
+});
+
+// L'écran de partie, en exploration : le curseur parcourt la carte, Entrée
+// ouvre les actions de l'unité de la case.
+// Une INFORMATION peut tenir sur une touche seule (H ; celles de la case,
+// INFO_BINDINGS) ; un geste qui engage
+// la partie demande un modificateur (Maj+F, Maj+S), pour qu'une touche frappée par
+// erreur ne joue rien. Jamais Ctrl pour un geste : le navigateur garde la
+// plupart des Ctrl+lettre (Ctrl+F cherche dans la page).
+// Virgule, point-virgule et deux-points : provisoires, choisis sur un clavier
+// AZERTY, où les trois se suivent et se tapent sans Maj ; sur un clavier
+// QWERTY, les deux-points demandent Maj et ne répondent donc pas
+// (modificateurs exacts, lib/input.js).
+export const MAP_BINDINGS = defineBindings("map", {
   act: { keys: ["Enter", " "], mods: [] },
   previousUnit: { keys: [","], mods: [] },
   nextUnit: { keys: [":"], mods: [] },
@@ -80,18 +86,10 @@ export const INFO_BINDINGS = defineBindings("info", {
 });
 
 // Le même écran quand il faut VISER une case (la destination d'un
-// déplacement) : les mêmes touches
-// pour le curseur, Entrée choisit, Échap annule. Une table à part, pour que
+// déplacement) : le curseur (CURSOR_BINDINGS), Entrée choisit, Échap
+// annule. Une table à part, pour que
 // l'aide (F1) dise ce que font Entrée et Échap ICI.
 export const TARGET_BINDINGS = defineBindings("target", {
-  up: { keys: ["ArrowUp"], mods: [] },
-  down: { keys: ["ArrowDown"], mods: [] },
-  left: { keys: ["ArrowLeft"], mods: [] },
-  right: { keys: ["ArrowRight"], mods: [] },
-  jumpUp: { keys: ["ArrowUp"], mods: ["ctrl"] },
-  jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
-  jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
-  jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
 });
@@ -100,14 +98,6 @@ export const TARGET_BINDINGS = defineBindings("target", {
 // des cases de débarquement. Une table à part pour que l'aide dise ce que
 // liste Tab ici.
 export const UNLOAD_BINDINGS = defineBindings("unload", {
-  up: { keys: ["ArrowUp"], mods: [] },
-  down: { keys: ["ArrowDown"], mods: [] },
-  left: { keys: ["ArrowLeft"], mods: [] },
-  right: { keys: ["ArrowRight"], mods: [] },
-  jumpUp: { keys: ["ArrowUp"], mods: ["ctrl"] },
-  jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
-  jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
-  jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
   targetList: { keys: ["Tab"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },
@@ -125,14 +115,6 @@ export const HEADING_BINDINGS = defineBindings("headings", {
 // la liste des cibles valides. Une table à part : Tab ne veut rien dire en
 // visant une destination, et l'aide ne doit pas le proposer là.
 export const ATTACK_BINDINGS = defineBindings("attack", {
-  up: { keys: ["ArrowUp"], mods: [] },
-  down: { keys: ["ArrowDown"], mods: [] },
-  left: { keys: ["ArrowLeft"], mods: [] },
-  right: { keys: ["ArrowRight"], mods: [] },
-  jumpUp: { keys: ["ArrowUp"], mods: ["ctrl"] },
-  jumpDown: { keys: ["ArrowDown"], mods: ["ctrl"] },
-  jumpLeft: { keys: ["ArrowLeft"], mods: ["ctrl"] },
-  jumpRight: { keys: ["ArrowRight"], mods: ["ctrl"] },
   confirm: { keys: ["Enter", " "], mods: [] },
   targetList: { keys: ["Tab"], mods: [] },
   cancel: { keys: ["Escape"], mods: [] },

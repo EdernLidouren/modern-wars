@@ -70,7 +70,7 @@ import { moveUnit, passUnit, attackUnit, captureZone, recruitUnit, embarkUnit, u
 import { embarkTargets, unloadOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS } from "./input.js";
+import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS } from "./input.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 import { unitName, numbered, coordinateOf, unitAt, unitProgress, withIntegrity, zoneName, knownZoneAt, inSight, groundText, cellText, byReadingOrder, withSentence, pref } from "./game-texts.js";
@@ -1252,7 +1252,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         return;
       }
       const bindings = !ui.target ? MAP_BINDINGS : { attack: ATTACK_BINDINGS, unload: UNLOAD_BINDINGS, move: TARGET_BINDINGS }[ui.target.kind];
-      const action = resolveAction(bindings, event.key, event.mods);
+      // Le curseur, le même dans tous les modes, puis la table du mode.
+      const action = resolveAction(CURSOR_BINDINGS, event.key, event.mods) ?? resolveAction(bindings, event.key, event.mods);
       if (!action) return;
       // Les flèches et l'espace ne doivent jamais faire défiler la page.
       event.preventDefault();
@@ -1286,7 +1287,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
     // Aide des touches (lib/help.js) : la table du mode courant ; les touches
     // globales sont ajoutées par main.js.
-    helpSections: () => [{ id: !ui.target ? "map" : { attack: "attack", unload: "unload", move: "target" }[ui.target.kind] }, { id: "info" }],
+    helpSections: () => [{ id: !ui.target ? "map" : { attack: "attack", unload: "unload", move: "target" }[ui.target.kind] }, { id: "cursor" }, { id: "info" }],
 
     setNotice(text) {
       notice = text;
