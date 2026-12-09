@@ -72,7 +72,8 @@ import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, e
 import { embarkTargets, unloadOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
-import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS } from "./input.js";
+import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS } from "./input.js";
+import { makeRadar, RADAR_TARGETS } from "./radar.js";
 import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
@@ -243,6 +244,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // Le scanner (view/scanner.js) : il repère, puis pose le curseur comme une
   // flèche le ferait.
   const scanner = makeScanner({ content, getCursor: () => ui.cursor, placeCursor: (state, x, y) => moveCursor(state, x, y) });
+  // Le radar (view/radar.js) : ce qui entoure le curseur ; ses deux menus
+  // sont ceux de l'écran.
+  const radar = makeRadar({ content, getCursor: () => ui.cursor, openResults: (state, sweep) => openRadarResults(state, sweep), openTargets: () => openRadarTargets() });
 
   // Pose un nouvel état de partie, rendu par une transaction.
   function commit(state) {
@@ -844,6 +848,54 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     pushScreen(makeMenuScreen(menu, t));
   }
 
+  // Maj+E : les résultats du radar, un par ligne, du plus proche au plus
+  // loin. Entrée amène le curseur sur la case du résultat, qu'elle dit, et
+  // Maj+Origine le ramène (la case de retour du scanner) ; Espace ouvre sa
+  // fiche, directement : celle de l'unité, ou celle du sol pour une zone.
+  function openRadarResults(state, sweep) {
+    const sheetOf = (item) => (item.kind === "unit" ? unitSheet(state, content, unitById(state, item.unitId)) : groundSheet(state, content, item.x, item.y));
+    const menu = {
+      title: "game.entry",
+      titleParams: { text: radar.resultsTitle(sweep) },
+      closable: true,
+      keys: { id: "radarResults", onAction: (action, index) => openSheet(sheetOf(sweep.items[index])) },
+      entries: sweep.items.map((item) => ({
+        label: "game.entry",
+        labelParams: { text: radar.itemText(state, item) },
+        // Le menu se referme, et l'écran de partie, revenu au sommet, saute
+        // AU LIEU de redire la case (voir onReturn).
+        onActivate: () => {
+          onReturn = () => {
+            scanner.rememberCursor();
+            moveCursor(getSession(), item.x, item.y);
+          };
+          popScreen();
+        },
+      })),
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // Q : les cibles du radar, une seule à la fois, le curseur sur l'actuelle.
+  // Le choix referme le menu et se dit.
+  function openRadarTargets() {
+    const ids = Object.keys(RADAR_TARGETS);
+    const menu = {
+      title: "radar.targets_title",
+      closable: true,
+      cursor: ids.indexOf(radar.targets()),
+      entries: ids.map((id) => ({
+        label: `radar.targets.${id}`,
+        onActivate: () => {
+          radar.setTargets(id);
+          onReturn = () => announce(radar.targetsText(), { assertive: true });
+          popScreen();
+        },
+      })),
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
   function openRecruitMenu(state, x, y, options) {
     const faction = state.factions.find((f) => f.id === state.currentFaction);
     const zoneType = zoneAt(state, x, y).type;
@@ -1435,6 +1487,12 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         scanner.onAction(scan, state);
         return;
       }
+      const sweep = resolveAction(RADAR_BINDINGS, event.key, event.mods);
+      if (sweep) {
+        event.preventDefault();
+        radar.onAction(sweep, state);
+        return;
+      }
       const info = resolveAction(INFO_BINDINGS, event.key, event.mods);
       if (info) {
         event.preventDefault();
@@ -1469,7 +1527,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
     // Aide des touches (lib/help.js) : la table du mode courant ; les touches
     // globales sont ajoutées par main.js.
-    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "scanner" }, { id: "info" }],
+    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "scanner" }, { id: "radar" }, { id: "info" }],
 
     setNotice(text) {
       notice = text;

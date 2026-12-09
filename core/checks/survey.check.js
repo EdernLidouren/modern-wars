@@ -5,7 +5,7 @@
 // direction). Lancées par core/checks/index.js/runChecks (`node
 // tools/run-checks.js survey`).
 
-import { surveyOf, surveyTree, zoneGroup, stepDistance, straightDistance, directionOf } from "../survey.js";
+import { surveyOf, surveyTree, surveyAround, zoneGroup, stepDistance, straightDistance, directionOf } from "../survey.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -154,5 +154,29 @@ export default function checkSurvey(run) {
     run.same("les factions ne se mêlent pas, un élément par type", ["zone:green:town", "zone:green:camp"], towns.map((node) => node.element));
     const tie = surveyTree(scene([["grunt", "red", 0, 1], ["grunt", "green", 3, 2], ["grunt", "green", 5, 2]]), content, "red", { x: 4, y: 2 });
     run.same("à égalité, l'ordre de lecture", [{ x: 3, y: 2 }, { x: 5, y: 2 }], tie.find((node) => node.category === "enemyUnits").subcategories[0].elements[0].entries.map(({ x, y }) => ({ x, y })));
+  });
+
+  run.section("autour d'une case", () => {
+    const state = scene([
+      ["grunt", "red", 0, 1],
+      ["grunt", "green", 3, 2],
+      ["copter", "green", 5, 1],
+      ["grunt", "green", 7, 1],
+    ]);
+    const around = (center, range, categories) => surveyAround(state, content, "red", center, range, categories).map((item) => `${item.type}@${item.x},${item.y}:${item.steps}`);
+    run.same("dans le rayon, en pas, du plus proche au plus loin", ["copter@5,1:1", "grunt@3,2:2", "grunt@7,1:3"], around({ x: 4, y: 1 }, 3, ["enemyUnits"]));
+    run.same("le rayon borne : au-delà, rien", ["copter@5,1:1"], around({ x: 4, y: 1 }, 1, ["enemyUnits"]));
+    run.same("la case même : à 0 pas", ["grunt@0,1:0"], around({ x: 0, y: 1 }, 0, ["ownUnits"]));
+    // Depuis (5, 1) : deux fantassins à 2 pas, (3, 1) en ligne droite (2 à
+    // vol d'oiseau) et (6, 2) en diagonale (1,4) ; la diagonale d'abord, bien
+    // que (3, 1) la précède dans l'ordre de lecture.
+    const tie = scene([["grunt", "red", 0, 1], ["grunt", "green", 3, 1], ["grunt", "green", 6, 2]]);
+    run.same(
+      "à égalité de pas, la plus proche à vol d'oiseau",
+      ["6,2", "3,1"],
+      surveyAround(tie, content, "red", { x: 5, y: 1 }, 2, ["enemyUnits"]).map((item) => `${item.x},${item.y}`)
+    );
+    // Depuis (4, 1), à 1 pas : l'hélicoptère vert et la ville neutre en (4, 2).
+    run.same("toutes les catégories par défaut", ["enemyUnits", "neutralZones"], surveyAround(state, content, "red", { x: 4, y: 1 }, 1).map((item) => item.category));
   });
 }

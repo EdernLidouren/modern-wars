@@ -91,6 +91,25 @@ export const SCANNER_BINDINGS = defineBindings("scanner", {
   straight: { keys: ["End"], mods: ["shift"] },
 });
 
+// Le RADAR (view/radar.js, doc/interface.md/"Le radar") : ce qui entoure le
+// curseur, dans un rayon réglable, parmi les cibles choisies. Le même dans
+// tous les modes, résolu AVANT la table du mode, avec sa propre section
+// d'aide. Sous la main gauche : E balaie, Z règle le rayon, Q les cibles.
+export const RADAR_BINDINGS = defineBindings("radar", {
+  sweep: { keys: ["e"], mods: [] },
+  sweepMenu: { keys: ["e"], mods: ["shift"] },
+  widen: { keys: ["z"], mods: [] },
+  narrow: { keys: ["z"], mods: ["shift"] },
+  targets: { keys: ["q"], mods: [] },
+});
+
+// Le menu des résultats du radar, en plus de la navigation des menus
+// (lib/menu.js, `menu.keys`) : Espace ouvre la fiche de la case du
+// résultat, Entrée y amène le curseur.
+defineBindings("radarResults", {
+  sheet: { keys: [" "], mods: [] },
+});
+
 // Les INFORMATIONS sur la case du curseur et sur la partie, les mêmes en
 // explorant comme en visant : résolues AVANT la table du mode (view/
 // game-screen.js), elles ne sont déclarées qu'une fois, et l'aide (F1) les

@@ -30,7 +30,7 @@ import { unitCellText, groundText, coordinateOf, inSight } from "./game-texts.js
 // `content` : le registre ; `getCursor()` : la case du curseur ;
 // `placeCursor(state, x, y)` : y pose le curseur et dit la case, comme une
 // flèche (le son de refus compris, en visant).
-// -> { onAction(action, state), reset() }.
+// -> { onAction(action, state), reset(), rememberCursor() }.
 export function makeScanner({ content, getCursor, placeCursor }) {
   // La sélection, ou null avant la première touche :
   //   faction     : celle dont c'est le relevé (une autre qui joue, et tout
@@ -281,7 +281,13 @@ export function makeScanner({ content, getCursor, placeCursor }) {
     back = null;
   }
 
-  return { onAction, reset };
+  // Un saut fait ailleurs (le menu du radar) : la case du curseur avant lui
+  // devient celle où Maj+Origine revient.
+  function rememberCursor() {
+    back = { ...getCursor() };
+  }
+
+  return { onAction, reset, rememberCursor };
 }
 
 // L'identité d'un exemplaire, stable d'un relevé à l'autre : l'id d'une

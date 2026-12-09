@@ -248,6 +248,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   un choix entre l'unité, ce qu'elle transporte et le sol. Dans le menu de recrutement,
   la fiche du type sélectionné, et l'aide (F1) de ce menu ne propose plus Espace pour
   valider. Premier écart de `lib/` avec le kit : un menu peut avoir ses touches propres.
+- Le radar : ce qui entoure le curseur, dans un rayon en cases (5 au départ, de 1 à 10,
+  Z et Maj+Z), parmi des cibles choisies une à la fois (Q : unités ennemies, les siennes
+  et alliées, zones ennemies, les siennes et alliées, zones neutres). E le dit, Maj+E
+  en fait un menu où Entrée amène le curseur et Espace ouvre la fiche.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

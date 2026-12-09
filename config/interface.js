@@ -7,4 +7,7 @@ export const INTERFACE = {
   // (doc/interface.md/"Explorer la carte"). Les phrases d'aide des sauts
   // (help.<table>.jump*) le disent en toutes lettres : les changer avec lui.
   cursorJump: 5,
+  // Le rayon du radar, en pas (doc/interface.md/"Le radar") : celui de
+  // chaque partie au départ, et ses bornes, que Z et Maj+Z ne dépassent pas.
+  radarRange: { initial: 5, min: 1, max: 10 },
 };

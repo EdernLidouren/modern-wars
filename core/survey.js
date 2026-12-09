@@ -17,7 +17,8 @@
 //   élément       : un TYPE d'une seule faction (« tank léger vert »), qui
 //                   regroupe ses exemplaires.
 // Et la géométrie pour s'y retrouver : la distance en pas (celle du jeu),
-// la distance à vol d'oiseau, la direction.
+// la distance à vol d'oiseau, la direction. Autour d'une case, pour le
+// radar : surveyAround.
 
 import { areAllied } from "./game.js";
 import { FAMILIES } from "./content.js";
@@ -105,6 +106,20 @@ export function surveyTree(state, content, factionId, from) {
       .filter(({ elements }) => elements.length > 0);
     return [{ category, subcategories: [{ subcategory: null, elements: group(own) }, ...specific] }];
   });
+}
+
+// Ce que connaît `factionId` à `range` pas ou moins de la case `center`,
+// parmi les catégories `categories` (toutes par défaut) : les entrées de
+// surveyOf, chacune avec `steps`, sa distance en pas, rangées de la plus
+// proche à la plus loin (en pas, puis à vol d'oiseau, puis dans l'ordre de
+// lecture). Ce que balaie le radar (doc/interface.md/"Le radar"), et ce que
+// l'IA demandera autour d'une case.
+export function surveyAround(state, content, factionId, center, range, categories = CATEGORIES) {
+  return surveyOf(state, content, factionId)
+    .filter((item) => categories.includes(item.category))
+    .map((item) => ({ ...item, steps: distance(center, item) }))
+    .filter((item) => item.steps <= range)
+    .sort((a, b) => a.steps - b.steps || straightDistance(center, a) - straightDistance(center, b) || a.y - b.y || a.x - b.x);
 }
 
 // La fonction d'un type de zone (voir ZONE_GROUPS).

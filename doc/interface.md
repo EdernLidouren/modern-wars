@@ -236,6 +236,38 @@ Rien à repérer, ou Origine et Fin sans sélection, ou Maj+Origine sans saut : 
 refus et une phrase qui le dit. La sélection et la case de retour s'oublient à chaque
 tour.
 
+## Le radar
+
+Ce qui entoure le curseur : dans un rayon, parmi les cibles choisies, du plus proche au
+plus loin (`view/radar.js`). Le scanner parcourt toute la carte ; le radar répond à
+« qu'y a-t-il autour d'ici ? ». Table `radar`, résolue avant celle du mode : il sert en
+explorant comme en visant (ce qui entoure une destination envisagée). Il balaie le
+relevé du core (`core/survey.js`/`surveyAround`), comme le scanner : rien du
+brouillard ni de la furtivité.
+
+| Touche | Effet |
+|---|---|
+| E | balayage, dit : « Rayon 5, unités ennemies : tank léger vert 1 (70 %), 2 cases nord-est ; infanterie verte 2, 3 cases sud. », ou « … : rien. » |
+| Maj+E | le même balayage dans un menu, une ligne par résultat ; sans résultat, la même annonce que E |
+| Z, Maj+Z | rayon d'une case de plus, de moins, et ce qu'il contient : « Rayon 6 : 2 résultats. » ; à une borne, son de butée et ligne étoilée |
+| Q | le menu des cibles, le curseur sur l'actuelle ; le choix referme le menu et se dit : « Cibles du radar : zones neutres. » |
+
+- **Rayon** : en pas, comme le déplacement et les portées (un losange autour du
+  curseur), la case du curseur comprise (« ici »). 5 au départ, de 1 à 10
+  (`config/interface.js`/`radarRange`).
+- **Cibles**, une à la fois : unités ennemies (au départ), vos unités et alliées, zones
+  ennemies, vos zones et alliées, zones neutres.
+- **Ordre** : en pas, puis à vol d'oiseau, puis dans l'ordre de lecture. Chaque
+  résultat se dit par son nom (une unité avec son intégrité, une zone comme son sol),
+  sa distance en cases et sa direction depuis le curseur.
+- **Le menu des résultats** (Maj+E) : Entrée referme le menu et amène le curseur sur
+  la case du résultat, qu'il dit ; Maj+Origine l'y ramène, avec la case de retour du
+  scanner. Espace ouvre la fiche du résultat, directement (table `radarResults`, les
+  touches propres du menu) : celle de l'unité, ou celle du sol pour une zone.
+- Le rayon et les cibles sont de la présentation : jamais sauvegardés, ils repartent de
+  leurs valeurs de départ au chargement du jeu, et passent d'un tour et d'une faction à
+  l'autre.
+
 ## Le menu d'actions
 
 Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les actions que le
@@ -577,6 +609,6 @@ menu, sans toucher au kit.
 
 ## Ce qui n'est pas sauvegardé
 
-La position du curseur, le mode, l'unité qui vise et la sélection du scanner sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
+La position du curseur, le mode, l'unité qui vise, la sélection du scanner et les réglages du radar sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la
 sauvegarde (`doc/save.md`). Une partie reprise repart en exploration, le curseur placé
 comme à l'entrée en partie.
