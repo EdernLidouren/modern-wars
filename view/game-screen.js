@@ -490,16 +490,17 @@ function moveKey(event) {
 // déplace en C - 2, plage. »
 function historyText(state, event) {
   const at = (cell) => coordinateOf(state, cell.x, cell.y);
+  // Le sol d'une case d'entrée : la zone telle qu'elle était (`zone`, la
+  // photographie de l'entrée), ou le terrain, qui ne change pas.
+  const groundName = (zone, cell) => (zone ? zoneName(zone) : t(`terrain.${state.terrain[cell.y][cell.x]}.name`));
   const factionName = (id) => t(`faction.${id}.name`);
   switch (event.kind) {
     case "round":
       return t("history.round", { turn: event.turn });
     case "turn":
       return t("history.turn", { faction: factionName(event.faction) });
-    case "move": {
-      const ground = event.ground ? zoneName(event.ground) : t(`terrain.${state.terrain[event.to.y][event.to.x]}.name`);
-      return t(moveKey(event), { unit: unitName(event.unit), from: at(event.from), to: at(event.to), ground });
-    }
+    case "move":
+      return t(moveKey(event), { unit: unitName(event.unit), from: at(event.from), to: at(event.to), ground: groundName(event.ground, event.to) });
     case "attack":
     case "riposte": {
       const outcome = { before: event.before, after: event.after, destroyed: event.after === 0 ? "yes" : "no" };
@@ -552,11 +553,19 @@ function historyText(state, event) {
     case "embark":
       return event.transport === null
         ? t("history.embark_unseen", { unit: unitName(event.unit), at: at(event.at) })
-        : t("history.embark", { unit: unitName(event.unit), at: at(event.at), transport: unitName(event.transport), transportAt: at(event.transportAt) });
-    case "unload":
+        : t("history.embark", {
+            unit: unitName(event.unit),
+            at: at(event.at),
+            transport: unitName(event.transport),
+            transportAt: at(event.transportAt),
+            ground: groundName(event.ground, event.transportAt),
+          });
+    case "unload": {
+      const params = { cargo: unitName(event.cargo), to: at(event.to), ground: groundName(event.ground, event.to) };
       return event.unit === null
-        ? t("history.unload_unseen", { cargo: unitName(event.cargo), to: at(event.to) })
-        : t("history.unload", { unit: unitName(event.unit), at: at(event.at), cargo: unitName(event.cargo), to: at(event.to) });
+        ? t("history.unload_unseen", params)
+        : t("history.unload", { ...params, unit: unitName(event.unit), at: at(event.at) });
+    }
     case "ambush":
     case "block":
       return t(`history.${event.kind}`, {
@@ -816,13 +825,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       ui.cursor = { x: start.x, y: start.y };
       notice = t("game.attack.prompt");
     },
-    // Le transport, s'il n'y en a qu'un (le cas courant) ; sinon la liste
-    // des transports, chacun dit par sa case, au-dessus du menu d'actions :
-    // Échap y revient.
+    // La liste des transports, chacun dit par sa case, au-dessus du menu
+    // d'actions : Échap y revient. Toujours, même pour un seul : le joueur
+    // entend dans quoi il monte avant de le faire, et un geste qui finit le
+    // tour du transport ne se joue pas sans qu'il l'ait choisi.
     embark(unitId) {
       const state = getSession();
       const transports = byReadingOrder(embarkTargets(state, content, unitId).map((id) => unitById(state, id)));
-      if (transports.length === 1) return embark(state, unitId, transports[0].id);
       const menu = {
         title: "game.embark.list.title",
         closable: true,
@@ -1438,8 +1447,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // puis les unités furtives débusquées, par l'arrêt du transport ou par
   // elle ; ou, si la case cachait une unité ennemie, son débusquage puis
   // l'échec (« Débusquage : infanterie verte 1 en C - 9. Débarquement
-  // impossible. »), avec le son de refus, comme une embuscade. Le curseur
-  // revient sur le transport, qui a fini son tour dans les deux cas.
+  // impossible. »), avec le son de refus, comme une embuscade. Le curseur va
+  // sur l'unité débarquée, ou, après un échec, revient sur le transport ; le
+  // transport a fini son tour dans les deux cas.
   function performUnload(state, cell) {
     const { unitId: transportId, cargoId } = ui.target;
     const transport = unitById(state, transportId);
@@ -1450,7 +1460,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     ui.target = null;
-    ui.cursor = { x: transport.x, y: transport.y };
+    ui.cursor = result.unloaded ? { x: cell.x, y: cell.y } : { x: transport.x, y: transport.y };
     commit(result.state);
     const unitHere = (id) => {
       const unit = unitById(result.state, id);

@@ -522,7 +522,15 @@ export function embarkUnit(state, content, unitId, transportId) {
   const transport = unitById(state, transportId);
   // Raconté sur l'état d'avant : qui voyait la case de l'unité l'a vue
   // embarquer.
-  let next = record(state, content, { kind: "embark", unit: unitRef(unit), at: cellOf(unit), transport: unitRef(transport), transportAt: cellOf(transport) });
+  const ground = zoneAt(state, transport.x, transport.y);
+  let next = record(state, content, {
+    kind: "embark",
+    unit: unitRef(unit),
+    at: cellOf(unit),
+    transport: unitRef(transport),
+    transportAt: cellOf(transport),
+    ground: ground ? zoneRef(ground) : null,
+  });
   const { id, type, faction, number, integrity, ammo, level, experience } = unit;
   const carried = { id, type, faction, number, integrity, ammo, level, experience };
   next = {
@@ -571,7 +579,8 @@ export function unloadUnit(state, content, transportId, unitId, x, y) {
   }
   // Raconté avant que l'unité soit posée : qui voyait la case l'a vue
   // apparaître.
-  next = record(next, content, { kind: "unload", unit: unitRef(transport), at: cellOf(transport), cargo: unitRef(carried), to: { x, y } });
+  const ground = zoneAt(next, x, y);
+  next = record(next, content, { kind: "unload", unit: unitRef(transport), at: cellOf(transport), cargo: unitRef(carried), to: { x, y }, ground: ground ? zoneRef(ground) : null });
   const placed = { ...carried, x, y, status: "done", passed: false, captured: false, hidden: false, spent: 0, halted: false, cargo: [] };
   next = {
     ...next,

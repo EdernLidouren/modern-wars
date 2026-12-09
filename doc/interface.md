@@ -186,9 +186,9 @@ la zone. Le compte rendu, suivi de la case, reprend la jauge (« Capture : 100 s
 de lui prendre : « Ville verte en J - 6 appartient désormais à la faction rouge ! »
 L'unité a fini son tour.
 
-« Embarquer » (`core/transport.js`/`embarkTargets`) : avec un seul transport possible,
-le cas courant, l'unité y monte tout de suite ; avec plusieurs, un menu « Transports »
-les liste, chacun dit par sa case, et Échap revient au menu d'actions. Le compte rendu,
+« Embarquer » (`core/transport.js`/`embarkTargets`) ouvre toujours un menu
+« Transports », même pour un seul : chaque transport possible, dit par sa case, et Échap
+revient au menu d'actions. Entrée y fait monter l'unité. Le compte rendu,
 « Infanterie rouge 1 embarque dans chaland rouge 1. », est suivi de la case du
 transport, où le curseur est parti : l'unité n'a plus de case. Le transport a fini son
 tour.
@@ -299,13 +299,13 @@ attaque, `unload` pour la case d'un débarquement.
   l'ordre de lecture, chacune dite comme au survol ; Entrée y débarque, Échap revient à
   la carte, toujours en visant.
 - **Entrée** sur une case de débarquement : l'unité y est posée, au tour fini, et le
-  transport a fini son tour. Le compte rendu, puis la case du curseur, resté sur le
-  transport : « Infanterie rouge 2 débarque en J - 2. », suivi des unités furtives
+  transport a fini son tour. Le compte rendu, puis la case du curseur, parti sur
+  l'unité débarquée : « Infanterie rouge 2 débarque en J - 2. », suivi des unités furtives
   débusquées par l'arrêt du transport ou par elle (« Débusquage : … »). Si la case
   cachait une unité ennemie, ce qui n'arrive qu'à un transport interrompu
   (`doc/rules.md`/"Transport d'unités") : son débusquage, puis l'échec, avec le son de
   refus : « Débusquage : infanterie verte 1 en C - 9. Débarquement impossible. »
-  L'unité reste à bord.
+  L'unité reste à bord, et le curseur revient sur le transport.
 - **Entrée ailleurs** : « Impossible de débarquer ici. », son de refus.
 - **Échap** : « Débarquement annulé. », le curseur revient sur le transport, en
   exploration.
@@ -403,11 +403,13 @@ détruite depuis reste nommable.
     hélicoptère rouge 1 en C - 8 ne peut pas s'arrêter sur tank léger vert 2 en
     C - 9. » ;
   - un embarquement : « Infanterie rouge 1 en J - 2 embarque dans chaland rouge 1 en
-    K - 2. » ; un débarquement : « Chaland rouge 1 en K - 2 débarque infanterie rouge 2
-    en J - 2. ». L'ennemi n'en sait que ce qu'il voit : une unité qui embarque sur une
-    case qu'il voit, une unité qui apparaît sur une case qu'il voit, et le transport
-    s'il le voit aussi ; sinon « … embarque dans un transport hors de vue. »,
-    « Infanterie rouge 2 débarque en J - 2, d'un transport hors de vue. ». Entrée amène
+    K - 2, plage. » ; un débarquement : « Chaland rouge 1 en K - 2 débarque infanterie
+    rouge 2 en J - 2, plaine. ». Le sol suit la dernière coordonnée, comme pour un
+    déplacement : la zone telle qu'elle était, ou le terrain. L'ennemi n'en sait que ce
+    qu'il voit : une unité qui embarque sur une case qu'il voit, une unité qui apparaît
+    sur une case qu'il voit, et le transport s'il le voit aussi ; sinon « … embarque
+    dans un transport hors de vue. », « Infanterie rouge 2 débarque en J - 2, plaine,
+    d'un transport hors de vue. ». Entrée amène
     le curseur sur le transport, ou sur la case du débarquement ;
   - une élimination : « Faction verte éliminée. » ;
   - en début de tour, une réparation, d'une unité ou d'une zone : « Réparation : tank

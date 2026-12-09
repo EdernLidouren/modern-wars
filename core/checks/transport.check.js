@@ -7,7 +7,7 @@
 // débarquement d'un transport interrompu. Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js transport`).
 
-import { createGame, validateGameState, unitById, allUnits, freeUnitNumber } from "../game.js";
+import { createGame, validateGameState, stateMigrations, unitById, allUnits, freeUnitNumber } from "../game.js";
 import { attackUnit, endTurn, embarkUnit, unloadUnit, availableActions } from "../turn.js";
 import { embarkTargets, unloadOptions } from "../transport.js";
 import { validateContent } from "../content.js";
@@ -200,7 +200,7 @@ export default function checkTransport(run) {
     run("il quitte la carte", null, unitById(result.state, 1));
     run.same("à bord, ce qui dure", [{ id: 1, type: "soldier", faction: "red", number: 1, integrity: 100, ammo: 2, level: 0, experience: 0 }], unitById(result.state, 2).cargo);
     run("le camion a fini son tour", "done", unitById(result.state, 2).status);
-    run.same("raconté", { kind: "embark", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 0, y: 0 }, transport: { faction: "red", type: "truck", number: 1 }, transportAt: { x: 1, y: 0 } }, result.state.journals.red.at(-1));
+    run.same("raconté", { kind: "embark", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 0, y: 0 }, transport: { faction: "red", type: "truck", number: 1 }, transportAt: { x: 1, y: 0 }, ground: null }, result.state.journals.red.at(-1));
     run("un état valide", "valide", validity(result.state));
     run("refusé : un transport qui ne convient pas", "cannot_embark", embarkUnit(start, content, 1, 3).status);
     run("refusé : déjà à bord (plus sur la carte)", "unknown_unit", embarkUnit(result.state, content, 1, 2).status);
@@ -236,7 +236,7 @@ export default function checkTransport(run) {
     const soldier = unitById(result.state, 2);
     run.same("posé en (2, 0), tour fini, visible", [2, 0, "done", false], [soldier.x, soldier.y, soldier.status, soldier.hidden]);
     run.same("le camion vide, tour fini", [[], "done"], [unitById(result.state, 1).cargo, unitById(result.state, 1).status]);
-    run.same("raconté", { kind: "unload", unit: { faction: "red", type: "truck", number: 1 }, at: { x: 1, y: 0 }, cargo: { faction: "red", type: "soldier", number: 1 }, to: { x: 2, y: 0 } }, result.state.journals.red.at(-1));
+    run.same("raconté", { kind: "unload", unit: { faction: "red", type: "truck", number: 1 }, at: { x: 1, y: 0 }, cargo: { faction: "red", type: "soldier", number: 1 }, to: { x: 2, y: 0 }, ground: null }, result.state.journals.red.at(-1));
     run("un état valide", "valide", validity(result.state));
     run.same("les unités de la carte, triées par id", [1, 2, 3], result.state.units.map((unit) => unit.id));
     run("refusé : pas à bord", "not_aboard", unloadUnit(start, content, 1, 3, 2, 0).status);
@@ -297,18 +297,41 @@ export default function checkTransport(run) {
     const embarked = embarkUnit(scene(units, [], { fog: true }), content, 1, 2);
     run.same(
       "il voit le soldat embarquer, pas dans quoi",
-      { kind: "embark", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 2, y: 0 }, transport: null, transportAt: null },
+      { kind: "embark", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 2, y: 0 }, transport: null, transportAt: null, ground: null },
       embarked.state.journals.blue.at(-1)
     );
     run("un journal ainsi réduit est valide", "valide", validity(embarked.state));
     const unloaded = unloadUnit(scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true }), content, 1, 2, 2, 0);
     run.same(
       "il voit le soldat apparaître, pas d'où",
-      { kind: "unload", unit: null, at: null, cargo: { faction: "red", type: "soldier", number: 1 }, to: { x: 2, y: 0 } },
+      { kind: "unload", unit: null, at: null, cargo: { faction: "red", type: "soldier", number: 1 }, to: { x: 2, y: 0 }, ground: null },
       unloaded.state.journals.blue.at(-1)
     );
     const west = unloadUnit(scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true }), content, 1, 2, 0, 0);
     run("débarqué hors de sa vue : il n'en sait rien", false, west.state.journals.blue.some((event) => event.kind === "unload"));
+  });
+
+  run.section("la zone des entrées de journal", () => {
+    // Un camp neutre en (2, 0), un camp rouge en (1, 0).
+    const zones = [{ type: "camp", x: 2, y: 0 }, { type: "camp", x: 1, y: 0, faction: "red" }];
+    const unloaded = unloadUnit(scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], zones), content, 1, 2, 2, 0);
+    run.same("débarquer sur une zone : la zone", { type: "camp", faction: null }, unloaded.state.journals.red.at(-1).ground);
+    const units = [{ type: "soldier", faction: "red", x: 0, y: 0 }, { type: "truck", faction: "red", x: 1, y: 0 }];
+    const embarked = embarkUnit(scene(units, zones), content, 1, 2);
+    run.same("embarquer dans un transport sur une zone : la zone", { type: "camp", faction: "red" }, embarked.state.journals.red.at(-1).ground);
+    run("un état valide", "valide", validity(embarked.state));
+    const broken = structuredClone(embarked.state);
+    Object.assign(broken.journals.red.at(-1), { transport: null, transportAt: null });
+    run("un transport non vu n'a pas de zone", "invalide", validity(broken) === "valide" ? "valide" : "invalide");
+
+    // La migration 15 -> 16 : les entrées sans zone la reçoivent, d'après les
+    // zones d'aujourd'hui.
+    const v15 = structuredClone(embarked.state);
+    delete v15.journals.red.at(-1).ground;
+    const migrated = stateMigrations(content)[15](v15);
+    run.same("15 -> 16 : la zone du transport", { type: "camp", faction: "red" }, migrated.journals.red.at(-1).ground);
+    run("15 -> 16 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v15.journals.red.at(-1), "ground"));
+    run("15 -> 16 : valide", "valide", validity(migrated));
   });
 
   run.section("la carte de test", () => {

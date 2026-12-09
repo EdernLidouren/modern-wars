@@ -195,8 +195,9 @@ export function hasMoved(unit) {
 //  12 : un journal par faction (`journals`) au lieu d'un historique commun ;
 //  13 : chaque unité porte `hidden` (la furtivité) ;
 //  14 : chaque unité porte `spent` et `halted` (l'interruption) ;
-//  15 : chaque unité porte `cargo` (le transport).
-export const STATE_VERSION = 15;
+//  15 : chaque unité porte `cargo` (le transport) ;
+//  16 : les entrées « embark » et « unload » des journaux portent `ground`.
+export const STATE_VERSION = 16;
 
 // Les migrations de l'état, pour un contenu donné : { n: un état de la
 // version n -> le même état dans la version n + 1 }. Le contenu est reçu
@@ -272,6 +273,27 @@ export function stateMigrations(content) {
     13: (data) => mapUnits(data, (unit) => ({ ...unit, spent: 0, halted: false })),
     // Avant le transport, personne ne transportait rien.
     14: (data) => mapUnits(data, (unit) => ({ ...unit, cargo: [] })),
+    // Les entrées d'embarquement et de débarquement reçoivent la zone de la
+    // case qu'elles nomment en dernier (celle du transport, celle du
+    // débarquement), telle qu'elle est aujourd'hui : celle du moment n'a pas
+    // été gardée. Un transport non vu, rien.
+    15: (data) => {
+      if (!isPlainObject(data) || !isPlainObject(data.journals) || !Array.isArray(data.zones)) return data;
+      const groundOf = (cell) => {
+        const zone = isPlainObject(cell) ? data.zones.find((other) => isPlainObject(other) && other.x === cell.x && other.y === cell.y) : null;
+        return zone ? { type: zone.type, faction: zone.faction } : null;
+      };
+      const withGround = (event) => {
+        if (!isPlainObject(event)) return event;
+        if (event.kind === "embark") return { ...event, ground: groundOf(event.transportAt) };
+        if (event.kind === "unload") return { ...event, ground: groundOf(event.to) };
+        return event;
+      };
+      const journals = Object.fromEntries(
+        Object.entries(data.journals).map(([id, journal]) => [id, Array.isArray(journal) ? journal.map(withGround) : journal])
+      );
+      return { ...data, journals };
+    },
   };
 }
 

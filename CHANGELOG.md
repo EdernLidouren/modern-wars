@@ -202,6 +202,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   case, Tab listant les cases de débarquement. La case d'un transport de son camp dit
   ce qu'il porte, avec l'intégrité ; l'historique raconte embarquements et
   débarquements, à moitié pour l'ennemi.
+- Transport, retouches après essai : « Embarquer » ouvre toujours la liste des
+  transports, même pour un seul ; après un débarquement, le curseur va sur l'unité
+  débarquée ; les entrées d'historique d'embarquement et de débarquement disent le sol
+  après leur dernière coordonnée (« …, plage. »). Sauvegarde en version 16, avec sa
+  migration.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

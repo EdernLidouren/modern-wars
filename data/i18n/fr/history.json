@@ -5,7 +5,7 @@
   "history.attack_unseen": "{attacker} invisible attaque {target} en {to} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
   "history.block": "Blocage : {unit} ne peut pas s'arrêter sur {enemy}.",
   "history.capture": "{unit} en {coordinate} capture {zone} : {progress} sur {threshold}.",
-  "history.embark": "{unit} en {at} embarque dans {transport} en {transportAt}.",
+  "history.embark": "{unit} en {at} embarque dans {transport} en {transportAt}, {ground}.",
   "history.embark_unseen": "{unit} en {at} embarque dans un transport hors de vue.",
   "history.empty": "Historique vide.",
   "history.entry": "{text}",
@@ -27,6 +27,6 @@
   "history.round": "Tour {turn}",
   "history.title": "Historique",
   "history.turn": "Tour de la {faction}",
-  "history.unload": "{unit} en {at} débarque {cargo} en {to}.",
-  "history.unload_unseen": "{cargo} débarque en {to}, d'un transport hors de vue."
+  "history.unload": "{unit} en {at} débarque {cargo} en {to}, {ground}.",
+  "history.unload_unseen": "{cargo} débarque en {to}, {ground}, d'un transport hors de vue."
 }
