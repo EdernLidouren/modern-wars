@@ -246,7 +246,15 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   let enterCount = 0;
   // Le scanner (view/scanner.js) : il repère, puis pose le curseur comme une
   // flèche le ferait.
-  const scanner = makeScanner({ content, getCursor: () => ui.cursor, placeCursor: (state, x, y) => moveCursor(state, x, y) });
+  // La géographie (view/geography.js) : l'analyse de la carte, en cache, mise
+  // en phrases ; le scanner y lit sa catégorie géographie.
+  const geography = makeGeography({ content });
+  const scanner = makeScanner({
+    content,
+    getCursor: () => ui.cursor,
+    placeCursor: (state, x, y) => moveCursor(state, x, y),
+    geographyOf: (state) => geography.surveyEntries(state),
+  });
   // Le radar (view/radar.js) : ce qui entoure le curseur ; ses deux menus
   // sont ceux de l'écran.
   // La vision tactique (view/threats.js) : son sujet, l'unité qui vise,
@@ -261,7 +269,6 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return unitById(state, ui.picked.id) ?? null;
     },
   });
-  const geography = makeGeography({ content });
   const radar = makeRadar({ content, getCursor: () => ui.cursor, openResults: (state, sweep) => openRadarResults(state, sweep), openTargets: () => openRadarTargets() });
 
   // Pose un nouvel état de partie, rendu par une transaction.

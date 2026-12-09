@@ -270,13 +270,14 @@ Quatre niveaux, chacun bouclant, avec le son et l'étoile du bouclage des menus 
 | Alt+Page précédente / suivante | exemplaire de l'élément | « Chasseur vert 2 (32 %) en D - 8, mer, 12,5 sud, 2 sur 2. » |
 
 - **Catégories** : vos unités, unités alliées, unités ennemies, vos zones, zones
-  alliées, zones ennemies, zones neutres ; une catégorie vide n'existe pas. Ctrl+Maj,
+  alliées, zones ennemies, zones neutres, géographie ; une catégorie vide n'existe pas. Ctrl+Maj,
   parce que Ctrl+Page précédente / suivante change d'onglet dans le navigateur, qui ne
   les laisse pas à la page.
 - **Sous-catégories** : d'abord la globale, qui mêle toutes les autres et ne se nomme
   pas, puis les seules non vides. Unités : terrestres, aériennes, navales (la famille de
   leur locomotion, `doc/content.md`). Zones : bases (elles recrutent), stratégiques (le
-  quartier général), économiques (les autres, qui ne font que rapporter).
+  quartier général), économiques (les autres, qui ne font que rapporter). Géographie
+  (`doc/map-analysis.md`) : paysage, passages, îles (voir plus bas).
 - **Élément** : un type d'une seule faction (« chasseur vert ») ; les factions ne se
   mêlent jamais. Il se dit sur son exemplaire le plus proche, suivi de la place de
   l'exemplaire ; celle de l'élément ne se dit pas, elle chargeait l'annonce pour peu
@@ -291,6 +292,23 @@ Quatre niveaux, chacun bouclant, avec le son et l'étoile du bouclage des menus 
 - **Distance dans l'annonce** : à vol d'oiseau, une décimale, et la direction parmi huit
   (le nord en haut de la carte), ou « ici ». Un ordre d'idée pour situer d'un coup,
   jamais une portée.
+
+**La géographie** range ce que l'analyse de la carte reconnaît
+(`core/survey.js`/`geographyOf`) :
+
+- **paysage** : un élément par terrain, un exemplaire par région de terrain (chaque
+  forêt, chaque mer), sans le terrain de fond, le plus répandu de la carte (la plaine,
+  d'habitude) : une ou deux immenses régions, presque toujours « ici » ;
+- **passages** : un élément par locomotions concernées, un exemplaire par goulot ;
+- **îles** : un élément par locomotions concernées, un exemplaire par île de la
+  faction qui joue.
+
+Un exemplaire y est un ensemble de cases : il se dit par sa taille et le rectangle qui
+le contient (« Forêt, 6 cases, de C - 3 à D - 5, 3,2 nord-est, 1 sur 4. », « Passage
+d'une case de large pour infanterie, tank et véhicule, 6 cases, de F - 8 à K - 8… »,
+« Île pour infanterie, tank et véhicule, 4 cases, de H - 3 à I - 4, 2 zones… »), et
+se situe par sa case la plus proche : la distance, la direction, et la case où Origine
+amène le curseur (là où l'on y entre). « Ici » quand le curseur est dedans.
 
 Les autres touches, sur l'exemplaire sélectionné :
 

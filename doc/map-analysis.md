@@ -176,6 +176,15 @@ couloir entre la mer et la montagne : faciles à tenir, impossibles à forcer de
 Pour l'IA, un passage ne sera pas un cas à part, mais une donnée de plus dans le score
 d'une case : on le tient, on évite de s'y engouffrer sous le feu.
 
+## Dans le relevé
+
+`core/survey.js`/`geographyOf` range cette géographie pour le scanner, en dernière
+catégorie du relevé (`doc/interface.md`/"Le scanner") : le paysage (sans le terrain de
+fond, le plus répandu), les passages, les îles de la faction ; les locomotions aux
+mêmes cases réunies. Un exemplaire y est un ensemble de cases, situé par sa case la
+plus proche (`nearestCell`). `surveyTree` ne l'ajoute que si on lui passe ces entrées :
+la vue les tire de son analyse en cache, et l'IA fera de même.
+
 ## La carte d'analyse
 
 `data/maps/regions.json` : une carte écrite pour mettre l'analyse à l'épreuve, pas

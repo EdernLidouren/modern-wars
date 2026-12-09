@@ -8,14 +8,14 @@ import { turnsTo } from "../core/routes.js";
 import { passages, passagesAt } from "../core/passages.js";
 import { unitGroups, groupOf } from "../core/groups.js";
 import { unitById } from "../core/game.js";
-import { directionOf, stepDistance } from "../core/survey.js";
+import { directionOf, stepDistance, geographyOf } from "../core/survey.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { unitName, coordinateOf, unitAt } from "./game-texts.js";
 import { joinSentences } from "../lib/announce.js";
 
 // `content` : le registre.
 // -> { regionsText(state, x, y), terrainText(state, x, y), routeText(state, unit, x, y, known),
-//      groupText(state, x, y), groupItems(state, from) }.
+//      groupText(state, x, y), groupItems(state, from), surveyEntries(state) }.
 export function makeGeography({ content }) {
   // L'analyse de la dernière carte demandée. La géographie ne dépend que du
   // terrain et du type des zones : elle ne se recalcule qu'au changement de
@@ -96,13 +96,26 @@ export function makeGeography({ content }) {
     return joinSentences(t(`routes.blocked.${reason}`, { unit: name }), closest);
   }
 
+  // Le paysage, recalculé seulement sur une autre carte.
+  function landscapeOf(state) {
+    if (landscapeCache.terrain !== state.terrain) landscapeCache = { terrain: state.terrain, landscape: terrainRegions(state) };
+    return landscapeCache.landscape;
+  }
+
+  // La catégorie géographie du scanner (core/survey.js/geographyOf), pour la
+  // faction qui joue, d'après l'analyse en cache : seules ses îles se
+  // recalculent, elles suivent ses zones.
+  function surveyEntries(state) {
+    const analysis = analysisOf(state);
+    return geographyOf(state, content, state.currentFaction, { analysis, passages: cache.passages, landscape: landscapeOf(state) });
+  }
+
   // Maj+G : la région de terrain de la case (x, y) (core/regions.js/
   // terrainRegions) : son terrain, sa taille, le rectangle qui la contient
   // (ses coins nord-ouest et sud-est), et sa forme quand elle est nettement
   // étirée (au moins deux fois plus haute que large, ou l'inverse).
   function terrainText(state, x, y) {
-    if (landscapeCache.terrain !== state.terrain) landscapeCache = { terrain: state.terrain, landscape: terrainRegions(state) };
-    const region = terrainRegionAt(landscapeCache.landscape, x, y);
+    const region = terrainRegionAt(landscapeOf(state), x, y);
     const name = t(`terrain.${region.terrain}.name`);
     if (region.cells.length === 1) return t("geography.terrain_single", { terrain: name });
     const { minX, minY, maxX, maxY } = region.box;
@@ -174,5 +187,5 @@ export function makeGeography({ content }) {
       });
   }
 
-  return { regionsText, terrainText, routeText, groupText, groupItems };
+  return { regionsText, terrainText, routeText, groupText, groupItems, surveyEntries };
 }

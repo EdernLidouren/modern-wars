@@ -19,11 +19,18 @@
 // Et la géométrie pour s'y retrouver : la distance en pas (celle du jeu),
 // la distance à vol d'oiseau, la direction. Autour d'une case, pour le
 // radar : surveyAround.
+//
+// Une dernière catégorie, la GÉOGRAPHIE (geographyOf), range ce que
+// l'analyse de la carte reconnaît (doc/map-analysis.md) : le paysage, les
+// passages, les îles. Ses exemplaires ne sont pas une case mais un ensemble
+// de cases : ils se situent par leur case la plus proche (nearestCell).
 
 import { areAllied } from "./game.js";
 import { FAMILIES } from "./content.js";
 import { visibleUnits, knownFaction } from "./visibility.js";
 import { distance } from "./combat.js";
+import { accessRegions, recruitRegions, isIsland, terrainRegions } from "./regions.js";
+import { passages } from "./passages.js";
 
 // Les catégories, dans l'ordre où le joueur les parcourt.
 export const CATEGORIES = ["ownUnits", "alliedUnits", "enemyUnits", "ownZones", "alliedZones", "enemyZones", "neutralZones"];
@@ -34,8 +41,16 @@ export const CATEGORIES = ["ownUnits", "alliedUnits", "enemyUnits", "ownZones", 
 //   economic  : toute autre, qui ne fait que rapporter (une ville).
 export const ZONE_GROUPS = ["base", "strategic", "economic"];
 
+// Les sous-catégories de la géographie, dans l'ordre d'écoute :
+//   landscape : les régions de terrain, par terrain, sauf le terrain de
+//               fond (le plus répandu de la carte : la plaine, d'habitude) ;
+//   passages  : les goulots, par locomotions concernées ;
+//   islands   : les îles de la faction, par locomotions concernées.
+export const GEOGRAPHY = ["landscape", "passages", "islands"];
+
 // Les sous-catégories d'une catégorie, dans l'ordre, sans la globale.
 export function subcategoriesOf(category) {
+  if (category === "geography") return GEOGRAPHY;
   return category.endsWith("Units") ? FAMILIES : ZONE_GROUPS;
 }
 
@@ -85,8 +100,14 @@ export function surveyOf(state, content, factionId) {
 // exemplaires (les entrées de surveyOf), du plus proche au plus loin.
 // Le plus proche : à vol d'oiseau, puis en pas, puis dans l'ordre de lecture,
 // pour que deux relevés du même état depuis la même case soient identiques.
-export function surveyTree(state, content, factionId, from) {
-  const entries = surveyOf(state, content, factionId);
+//
+// `geography` : les entrées de geographyOf, pour ajouter la catégorie
+// géographie en dernier ; chacune s'y situe par sa case la plus proche de
+// `from`, ses `x` et `y`.
+export function surveyTree(state, content, factionId, from, { geography = null } = {}) {
+  const width = state.terrain[0].length;
+  const placed = (geography ?? []).map((item) => ({ ...item, ...nearestCell(item.cells, width, from) }));
+  const entries = [...surveyOf(state, content, factionId), ...placed];
   const closer = (a, b) => straightDistance(from, a) - straightDistance(from, b) || distance(from, a) - distance(from, b) || a.y - b.y || a.x - b.x;
   const group = (items) => {
     const elements = new Map();
@@ -98,7 +119,7 @@ export function surveyTree(state, content, factionId, from) {
     // plus proche, et l'ordre d'insertion est celui des plus proches.
     return [...elements.values()];
   };
-  return CATEGORIES.flatMap((category) => {
+  return [...CATEGORIES, "geography"].flatMap((category) => {
     const own = entries.filter((item) => item.category === category);
     if (own.length === 0) return [];
     const specific = subcategoriesOf(category)
@@ -120,6 +141,91 @@ export function surveyAround(state, content, factionId, center, range, categorie
     .map((item) => ({ ...item, steps: distance(center, item) }))
     .filter((item) => item.steps <= range)
     .sort((a, b) => a.steps - b.steps || straightDistance(center, a) - straightDistance(center, b) || a.y - b.y || a.x - b.x);
+}
+
+// La géographie que connaît `factionId` (voir GEOGRAPHY), une entrée par
+// exemplaire :
+//   { kind: "geography", category: "geography", subcategory, element,
+//     faction: null, type, cells, box, ... }
+// `cells` : ses cases (index y * largeur + x), dans l'ordre de lecture ;
+// `box` : le rectangle qui les contient. Selon la sous-catégorie :
+//   landscape : `type`, le terrain ;
+//   passages  : `locomotions`, celles qu'il coupe (mêmes cases), `wide`, sa
+//               largeur (core/passages.js) ;
+//   islands   : `locomotions`, celles pour qui c'est une île (mêmes cases),
+//               `zones`, leur nombre.
+// Le terrain se connaît toujours, et une île ne dépend que des zones de la
+// faction elle-même : rien n'y trahit le brouillard. `known` : l'analyse
+// déjà calculée (`analysis` : core/regions.js/accessRegions, `passages`,
+// `landscape` : terrainRegions), calculée ici sinon ; la vue la garde en
+// cache, elle ne change pas d'un geste à l'autre.
+export function geographyOf(state, content, factionId, known = {}) {
+  const analysis = known.analysis ?? accessRegions(state, content);
+  const found = known.passages ?? passages(state, content, analysis);
+  const landscape = known.landscape ?? terrainRegions(state);
+  const width = analysis.width;
+  const entry = (subcategory, element, type, cells, extra) => ({
+    kind: "geography",
+    category: "geography",
+    subcategory,
+    element: `${subcategory}:${element}`,
+    faction: null,
+    type,
+    cells,
+    box: boxOf(cells, width),
+    ...extra,
+  });
+
+  // Le paysage, sans le terrain de fond : le plus répandu, à égalité le
+  // premier du contenu. Une ou deux immenses régions, presque toujours
+  // « ici » : il encombrerait le parcours sans rien apprendre.
+  const counts = new Map();
+  for (const region of landscape.regions) counts.set(region.terrain, (counts.get(region.terrain) ?? 0) + region.cells.length);
+  const order = Object.keys(content.terrains);
+  const [background] = [...counts].sort(([a, countA], [b, countB]) => countB - countA || order.indexOf(a) - order.indexOf(b))[0];
+  const scenery = landscape.regions.filter((region) => region.terrain !== background).map((region) => entry("landscape", region.terrain, region.terrain, region.cells));
+
+  // Les passages et les îles : les locomotions aux mêmes cases réunies,
+  // comme sur la case (core/regions.js/regionsAt).
+  const merge = (list) => {
+    const merged = [];
+    for (const { locomotion, cells, extra } of list) {
+      const same = merged.find((item) => item.cells.join(",") === cells.join(","));
+      if (same) same.locomotions.push(locomotion);
+      else merged.push({ locomotions: [locomotion], cells, extra });
+    }
+    return merged;
+  };
+  const chokepoints = merge(
+    Object.entries(found.byLocomotion).flatMap(([locomotion, list]) => list.map((passage) => ({ locomotion, cells: passage.cells, extra: { wide: passage.width } })))
+  ).map(({ locomotions, cells, extra }) => entry("passages", locomotions.join("+"), locomotions.join("+"), cells, { locomotions, ...extra }));
+  const recruits = recruitRegions(state, content, analysis, factionId);
+  const islands = merge(
+    Object.entries(analysis.byLocomotion).flatMap(([locomotion, { regions }]) =>
+      regions.filter((region) => isIsland(recruits, region) === true).map((region) => ({ locomotion, cells: region.cells, extra: { zones: region.zones.length } }))
+    )
+  ).map(({ locomotions, cells, extra }) => entry("islands", locomotions.join("+"), locomotions.join("+"), cells, { locomotions, ...extra }));
+  return [...scenery, ...chokepoints, ...islands];
+}
+
+// La case de `cells` (index y * `width` + x) la plus proche de `from` : à
+// vol d'oiseau, puis en pas, puis dans l'ordre de lecture. -> { x, y }.
+export function nearestCell(cells, width, from) {
+  const closer = (a, b) => straightDistance(from, a) - straightDistance(from, b) || distance(from, a) - distance(from, b);
+  let best = null;
+  // Les cases sont dans l'ordre de lecture : à égalité, la première reste.
+  for (const cell of cells) {
+    const point = { x: cell % width, y: Math.floor(cell / width) };
+    if (best === null || closer(point, best) < 0) best = point;
+  }
+  return best;
+}
+
+// Le rectangle qui contient les cases `cells`.
+function boxOf(cells, width) {
+  const xs = cells.map((cell) => cell % width);
+  const ys = cells.map((cell) => Math.floor(cell / width));
+  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
 }
 
 // La fonction d'un type de zone (voir ZONE_GROUPS).

@@ -5,7 +5,7 @@
 // direction). Lancées par core/checks/index.js/runChecks (`node
 // tools/run-checks.js survey`).
 
-import { surveyOf, surveyTree, surveyAround, zoneGroup, stepDistance, straightDistance, directionOf } from "../survey.js";
+import { surveyOf, surveyTree, surveyAround, zoneGroup, stepDistance, straightDistance, directionOf, geographyOf, nearestCell } from "../survey.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -20,6 +20,7 @@ const content = validateContent({
   terrains: {
     field: { moveCosts: { foot: 1, rotor: 1, hull: 1 }, cover: 0 },
     wood: { moveCosts: { foot: 1, rotor: 1 }, cover: 0, conceals: true },
+    water: { moveCosts: { rotor: 1, hull: 1 }, cover: 0 },
   },
   zones: {
     camp: { class: "structure", moveCosts: { foot: 1, rotor: 1 }, cover: 0, recruits: ["grunt"] },
@@ -59,6 +60,22 @@ function scene(units, { fog = false } = {}) {
   );
   units.forEach(([, , , , changes], i) => Object.assign(state.units[i], changes ?? {}));
   return state;
+}
+
+// Une carte pour la géographie, d'après des lignes de lettres : . champ,
+// w bois, ~ eau. Un camp rouge en (0, 0) et une ville neutre en (4, 6),
+// sur l'îlot ; un fantassin de chaque camp.
+function geoScene(rows) {
+  return createGame(
+    {
+      terrain: rows.map((row) => [...row].map((letter) => ({ ".": "field", w: "wood", "~": "water" })[letter])),
+      fog: false,
+      factions: [{ id: "red" }, { id: "green" }],
+      units: [{ type: "grunt", faction: "red", x: 0, y: 1 }, { type: "grunt", faction: "green", x: 11, y: 1 }],
+      zones: [{ type: "camp", x: 0, y: 0, faction: "red" }, { type: "town", x: 4, y: 6 }],
+    },
+    content
+  );
 }
 
 // Un relevé réduit à ce qui se lit : « catégorie/sous-catégorie/élément@x,y ».
@@ -154,6 +171,48 @@ export default function checkSurvey(run) {
     run.same("les factions ne se mêlent pas, un élément par type", ["zone:green:town", "zone:green:camp"], towns.map((node) => node.element));
     const tie = surveyTree(scene([["grunt", "red", 0, 1], ["grunt", "green", 3, 2], ["grunt", "green", 5, 2]]), content, "red", { x: 4, y: 2 });
     run.same("à égalité, l'ordre de lecture", [{ x: 3, y: 2 }, { x: 5, y: 2 }], tie.find((node) => node.category === "enemyUnits").subcategories[0].elements[0].entries.map(({ x, y }) => ({ x, y })));
+  });
+
+  run.section("la géographie", () => {
+    // Deux terres reliées par une case en (4, 2), un lac de deux cases au
+    // nord, la mer au sud avec un îlot et sa ville en (4, 6), un bois en
+    // (11, 0).
+    const state = geoScene([
+      "....~......w",
+      "....~.......",
+      "............",
+      "....~.......",
+      "....~.......",
+      "~~~~~~~~~~~~",
+      "~~~~.~~~~~~~",
+      "~~~~~~~~~~~~",
+      "~~~~~~~~~~~~",
+    ]);
+    const width = 12;
+    const geography = geographyOf(state, content, "red");
+    const read = (item) => `${item.element}:${item.cells.map((cell) => `${cell % width},${Math.floor(cell / width)}`).join(" ")}`;
+    run.same(
+      "le paysage sans le terrain de fond, puis les passages, puis les îles",
+      ["landscape:water:4,0 4,1", "landscape:wood:11,0", "passages:foot:3,2 4,2 5,2", "islands:foot:4,6"],
+      geography.filter((item) => item.subcategory !== "landscape" || item.cells.length < 10).map(read)
+    );
+    run("la mer, d'un seul tenant, par un coin compris", 49, geography.find((item) => item.type === "water" && item.cells.length > 2).cells.length);
+    run.same("un passage : ses locomotions et sa largeur", [["foot"], 1], [geography.find((item) => item.subcategory === "passages").locomotions, geography.find((item) => item.subcategory === "passages").wide]);
+    run("une île : ses zones", 1, geography.find((item) => item.subcategory === "islands").zones);
+    run.same("pas d'île pour qui ne recrute pas la locomotion", [], geographyOf(state, content, "green").filter((item) => item.subcategory === "islands"));
+
+    run.same("la case la plus proche d'un ensemble", { x: 2, y: 2 }, nearestCell([26, 27, 28], width, { x: 0, y: 2 }));
+    run.same("à égalité, la première dans l'ordre de lecture", { x: 0, y: 0 }, nearestCell([0, 2], width, { x: 1, y: 0 }));
+    const tree = surveyTree(state, content, "red", { x: 0, y: 2 }, { geography });
+    const node = tree.at(-1);
+    run("la géographie, en dernière catégorie", "geography", node.category);
+    run.same("ses sous-catégories, les seules non vides", [null, "landscape", "passages", "islands"], node.subcategories.map((sub) => sub.subcategory));
+    run.same(
+      "ses éléments rangés par leur case la plus proche",
+      ["passages:foot@3,2", "landscape:water@0,5", "islands:foot@4,6", "landscape:wood@11,0"],
+      node.subcategories[0].elements.map((element) => `${element.element}@${element.entries[0].x},${element.entries[0].y}`)
+    );
+    run("sans géographie demandée, pas de catégorie", false, surveyTree(state, content, "red", { x: 0, y: 2 }).some((other) => other.category === "geography"));
   });
 
   run.section("autour d'une case", () => {

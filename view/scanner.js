@@ -18,8 +18,12 @@
 // l'ennemi n'est jamais annoncée. La sélection se retrouve par ses clés
 // (catégorie, sous-catégorie, élément, exemplaire) ; ce qui a disparu laisse
 // la place au voisin.
+//
+// La catégorie géographie (core/survey.js/geographyOf) range des ensembles
+// de cases (une forêt, un passage, une île) : un tel exemplaire se situe et
+// se rejoint par sa case la plus proche du curseur (pointOf).
 
-import { surveyTree, subcategoriesOf, stepDistance, straightDistance, directionOf } from "../core/survey.js";
+import { surveyTree, stepDistance, straightDistance, directionOf, nearestCell } from "../core/survey.js";
 import { unitById } from "../core/game.js";
 import { t, getLocale } from "../data/i18n/index.js";
 import { announce } from "../lib/announce.js";
@@ -29,9 +33,10 @@ import { unitCellText, groundText, coordinateOf, inSight } from "./game-texts.js
 
 // `content` : le registre ; `getCursor()` : la case du curseur ;
 // `placeCursor(state, x, y)` : y pose le curseur et dit la case, comme une
-// flèche (le son de refus compris, en visant).
+// flèche (le son de refus compris, en visant) ; `geographyOf(state)` : les
+// entrées de la catégorie géographie (view/geography.js/surveyEntries).
 // -> { onAction(action, state), reset(), rememberCursor() }.
-export function makeScanner({ content, getCursor, placeCursor }) {
+export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
   // La sélection, ou null avant la première touche :
   //   faction     : celle dont c'est le relevé (une autre qui joue, et tout
   //                 repart : sous le brouillard, ce que l'une sait trahirait
@@ -45,7 +50,11 @@ export function makeScanner({ content, getCursor, placeCursor }) {
   let back = null;
 
   // L'arbre du relevé, rangé depuis l'ancre de la sélection.
-  const treeOf = (state) => surveyTree(state, content, state.currentFaction, selection.anchor);
+  const treeOf = (state) => surveyTree(state, content, state.currentFaction, selection.anchor, { geography: geographyOf(state) });
+
+  // La case où se trouve un exemplaire, vu du curseur : la sienne, ou pour
+  // un ensemble de cases (la géographie), la plus proche.
+  const pointOf = (state, entry) => (entry.kind === "geography" ? nearestCell(entry.cells, state.terrain[0].length, getCursor()) : entry);
 
   // Ce qui est sélectionné, retrouvé dans l'arbre d'aujourd'hui, ou null si
   // sa catégorie a disparu. -> { categories, categoryIndex, subcategories,
@@ -154,7 +163,7 @@ export function makeScanner({ content, getCursor, placeCursor }) {
   // par rapport au curseur, puis sa place parmi les exemplaires. La place de
   // l'élément ne se dit pas : elle charge l'annonce pour peu d'usage.
   function copyText(state, entries, entryIndex) {
-    return t("scanner.copy", { thing: entryText(state, entries[entryIndex]), where: straightText(entries[entryIndex]), copy: entryIndex + 1, copies: entries.length });
+    return t("scanner.copy", { thing: entryText(state, entries[entryIndex]), where: straightText(pointOf(state, entries[entryIndex])), copy: entryIndex + 1, copies: entries.length });
   }
 
   // Ce qu'est un exemplaire : une unité comme sur sa case ; une zone comme
@@ -162,12 +171,25 @@ export function makeScanner({ content, getCursor, placeCursor }) {
   // 4 », « ville verte en C - 4, brouillard »).
   function entryText(state, entry) {
     if (entry.kind === "unit") return unitCellText(state, content, unitById(state, entry.unitId));
+    if (entry.kind === "geography") return geographyText(state, entry);
     const { x, y } = entry;
     return t("game.cell", { ground: groundText(state, content, x, y), coordinate: coordinateOf(state, x, y), fog: inSight(state, content, x, y) ? "no" : "yes" });
   }
 
-  // La distance à vol d'oiseau depuis le curseur, une décimale, et la
-  // direction : « 3,2 nord-est », ou « ici ».
+  // Ce qu'est un exemplaire de la géographie : ce qu'il est, sa taille, et
+  // le rectangle qui le contient (ses coins nord-ouest et sud-est), ou sa
+  // case s'il n'en a qu'une (« forêt, 6 cases, de C - 3 à D - 5 »).
+  function geographyText(state, entry) {
+    const { minX, minY, maxX, maxY } = entry.box;
+    const place = { cells: entry.cells.length, from: coordinateOf(state, minX, minY), to: coordinateOf(state, maxX, maxY) };
+    const locomotions = (entry.locomotions ?? []).map((locomotion) => t(`locomotion.${locomotion}.name`));
+    if (entry.subcategory === "passages") return t("scanner.geography.passage", { ...place, width: entry.wide, locomotions });
+    if (entry.subcategory === "islands") return t("scanner.geography.island", { ...place, locomotions, zones: entry.zones });
+    return t("scanner.geography.landscape", { ...place, terrain: t(`terrain.${entry.type}.name`) });
+  }
+
+  // La distance à vol d'oiseau depuis le curseur jusqu'à la case `entry`,
+  // une décimale, et la direction : « 3,2 nord-est », ou « ici ».
   function straightText(entry) {
     const cursor = getCursor();
     const direction = directionOf(cursor, entry);
@@ -261,17 +283,18 @@ export function makeScanner({ content, getCursor, placeCursor }) {
     }
     const entry = selectedEntry(state);
     if (!entry) return;
+    const point = pointOf(state, entry);
     if (action === "jump") {
       back = { ...getCursor() };
-      placeCursor(state, entry.x, entry.y);
+      placeCursor(state, point.x, point.y);
     } else if (action === "steps") {
       // En cases, comme les portées et le déplacement, et la direction pour
       // savoir où chercher.
-      const steps = stepDistance(getCursor(), entry);
-      const direction = directionOf(getCursor(), entry);
+      const steps = stepDistance(getCursor(), point);
+      const direction = directionOf(getCursor(), point);
       announce(steps === 0 ? t("scanner.here") : t("scanner.steps", { steps, direction: t(`scanner.direction.${direction}`) }), { assertive: true });
     } else if (action === "straight") {
-      announce(straightText(entry), { assertive: true });
+      announce(straightText(point), { assertive: true });
     }
   }
 
@@ -291,7 +314,10 @@ export function makeScanner({ content, getCursor, placeCursor }) {
 }
 
 // L'identité d'un exemplaire, stable d'un relevé à l'autre : l'id d'une
-// unité (elle se déplace), la case d'une zone (elle ne bouge jamais).
+// unité (elle se déplace), la case d'une zone (elle ne bouge jamais), la
+// première case d'un ensemble de la géographie et ce qu'il est.
 function identity(entry) {
-  return entry.kind === "unit" ? `unit:${entry.unitId}` : `zone:${entry.x},${entry.y}`;
+  if (entry.kind === "unit") return `unit:${entry.unitId}`;
+  if (entry.kind === "geography") return `geography:${entry.element}:${entry.cells[0]}`;
+  return `zone:${entry.x},${entry.y}`;
 }

@@ -285,6 +285,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   d'unités ont leur pluriel.
 - Les passages (`core/passages.js`) : les goulots d'une ou deux cases de large qui coupent une
   région d'accès en deux côtés d'au moins 6 cases, entrées comprises. G les dit sur la case.
+- Scanner : une catégorie géographie, en dernier, avec le paysage (sans le terrain de fond),
+  les passages et les îles ; chacun se situe et se rejoint par sa case la plus proche.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa
