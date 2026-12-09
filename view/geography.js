@@ -1,0 +1,43 @@
+// LA GÉOGRAPHIE, dite au joueur (doc/interface.md/"La géographie") : ce que
+// l'analyse de la carte (core/regions.js, doc/map-analysis.md) reconnaît
+// autour de la case du curseur. Le calcul est au core ; ce fichier le garde
+// en cache et le met en phrases.
+
+import { accessRegions, regionsAt } from "../core/regions.js";
+import { t } from "../data/i18n/index.js";
+
+// `content` : le registre. -> { regionsText(state, x, y) }.
+export function makeGeography({ content }) {
+  // L'analyse de la dernière carte demandée. La géographie ne dépend que du
+  // terrain et du type des zones : elle ne se recalcule qu'au changement de
+  // partie, ou quand un quartier général tombe et change de type.
+  let cache = { terrain: null, zoneTypes: null, analysis: null };
+
+  function analysisOf(state) {
+    const zoneTypes = state.zones.map((zone) => zone.type).join(",");
+    if (cache.terrain !== state.terrain || cache.zoneTypes !== zoneTypes) {
+      cache = { terrain: state.terrain, zoneTypes, analysis: accessRegions(state, content) };
+    }
+    return cache.analysis;
+  }
+
+  // G : les régions d'accès de la case (x, y), les locomotions qui partagent
+  // la même regroupées, de la plus petite région à la plus grande : la plus
+  // petite est la plus contraignante (une vallée, une île), donc dite
+  // d'abord. À égalité, dans l'ordre des locomotions du contenu.
+  function regionsText(state, x, y) {
+    const analysis = analysisOf(state);
+    const total = analysis.width * analysis.height;
+    const groups = regionsAt(analysis, x, y).sort((a, b) => a.region.cells.length - b.region.cells.length);
+    if (groups.length === 0) return t("geography.none");
+    return groups
+      .map(({ locomotions, region }) => {
+        const names = locomotions.map((locomotion) => t(`locomotion.${locomotion}.name`));
+        if (region.cells.length === total) return t("geography.everywhere", { locomotions: names });
+        return t("geography.region", { locomotions: names, cells: region.cells.length, zones: region.zones.length });
+      })
+      .join(" ");
+  }
+
+  return { regionsText };
+}

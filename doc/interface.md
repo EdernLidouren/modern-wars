@@ -178,6 +178,24 @@ sans annonce, comme Entrée.
   « Fonds de guerre 1200 sur 3000 : +250 en début de tour. »
 
 
+## La géographie
+
+**G** dit les régions d'accès de la case du curseur (`view/geography.js`) : pour chaque
+locomotion, la taille de la région qu'elle rejoint de proche en proche depuis la case,
+et combien de zones elle contient (`doc/map-analysis.md`/"Les régions d'accès"). Les
+locomotions qui partagent exactement la même région sont dites ensemble ; une région
+qui couvre toute la carte se dit « toute la carte ». De la plus petite région à la plus
+grande : la plus petite est la plus contraignante (une vallée, une île), donc dite
+d'abord. Dans la vallée de la carte d'analyse :
+
+« Tank et véhicule : 2 cases, 1 zone. Infanterie : 120 cases, 9 zones. Hélicoptère :
+toute la carte. »
+
+Les locomotions qui ne peuvent pas se tenir sur la case ne sont pas citées. La
+géographie ne regarde ni les unités ni les propriétaires des zones ; elle se garde en
+cache et ne se recalcule que si le type d'une zone change (la chute d'un quartier
+général).
+
 ## Le scanner
 
 Repérer ce que la faction qui joue connaît de la carte, et y amener le curseur : une

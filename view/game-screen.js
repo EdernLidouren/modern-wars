@@ -74,6 +74,7 @@ import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
 import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS, THREAT_BINDINGS } from "./input.js";
 import { makeThreatView } from "./threats.js";
+import { makeGeography } from "./geography.js";
 import { makeRadar, RADAR_TARGETS } from "./radar.js";
 import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
@@ -259,6 +260,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return unitById(state, ui.picked.id) ?? null;
     },
   });
+  const geography = makeGeography({ content });
   const radar = makeRadar({ content, getCursor: () => ui.cursor, openResults: (state, sweep) => openRadarResults(state, sweep), openTargets: () => openRadarTargets() });
 
   // Pose un nouvel état de partie, rendu par une transaction.
@@ -636,6 +638,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const texts = {
       whereAmI: () => currentLine(state),
       turnInfo: () => turnText(state),
+      geography: () => geography.regionsText(state, x, y),
       funds: () => fundsText(state, content),
       faction: () => (unit || zone ? factionInfo(state, unit, zone) : null),
       integrity: () => (unit || zoneInSight ? integrityInfo(content, unit, zoneInSight) : null),

@@ -20,6 +20,7 @@
   "help.info.bonusesMenu": "Ouvrir le détail des bonus de l'unité ou de la zone",
   "help.info.faction": "Dire la faction de l'unité ou de la zone, et sa relation à la vôtre",
   "help.info.funds": "Dire les fonds de guerre de la faction qui joue",
+  "help.info.geography": "Géographie : les régions que chaque locomotion rejoint depuis la case",
   "help.info.integrity": "Dire l'intégrité et la classe",
   "help.info.level": "Dire le niveau et l'expérience de l'unité",
   "help.info.movement": "Dire le mouvement restant, la locomotion et le statut",
