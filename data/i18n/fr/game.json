@@ -206,7 +206,12 @@
   "threats.mode.off": "désactivées",
   "threats.mode.targeted": "ciblées",
   "threats.mode_set": "Menaces : {mode}.",
+  "threats.no_cover": "Aucune case couverte par les vôtres.",
   "threats.none": "Aucune menace.",
   "threats.none_allied": "Aucun allié à portée.",
-  "threats.title": "{side, select, allied {Alliés à portée de} other {Menaces sur}} {coordinate}"
+  "threats.safe": "{covered, select, yes {Case sûre et couverte la plus proche} other {Case sûre la plus proche}} : {where}, {coordinate}.",
+  "threats.safe_jump": "{covered, select, yes {Case sûre et couverte la plus proche} other {Case sûre la plus proche}}, {where}.",
+  "threats.title": "{side, select, allied {Alliés à portée de} other {Menaces sur}} {coordinate}",
+  "threats.unsafe": "{covered, select, yes {Aucune case sûre et couverte} other {Aucune case sûre}} ; la moins menacée : {where}, {coordinate}, {threat}.",
+  "threats.unsafe_jump": "{covered, select, yes {Aucune case sûre et couverte} other {Aucune case sûre}} ; la moins menacée, {where}, {threat}."
 }

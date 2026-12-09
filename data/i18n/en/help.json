@@ -77,6 +77,7 @@
   "help.threats.cycleMode": "Tactical view: next mode (off, enemy threats, targeted, allied)",
   "help.threats.list": "Threats on the cell, according to the mode",
   "help.threats.listMenu": "Threats on the cell in a menu, to move the cursor there",
+  "help.threats.safeCell": "Nearest safe cell, according to the mode; when choosing a cell, the cursor jumps there",
   "help.title": "Key help",
   "help.unload.cancel": "Cancel unloading and go back to the map",
   "help.unload.confirm": "Unload onto this cell",

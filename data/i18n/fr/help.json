@@ -77,6 +77,7 @@
   "help.threats.cycleMode": "Vision tactique : mode suivant (désactivée, menaces ennemies, ciblées, alliées)",
   "help.threats.list": "Menaces de la case, selon le mode",
   "help.threats.listMenu": "Menaces de la case dans un menu, pour y amener le curseur",
+  "help.threats.safeCell": "Case sûre la plus proche, selon le mode ; en choisissant une case, le curseur y saute",
   "help.title": "Aide des touches",
   "help.unload.cancel": "Annuler le débarquement et revenir à la carte",
   "help.unload.confirm": "Débarquer sur cette case",

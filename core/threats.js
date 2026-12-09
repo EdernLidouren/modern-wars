@@ -23,11 +23,12 @@
 // La carte se calcule une fois pour un état et un savoir (threatMap) ; on
 // l'interroge ensuite case par case (threatsAt), autant qu'on veut.
 
-import { WEAPON_SLOTS } from "./content.js";
-import { unitById, areAllied } from "./game.js";
+import { WEAPON_SLOTS, moveCost } from "./content.js";
+import { unitById, areAllied, groundAt } from "./game.js";
 import { visibleUnits } from "./visibility.js";
 import { reachableCells } from "./movement.js";
-import { damageOf, classOf } from "./combat.js";
+import { damageOf, classOf, distance } from "./combat.js";
+import { straightDistance } from "./survey.js";
 import { RULES } from "../config/rules.js";
 
 // La carte des menaces que connaît `viewer` : pour chaque case, les armes
@@ -95,6 +96,57 @@ export function threatsAt(state, content, map, x, y, { side = "enemy", subject =
     })
     .filter((threat) => threat !== null && threat.unitId !== subject.id)
     .sort((a, b) => b.damage - a.damage || a.unitId - b.unitId);
+}
+
+// La case sûre la plus proche de `from`, lue dans `map` : celle qu'aucune
+// arme ennemie ne peut frapper (doc/interface.md/"Les menaces").
+//   subject : l'unité à mettre à l'abri, ou null. Avec elle, seules comptent
+//             les armes qui peuvent la viser, et seules les cases où elle
+//             peut se tenir (un sol praticable, libre de toute unité qu'on
+//             voit) ; sans elle, toute menace ennemie compte, partout ;
+//   cells   : les cases parmi lesquelles chercher ([{ x, y }], ex. les
+//             destinations d'un déplacement), au lieu de toute la carte ;
+//   covered : ne retenir que les cases qu'au moins une de ses unités ou
+//             d'un allié (autre que le sujet) peut frapper : à l'abri, et
+//             sous la protection des siens.
+// -> null s'il n'y a aucune case candidate (aucune couverte), sinon
+//   { x, y, steps, safe, level, count } : `safe` si rien ne la menace ;
+//   sinon, faute de case sûre, la MOINS menacée, `level` étant le plus gros
+//   dégât estimé contre le sujet (le nombre de menaces sans sujet) et
+//   `count` le nombre d'unités ennemies qui la menacent. À égalité, la plus
+//   proche en pas, puis à vol d'oiseau, puis dans l'ordre de lecture.
+export function safestCell(state, content, map, from, { subject = null, cells = null, covered = false } = {}) {
+  const width = map.width;
+  const height = state.terrain.length;
+  const occupied = new Set(
+    visibleUnits(state, content, map.viewer)
+      .filter((unit) => subject === null || unit.id !== subject.id)
+      .map((unit) => unit.y * width + unit.x)
+  );
+  const standable = (x, y) => subject === null || (moveCost(content, subject.type, groundAt(state, content, x, y)) !== null && !occupied.has(y * width + x));
+  const candidates = cells ?? Array.from({ length: width * height }, (_, i) => ({ x: i % width, y: Math.floor(i / width) })).filter(({ x, y }) => standable(x, y));
+  const rated = [];
+  for (const { x, y } of candidates) {
+    if (covered) {
+      const allies = threatsAt(state, content, map, x, y, { side: "allied" }).filter((threat) => subject === null || threat.unitId !== subject.id);
+      if (allies.length === 0) continue;
+    }
+    const enemies = threatsAt(state, content, map, x, y, { side: "enemy", subject });
+    const level = subject === null ? enemies.length : enemies[0]?.damage ?? 0;
+    rated.push({ x, y, steps: distance(from, { x, y }), safe: enemies.length === 0, level, count: enemies.length });
+  }
+  if (rated.length === 0) return null;
+  rated.sort(
+    (a, b) =>
+      Number(b.safe) - Number(a.safe) ||
+      a.level - b.level ||
+      a.count - b.count ||
+      a.steps - b.steps ||
+      straightDistance(from, a) - straightDistance(from, b) ||
+      a.y - b.y ||
+      a.x - b.x
+  );
+  return rated[0];
 }
 
 // Les cases à `min` à `max` pas de `origin`, dans la carte (index de case).

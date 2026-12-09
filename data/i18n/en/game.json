@@ -206,7 +206,12 @@
   "threats.mode.off": "off",
   "threats.mode.targeted": "targeted",
   "threats.mode_set": "Threats: {mode}.",
+  "threats.no_cover": "No cell covered by your units.",
   "threats.none": "No threat.",
   "threats.none_allied": "No ally in range.",
-  "threats.title": "{side, select, allied {Allies in range of} other {Threats on}} {coordinate}"
+  "threats.safe": "{covered, select, yes {Nearest safe and covered cell} other {Nearest safe cell}}: {where}, {coordinate}.",
+  "threats.safe_jump": "{covered, select, yes {Nearest safe and covered cell} other {Nearest safe cell}}, {where}.",
+  "threats.title": "{side, select, allied {Allies in range of} other {Threats on}} {coordinate}",
+  "threats.unsafe": "{covered, select, yes {No safe and covered cell} other {No safe cell}}; the least threatened: {where}, {coordinate}, {threat}.",
+  "threats.unsafe_jump": "{covered, select, yes {No safe and covered cell} other {No safe cell}}; the least threatened, {where}, {threat}."
 }

@@ -252,6 +252,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   const threatView = makeThreatView({
     content,
     subjectOf: (state) => {
+      // En visant où débarquer : l'unité qui débarque, pas le transport.
+      if (ui.target?.kind === "unload") return unitById(state, ui.target.unitId)?.cargo.find((carried) => carried.id === ui.target.cargoId) ?? null;
       if (ui.target) return unitById(state, ui.target.unitId);
       if (!ui.picked || ui.picked.faction !== state.currentFaction) return null;
       return unitById(state, ui.picked.id) ?? null;
@@ -305,13 +307,14 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // refus double le texte hors de portée en visant ; en explorant, sur une
   // de ses unités qui ne peut plus agir, ou sur une case dans le brouillard
   // (un son à lui viendra).
-  function moveCursor(state, x, y) {
+  // `intro` (facultatif) : une phrase dite avant la case.
+  function moveCursor(state, x, y, intro = null) {
     ui.cursor = { x, y };
     const refused = ui.target
       ? !AIMS[ui.target.kind].aimable(state, x, y)
       : isSpentOwnUnit(state, unitAt(state, content, x, y)) || !inSight(state, content, x, y);
     if (refused) playMenuSound("refusal");
-    announce(currentLine(state), { assertive: true });
+    announce(intro ? joinSentences(intro, currentLine(state)) : currentLine(state), { assertive: true });
   }
 
   // Ce que dit la case du curseur dans le mode courant : la case, ou ce
@@ -871,6 +874,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       threatView.onCycle();
       return;
     }
+    if (action === "safeCell") {
+      onSafeCell(state);
+      return;
+    }
     const { x, y } = ui.cursor;
     const details = threatView.detailsOf(state, x, y);
     if (details.items.length === 0) {
@@ -899,6 +906,22 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       })),
     };
     pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // Maj+C : la case sûre la plus proche. En choisissant une case (une
+  // destination, où débarquer), on la cherche parmi les cases permises et le
+  // curseur y saute après l'avoir annoncée (Maj+Origine le ramène) ; ailleurs,
+  // on la dit seulement, sa distance et sa direction.
+  function onSafeCell(state) {
+    const choosing = ui.target && (ui.target.kind === "move" || ui.target.kind === "unload");
+    const { found, text, intro } = threatView.safeOf(state, ui.cursor, choosing ? ui.target.cells : null);
+    if (found === null) playMenuSound("refusal");
+    if (!choosing || found === null) {
+      announce(text, { assertive: true });
+      return;
+    }
+    scanner.rememberCursor();
+    moveCursor(state, found.x, found.y, intro);
   }
 
   // Maj+E : les résultats du radar, un par ligne, du plus proche au plus

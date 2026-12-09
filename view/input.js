@@ -104,11 +104,13 @@ export const RADAR_BINDINGS = defineBindings("radar", {
 });
 
 // La VISION TACTIQUE (view/threats.js, doc/interface.md/"Les menaces") : C
-// change le mode, qui ajoute la menace à l'annonce des cases ; X dit les
+// change le mode, qui ajoute la menace à l'annonce des cases ; Maj+C cherche
+// la case sûre la plus proche ; X dit les
 // menaces de la case, Maj+X en fait un menu. Le même dans tous les modes,
 // résolu AVANT la table du mode, avec sa propre section d'aide.
 export const THREAT_BINDINGS = defineBindings("threats", {
   cycleMode: { keys: ["c"], mods: [] },
+  safeCell: { keys: ["c"], mods: ["shift"] },
   list: { keys: ["x"], mods: [] },
   listMenu: { keys: ["x"], mods: ["shift"] },
 });

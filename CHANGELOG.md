@@ -257,6 +257,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   ciblées, alliées), qui ajoute la menace à l'annonce des cases (« 3 menaces »,
   « menace 68 % » contre l'unité qui vise ou celle désignée, « 2 alliés à portée »,
   « 80 % possible » sur un ennemi). X dit les menaces de la case, Maj+X en fait un menu.
+  Maj+C cherche la case sûre la plus proche (et couverte par les siens en mode allié) :
+  dite sur la carte, le curseur y saute en choisissant une case.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

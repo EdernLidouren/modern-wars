@@ -317,6 +317,23 @@ désignée (Tab, virgule, deux-points) si elle est encore là.
   sa fiche (table `threatList`, les touches propres du menu). Sans menace, la même
   phrase que X.
 
+- **Maj+C** : la case sûre la plus proche du curseur, celle qu'aucune arme ennemie ne
+  peut frapper (`core/threats.js`/`safestCell`), selon le mode : avec le sujet (seules
+  les armes qui le visent, seules les cases où il peut se tenir), sauf en mode
+  « ennemies », qui compte toutes les menaces, partout ; en mode allié, sûre ET couverte
+  par au moins une de ses unités ou d'un allié, autre que le sujet. Faute de case sûre,
+  la moins menacée (le plus petit dégât estimé, puis le moins de menaces), dite comme
+  telle. À égalité, la plus proche en cases, puis à vol d'oiseau, puis dans l'ordre de
+  lecture.
+  - Sur la carte : elle se dit seulement, sa distance, sa direction et sa coordonnée
+    (« Case sûre la plus proche : 3 cases est, E - 2. »).
+  - En choisissant une case (une destination, où débarquer) : on la cherche parmi les
+    cases permises, et le curseur y saute, précédé de l'annonce (« Case sûre la plus
+    proche, 3 cases est. Route en E - 2, 3 points »). Maj+Origine le ramène, avec la case
+    de retour du scanner.
+  - Aucune case couverte en mode allié : « Aucune case couverte par les vôtres. », avec
+    le son de refus.
+
 Le mode est de la présentation : jamais sauvegardé, désactivé au chargement du jeu.
 
 ## Le menu d'actions

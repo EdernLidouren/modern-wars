@@ -6,7 +6,7 @@
 // furtivité). Lancées par core/checks/index.js/runChecks (`node
 // tools/run-checks.js threats`).
 
-import { threatMap, threatsAt } from "../threats.js";
+import { threatMap, threatsAt, safestCell } from "../threats.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -118,5 +118,35 @@ export default function checkThreats(run) {
     // En 4, l'antiaérien vert sous le feu bleu : côté allié, avec lui pour
     // sujet, l'artillerie bleue (3 pas).
     run.same("côté allié, un ennemi pour sujet : ce qu'on peut lui infliger", ["4:primary:50"], at(4, { side: "allied", subject: state.units[2] }));
+  });
+
+  run.section("la case sûre la plus proche", () => {
+    // Sur 12 cases : le rouge en 0, le fantassin vert en 3, qui frappe de 0
+    // à 6 (le rouge lui barre la route) ; l'artillerie bleue en 11 couvre 8
+    // et 9 ; un bois en 2.
+    const state = scene([["grunt", "red", 0], ["grunt", "green", 3], ["artillery", "blue", 11]], { width: 12, woods: [2] });
+    const map = threatMap(state, content, "red");
+    const grunt = state.units[0];
+    const pick = (options) => {
+      const found = safestCell(state, content, map, { x: 0, y: 0 }, options);
+      return found && `${found.x}:${found.safe}:${found.level}:${found.count}`;
+    };
+    run("la plus proche hors de toute menace", "7:true:0:0", pick({ subject: grunt }));
+    run("à l'abri ET couverte par les siens", "8:true:0:0", pick({ subject: grunt, covered: true }));
+    // Parmi 1 et 2 seulement, toutes deux menacées : le bois de 2, où le fusil
+    // ne fait que 20, l'emporte sur 1, plus proche, où il fait 40.
+    run("aucune sûre : la moins menacée, la couverture comprise", "2:false:20:1", pick({ subject: grunt, cells: [{ x: 1, y: 0 }, { x: 2, y: 0 }] }));
+    run("sans sujet : la plus proche sans aucune menace", "7:true:0:0", pick({}));
+    // Le sujet ne se couvre pas lui-même : seul, sans allié, rien n'est couvert.
+    const alone = scene([["artillery", "red", 0], ["grunt", "green", 9]], { width: 12 });
+    run(
+      "aucune case couverte : null (le sujet ne se couvre pas lui-même)",
+      null,
+      safestCell(alone, content, threatMap(alone, content, "red"), { x: 0, y: 0 }, { subject: alone.units[0], covered: true })
+    );
+    // Une case occupée n'est pas une place pour le sujet.
+    const crowded = scene([["grunt", "red", 0], ["grunt", "green", 3], ["grunt", "red", 7]], { width: 12 });
+    const blocked = safestCell(crowded, content, threatMap(crowded, content, "red"), { x: 0, y: 0 }, { subject: crowded.units[0] });
+    run("une case occupée n'est pas candidate", 8, blocked.x);
   });
 }

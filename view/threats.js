@@ -17,7 +17,7 @@
 //              combien de ses unités et d'alliés
 //              peuvent frapper la case.
 
-import { threatMap, threatsAt } from "../core/threats.js";
+import { threatMap, threatsAt, safestCell } from "../core/threats.js";
 import { directionOf, stepDistance } from "../core/survey.js";
 import { unitById, areAllied } from "../core/game.js";
 import { t } from "../data/i18n/index.js";
@@ -28,7 +28,7 @@ export const THREAT_MODES = ["off", "enemy", "targeted", "allied"];
 
 // `content` : le registre ; `subjectOf(state)` : l'unité de la faction qui
 // joue dont la menace ciblée parle, ou null.
-// -> { onCycle(), cellText(state, x, y), detailsOf(state, x, y) }.
+// -> { onCycle(), cellText(state, x, y), detailsOf(state, x, y), safeOf(state, from, cells) }.
 export function makeThreatView({ content, subjectOf }) {
   let mode = "off";
   // La carte du dernier état et du dernier savoir demandés : un nouvel état
@@ -98,5 +98,28 @@ export function makeThreatView({ content, subjectOf }) {
     };
   }
 
-  return { onCycle, cellText, detailsOf };
+  // Maj+C : la case sûre la plus proche de `from`, selon le mode : avec le
+  // sujet, sauf en mode « ennemies », qui compte toutes les menaces ; en
+  // mode allié, sûre ET couverte par les siens. `cells` : où chercher (les
+  // cases d'une visée), toute la carte si null.
+  // -> { found, text, intro } : `found`, la case (core/threats.js/
+  // safestCell) ou null ; `text`, ce que dit la carte (la case, sa distance
+  // et sa direction) ; `intro`, ce qui précède la case quand le curseur y
+  // saute.
+  function safeOf(state, from, cells) {
+    const subject = mode === "enemy" ? null : subjectOf(state);
+    const covered = mode === "allied";
+    const found = safestCell(state, content, mapOf(state), from, { subject, cells, covered });
+    if (found === null) {
+      const none = t("threats.no_cover");
+      return { found, text: none, intro: none };
+    }
+    const where = found.steps === 0 ? t("scanner.here") : t("radar.distance", { steps: found.steps, direction: t(`scanner.direction.${directionOf(from, found)}`) });
+    const head = { covered: covered ? "yes" : "no", where, coordinate: coordinateOf(state, found.x, found.y) };
+    if (found.safe) return { found, text: t("threats.safe", head), intro: t("threats.safe_jump", head) };
+    const threat = subject === null ? t("threats.count", { count: found.count }) : t("threats.damage", { damage: found.level, count: found.count });
+    return { found, text: t("threats.unsafe", { ...head, threat }), intro: t("threats.unsafe_jump", { ...head, threat }) };
+  }
+
+  return { onCycle, cellText, detailsOf, safeOf };
 }
