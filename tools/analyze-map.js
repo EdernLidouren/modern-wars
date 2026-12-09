@@ -1,0 +1,60 @@
+// L'ANALYSE D'UNE CARTE au terminal, avec Node : ce que le core reconnaît de
+// sa géographie (doc/map-analysis.md), en texte, pour la vérifier sans le
+// navigateur et la lire au lecteur d'écran. Jamais chargé par le jeu.
+//
+//   node tools/analyze-map.js          -> toutes les cartes de data/maps/
+//   node tools/analyze-map.js test     -> seulement ces cartes
+//
+// Pour chaque carte : ses régions d'accès (core/regions.js), les locomotions
+// dont la région est la même regroupées, avec leur taille, leur étendue et
+// leurs zones. Les coordonnées sont celles du jeu par défaut (colonnes en
+// lettres, lignes comptées depuis le haut).
+
+import { installFileFetch } from "./node-fetch.js";
+import { formatCoordinate } from "../lib/coordinate-label.js";
+
+installFileFetch();
+const { CONTENT } = await import("../data/content/index.js");
+const { MAPS } = await import("../data/maps/index.js");
+const { createGame } = await import("../core/game.js");
+const { accessRegions } = await import("../core/regions.js");
+
+const wanted = process.argv.slice(2);
+const unknown = wanted.filter((id) => !(id in MAPS));
+if (unknown.length > 0) {
+  console.log(`Carte inconnue : ${unknown.join(", ")}. Cartes : ${Object.keys(MAPS).join(", ")}.`);
+  process.exitCode = 1;
+}
+
+for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : Object.keys(MAPS)) {
+  const map = MAPS[id];
+  const state = createGame(map, CONTENT);
+  const analysis = accessRegions(state, CONTENT);
+  const at = (x, y) => formatCoordinate(x, y, analysis.height, { alphaX: true, invertY: true });
+  // Les zones et leur propriétaire au départ, lus sur la carte (la région ne
+  // connaît que leur type et leur place).
+  const ownerAt = (x, y) => map.zones.find((zone) => zone.x === x && zone.y === y)?.faction ?? "neutre";
+
+  console.log(`Carte ${id} : ${analysis.width} colonnes sur ${analysis.height} lignes.`);
+  console.log("Régions d'accès :");
+  // Une région par ensemble de cases distinct, avec toutes les locomotions qui
+  // la partagent.
+  const distinct = [];
+  for (const [locomotion, { regions }] of Object.entries(analysis.byLocomotion)) {
+    for (const region of regions) {
+      const key = region.cells.join(",");
+      const same = distinct.find((entry) => entry.key === key);
+      if (same) same.locomotions.push(locomotion);
+      else distinct.push({ key, locomotions: [locomotion], region });
+    }
+  }
+  for (const { locomotions, region } of distinct) {
+    const { minX, minY, maxX, maxY } = region.box;
+    const zones = region.zones.map((zone) => `${zone.type} ${ownerAt(zone.x, zone.y)} en ${at(zone.x, zone.y)}`);
+    console.log(
+      `- ${locomotions.join(", ")} : ${region.cells.length} cases, de ${at(minX, minY)} à ${at(maxX, maxY)}` +
+        (zones.length > 0 ? `, ${zones.length} ${zones.length > 1 ? "zones" : "zone"} : ${zones.join(" ; ")}.` : ", aucune zone.")
+    );
+  }
+  console.log("");
+}

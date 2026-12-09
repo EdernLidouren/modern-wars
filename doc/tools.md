@@ -30,6 +30,13 @@ Où va un nouveau test : `core/checks/<domaine>.check.js` pour une règle du jeu
 autonome (il construit ses propres données) ; chaque nouveau domaine a sa ligne dans
 `SUITES`.
 
+## Analyser une carte : `node tools/analyze-map.js`
+
+Ce que le core reconnaît de la géographie d'une carte (`doc/map-analysis.md`), en
+texte : ses régions d'accès, les locomotions qui partagent la même regroupées, leur
+taille, leur étendue et leurs zones avec leur propriétaire au départ.
+`node tools/analyze-map.js test` pour certaines cartes seulement.
+
 ## Textes
 
 - `python tools/check_i18n_parity.py` : parité fr/en, clés triées, typographie

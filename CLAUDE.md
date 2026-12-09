@@ -142,6 +142,8 @@ view/                   # présentation : écrans, menus/, sons d'interface, sau
   encore à trancher se posent à moi, jamais tranchés en silence.
 - **Contenu du jeu** (terrains, locomotions, unités : données et validation) —
   `doc/content.md`. **Cartes et état de partie** — `doc/maps.md`.
+- **Analyse de la carte** (régions d'accès, plus tard groupes et passages, communes au
+  joueur et à l'IA) — `doc/map-analysis.md`.
 - **Accessibilité** — `doc/accessibility.md`. **L'écran de partie** (modes, annonces,
   menus d'actions) — `doc/interface.md`.
 - **Raccourcis et aide** — `doc/help.md`.

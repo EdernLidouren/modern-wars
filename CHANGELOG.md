@@ -259,6 +259,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   « 80 % possible » sur un ennemi). X dit les menaces de la case, Maj+X en fait un menu.
   Maj+C cherche la case sûre la plus proche (et couverte par les siens en mode allié) :
   dite sur la carte, le curseur y saute en choisissant une case.
+- L'analyse de la carte, commune au joueur et à l'IA (`doc/map-analysis.md`) : les outils
+  de grille (`core/grid.js`) et les régions d'accès par locomotion (`core/regions.js`),
+  lisibles au terminal par `node tools/analyze-map.js`.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa
