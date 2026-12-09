@@ -12,6 +12,7 @@ les écrira un jour. Leur format sert d'abord le code.
 ```
 data/maps/
   test.json     # une carte par fichier, son identifiant est le nom du fichier
+  regions.json  # la carte d'analyse : une île, une vallée, des mers séparées
   index.js      # charge les cartes (fetch), les valide, exporte MAPS
 ```
 

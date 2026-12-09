@@ -52,7 +52,7 @@ for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : Object.
     const { minX, minY, maxX, maxY } = region.box;
     const zones = region.zones.map((zone) => `${zone.type} ${ownerAt(zone.x, zone.y)} en ${at(zone.x, zone.y)}`);
     console.log(
-      `- ${locomotions.join(", ")} : ${region.cells.length} cases, de ${at(minX, minY)} à ${at(maxX, maxY)}` +
+      `- ${locomotions.join(", ")} : ${region.cells.length} ${region.cells.length > 1 ? "cases" : "case"}, de ${at(minX, minY)} à ${at(maxX, maxY)}` +
         (zones.length > 0 ? `, ${zones.length} ${zones.length > 1 ? "zones" : "zone"} : ${zones.join(" ; ")}.` : ", aucune zone.")
     );
   }

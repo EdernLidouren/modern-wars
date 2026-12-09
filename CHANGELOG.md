@@ -262,6 +262,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - L'analyse de la carte, commune au joueur et à l'IA (`doc/map-analysis.md`) : les outils
   de grille (`core/grid.js`) et les régions d'accès par locomotion (`core/regions.js`),
   lisibles au terminal par `node tools/analyze-map.js`.
+- Une carte d'analyse (`data/maps/regions.json`) : une île, une vallée fermée aux
+  chenilles, trois mers séparées et une langue de terre.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

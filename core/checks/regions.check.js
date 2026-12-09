@@ -36,15 +36,16 @@ const content = validateContent({
 
 // Une carte d'après des lignes de lettres : . plaine, ^ montagne, ~ mer ;
 // `zones` : [type, x, y]. Une unité rouge et une verte, pour que la partie
-// soit valide, posées en (0, 0) et (1, 0).
+// soit valide, posées sur les cases `at` (par défaut (0, 0) et (1, 0)) : les
+// régions ne les regardent pas.
 const LETTERS = { ".": "plain", "^": "mountain", "~": "sea" };
-function board(rows, zones = []) {
+function board(rows, zones = [], at = [[0, 0], [1, 0]]) {
   return createGame(
     {
       terrain: rows.map((row) => [...row].map((letter) => LETTERS[letter])),
       fog: false,
       factions: [{ id: "red" }, { id: "green" }],
-      units: [{ type: "grunt", faction: "red", x: 0, y: 0 }, { type: "grunt", faction: "green", x: 1, y: 0 }],
+      units: ["red", "green"].map((faction, i) => ({ type: "grunt", faction, x: at[i][0], y: at[i][1] })),
       zones: zones.map(([type, x, y]) => ({ type, x, y })),
     },
     content
@@ -87,6 +88,13 @@ export default function checkRegions(run) {
     run.same("le rectangle d'une région", { minX: 3, minY: 0, maxX: 4, maxY: 1 }, regionOf(analysis, "tread", 3, 0).box);
     run.same("les zones d'une région, sans propriétaire", [{ x: 4, y: 0, type: "city" }], regionOf(analysis, "tread", 3, 0).zones);
     run.same("le port est dans la région des navires", [{ x: 1, y: 1, type: "port" }], regionOf(analysis, "ship", 0, 2).zones);
+    // Une île au milieu d'une mer, et une langue de terre qui coupe la mer
+    // en deux (data/maps/regions.json en grand).
+    const islands = accessRegions(board(["~~~~~", "~.~.~", "~~~~~", ".....", "~~~~~"], [], [[0, 3], [1, 3]]), content);
+    run.same("une île : une région terrestre à elle seule", 1, regionOf(islands, "foot", 3, 1).cells.length);
+    run.same("deux îles, deux régions", [true], [regionOf(islands, "foot", 1, 1) !== regionOf(islands, "foot", 3, 1)]);
+    run.same("une langue de terre coupe la mer en deux", 2, islands.byLocomotion.ship.regions.length);
+    run.same("les airs passent partout", 1, islands.byLocomotion.rotor.regions.length);
   });
 
   run.section("les régions regroupées", () => {

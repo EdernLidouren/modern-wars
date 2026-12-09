@@ -11,7 +11,7 @@ import { createGame } from "../../core/game.js";
 import { CONTENT } from "../content/index.js";
 
 // Les cartes, par identifiant (le nom du fichier sans .json).
-const MAP_IDS = ["test"];
+const MAP_IDS = ["test", "regions"];
 
 const loaded = await Promise.all(MAP_IDS.map((id) => loadJson(`data/maps/${id}.json`)));
 
