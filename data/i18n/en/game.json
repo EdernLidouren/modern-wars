@@ -61,7 +61,7 @@
   "game.move_cancelled": "Move cancelled.",
   "game.moved": "Arrived at {coordinate}.",
   "game.no_action": "{unit} {status, select, passed {has skipped its turn} other {has finished its turn}}.",
-  "game.no_waiting_unit": "No unit can still act.",
+  "game.no_waiting_unit": "No unit left able to act this turn.",
   "game.options.attack_cursor_on_target": "Cursor on the first target when attacking",
   "game.options.attack_cursor_on_target.description": "When choosing the target of an attack, first brings the cursor to the first valid target. When off, the cursor stays on the attacking unit.",
   "game.options.end_turn_review": "End of turn menu",

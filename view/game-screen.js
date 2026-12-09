@@ -18,8 +18,9 @@
 //            n'a plus rien à faire, le dit ; ailleurs, ne fait rien (le son
 //            de refus, sans annonce). Passer sur une de ses unités qui ne peut plus agir
 //            joue le son de refus : l'information arrive même en parcourant vite
-//            la carte. Virgule et deux-points vont à l'unité en attente
-//            précédente ou suivante ; Maj+F finit le tour ; Échap ouvre le menu
+//            la carte. Virgule et deux-points désignent l'unité en attente
+//            précédente ou suivante, sans bouger le curseur, et point-virgule
+//            y amène le curseur ; Maj+F finit le tour ; Échap ouvre le menu
 //            pause.
 //   target : viser une case : la destination d'un déplacement (chaque case
 //            dit son coût, « sur place » pour la case de départ, ou « hors de
@@ -600,7 +601,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // tour, et `cursorOwner` celle à qui est le curseur actuel. Chacune
   // retrouve le sien : sous le brouillard, le curseur laissé par l'une
   // trahirait à l'autre où était son unité.
-  const ui = { game: null, cursor: { x: 0, y: 0 }, cursors: {}, cursorOwner: null, target: null };
+  // `picked` : l'unité en attente que virgule et deux-points ont désignée
+  // ({ faction, id, x, y }, sa case quand elle l'a été), où point-virgule
+  // amène le curseur ; null en début de tour. Elle peut avoir agi depuis :
+  // sa case sert alors de repère pour la suivante.
+  const ui = { game: null, cursor: { x: 0, y: 0 }, cursors: {}, cursorOwner: null, target: null, picked: null };
 
   // Phrase dite UNE fois avant l'annonce d'entrée, puis oubliée : le
   // résultat d'un geste fait depuis un menu qui vient de se refermer, qui
@@ -640,6 +645,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     if (ui.cursorOwner !== null) ui.cursors[ui.cursorOwner] = ui.cursor;
     ui.cursor = ui.cursors[state.currentFaction] ?? { x: 0, y: 0 };
     ui.cursorOwner = state.currentFaction;
+    ui.picked = null;
     const first = waitingUnits(state)[0];
     if (first && pref("turnStartCursor")) {
       ui.cursor = { x: first.x, y: first.y };
@@ -998,6 +1004,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       cycleWaitingUnit(state, action === "nextUnit" ? 1 : -1);
       return;
     }
+    if (action === "goToUnit") {
+      goToPickedUnit(state);
+      return;
+    }
     if (action === "endTurn") {
       requestEndTurn();
       return;
@@ -1059,30 +1069,72 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     popScreen();
   }
 
-  // Le curseur sur l'unité en attente suivante (direction 1) ou précédente
-  // (-1), dans l'ordre de lecture, à partir de la case du curseur : la
-  // première après lui, ou la dernière avant lui. Au bout de la liste, il
-  // repart de l'autre bout, avec le son « wrap » et l'étoile, comme un menu
-  // qui boucle.
+  // Plus aucune unité en attente : le son de refus et la phrase qui le dit.
+  // -> vrai s'il n'y en a plus.
+  function refuseNoWaitingUnit(waiting) {
+    if (waiting.length > 0) return false;
+    playMenuSound("refusal");
+    announce(t("game.no_waiting_unit"), { assertive: true });
+    return true;
+  }
+
+  // L'unité désignée (ui.picked), si elle est de la faction qui joue : son
+  // repère, la case où elle est encore, ou celle où elle a été désignée
+  // (neutralisée depuis). null sinon : le repère est alors le curseur.
+  function pickedSpot(state) {
+    const picked = ui.picked;
+    if (!picked || picked.faction !== state.currentFaction) return null;
+    const unit = unitById(state, picked.id);
+    return unit ? { x: unit.x, y: unit.y } : { x: picked.x, y: picked.y };
+  }
+
+  // L'unité en attente suivante (direction 1) ou précédente (-1) dans
+  // `waiting` (non vide), dans l'ordre de lecture, à partir de l'unité
+  // désignée, ou du curseur s'il n'y en a pas : la première après, ou la
+  // dernière avant ; au bout de la liste, l'autre bout. -> { unit, wrapped }.
+  function nextWaitingUnit(state, waiting, direction) {
+    const width = state.terrain[0].length;
+    const from = pickedSpot(state) ?? ui.cursor;
+    const here = from.y * width + from.x;
+    const indexOf = (unit) => unit.y * width + unit.x;
+    const unit = direction > 0 ? waiting.find((other) => indexOf(other) > here) : waiting.findLast((other) => indexOf(other) < here);
+    if (unit) return { unit, wrapped: false };
+    return { unit: direction > 0 ? waiting[0] : waiting[waiting.length - 1], wrapped: true };
+  }
+
+  function pick(unit) {
+    ui.picked = { faction: unit.faction, id: unit.id, x: unit.x, y: unit.y };
+  }
+
+  // Virgule et deux-points : désignent l'unité en attente précédente ou
+  // suivante et disent sa case, SANS bouger le curseur : on parcourt la
+  // liste en gardant sa place sur la carte, et point-virgule y va. Au bout
+  // de la liste, elle repart de l'autre bout, avec le son « wrap » et
+  // l'étoile, comme un menu qui boucle.
   function cycleWaitingUnit(state, direction) {
     const waiting = waitingUnits(state);
-    if (waiting.length === 0) {
-      playMenuSound("refusal");
-      announce(t("game.no_waiting_unit"), { assertive: true });
-      return;
-    }
-    const width = state.terrain[0].length;
-    const here = ui.cursor.y * width + ui.cursor.x;
-    const indexOf = (unit) => unit.y * width + unit.x;
-    let target = direction > 0 ? waiting.find((unit) => indexOf(unit) > here) : waiting.findLast((unit) => indexOf(unit) < here);
-    const wrapped = !target;
-    if (wrapped) target = direction > 0 ? waiting[0] : waiting[waiting.length - 1];
-    ui.cursor = { x: target.x, y: target.y };
+    if (refuseNoWaitingUnit(waiting)) return;
+    const { unit, wrapped } = nextWaitingUnit(state, waiting, direction);
+    pick(unit);
+    const line = cellText(state, content, unit.x, unit.y);
     if (wrapped) {
       playMenuSound("wrap");
-      announceMenuLine(currentLine(state), true);
+      announceMenuLine(line, true);
       return;
     }
+    announce(line, { assertive: true });
+  }
+
+  // Point-virgule : le curseur sur l'unité désignée, et sa case. Si elle ne
+  // peut plus agir (ou qu'aucune ne l'est encore), sur la suivante en
+  // attente, qu'elle devient.
+  function goToPickedUnit(state) {
+    const waiting = waitingUnits(state);
+    if (refuseNoWaitingUnit(waiting)) return;
+    const picked = pickedSpot(state) && waiting.find((unit) => unit.id === ui.picked.id);
+    const unit = picked ?? nextWaitingUnit(state, waiting, 1).unit;
+    pick(unit);
+    ui.cursor = { x: unit.x, y: unit.y };
     announce(currentLine(state), { assertive: true });
   }
 

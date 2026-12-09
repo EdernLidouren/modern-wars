@@ -64,12 +64,18 @@ Le mode par défaut, table `map`.
     « Zone occupée : recrutement impossible. », avec le son de refus ;
   - ailleurs (case vide, unité adverse ou alliée) : rien, le son de refus seul, sans
     annonce. La case vient d'être dite en y arrivant (Retour arrière la redit).
-- **Virgule et deux-points** : l'unité en attente précédente ou suivante (ni finie ni
-  passée), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en est), à
-  partir de la case du curseur. Le curseur y va et dit sa case. Au bout de la liste, il
-  repart de l'autre bout, avec le son `wrap` et l'étoile. Sans unité en attente :
-  « Aucune unité ne peut encore agir. », son de refus. Touches provisoires, choisies
-  sur un clavier AZERTY : en QWERTY, les deux-points demandent Maj et ne répondent pas.
+- **Virgule et deux-points** : désignent l'unité en attente précédente ou suivante (ni
+  finie ni passée), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en
+  est), à partir de l'unité déjà désignée, ou de la case du curseur s'il n'y en a pas
+  encore ce tour. Elles disent sa case, SANS bouger le curseur. Au bout de la liste, on
+  repart de l'autre bout, avec le son `wrap` et l'étoile.
+- **Point-virgule** : le curseur va sur l'unité désignée, et dit sa case. Si elle ne
+  peut plus agir, ou qu'aucune n'a encore été désignée, il va sur l'unité en attente
+  suivante, qui devient la désignée.
+- Sans unité en attente, ces trois touches disent « Plus aucune unité en mesure d'agir
+  ce tour. », avec le son de refus. Touches provisoires, choisies sur un clavier
+  AZERTY, où elles se suivent : en QWERTY, les deux-points demandent Maj et ne
+  répondent pas.
 - **Les touches d'information** (Retour arrière, F, V, A, S, D, L, W, B, T, R) : voir
   « Informations ».
 - **H** : l'historique de ce qui s'est passé depuis son dernier tour (voir

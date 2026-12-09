@@ -61,7 +61,7 @@
   "game.move_cancelled": "Déplacement annulé.",
   "game.moved": "Arrivée en {coordinate}.",
   "game.no_action": "{unit} {status, select, passed {a passé son tour} other {a fini son tour}}.",
-  "game.no_waiting_unit": "Aucune unité ne peut encore agir.",
+  "game.no_waiting_unit": "Plus aucune unité en mesure d'agir ce tour.",
   "game.options.attack_cursor_on_target": "Curseur sur la première cible en attaque",
   "game.options.attack_cursor_on_target.description": "En choisissant la cible d'une attaque, amène d'abord le curseur sur la première cible valide. Désactivé, le curseur reste sur l'unité qui attaque.",
   "game.options.end_turn_review": "Menu de fin de tour",

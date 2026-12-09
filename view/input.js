@@ -34,9 +34,10 @@ export const GLOBAL_BINDINGS = defineBindings("global", {
 // ne sert au navigateur que dans un champ de texte : il fait sauter le
 // curseur de plusieurs cases (config/interface.js/cursorJump), ici comme en
 // visant.
-// Virgule et deux-points : provisoires, choisis sur un clavier AZERTY, où
-// tous deux se tapent sans Maj ; sur un clavier QWERTY, les deux-points
-// demandent Maj et ne répondent donc pas (modificateurs exacts, lib/input.js).
+// Virgule, point-virgule et deux-points : provisoires, choisis sur un clavier
+// AZERTY, où les trois se suivent et se tapent sans Maj ; sur un clavier
+// QWERTY, les deux-points demandent Maj et ne répondent donc pas
+// (modificateurs exacts, lib/input.js).
 export const MAP_BINDINGS = defineBindings("map", {
   up: { keys: ["ArrowUp"], mods: [] },
   down: { keys: ["ArrowDown"], mods: [] },
@@ -49,6 +50,7 @@ export const MAP_BINDINGS = defineBindings("map", {
   act: { keys: ["Enter", " "], mods: [] },
   previousUnit: { keys: [","], mods: [] },
   nextUnit: { keys: [":"], mods: [] },
+  goToUnit: { keys: [";"], mods: [] },
   history: { keys: ["h"], mods: [] },
   endTurn: { keys: ["f"], mods: ["shift"] },
   save: { keys: ["s"], mods: ["shift"] },
