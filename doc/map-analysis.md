@@ -1,7 +1,7 @@
 # L'analyse de la carte
 
 Ce que le core reconnaît de la carte au-delà d'une case : sa géographie (régions
-d'accès, îles, paysage), les itinéraires, et plus tard ses groupes d'unités et ses
+d'accès, îles, paysage), les itinéraires, les groupes d'unités, et plus tard ses
 passages. Ce qu'un joueur voyant saisit d'un coup d'œil,
 et ce que l'IA doit savoir pour décider : les deux posent les mêmes questions, le core
 y répond une fois pour les deux. La carte des menaces, de la même famille, est décrite
@@ -20,10 +20,11 @@ bibliothèque, pour garder la maîtrise de l'ordre des résultats :
 
 - `gridNeighbors` : les voisines d'une case ;
 - `gridComponents` : les composantes connexes (de proche en proche, sans passer par
-  une case interdite).
+  une case interdite) ;
+- `gridRegions` : les régions de cases voisines de même clé, coins compris ou non
+  (`gridNeighborsWithCorners`).
 
-Viendront, à leur étape : les points d'articulation (les passages), le regroupement de
-proche en proche (les groupes d'unités).
+Viendront, à leur étape : les points d'articulation (les passages).
 
 ## Les régions d'accès
 
@@ -121,6 +122,30 @@ naval ou aérien pour une autre région, un détour pour des ennemis).
 Le calcul : un Dijkstra sur les couples (case, tour), qui garde à chacun les points
 dépensés dans le tour ; depuis chacun, entrer dans une voisine si les points suffisent,
 ou finir le tour sur place si l'on peut s'y arrêter.
+
+## Les groupes d'unités
+
+`core/groups.js`/`unitGroups` : les forces telles qu'on les voit. Des unités d'une même
+faction proches les unes des autres, de proche en proche : deux unités sont du même
+groupe quand on passe de l'une à l'autre par des unités de cette faction distantes
+chacune de 2 cases au plus (`config/analysis.js`/`groupLink`, une case vide au plus
+entre elles). Où l'ennemi masse ses forces, où il est dispersé, quelle unité est
+isolée, donc vulnérable.
+
+- **Par faction**, pas par équipe : deux alliés côte à côte font deux groupes, chacun
+  de sa couleur.
+- **D'après ce que voit la faction qui regarde** : ni unité dans le brouillard, ni
+  unité furtive cachée hors de son camp. Les unités à bord n'y sont pas.
+- Chaque groupe : ses unités, son **centre** (la case de son unité la plus proche de
+  la moyenne des positions, une vraie case où amener le curseur), le rectangle qui le
+  contient. Une unité isolée est un groupe d'une seule.
+- L'ordre ne dépend que des positions (l'ordre de lecture de la première unité de
+  chaque groupe), jamais de l'ordre des calculs : il reste déterministe.
+
+Des groupes **observés**, recalculés à chaque état : un constat. Les **formations**
+qu'une IA décidera de constituer seront autre chose, des intentions gardées dans
+l'état : un tank qui attend son hélicoptère et son artillerie forme déjà un groupe
+d'attaque sans être encore à côté d'eux.
 
 ## La carte d'analyse
 

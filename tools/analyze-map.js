@@ -8,7 +8,8 @@
 // Pour chaque carte : ses régions d'accès (core/regions.js), les locomotions
 // dont la région est la même regroupées, avec leur taille, leur étendue et
 // leurs zones ; puis ses régions de terrain, par terrain, de la plus grande
-// à la plus petite. Les coordonnées sont celles du jeu par défaut (colonnes en
+// à la plus petite ; puis ses groupes d'unités au départ, vus par la première
+// faction de la carte (core/groups.js). Les coordonnées sont celles du jeu par défaut (colonnes en
 // lettres, lignes comptées depuis le haut).
 
 import { installFileFetch } from "./node-fetch.js";
@@ -19,6 +20,8 @@ const { CONTENT } = await import("../data/content/index.js");
 const { MAPS } = await import("../data/maps/index.js");
 const { createGame } = await import("../core/game.js");
 const { accessRegions, terrainRegions } = await import("../core/regions.js");
+const { unitGroups } = await import("../core/groups.js");
+const { allUnits } = await import("../core/game.js");
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((id) => !(id in MAPS));
@@ -69,6 +72,12 @@ for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : Object.
         return region.cells.length === 1 ? `1 case en ${at(minX, minY)}` : `${region.cells.length} cases de ${at(minX, minY)} à ${at(maxX, maxY)}`;
       });
     console.log(`- ${terrain}, ${regions.length} ${regions.length > 1 ? "régions" : "région"} : ${sizes.join(" ; ")}.`);
+  }
+  const viewer = state.factions[0].id;
+  console.log(`Groupes d'unités au départ, vus par ${viewer} :`);
+  for (const group of unitGroups(state, CONTENT, viewer)) {
+    const types = group.units.map((id) => allUnits(state).find((unit) => unit.id === id).type);
+    console.log(`- ${group.faction}, ${group.units.length} ${group.units.length > 1 ? "unités" : "unité"} autour de ${at(group.center.x, group.center.y)} : ${types.join(", ")}.`);
   }
   console.log("");
 }

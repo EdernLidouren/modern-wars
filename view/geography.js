@@ -5,12 +5,16 @@
 
 import { accessRegions, regionsAt, regionOf, recruitRegions, isIsland, terrainRegions, terrainRegionAt } from "../core/regions.js";
 import { turnsTo } from "../core/routes.js";
-import { t } from "../data/i18n/index.js";
-import { unitName, coordinateOf } from "./game-texts.js";
+import { unitGroups, groupOf } from "../core/groups.js";
+import { unitById } from "../core/game.js";
+import { directionOf, stepDistance } from "../core/survey.js";
+import { t, nameRef } from "../data/i18n/index.js";
+import { unitName, coordinateOf, unitAt } from "./game-texts.js";
 import { joinSentences } from "../lib/announce.js";
 
 // `content` : le registre.
-// -> { regionsText(state, x, y), terrainText(state, x, y), routeText(state, unit, x, y, known) }.
+// -> { regionsText(state, x, y), terrainText(state, x, y), routeText(state, unit, x, y, known),
+//      groupText(state, x, y), groupItems(state, from) }.
 export function makeGeography({ content }) {
   // L'analyse de la dernière carte demandée. La géographie ne dépend que du
   // terrain et du type des zones : elle ne se recalcule qu'au changement de
@@ -96,5 +100,61 @@ export function makeGeography({ content }) {
     });
   }
 
-  return { regionsText, terrainText, routeText };
+  // Les groupes que voit la faction qui joue (core/groups.js), recalculés à
+  // chaque état : chaque geste en rend un nouveau.
+  let groupsCache = { state: null, groups: null };
+  function groupsOf(state) {
+    if (groupsCache.state !== state) groupsCache = { state, groups: unitGroups(state, content, state.currentFaction) };
+    return groupsCache.groups;
+  }
+
+  // La composition d'un groupe : un compte par type d'unité, du plus nombreux
+  // au moins nombreux, puis dans l'ordre des types du contenu.
+  function partsOf(state, group) {
+    const counts = new Map();
+    for (const id of group.units) {
+      const type = unitById(state, id).type;
+      counts.set(type, (counts.get(type) ?? 0) + 1);
+    }
+    const order = Object.keys(content.units);
+    return [...counts]
+      .sort(([a, countA], [b, countB]) => countB - countA || order.indexOf(a) - order.indexOf(b))
+      .map(([type, count]) => t("groups.part", { count, noun: nameRef(`unit.${type}.name`) }));
+  }
+
+  // Le nom d'un groupe : « groupe vert ».
+  function groupName(group) {
+    return t(`faction.${group.faction}.member`, { noun: nameRef("game.group.name") });
+  }
+
+  // U : le groupe de l'unité de la case (x, y), sa taille, son centre et sa
+  // composition ; une unité seule se dit isolée.
+  function groupText(state, x, y) {
+    const unit = unitAt(state, content, x, y);
+    if (!unit) return t("groups.none_here");
+    const group = groupOf(groupsOf(state), unit.id);
+    const coordinate = coordinateOf(state, group.center.x, group.center.y);
+    if (group.units.length === 1) return t("groups.single", { unit: unitName(unit), coordinate });
+    return t("groups.group", { name: groupName(group), count: group.units.length, coordinate, parts: partsOf(state, group) });
+  }
+
+  // Maj+U : tous les groupes en vue, du centre le plus proche de `from` au
+  // plus lointain (puis dans l'ordre de lecture), chacun avec sa distance et
+  // sa direction. -> [{ x, y, text }], (x, y) son centre.
+  function groupItems(state, from) {
+    const width = state.terrain[0].length;
+    return groupsOf(state)
+      .map((group) => ({ group, steps: stepDistance(from, group.center) }))
+      .sort((a, b) => a.steps - b.steps || a.group.center.y * width + a.group.center.x - (b.group.center.y * width + b.group.center.x))
+      .map(({ group, steps }) => {
+        const where = steps === 0 ? t("scanner.here") : t("radar.distance", { steps, direction: t(`scanner.direction.${directionOf(from, group.center)}`) });
+        const text =
+          group.units.length === 1
+            ? t("groups.item_single", { unit: unitName(unitById(state, group.units[0])), where })
+            : t("groups.item", { name: groupName(group), count: group.units.length, where, parts: partsOf(state, group) });
+        return { x: group.center.x, y: group.center.y, text };
+      });
+  }
+
+  return { regionsText, terrainText, routeText, groupText, groupItems };
 }

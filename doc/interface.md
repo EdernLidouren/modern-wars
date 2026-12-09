@@ -210,6 +210,18 @@ terrain") : son terrain, sa taille, le rectangle qui la contient (de son coin no
 plus haute que large ou l'inverse : « Montagne, 10 cases, de B - 1 à E - 3. », « Route,
 8 cases, de L - 2 à N - 7, en long du nord au sud. », « Forêt, 1 case seule. »
 
+**U** dit le groupe de l'unité de la case (`doc/map-analysis.md`/"Les groupes
+d'unités") : sa faction, sa taille, son centre et sa composition, du type le plus
+nombreux au moins nombreux : « Groupe vert, 5 unités autour de H - 7 : 2 tanks légers,
+2 infanteries et 1 hélicoptère. » Une unité seule : « Unité isolée : tank léger vert 1,
+en L - 7. » Sans unité sur la case : « Aucune unité ici. »
+
+**Maj+U** ouvre « Groupes d'unités en vue » : tous les groupes, les siens, ceux des
+alliés et des ennemis, du centre le plus proche du curseur au plus lointain, chacun avec
+sa distance et sa direction (« groupe rouge, 4 unités, 3 cases nord-ouest : … »).
+Entrée referme le menu et amène le curseur au centre du groupe ; Maj+Origine le
+ramène, avec la case de retour du scanner.
+
 **I** et **Maj+I** : l'itinéraire jusqu'à la case du curseur, en tours, de l'unité qui
 vise (celle qui se déplace, qui attaque, le transport qui débarque), sinon de l'unité
 désignée : une des siennes (Tab, virgule, deux-points) encore sur la carte, ou une unité

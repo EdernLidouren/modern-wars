@@ -46,6 +46,9 @@
   "game.end_turn.unit": "{unit} at {coordinate}, {ground}{status, select, moved {, moved} interrupted {, move interrupted} other {}}",
   "game.entry": "{text}",
   "game.funds": "War funds {funds} of {max}: +{income} at the start of the turn.",
+  "game.group.name": {
+    "base": "group"
+  },
   "game.handover.start": "Start the turn",
   "game.handover.title": "{faction}'s turn",
   "game.info.ammo": "{ammo} of {max} ammo.",
@@ -156,6 +159,13 @@
   "geography.region": "{locomotions, list}: {cells, plural, one {# cell} other {# cells}}, {zones, plural, =0 {no zone} one {# zone} other {# zones}}{island, select, yes {, island} other {}}.",
   "geography.terrain": "{terrain}, {cells} cells, from {from} to {to}{shape, select, tall {, stretching north to south} wide {, stretching west to east} other {}}.",
   "geography.terrain_single": "{terrain}, a single cell.",
+  "groups.group": "{name}, {count} units around {coordinate}: {parts, list}.",
+  "groups.item": "{name}, {count} units, {where}: {parts, list}",
+  "groups.item_single": "isolated unit: {unit}, {where}",
+  "groups.none_here": "No unit here.",
+  "groups.part": "{count, plural, one {# {noun}} other {# {noun:plural}}}",
+  "groups.single": "Isolated unit: {unit}, at {coordinate}.",
+  "groups.title": "Unit groups in sight",
   "radar.distance": "{steps, plural, one {# cell} other {# cells}} {direction}",
   "radar.item": "{thing}, {where}",
   "radar.nothing": "Range {range}, {targets}: nothing.",

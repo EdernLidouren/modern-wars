@@ -21,6 +21,8 @@
   "help.info.faction": "Tell the faction of the unit or zone, and its relation to yours",
   "help.info.funds": "Tell the war funds of the faction playing",
   "help.info.geography": "Geography: the regions each locomotion reaches from the cell",
+  "help.info.group": "Group of the unit on the cell: its faction, size, centre and make-up",
+  "help.info.groupsMenu": "Unit groups in sight in a menu, nearest first, to move the cursor there",
   "help.info.integrity": "Tell the integrity and the class",
   "help.info.landscape": "Landscape: the region of the same terrain as the cell, its size, extent and shape",
   "help.info.level": "Tell the unit's level and experience",

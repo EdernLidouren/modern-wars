@@ -105,8 +105,10 @@ Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom 
 table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `zone.`, `weapon.`, `unit.`. Ses autres textes (une
 description...) viendront sous le même `<préfixe>.<id>.`. Un nom s'écrit en minuscules
 (`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
-genre...) s'ajoutent quand un gabarit en a besoin. Le domaine `content` des
-vérifications signale tout nom manquant dans une langue.
+genre...) s'ajoutent quand un gabarit en a besoin. Les noms d'unités ont leur
+`plural` dans chaque langue, pour compter les unités d'un groupe (« 2 tanks légers ») :
+une unité nouvelle l'amène avec son nom. Le domaine `content` des vérifications signale
+tout nom manquant dans une langue.
 
 ### Nommer par la couleur de faction
 

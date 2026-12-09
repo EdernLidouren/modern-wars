@@ -1,8 +1,26 @@
 {
-  "unit.corvette.name": "corvette",
-  "unit.engineer.name": "engineer",
-  "unit.helicopter.name": "helicopter",
-  "unit.infantry.name": "infantry",
-  "unit.landing_craft.name": "landing craft",
-  "unit.light_tank.name": "light tank"
+  "unit.corvette.name": {
+    "base": "corvette",
+    "plural": "corvettes"
+  },
+  "unit.engineer.name": {
+    "base": "engineer",
+    "plural": "engineers"
+  },
+  "unit.helicopter.name": {
+    "base": "helicopter",
+    "plural": "helicopters"
+  },
+  "unit.infantry.name": {
+    "base": "infantry",
+    "plural": "infantry"
+  },
+  "unit.landing_craft.name": {
+    "base": "landing craft",
+    "plural": "landing craft"
+  },
+  "unit.light_tank.name": {
+    "base": "light tank",
+    "plural": "light tanks"
+  }
 }

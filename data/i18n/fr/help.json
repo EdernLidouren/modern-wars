@@ -21,6 +21,8 @@
   "help.info.faction": "Dire la faction de l'unité ou de la zone, et sa relation à la vôtre",
   "help.info.funds": "Dire les fonds de guerre de la faction qui joue",
   "help.info.geography": "Géographie : les régions que chaque locomotion rejoint depuis la case",
+  "help.info.group": "Groupe de l'unité de la case : sa faction, sa taille, son centre et sa composition",
+  "help.info.groupsMenu": "Groupes d'unités en vue dans un menu, du plus proche au plus lointain, pour y amener le curseur",
   "help.info.integrity": "Dire l'intégrité et la classe",
   "help.info.landscape": "Paysage : la région du même terrain que la case, sa taille, son étendue et sa forme",
   "help.info.level": "Dire le niveau et l'expérience de l'unité",

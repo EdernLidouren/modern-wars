@@ -279,6 +279,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Les régions de terrain (`core/regions.js`/`terrainRegions`) : le paysage, les cases voisines
   du même terrain, coins compris. Maj+G dit celle de la case, sa taille, son étendue et sa
   forme ; `tools/analyze-map.js` les liste.
+- Les groupes d'unités (`core/groups.js`) : les unités d'une faction à 2 cases au plus les
+  unes des autres, de proche en proche, d'après ce que voit la faction. U dit le groupe de
+  l'unité de la case, Maj+U les liste dans un menu pour y amener le curseur. Les noms
+  d'unités ont leur pluriel.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

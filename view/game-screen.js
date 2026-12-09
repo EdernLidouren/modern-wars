@@ -636,11 +636,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       openCellSheet(state, x, y, unit);
       return;
     }
+    if (action === "groupsMenu") {
+      openGroupsMenu(state);
+      return;
+    }
     const texts = {
       whereAmI: () => currentLine(state),
       turnInfo: () => turnText(state),
       geography: () => geography.regionsText(state, x, y),
       landscape: () => geography.terrainText(state, x, y),
+      group: () => geography.groupText(state, x, y),
       route: () => routeText(state, x, y, false),
       routeKnown: () => routeText(state, x, y, true),
       funds: () => fundsText(state, content),
@@ -975,6 +980,29 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         labelParams: { text: radar.itemText(state, item) },
         // Le menu se referme, et l'écran de partie, revenu au sommet, saute
         // AU LIEU de redire la case (voir onReturn).
+        onActivate: () => {
+          onReturn = () => {
+            scanner.rememberCursor();
+            moveCursor(getSession(), item.x, item.y);
+          };
+          popScreen();
+        },
+      })),
+    };
+    pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // Maj+U : les groupes d'unités en vue, du plus proche au plus lointain ;
+  // Entrée referme le menu et amène le curseur au centre du groupe
+  // (Maj+Origine le ramène).
+  function openGroupsMenu(state) {
+    const items = geography.groupItems(state, ui.cursor);
+    const menu = {
+      title: "groups.title",
+      closable: true,
+      entries: items.map((item) => ({
+        label: "game.entry",
+        labelParams: { text: item.text },
         onActivate: () => {
           onReturn = () => {
             scanner.rememberCursor();

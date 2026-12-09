@@ -1,26 +1,32 @@
 {
   "unit.corvette.name": {
     "base": "corvette",
-    "gender": "f"
+    "gender": "f",
+    "plural": "corvettes"
   },
   "unit.engineer.name": {
     "base": "génie",
-    "gender": "m"
+    "gender": "m",
+    "plural": "génies"
   },
   "unit.helicopter.name": {
     "base": "hélicoptère",
-    "gender": "m"
+    "gender": "m",
+    "plural": "hélicoptères"
   },
   "unit.infantry.name": {
     "base": "infanterie",
-    "gender": "f"
+    "gender": "f",
+    "plural": "infanteries"
   },
   "unit.landing_craft.name": {
     "base": "chaland",
-    "gender": "m"
+    "gender": "m",
+    "plural": "chalands"
   },
   "unit.light_tank.name": {
     "base": "tank léger",
-    "gender": "m"
+    "gender": "m",
+    "plural": "tanks légers"
   }
 }
