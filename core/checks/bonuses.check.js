@@ -14,13 +14,18 @@ import { RULES } from "../../config/rules.js";
 // hélicoptère, sans bonus ; une forêt couvrante, un abri plus encore.
 const content = validateContent({
   factions: { red: {}, green: {} },
-  classes: { troop: {}, armor: {}, copter: {} },
+  classes: { troop: {}, armor: {}, copter: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, rotor: { layer: "air" } },
   terrains: {
     field: { moveCosts: { foot: 1, rotor: 1 }, cover: 0 },
     forest: { moveCosts: { foot: 1, rotor: 1 }, cover: 30 },
   },
-  zones: { bunker: { moveCosts: { foot: 1, rotor: 1 }, cover: 50 } },
+  zones: {
+    bunker: { class: "structure", moveCosts: { foot: 1, rotor: 1 }, cover: 50 },
+    // Des fortifications : un bonus contre toute classe, un malus contre
+    // une, et une valeur nulle, qui ne compte pas.
+    fort: { class: "structure", moveCosts: { foot: 1 }, cover: 10, defenseBonus: { copter: -10, all: 25, armor: 0 } },
+  },
   weapons: {},
   units: {
     // Un bonus offensif contre toute classe, un malus contre une classe, et
@@ -97,7 +102,15 @@ export default function checkBonuses(run) {
         .filter((source) => source.source === "veterancy")
         .map((source) => source.value)
     );
-    run.same("une zone n'a pas encore de bonus", [], zoneBonuses(zoneAt(state, 2, 0)));
+    run.same("une zone sans fortifications n'a pas de bonus, sa couverture ne compte pas", [], zoneBonuses(content, zoneAt(state, 2, 0)));
+    run.same(
+      "les fortifications d'une zone : toute classe d'abord, puis l'ordre du contenu, sans valeur nulle",
+      [
+        { source: "fortification", kind: "defense", against: "all", value: 25 },
+        { source: "fortification", kind: "defense", against: "copter", value: -10 },
+      ],
+      zoneBonuses(content, { x: 0, y: 0, type: "fort", faction: "red", integrity: 100, capture: 0 })
+    );
   });
 
   run.section("totaux et catégories", () => {

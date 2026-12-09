@@ -16,13 +16,13 @@ import { validateContent } from "../content.js";
 // mortier qui tire de 2 à 3 cases, un cerf-volant qui vole.
 const content = validateContent({
   factions: { red: {}, blue: {}, green: {} },
-  classes: { troop: {}, flyer: {} },
+  classes: { troop: {}, flyer: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, wing: { layer: "air" } },
   terrains: {
     field: { moveCosts: { foot: 1, wing: 1 }, cover: 0 },
     wood: { moveCosts: { foot: 1, wing: 1 }, cover: 0, conceals: true },
   },
-  zones: { camp: { moveCosts: { foot: 1, wing: 1 }, cover: 0, vision: 0 } },
+  zones: { camp: { class: "structure", moveCosts: { foot: 1, wing: 1 }, cover: 0, vision: 0 } },
   weapons: {
     rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 50, flyer: 50 } },
     mortar: { minRange: 2, maxRange: 3, afterMove: false, damage: { troop: 30 } },

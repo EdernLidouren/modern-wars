@@ -15,13 +15,13 @@ import { validateContent } from "../content.js";
 // voit à 2, un cerf-volant qui vole, un camp aveugle.
 const content = validateContent({
   factions: { red: {}, blue: {} },
-  classes: { troop: {} },
+  classes: { troop: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, wing: { layer: "air" } },
   terrains: {
     field: { moveCosts: { foot: 1, wing: 1 }, cover: 0 },
     wood: { moveCosts: { foot: 1, wing: 1 }, cover: 0, conceals: true },
   },
-  zones: { camp: { moveCosts: { foot: 1, wing: 1 }, cover: 0, vision: 0 } },
+  zones: { camp: { class: "structure", moveCosts: { foot: 1, wing: 1 }, cover: 0, vision: 0 } },
   weapons: { rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 40 } } },
   units: {
     scout: { class: "troop", locomotion: "foot", movement: 8, vision: 1, weapons: { secondary: "rifle" } },

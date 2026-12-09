@@ -1,5 +1,6 @@
 {
   "airport": {
+    "class": "fortified_structure",
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
@@ -20,6 +21,7 @@
     ]
   },
   "base": {
+    "class": "fortified_structure",
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
@@ -46,6 +48,7 @@
     ]
   },
   "city": {
+    "class": "light_structure",
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
@@ -67,6 +70,7 @@
     ]
   },
   "headquarters": {
+    "class": "fortified_structure",
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,
@@ -87,9 +91,13 @@
       "infantry",
       "tank",
       "vehicle"
-    ]
+    ],
+    "defenseBonus": {
+      "all": 20
+    }
   },
   "port": {
+    "class": "fortified_structure",
     "moveCosts": {
       "helicopter": 1,
       "infantry": 1,

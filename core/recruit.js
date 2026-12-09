@@ -4,11 +4,12 @@
 // ce fichier ne fait que CALCULER, comme core/capture.js pour la capture.
 
 import { zoneAt, winningTeam } from "./game.js";
+import { recruitPrice } from "./content.js";
 
 // Ce que la faction qui joue peut recruter en (x, y).
 // -> { status: "ok", options: [{ type, cost, affordable }] } | { status: <refus> }.
 //   options : les types que la zone recrute, dans l'ordre du contenu, chacun
-//             avec son coût, et s'il est dans les fonds de la faction ;
+//             avec son prix sur cette zone, et s'il est dans les fonds de la faction ;
 // Codes de refus, partagés avec recruitUnit (voir son en-tête) :
 //   game_over      : la partie est gagnée ;
 //   no_recruitment : pas de zone sur la case, ou une zone qui ne recrute pas ;
@@ -25,7 +26,8 @@ export function recruitOptions(state, content, x, y) {
   if (state.units.some((unit) => unit.x === x && unit.y === y)) return { status: "zone_occupied" };
   const { funds } = state.factions.find((faction) => faction.id === state.currentFaction);
   const options = content.zones[zone.type].recruits.map((type) => {
-    const { cost } = content.units[type];
+    // Le prix de la zone s'il y en a un, sinon le coût de l'unité.
+    const cost = recruitPrice(content, zone.type, type);
     return { type, cost, affordable: cost <= funds };
   });
   return { status: "ok", options };

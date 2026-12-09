@@ -17,13 +17,13 @@ import { validateContent } from "../content.js";
 // camp, la seule zone qui recrute.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
-  classes: { troop: {}, armor: {} },
+  classes: { troop: {}, armor: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 } },
   zones: {
-    town: { moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 10 },
-    keep: { moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 20, headquarters: true, fallback: "town" },
-    camp: { moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"] },
+    town: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 10 },
+    keep: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 20, headquarters: true, fallback: "town" },
+    camp: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"] },
   },
   weapons: {
     rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 10 } },

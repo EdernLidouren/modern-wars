@@ -14,8 +14,12 @@
 //                 entrée (rouge, vert...). Une carte y choisit ses factions.
 //                 Aucun champ pour l'instant : l'entrée n'existe que pour son
 //                 identifiant et ses textes.
-//   classes     : {} — les classes d'unité (doc/rules.md/"Vocabulaire"),
-//                 qui décident des dégâts reçus de chaque arme.
+//   classes     : { zone?: vrai pour une classe de zone (faux par défaut :
+//                   une classe d'unité) } — les classes (doc/rules.md/
+//                   "Vocabulaire"), qui décident des dégâts reçus de chaque
+//                   arme. Une unité est d'une classe d'unité, une zone d'une
+//                   classe de zone : une arme a une seule table de dégâts,
+//                   que sa cible soit une unité ou une zone.
 //   locomotions : { layer: "surface" | "air" }
 //   terrains    : { moveCosts: { <locomotion>: coût entier >= 1 },
 //                   cover: pourcentage entier de 0 à 100,
@@ -30,8 +34,9 @@
 //                 permet la furtivité (doc/rules.md/"Visibilité") ;
 //                 `landing`, le débarquement maritime (doc/rules.md/
 //                 "Transport d'unités").
-//   zones       : { moveCosts, cover, conceals?, landing?, production?, headquarters?, fallback?,
-//                   recruits?, vision?, repairCost?, repairs?, resupplies? }
+//   zones       : { class, moveCosts, cover, conceals?, landing?, production?, headquarters?, fallback?,
+//                   recruits?, prices?, vision?, repairCost?, repairs?, resupplies?,
+//                   defenseBonus? }
 //                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
 //                 coûts de mouvement, la couverture et la furtivité (doc/rules.md/"Plateau,
@@ -48,6 +53,15 @@
 //                 zone recrute (doc/rules.md/"Recrutement"), sans doublon,
 //                 chacun avec un coût et une locomotion qui peut occuper la
 //                 zone ([] par défaut : une zone qui ne recrute pas).
+//                 `prices` : { <type recruté>: coût entier >= 0 }, le prix
+//                 que la zone fait payer au lieu du coût de l'unité ({} par
+//                 défaut) ; une unité sans coût propre ne se recrute que là
+//                 où une zone lui donne un prix. `class` : sa classe, une
+//                 classe de zone (doc/rules.md/"Les zones"), qui décide des
+//                 dégâts qu'elle reçoit d'une attaque. `defenseBonus` : ses
+//                 bonus de défense, un <bonus> contre la classe de l'unité
+//                 qui l'attaque ({} par défaut) ; une zone ciblée n'a pas de
+//                 couverture.
 //                 `vision` : son champ de vision en cases, entier >= 0 (1
 //                 par défaut). `repairCost` : ce que coûte chaque tranche de
 //                 sa propre réparation, entier >= 0 (0 par défaut).
@@ -61,7 +75,7 @@
 //                   classe absente ou à 0 ne peut pas être visée }
 //                 — les armes, nommées (`weapon.<id>.name`) et partagées : une
 //                 unité les cite par leur identifiant.
-//   units       : { class, locomotion, movement: entier >= 1,
+//   units       : { class (une classe d'unité), locomotion, movement: entier >= 1,
 //                   vision?: champ de vision en cases, entier >= 1 (1 par
 //                   défaut),
 //                   capture?: vrai si l'unité capture les zones (faux par
@@ -91,7 +105,9 @@
 //     <bonus> : { all?: n, <classe>?: n } — des pourcentages entiers, négatifs
 //               pour un malus : `all` vaut contre toute classe, une classe
 //               contre elle seule (la cible pour l'attaque, l'attaquant pour
-//               la défense).
+//               la défense). Un bonus d'attaque peut viser toute classe, de
+//               zone comprise (un engin de siège) ; un bonus de défense, une
+//               classe d'unité seulement : seule une unité attaque.
 // Les champs facultatifs reçoivent leur valeur par défaut ici, à la
 // validation : le registre a toujours tous ses champs, et le core n'a jamais
 // à se demander si l'un d'eux existe.
@@ -162,9 +178,14 @@ export function validateContent(raw) {
   const classes = {};
   for (const [id, entry] of Object.entries(raw.classes)) {
     if (id === ALL_CLASSES) fail(`classes : « ${ALL_CLASSES} » est réservé aux bonus contre toute classe.`);
-    rejectUnknownFields(entry, [], `classes.${id}`, fail);
-    classes[id] = {};
+    rejectUnknownFields(entry, ["zone"], `classes.${id}`, fail);
+    const zone = entry.zone ?? false;
+    if (typeof zone !== "boolean") fail(`classes.${id} : zone doit être vrai ou faux.`);
+    classes[id] = { zone };
   }
+  // Les classes d'unité seules : ce que peut être une unité, ce qu'une zone
+  // répare ou réapprovisionne, ce contre quoi une défense vaut.
+  const unitClasses = Object.fromEntries(Object.entries(classes).filter(([, entry]) => !entry.zone));
 
   const locomotions = {};
   for (const [id, entry] of Object.entries(raw.locomotions)) {
@@ -179,7 +200,9 @@ export function validateContent(raw) {
   const zones = {};
   for (const [id, entry] of Object.entries(raw.zones)) {
     const where = `zones.${id}`;
-    const { production = 0, headquarters = false, fallback = null, recruits = [], vision = 1, repairCost = 0, repairs = [], resupplies = [], ...ground } = entry;
+    const { class: classId, production = 0, headquarters = false, fallback = null, recruits = [], prices = {}, vision = 1, repairCost = 0, repairs = [], resupplies = [], defenseBonus = {}, ...ground } = entry;
+    if (!Object.hasOwn(classes, classId) || !classes[classId].zone) fail(`${where} : classe « ${classId} » inconnue, ou qui n'est pas une classe de zone.`);
+    if (!isPlainObject(prices)) fail(`${where} : prices doit être un objet { type: prix }.`);
     if (!Number.isInteger(production) || production < 0) fail(`${where} : production doit être un entier >= 0.`);
     if (typeof headquarters !== "boolean") fail(`${where} : headquarters doit être vrai ou faux.`);
     if (headquarters && fallback === null) fail(`${where} : un quartier général nomme dans fallback le type de zone qu'il devient.`);
@@ -189,12 +212,25 @@ export function validateContent(raw) {
     if (!Number.isInteger(repairCost) || repairCost < 0) fail(`${where} : repairCost doit être un entier >= 0.`);
     const classList = (list, field) => {
       if (!Array.isArray(list)) fail(`${where} : ${field} doit être une liste de classes d'unité.`);
-      for (const classId of list) if (!Object.hasOwn(classes, classId)) fail(`${where}.${field} : classe « ${classId} » inconnue.`);
+      for (const listed of list) if (!Object.hasOwn(unitClasses, listed)) fail(`${where}.${field} : classe d'unité « ${listed} » inconnue.`);
       if (new Set(list).size !== list.length) fail(`${where}.${field} : une classe en double.`);
       return [...list];
     };
     // Les types recrutés se vérifient une fois les unités lues (plus bas).
-    zones[id] = { ...validateGround(ground, where, locomotions, fail), production, headquarters, fallback, recruits: [...recruits], vision, repairCost, repairs: classList(repairs, "repairs"), resupplies: classList(resupplies, "resupplies") };
+    zones[id] = {
+      class: classId,
+      ...validateGround(ground, where, locomotions, fail),
+      production,
+      headquarters,
+      fallback,
+      recruits: [...recruits],
+      prices: { ...prices },
+      vision,
+      repairCost,
+      repairs: classList(repairs, "repairs"),
+      resupplies: classList(resupplies, "resupplies"),
+      defenseBonus: validateBonus(defenseBonus, `${where}.defenseBonus`, unitClasses, fail),
+    };
   }
   // Le type de repli d'un quartier général, une fois toutes les zones lues.
   for (const [id, zone] of Object.entries(zones)) {
@@ -210,7 +246,7 @@ export function validateContent(raw) {
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
     rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "resupply", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
-    if (!Object.hasOwn(classes, entry.class)) fail(`${where} : classe « ${entry.class} » inconnue.`);
+    if (!Object.hasOwn(unitClasses, entry.class)) fail(`${where} : classe d'unité « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
     const vision = entry.vision ?? 1;
@@ -247,17 +283,23 @@ export function validateContent(raw) {
       weapons: armament,
       transport: entry.transport === undefined ? null : validateTransport(entry.transport, `${where}.transport`, locomotions, fail),
       attackBonus: validateBonus(entry.attackBonus ?? {}, `${where}.attackBonus`, classes, fail),
-      defenseBonus: validateBonus(entry.defenseBonus ?? {}, `${where}.defenseBonus`, classes, fail),
+      defenseBonus: validateBonus(entry.defenseBonus ?? {}, `${where}.defenseBonus`, unitClasses, fail),
     };
   }
 
   // Ce que chaque zone recrute : des unités connues, une fois chacune, qui ont
-  // un coût et peuvent se tenir sur la zone, où elles apparaissent.
+  // un prix (le leur, ou celui de la zone) et peuvent se tenir sur la zone,
+  // où elles apparaissent. Un prix de zone ne vaut que pour un type qu'elle
+  // recrute.
   for (const [id, zone] of Object.entries(zones)) {
     const where = `zones.${id}.recruits`;
+    for (const [type, price] of Object.entries(zone.prices)) {
+      if (!zone.recruits.includes(type)) fail(`zones.${id}.prices : « ${type} » n'est pas un type que la zone recrute.`);
+      if (!Number.isInteger(price) || price < 0) fail(`zones.${id}.prices.${type} : le prix doit être un entier >= 0.`);
+    }
     for (const type of zone.recruits) {
       if (typeof type !== "string" || !Object.hasOwn(units, type)) fail(`${where} : « ${type} » n'est pas un type d'unité.`);
-      if (units[type].cost === null) fail(`${where} : « ${type} » n'a pas de coût de recrutement.`);
+      if (units[type].cost === null && !Object.hasOwn(zone.prices, type)) fail(`${where} : « ${type} » n'a pas de coût de recrutement, ni de prix dans la zone.`);
       if (!Object.hasOwn(zone.moveCosts, units[type].locomotion)) fail(`${where} : « ${type} » ne peut pas se tenir sur la zone.`);
     }
     if (new Set(zone.recruits).size !== zone.recruits.length) fail(`${where} : un type en double.`);
@@ -341,6 +383,13 @@ export function layerOf(content, unitType) {
 export function moveCost(content, unitType, ground) {
   const cost = ground.moveCosts[content.units[unitType].locomotion];
   return cost ?? null;
+}
+
+// Le prix du type d'unité `unitType` recruté sur une zone du type
+// `zoneType` : celui de la zone s'il y en a un, sinon le coût de l'unité
+// (doc/rules.md/"Les zones", recrutement).
+export function recruitPrice(content, zoneType, unitType) {
+  return content.zones[zoneType].prices[unitType] ?? content.units[unitType].cost;
 }
 
 // Objet littéral (ni tableau, ni null) : la forme de chaque table et de

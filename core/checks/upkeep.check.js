@@ -18,12 +18,12 @@ import { RULES } from "../../config/rules.js";
 // un quai ne fait rien.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
-  classes: { troop: {}, armor: {} },
+  classes: { troop: {}, armor: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 } },
   zones: {
-    town: { moveCosts: { foot: 1, tread: 1 }, cover: 0, repairCost: 20, repairs: ["troop", "armor"], resupplies: ["troop", "armor"] },
-    dock: { moveCosts: { foot: 1, tread: 1 }, cover: 0 },
+    town: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, repairCost: 20, repairs: ["troop", "armor"], resupplies: ["troop", "armor"] },
+    dock: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0 },
   },
   weapons: { cannon: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 50 } } },
   units: {

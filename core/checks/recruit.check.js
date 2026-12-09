@@ -11,15 +11,17 @@ import { createGame, validateGameState, unitById } from "../game.js";
 import { validateContent } from "../content.js";
 
 // Un contenu à part : un camp qui recrute un fantassin (qui capture) et un
-// tank armé, une ville qui ne recrute rien.
+// tank armé, une ville qui ne recrute rien, un dépôt qui fait son prix.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
-  classes: { troop: {}, armor: {} },
+  classes: { troop: {}, armor: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 } },
   zones: {
-    camp: { moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt", "tank"] },
-    town: { moveCosts: { foot: 1, tread: 1 }, cover: 0 },
+    camp: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt", "tank"] },
+    town: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0 },
+    // Un dépôt qui fait le tank moins cher que son coût.
+    depot: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["tank"], prices: { tank: 200 } },
   },
   weapons: { cannon: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 50 } } },
   units: {
@@ -93,6 +95,12 @@ export default function checkRecruit(run) {
       unitById(result.state, 4)
     );
     run("le prochain id avance", 5, result.state.nextUnitId);
+    // Le prix de la zone remplace le coût de l'unité, à l'affiche comme à
+    // la caisse : la ville rouge en (4, 0) devient un dépôt.
+    const depot = scene();
+    depot.zones = depot.zones.map((zone) => (zone.x === 4 && zone.y === 0 ? { ...zone, type: "depot" } : zone));
+    run.same("un dépôt : son prix, dans les fonds", [{ type: "tank", cost: 200, affordable: true }], recruitOptions(depot, content, 4, 0).options);
+    run("un dépôt : son prix payé", 50, recruitUnit(depot, content, 4, 0, "tank").state.factions[0].funds);
     // Les fantassins rouges 1 et 3 : la recrue prend le 2, laissé libre.
     const gap = scene([["grunt", "red", 0, 1]]);
     gap.units[3].number = 3;

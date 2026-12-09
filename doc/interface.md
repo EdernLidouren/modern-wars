@@ -114,11 +114,11 @@ sans annonce, comme Entrée.
   une zone neutre. Une unité sur une zone d'une autre faction : l'unité, puis la zone
   nommée par son type : « Faction rouge, à vos ordres. Ville : sans faction. » Une zone
   dans le brouillard : sa dernière faction connue.
-- **V** : l'intégrité, et la classe de l'unité, qui décide des dégâts qu'elle reçoit :
-  « 77 % d'intégrité, classe tank. » ; une zone seule, « 100 % d'intégrité. » ; les
-  deux, l'unité nommée par son seul type (la case l'a déjà nommée), la zone par sa
-  couleur : « Infanterie 77 % d'intégrité, classe infanterie, port rouge 100 %
-  d'intégrité. » Une zone dans le brouillard n'a pas d'intégrité connue : seule, le son
+- **V** : l'intégrité, et la classe, qui décide des dégâts reçus :
+  « 77 % d'intégrité, classe tank. » ; une zone seule, « 100 % d'intégrité, classe
+  structure légère. » ; les deux, l'unité nommée par son seul type (la case l'a déjà
+  nommée), la zone par sa couleur : « Infanterie 77 % d'intégrité, classe infanterie,
+  port rouge 100 % d'intégrité, classe structure fortifiée. » Une zone dans le brouillard n'a pas d'intégrité connue : seule, le son
   de refus.
 - **A** : les munitions de l'unité, « 2 sur 3 munitions. », ou « Aucune munition
   particulière. » pour une unité sans réserve : « aucune munition » laisserait croire à
@@ -153,11 +153,13 @@ sans annonce, comme Entrée.
   « Offensif : global +10 %, tank +20 %. Défensif : global +5 %. » Le point sépare les
   deux sens, la virgule les totaux d'un sens. Un malus prend le vrai signe moins
   (U+2212), collé au nombre : « −10 % » se lit « moins » au lecteur d'écran comme en
-  braille. Sans bonus : « Aucun bonus. » Une zone n'en a pas encore.
+  braille. Sans bonus : « Aucun bonus. » Une zone n'a que ses fortifications, des
+  bonus défensifs : « Défensif : global +20 %. » pour le quartier général.
 - **Maj+B** : le détail des bonus, un menu à en-têtes titré « Bonus : tank léger
   rouge 1 ». Un en-tête par catégorie, avec son total (« Offensif, global : +5 % »),
   suivi de chacune de ses sources, formation, vétérance puis couverture
-  (« Vétérance : +5 % »). Une catégorie dont les sources s'annulent y reste, à 0.
+  (« Vétérance : +5 % ») ; pour une zone, ses fortifications (« Fortifications :
+  +20 % »). Une catégorie dont les sources s'annulent y reste, à 0.
   Sans bonus : le son de refus et « Aucun bonus. ».
 - **Une unité et une zone sur la case** : B comme Maj+B ouvrent d'abord un menu de
   choix, « Bonus de la case », qui liste l'unité puis la zone. Entrée sur l'une le

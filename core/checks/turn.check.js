@@ -11,7 +11,7 @@ import { validateContent } from "../content.js";
 
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
-  classes: { troop: {} },
+  classes: { troop: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, water: { moveCosts: {}, cover: 0 } },
   zones: {},

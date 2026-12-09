@@ -21,7 +21,7 @@ import { CONTENT } from "../../data/content/index.js";
 // réapprovisionne ; une canonnière qui coule une barge d'un tir.
 const content = validateContent({
   factions: { red: {}, blue: {} },
-  classes: { troop: {}, wheel: {}, boat: {} },
+  classes: { troop: {}, wheel: {}, boat: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, wheels: { layer: "surface" }, hull: { layer: "surface" } },
   terrains: {
     field: { moveCosts: { foot: 1, wheels: 1 }, cover: 0 },
@@ -30,9 +30,9 @@ const content = validateContent({
   },
   zones: {
     // Répare et réapprovisionne soldats et camions.
-    depot: { moveCosts: { foot: 1, wheels: 1 }, cover: 0, repairs: ["troop", "wheel"], resupplies: ["troop", "wheel"] },
+    depot: { class: "structure", moveCosts: { foot: 1, wheels: 1 }, cover: 0, repairs: ["troop", "wheel"], resupplies: ["troop", "wheel"] },
     // Ne réapprovisionne que les soldats.
-    camp: { moveCosts: { foot: 1, wheels: 1 }, cover: 0, resupplies: ["troop"] },
+    camp: { class: "structure", moveCosts: { foot: 1, wheels: 1 }, cover: 0, resupplies: ["troop"] },
   },
   weapons: {
     rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 10 } },

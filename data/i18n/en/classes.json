@@ -1,6 +1,8 @@
 {
+  "class.fortified_structure.name": "fortified structure",
   "class.helicopter.name": "helicopter",
   "class.infantry.name": "infantry",
+  "class.light_structure.name": "light structure",
   "class.ship.name": "ship",
   "class.tank.name": "tank",
   "class.vehicle.name": "vehicle"

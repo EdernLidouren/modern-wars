@@ -17,7 +17,7 @@ import { MAPS } from "../../data/maps/index.js";
 // bougeront pas avec les valeurs du vrai contenu.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
-  classes: { troop: {} },
+  classes: { troop: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" }, rotor: { layer: "air" } },
   terrains: {
     field: { moveCosts: { foot: 1, tread: 1, rotor: 1 }, cover: 0 },
@@ -27,7 +27,7 @@ const content = validateContent({
   },
   // Une ville : 2 pour l'infanterie (là où le champ coûte 1), impraticable
   // pour les chenilles.
-  zones: { town: { moveCosts: { foot: 2, rotor: 1 }, cover: 20 } },
+  zones: { town: { class: "structure", moveCosts: { foot: 2, rotor: 1 }, cover: 20 } },
   weapons: {},
   units: {
     soldier: { class: "troop", locomotion: "foot", movement: 3 },

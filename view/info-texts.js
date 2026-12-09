@@ -36,7 +36,8 @@ export function factionInfo(state, unit, zone) {
 // reçoit. Unité et zone : chacune nommée, l'unité par son seul type (la case
 // l'a déjà nommée en entier), la zone par sa couleur, comme sur la case.
 export function integrityInfo(content, unit, zone) {
-  if (!unit) return t("game.info.integrity_zone", { integrity: zone.integrity });
+  const zoneClass = zone && nameRef(`class.${content.zones[zone.type].class}.name`);
+  if (!unit) return t("game.info.integrity_zone", { integrity: zone.integrity, class: zoneClass });
   const unitClass = nameRef(`class.${content.units[unit.type].class}.name`);
   if (!zone) return t("game.info.integrity_unit", { integrity: unit.integrity, class: unitClass });
   return t("game.info.integrity_both", {
@@ -45,6 +46,7 @@ export function integrityInfo(content, unit, zone) {
     class: unitClass,
     zone: zoneName(zone),
     zoneIntegrity: zone.integrity,
+    zoneClass,
   });
 }
 
@@ -110,7 +112,7 @@ export function weaponsInfo(content, unit) {
 
 // Ses sources de bonus (core/bonuses.js), celles que le combat additionne.
 export function subjectBonuses(state, content, subject) {
-  return subject.unit ? unitBonuses(state, content, subject.unit) : zoneBonuses(subject.zone);
+  return subject.unit ? unitBonuses(state, content, subject.unit) : zoneBonuses(content, subject.zone);
 }
 
 // Son nom, comme sur la case.

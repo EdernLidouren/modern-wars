@@ -7,7 +7,9 @@
       "tank": 60,
       "ship": 40,
       "infantry": 45,
-      "vehicle": 60
+      "vehicle": 60,
+      "light_structure": 35,
+      "fortified_structure": 20
     }
   },
   "heavy_machine_gun": {
@@ -29,7 +31,9 @@
       "infantry": 50,
       "tank": 55,
       "ship": 15,
-      "vehicle": 60
+      "vehicle": 60,
+      "light_structure": 25,
+      "fortified_structure": 15
     }
   },
   "light_machine_gun": {
@@ -51,7 +55,9 @@
       "infantry": 70,
       "tank": 60,
       "ship": 50,
-      "vehicle": 60
+      "vehicle": 60,
+      "light_structure": 50,
+      "fortified_structure": 35
     }
   },
   "rifle": {

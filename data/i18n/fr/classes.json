@@ -1,6 +1,8 @@
 {
+  "class.fortified_structure.name": "structure fortifiée",
   "class.helicopter.name": "hélicoptère",
   "class.infantry.name": "infanterie",
+  "class.light_structure.name": "structure légère",
   "class.ship.name": "navire",
   "class.tank.name": "tank",
   "class.vehicle.name": "véhicule"

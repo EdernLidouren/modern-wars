@@ -3,5 +3,11 @@
   "infantry": {},
   "ship": {},
   "tank": {},
-  "vehicle": {}
+  "vehicle": {},
+  "light_structure": {
+    "zone": true
+  },
+  "fortified_structure": {
+    "zone": true
+  }
 }

@@ -16,10 +16,10 @@ import { LOCALE_TABLES, GRAMMAR, t, nameRef, setLocale, getLocale, setI18nWarnin
 function minimal() {
   return {
     factions: { red: {} },
-    classes: { troop: {}, rover: {} },
+    classes: { troop: {}, rover: {}, structure: { zone: true } },
     locomotions: { foot: { layer: "surface" }, rotor: { layer: "air" } },
     terrains: { field: { moveCosts: { foot: 1, rotor: 1 }, cover: 10 }, cliff: { moveCosts: {}, cover: 0 } },
-    zones: { town: { moveCosts: { foot: 1 }, cover: 20 } },
+    zones: { town: { class: "structure", moveCosts: { foot: 1 }, cover: 20 } },
     weapons: {
       mortar: { minRange: 2, maxRange: 3, afterMove: false, damage: { troop: 50, rover: 0 } },
       rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 20 } },
@@ -64,6 +64,11 @@ export default function checkContent(run) {
     expected.zones.town.headquarters = false;
     expected.zones.town.fallback = null;
     expected.zones.town.recruits = [];
+    expected.zones.town.prices = {};
+    expected.zones.town.defenseBonus = {};
+    // Une classe est une classe d'unité, par défaut.
+    expected.classes.troop.zone = false;
+    expected.classes.rover.zone = false;
     // Un sol ne cache pas et ne permet pas le débarquement maritime, par
     // défaut (doc/content.md).
     for (const ground of [expected.terrains.field, expected.terrains.cliff, expected.zones.town]) Object.assign(ground, { conceals: false, landing: false });
@@ -115,7 +120,7 @@ export default function checkContent(run) {
     refused("zone avec un champ inconnu", (raw) => (raw.zones.town.repairCosts = 100));
     refused("production négative", (raw) => (raw.zones.town.production = -10));
     refused("production non entière", (raw) => (raw.zones.town.production = 2.5));
-    const keep = (raw) => (raw.zones.keep = { moveCosts: { foot: 1 }, cover: 40, headquarters: true, fallback: "town" });
+    const keep = (raw) => (raw.zones.keep = { class: "structure", moveCosts: { foot: 1 }, cover: 40, headquarters: true, fallback: "town" });
     const withKeep = minimal();
     keep(withKeep);
     run("quartier général : accepté avec son type de repli", "town", validateContent(withKeep).zones.keep.fallback);
@@ -177,12 +182,12 @@ export default function checkContent(run) {
     refused("arme sans table de dégâts", (raw) => delete raw.weapons.mortar.damage);
     refused("vision d'unité nulle", (raw) => (raw.units.scout.vision = 0));
     refused("vision d'unité non entière", (raw) => (raw.units.scout.vision = 1.5));
-    run("vision de zone nulle : permise", 0, validateContent({ ...minimal(), zones: { town: { moveCosts: { foot: 1 }, cover: 20, vision: 0 } } }).zones.town.vision);
+    run("vision de zone nulle : permise", 0, validateContent({ ...minimal(), zones: { town: { class: "structure", moveCosts: { foot: 1 }, cover: 20, vision: 0 } } }).zones.town.vision);
     refused("vision de zone négative", (raw) => (raw.zones.town.vision = -1));
     run.same(
       "zone qui répare et réapprovisionne : ses classes, son coût",
       [5, ["troop"], ["troop", "rover"]],
-      ((zone) => [zone.repairCost, zone.repairs, zone.resupplies])(validateContent({ ...minimal(), zones: { town: { moveCosts: { foot: 1 }, cover: 20, repairCost: 5, repairs: ["troop"], resupplies: ["troop", "rover"] } } }).zones.town)
+      ((zone) => [zone.repairCost, zone.repairs, zone.resupplies])(validateContent({ ...minimal(), zones: { town: { class: "structure", moveCosts: { foot: 1 }, cover: 20, repairCost: 5, repairs: ["troop"], resupplies: ["troop", "rover"] } } }).zones.town)
     );
     refused("coût de réparation négatif", (raw) => (raw.zones.town.repairCost = -1));
     refused("répare une classe inconnue", (raw) => (raw.zones.town.repairs = ["dragon"]));
@@ -201,6 +206,43 @@ export default function checkContent(run) {
     refused("transport avec un champ inconnu", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], speed: 2 }));
     refused("transport qui n'est pas un objet", (raw) => (raw.units.scout.transport = 2));
     refused("bonus contre une classe inconnue", (raw) => (raw.units.gunner.attackBonus.dragon = 10));
+    // Les classes de zone (doc/content.md) : une zone en a une, une unité
+    // jamais ; une arme peut les viser, un bonus d'attaque aussi.
+    refused("classe : zone ni vrai ni faux", (raw) => (raw.classes.structure.zone = "yes"));
+    refused("classe avec un champ inconnu", (raw) => (raw.classes.troop.armor = 1));
+    refused("zone sans classe", (raw) => delete raw.zones.town.class);
+    refused("zone d'une classe d'unité", (raw) => (raw.zones.town.class = "troop"));
+    refused("unité d'une classe de zone", (raw) => (raw.units.scout.class = "structure"));
+    refused("zone qui répare une classe de zone", (raw) => (raw.zones.town.repairs = ["structure"]));
+    refused("défense d'une unité contre une classe de zone", (raw) => (raw.units.gunner.defenseBonus.structure = 10));
+    refused("défense d'une zone contre une classe de zone", (raw) => (raw.zones.town.defenseBonus = { structure: 10 }));
+    refused("défense de zone non entière", (raw) => (raw.zones.town.defenseBonus = { all: 0.5 }));
+    const siege = minimal();
+    siege.weapons.mortar.damage.structure = 40;
+    siege.units.gunner.attackBonus.structure = 15;
+    siege.zones.town.defenseBonus = { all: 20, troop: -5 };
+    run.same(
+      "arme et bonus d'attaque contre une classe de zone, défense d'une zone : acceptés",
+      [40, 15, { all: 20, troop: -5 }, "structure"],
+      ((c) => [c.weapons.mortar.damage.structure, c.units.gunner.attackBonus.structure, c.zones.town.defenseBonus, c.zones.town.class])(validateContent(siege))
+    );
+    // Le prix d'une zone : pour un type qu'elle recrute, au lieu du coût de
+    // l'unité, qui peut alors manquer.
+    const priced = minimal();
+    priced.units.scout.cost = 100;
+    priced.zones.town.recruits = ["scout"];
+    priced.zones.town.prices = { scout: 70 };
+    run.same("prix de zone : accepté", { scout: 70 }, validateContent(priced).zones.town.prices);
+    const unpriced = minimal();
+    unpriced.zones.town.recruits = ["scout"];
+    unpriced.zones.town.prices = { scout: 0 };
+    run("prix de zone pour une unité sans coût propre : accepté", 0, validateContent(unpriced).zones.town.prices.scout);
+    refused("prix pour un type que la zone ne recrute pas", (raw) => (raw.zones.town.prices = { scout: 10 }));
+    refused("prix négatif", (raw) => {
+      raw.zones.town.recruits = ["scout"];
+      raw.zones.town.prices = { scout: -1 };
+    });
+    refused("prix qui n'est pas un objet", (raw) => (raw.zones.town.prices = [10]));
     refused("bonus non entier", (raw) => (raw.units.gunner.defenseBonus.rover = 0.5));
   });
 

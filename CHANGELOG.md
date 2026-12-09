@@ -220,6 +220,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   avec sa section d'aide ; une entrée par mode de visée (`AIMS`) ; les refus communs
   des gestes d'une unité dans le core (`actingUnit`) ; les migrations de l'état dans
   `core/migrations.js`.
+- Classes de zone : structure légère (ville) et structure fortifiée (base, port,
+  aéroport, quartier général), dans la même table que les classes d'unité. Chaque arme
+  dit ses dégâts contre elles (valeurs provisoires, rien pour les armes légères), et le
+  menu des armes (Maj+W) les liste. Une zone a ses fortifications, des bonus de
+  défense (+20 % pour le quartier général), que disent B et Maj+B ; V dit sa classe.
+- Une zone peut faire son propre prix au recrutement (`prices`).
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

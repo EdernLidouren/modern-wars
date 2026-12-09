@@ -1,4 +1,4 @@
-// LES BONUS — d'où viennent les bonus et malus d'une unité, et ce qu'ils
+// LES BONUS — d'où viennent les bonus et malus d'une unité ou d'une zone, et ce qu'ils
 // font ensemble (doc/rules.md/"Bonus et malus"). Headless.
 //
 // Une SEULE liste de sources, lue par tous : le calcul des dégâts
@@ -14,6 +14,8 @@
 //                         (config/rules.js, `levels`) ;
 //             cover     : la couverture du sol de l'unité, sa zone ou son
 //                         terrain, pour une unité de surface seulement ;
+//             fortification : pour une zone, ses bonus de défense propres
+//                         (`defenseBonus` de son type) ;
 //   kind    : "attack" (offensif) ou "defense" (défensif) ;
 //   against : ALL_CLASSES (contre toute classe) ou un identifiant de classe ;
 //   value   : un pourcentage entier, négatif pour un malus, jamais 0 (une
@@ -48,11 +50,14 @@ export function unitBonuses(state, content, unit, rules = RULES) {
   return sources.filter((source) => source.value !== 0);
 }
 
-// Les sources de bonus d'une zone. Aucune pour l'instant : les bonus de
-// défense propres à une zone (doc/rules.md/"Les zones") viendront avec les
-// attaques de zones. Une zone ciblée n'a pas de couverture.
-export function zoneBonuses() {
-  return [];
+// Les sources de bonus d'une zone : ses fortifications, les bonus de défense
+// propres à son type (`defenseBonus` du contenu, doc/rules.md/"Les zones"),
+// contre toute classe d'abord, puis dans l'ordre des classes du contenu.
+// Une zone n'attaque pas, et une zone ciblée n'a pas de couverture.
+export function zoneBonuses(content, zone) {
+  return trainingBonuses(content, "defense", content.zones[zone.type].defenseBonus)
+    .map((source) => ({ ...source, source: "fortification" }))
+    .filter((source) => source.value !== 0);
 }
 
 // Le total des `sources` d'une catégorie qui valent contre la classe

@@ -18,12 +18,12 @@ import { validateContent } from "../content.js";
 // touche à 2 ou 3 cases.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
-  classes: { troop: {}, armor: {} },
+  classes: { troop: {}, armor: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface" }, tread: { layer: "surface" } },
   terrains: { field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 } },
   zones: {
-    town: { moveCosts: { foot: 1, tread: 1 }, cover: 0 },
-    camp: { moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"] },
+    town: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0 },
+    camp: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"] },
   },
   weapons: {
     rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 50 } },
