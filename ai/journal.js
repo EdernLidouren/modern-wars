@@ -7,9 +7,8 @@
 // mêmes textes ; l'IA ne connaît ni la vue ni les langues.
 
 import { TUNING, withFactors } from "./tuning.js";
-import { postureOf, effectsOf, sectorPostures } from "./posture.js";
+import { postureOf, effectsOf, sectorPostures, sectorObjectives } from "./posture.js";
 import { perceive } from "./perception.js";
-import { objectivesOf } from "./objectives.js";
 import { dangersOf, forceSummary } from "./forces.js";
 import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
@@ -37,11 +36,11 @@ export function thinkOf(state, content, factionId, rules) {
   // La posture pèse sur tout ce qui suit (ai/posture.js) ; le tour joué la
   // repose pour ses gestes (ai/turn.js).
   const posture = postureOf(content, view);
-  // Celle de chaque secteur : dite au journal, retenue au carnet, sans effet
-  // encore sur le jeu (doc/ai.md/"Les secteurs").
+  // Celle de chaque secteur, sous laquelle chaque objectif est noté, sa
+  // formation constituée et ses unités déplacées (doc/ai.md/"Les secteurs").
   const sectors = sectorPostures(content, view, posture);
   return withFactors(effectsOf(posture), () => {
-    const objectives = objectivesOf(content, view);
+    const objectives = sectorObjectives(content, view, posture, sectors);
     const { formations, assignments } = planOf(content, view, objectives);
     return { view, posture, sectors, dangers: dangersOf(content, view), objectives, formations, assignments };
   });
@@ -106,7 +105,10 @@ export function journalLines(content, thought, names = {}) {
   if (objectives.length === 0) lines.push("Objectifs : aucun.");
   else {
     lines.push("Objectifs, du mieux noté au moins bien noté :");
-    objectives.forEach((objective, i) => lines.push(`${i + 1}. ${objectiveText(objective, name, at, unitAt)}`));
+    // La posture du secteur, quand elle n'est pas celle d'ensemble.
+    const stance = (objective) =>
+      objective.stance === undefined || objective.stance === thought.posture?.name ? "" : ` Secteur en posture ${POSTURE_NAMES[objective.stance]}.`;
+    objectives.forEach((objective, i) => lines.push(`${i + 1}. ${objectiveText(objective, name, at, unitAt)}${stance(objective)}`));
   }
 
   if (formations.length > 0) {

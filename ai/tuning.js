@@ -40,8 +40,10 @@ export const TUNING = {
   // bases : `locomotion` celle dont les régions d'accès séparent les
   // théâtres (une île est un théâtre à part pour l'infanterie) ; `merge` à
   // tant de pas au plus, deux ancres (QG, zones qui recrutent) ancrent un
-  // même secteur (un QG et sa base).
-  sectors: { locomotion: "infantry", merge: 3 },
+  // même secteur (un QG et sa base) ; `play` : chaque objectif sous la
+  // posture de son secteur (ai/posture.js/sectorObjectives), sinon tous
+  // sous la posture d'ensemble.
+  sectors: { locomotion: "infantry", merge: 3, play: true },
   // La GARNISON (ai/objectives.js, ai/assign.js) : la garde permanente de
   // ses zones, même sans ennemi en vue ; une zone qu'un ennemi menace est
   // gardée de toute façon (la garde, `pressure`), sa garnison en devient la
@@ -358,7 +360,7 @@ function checkFactors(node, target, path) {
     const here = `${path}.${key}`;
     if (!Object.hasOwn(target ?? {}, key)) throw new Error(`ai/tuning.js : l'effet ${here} vise un réglage qui n'existe pas.`);
     if (typeof factor === "number") {
-      if (typeof target[key] !== "number" || !Number.isFinite(factor) || factor < 0) throw new Error(`ai/tuning.js : l'effet ${here} doit être un facteur positif sur un nombre.`);
+      if (typeof target[key] !== "number" || !Number.isFinite(factor) || factor <= 0) throw new Error(`ai/tuning.js : l'effet ${here} doit être un facteur strictement positif sur un nombre.`);
     } else if (factor === null || typeof factor !== "object") throw new Error(`ai/tuning.js : l'effet ${here} doit être un nombre ou un objet.`);
     else checkFactors(factor, target[key], here);
   }

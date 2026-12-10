@@ -367,10 +367,40 @@ Secteurs :
 - Secteur en W - 8 (base bleue, 5 zones) : défensive, depuis le tour 9. Ma part des forces 16 % (1 233 contre 6 533) ; zones neutres à portée 0 %.
 ```
 
-Pour l'instant, elles ne jouent pas : seule la posture d'ensemble pèse sur le tour.
-Prochain pas : chaque objectif sous la posture de son secteur (sa note, sa formation,
-le déplacement de ses membres), jugé en duel ; le recrutement garde la posture
-d'ensemble, l'armée servant partout.
+**Ce qu'elle joue** (`ai/posture.js`/`sectorObjectives`). Chaque objectif est noté
+sous la posture du secteur de sa case : chaque posture de secteur qui diffère de celle
+d'ensemble refait la liste des objectifs sous ses facteurs, et en garde ceux de ses
+secteurs. Les facteurs qui mènent d'une posture à l'autre (`shiftOf`, le facteur de
+l'une divisé par celui de l'autre) se posent par-dessus ceux de la posture d'ensemble ;
+l'objectif les garde (`shift`), et les reprennent :
+
+- **sa formation** : sa force voulue et son nombre de membres (`ai/assign.js`), et le
+  ralliement de l'alerte rouge ;
+- **le déplacement** de ses unités, têtes, escortes et soutiens : l'abri d'une défense
+  (`shelter.slack`).
+
+Restent sous la posture d'ensemble ce qui vaut pour toute l'armée : la part des
+garnisons et le recrutement, une recrue servant partout. Un objectif d'un secteur où
+je ne joue rien suit la posture d'ensemble. `sectors.play` à `false` les met tous sous
+la posture d'ensemble, pour le duel. Le journal dit la posture du secteur au bout d'un
+objectif, quand elle n'est pas celle d'ensemble :
+
+```
+1. Défendre quartier général rouge en A - 6 : 240. Valeur 1 800, pression 0,06 : chasseur bleu 1 à 3 tours ; intercepteur bleu 1 à 3 tours. Secteur en posture agressive.
+4. Détruire artillerie bleue 1 en V - 8 : 158. Valeur 600, ma frappe 1 667 (1 unité), sa couverture 4 017 (7 unités). Secteur en posture défensive.
+```
+
+Duels (48 parties chacun) contre la même IA dont tous les objectifs suivent la posture
+d'ensemble (`--old sectors.play=false`) :
+
+| Revenus de base | Victoires | Plus grosse armée, sans vainqueur |
+|---|---|---|
+| 50, 100, 200 | 10 contre 5 | 16 contre 17 |
+| 150, 250, 300 | 4 contre 5 | 21 contre 18 |
+| **ensemble, 96 parties** | **14 contre 10** | **37 contre 35** |
+
+Un léger gain, retenu : la posture par secteur ne fait pas bondir les résultats, mais
+elle tient chez elle et pousse là où elle est forte, comme on le lui demande.
 
 ## Les formations
 
@@ -743,8 +773,8 @@ formations de destruction entrent ensemble à portée de leur cible, toutes ses 
 accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture
 (expansion, agressive, défensive, acculée) d'après la situation. Elle tient ses zones
 en garnison, de la base vers le front, et patrouille autour dans le brouillard. Elle
-découpe la carte en secteurs et y prend une posture, que son journal dit.
-Prochains pas : faire jouer la posture de chaque secteur, puis des traits de caractère.
+découpe la carte en secteurs, et chaque objectif se joue sous la posture du sien.
+Prochains pas : des traits de caractère.
 Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

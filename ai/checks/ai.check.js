@@ -17,7 +17,7 @@ import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive, depthOf } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
 import { TUNING, withFactors } from "../tuning.js";
-import { postureOf, wantedPosture, sectorPostures } from "../posture.js";
+import { postureOf, wantedPosture, sectorPostures, sectorObjectives, shiftOf, effectsOf } from "../posture.js";
 import { sectorsOf } from "../sectors.js";
 import { assignmentsOf, planOf, escortRank } from "../assign.js";
 import { destinationOf } from "../move.js";
@@ -180,6 +180,33 @@ function checkSectors(run) {
       run("ailleurs, défensive seulement : acculée, c'est la survie de la faction", "defensive", far.name);
       const remembered = postures(front, { ...emptyMemory(), sectors: { "0,1": { name: "expansion", since: 4 } } });
       run("la posture d'un secteur tient, comme celle d'ensemble", "expansion", remembered[0].name);
+
+      // Chaque objectif sous la posture de son secteur.
+      const shifted = withFactors(effectsOf({ name: "aggressive" }), () => withFactors(shiftOf("aggressive", "defensive"), () => [TUNING.weights.defend, TUNING.territory]));
+      const defensive = withFactors(effectsOf({ name: "defensive" }), () => [TUNING.weights.defend, TUNING.territory]);
+      run("d'une posture à l'autre : ses facteurs par-dessus donnent ceux de l'autre", true, shifted.every((value, i) => Math.abs(value - defensive[i]) < 1e-9));
+      run.same("d'une posture à elle-même : aucun", {}, shiftOf("expansion", "expansion"));
+      const view = { ...perceive(outnumbered, thinking, "red"), turn: 10, memory: emptyMemory() };
+      const global = postureOf(thinking, view);
+      const sectors = sectorPostures(thinking, view, global);
+      const objectives = withFactors(effectsOf(global), () => sectorObjectives(thinking, view, global, sectors));
+      const alone = (name) => withFactors(effectsOf({ name }), () => objectivesOf(thinking, view));
+      run("un objectif de chaque secteur", true, objectives.some((objective) => objective.sector === "0,1") && objectives.some((objective) => objective.sector === "11,1"));
+      run(
+        "chacun noté sous la posture de son secteur",
+        true,
+        objectives.every((objective) => {
+          const twin = alone(objective.stance).find((other) => objectiveKey(other) === objectiveKey(objective));
+          return objective.stance === sectors.find((entry) => entry.sector.key === objective.sector).name && Math.abs(twin.score - objective.score) < 1e-6;
+        })
+      );
+      run("ses facteurs, pour sa formation et ses déplacements", true, objectives.every((objective) => typeof objective.shift === "object"));
+      TUNING.sectors.play = false;
+      try {
+        run("sans les secteurs, tous sous la posture d'ensemble", true, withFactors(effectsOf(global), () => sectorObjectives(thinking, view, global, sectors)).every((objective) => objective.stance === global.name));
+      } finally {
+        TUNING.sectors.play = true;
+      }
 
       const played = playFactionTurn(field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] }), thinking, RULES);
       const noted = readMemory(played.state, thinking, "red");
@@ -882,8 +909,8 @@ function checkLayers(run) {
     // force ; une destruction complète, qu'on ne comble pas.
     const lead = { unit: { x: 1, y: 1 }, role: "lead" };
     const formations = [
-      { kind: "capture", objective: capture, members: [lead], force: 100, wanted: 400 },
-      { kind: "destroy", objective: { kind: "destroy", x: 5, y: 1, score: 200, unit: { type: "infantry" } }, members: [lead], force: 900, wanted: 400 },
+      { kind: "capture", objective: capture, members: [lead], force: 100, wanted: 400, max: 4 },
+      { kind: "destroy", objective: { kind: "destroy", x: 5, y: 1, score: 200, unit: { type: "infantry" } }, members: [lead], force: 900, wanted: 400, max: 4 },
     ];
     const gaps = gapsOf(formations);
     run.same("seule la capture a un trou à combler", [{ kind: "capture", gap: 0.75, weight: 1 }], gaps.map(({ objective, gap, weight }) => ({ kind: objective.kind, gap, weight })));

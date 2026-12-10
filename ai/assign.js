@@ -47,7 +47,7 @@
 //            ai/turn.js fait respecter) ; ses membres jouent du plus lent
 //            au plus rapide.
 
-import { TUNING } from "./tuning.js";
+import { TUNING, withFactors } from "./tuning.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
 import { unitValue, canDamage, groupsOf } from "./forces.js";
 import { distance } from "../core/combat.js";
@@ -92,7 +92,8 @@ export function planOf(content, view, objectives) {
 
   // 0. L'alerte rouge : tout ce qui peut venir converge sur le QG menacé.
   objectives.forEach((objective, rank) => {
-    if (objective.kind === "red") formations.push(rally(content, view, objective, rank, free, assignments));
+    // Sous la posture du secteur du QG (ses facteurs `shift`).
+    if (objective.kind === "red") formations.push(withFactors(objective.shift ?? {}, () => rally(content, view, objective, rank, free, assignments)));
   });
 
   // 1. Les têtes et les escortes. Les paires de tête (unité, objectif), la
@@ -139,7 +140,7 @@ export function planOf(content, view, objectives) {
     }
     return escortPlaces.get(formation);
   };
-  const needsEscort = (formation) => formation.force < formation.wanted && formation.members.length < TUNING.formations.templates[formation.kind].max;
+  const needsEscort = (formation) => formation.force < formation.wanted && formation.members.length < formation.max;
 
   // La meilleure place, tête ou escorte, jusqu'à ce qu'il n'y en ait plus.
   for (;;) {
@@ -158,7 +159,7 @@ export function planOf(content, view, objectives) {
     }
     free.delete(lead.unit);
     if (isGarrison(lead.objective) && !patrols(view, lead.unit, lead.objective)) garrisoned += unitValue(content, lead.unit);
-    const formation = { key: objectiveKey(lead.objective), kind: lead.objective.kind, objective: lead.objective, rank: lead.rank, members: [], force: 0, wanted: wantedForce(content, lead.objective) };
+    const formation = { key: objectiveKey(lead.objective), kind: lead.objective.kind, objective: lead.objective, rank: lead.rank, members: [], force: 0, ...sizeOf(content, lead.objective) };
     led.set(lead.objective, formation);
     join(formation, lead.unit, "lead", lead.turns);
   }
@@ -226,7 +227,7 @@ function rally(content, view, objective, rank, free, assignments) {
     if (turns > reach) continue;
     members.push({ unit, near, best, turns });
   }
-  const formation = { key: objectiveKey(objective), kind: "red", objective, rank, members: [], force: 0, wanted: 0, state: "rush", since: null, pace: null };
+  const formation = { key: objectiveKey(objective), kind: "red", objective, rank, members: [], force: 0, wanted: 0, max: Infinity, state: "rush", since: null, pace: null };
   formation.wanted = TUNING.formations.ratio * objective.attackers.reduce((sum, { unit, turns }) => sum + unitValue(content, unit) / Math.max(1, turns), 0);
   for (const member of members) {
     free.delete(member.unit);
@@ -418,6 +419,13 @@ function reachTurns(content, view, unit, objective, near = false) {
   const target = striking(objective);
   if (target !== null) return strikeTurns(content, field, target.x, target.y, target.type, view.factionId);
   return near ? turnsNear(field, objective.x, objective.y) : turnsAt(field, objective.x, objective.y);
+}
+
+// La taille d'une formation sur `objective`, sous la posture de son secteur
+// (ses facteurs `shift`, ai/posture.js/sectorObjectives) : sa force voulue
+// (wantedForce) et son nombre de membres au plus. -> { wanted, max }.
+function sizeOf(content, objective) {
+  return withFactors(objective.shift ?? {}, () => ({ wanted: wantedForce(content, objective), max: TUNING.formations.templates[objective.kind].max }));
 }
 
 // La force voulue d'une formation, TUNING.formations.ratio fois ce qui

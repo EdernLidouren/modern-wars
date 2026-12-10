@@ -21,9 +21,9 @@
 // Et une posture par SECTEUR (ai/sectors.js, sectorPostures), d'après les
 // forces qui peuvent y venir : se défendre ici, attaquer là.
 
-import { TUNING } from "./tuning.js";
+import { TUNING, withFactors } from "./tuning.js";
 import { unitValue } from "./forces.js";
-import { zoneWorth, balance } from "./objectives.js";
+import { zoneWorth, balance, objectivesOf, byScore } from "./objectives.js";
 import { turnsNear } from "./reach.js";
 import { sectorsOf } from "./sectors.js";
 
@@ -151,4 +151,64 @@ export function sectorPostures(content, view, global) {
 // la posture équilibrée.
 export function effectsOf(posture) {
   return TUNING.posture.effects[posture.name] ?? {};
+}
+
+// Les facteurs qui mènent de la posture `from` à la posture `to` (des
+// noms) : posés PAR-DESSUS ceux de `from` (withFactors), ils donnent ceux
+// de `to`. Pour chaque réglage, le facteur de `to` divisé par celui de
+// `from` (1 s'il en manque un) ; les facteurs des postures sont strictement
+// positifs (ai/tuning.js), la division est sûre. Aucun si c'est la même.
+export function shiftOf(from, to) {
+  if (from === to) return {};
+  const effects = TUNING.posture.effects;
+  const walk = (a = {}, b = {}) => {
+    const node = {};
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const [x, y] = [a[key], b[key]];
+      if (typeof x === "object" || typeof y === "object") node[key] = walk(x, y);
+      else node[key] = (y ?? 1) / (x ?? 1);
+    }
+    return node;
+  };
+  return walk(effects[from], effects[to]);
+}
+
+// Les objectifs de la faction, chacun noté sous la posture de son secteur
+// (sectorPostures : `sectors`), à appeler sous la posture d'ensemble
+// `global` (postureOf). Chaque posture de secteur différente refait la
+// liste sous ses facteurs (shiftOf), et en garde les objectifs de ses
+// secteurs : se défendre chez soi, attaquer l'aéroport d'en face. Un
+// objectif d'un secteur où je ne joue rien, ou hors de tout secteur, suit
+// la posture d'ensemble. TUNING.sectors.play à false : tous sous la posture
+// d'ensemble (pour le duel). Chaque objectif reçoit :
+//   sector : la clé de son secteur, ou null ;
+//   stance : le nom de la posture sous laquelle il est noté ;
+//   shift  : les facteurs qui y mènent depuis la posture d'ensemble, que
+//            reprennent sa formation et le déplacement de ses unités
+//            (ai/assign.js, ai/turn.js).
+export function sectorObjectives(content, view, global, sectors) {
+  const { at } = sectorsOf(content, view);
+  const entryAt = (objective) => {
+    const sector = at(objective.x, objective.y);
+    return sector === null ? null : sectors[sector.index];
+  };
+  const stanceOf = (objective) => {
+    const entry = entryAt(objective);
+    return !TUNING.sectors.play || entry === null || entry.inherited ? global.name : entry.name;
+  };
+  const stances = new Set([global.name, ...sectors.filter((entry) => !entry.inherited).map((entry) => entry.name)]);
+  const objectives = [];
+  for (const stance of stances) {
+    const shift = shiftOf(global.name, stance);
+    const listed = stance === global.name ? objectivesOf(content, view) : withFactors(shift, () => objectivesOf(content, view));
+    for (const objective of listed) {
+      if (stanceOf(objective) !== stance) continue;
+      objective.sector = entryAt(objective)?.sector.key ?? null;
+      objective.stance = stance;
+      objective.shift = shift;
+      objectives.push(objective);
+    }
+    if (!TUNING.sectors.play) break;
+  }
+  return objectives.sort(byScore);
 }

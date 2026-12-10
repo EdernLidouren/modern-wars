@@ -117,14 +117,16 @@ function playThought(state, content, rules, thought) {
   const heldBy = new Map(plan.filter(({ formation }) => holds.has(formation)).map(({ unit, formation }) => [unit.id, holds.get(formation)]));
 
   // Le déplacement d'une unité vers ses buts, au mieux (ai/move.js).
-  const moveOn = (unit, { role, goals, formation }) => {
+  // Sous la posture du secteur de son objectif (ses facteurs `shift`,
+  // ai/posture.js/sectorObjectives) : l'abri d'une défense, ou d'une attaque.
+  const moveOn = (unit, { role, goals, formation, objective }) => withFactors(objective?.shift ?? {}, () => {
     const hold = heldBy.get(unit.id);
     // Attendre hors de portée de la cible : les cases d'où elle frapperait
     // l'unité au tour suivant.
     const avoid = hold === undefined ? null : (cell) => strikeTurns(content, hold.field, cell.x, cell.y, unit.type, factionId) <= 1;
     const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, leashOf(unit, formation), avoid) : null;
     if (to !== null) move(unit, to, to.reason);
-  };
+  });
   const paces = new Map(thought.formations.filter((formation) => formation.pace !== null).map((formation) => [formation.key, formation.pace]));
   // La laisse d'un membre d'une formation en marche, d'après où est son plus
   // lent maintenant (il a joué avant lui), ou null.

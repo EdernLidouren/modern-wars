@@ -65,7 +65,7 @@ export function recruitingZones(content, view) {
 // (de 0 à 1), `weight` sa part des notes de ces formations.
 export function gapsOf(formations) {
   const open = formations.filter(
-    (formation) => TUNING.recruit.fillKinds.includes(formation.kind) && formation.force < formation.wanted && formation.members.length < TUNING.formations.templates[formation.kind].max
+    (formation) => TUNING.recruit.fillKinds.includes(formation.kind) && formation.force < formation.wanted && formation.members.length < formation.max
   );
   const total = open.reduce((sum, formation) => sum + formation.objective.score, 0);
   return open.map((formation) => ({

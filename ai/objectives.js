@@ -48,8 +48,14 @@ export function objectivesOf(content, view) {
   const all = [...reds, ...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view)];
   // Le poids de la sorte (TUNING.weights, ce que la posture fait varier).
   for (const objective of all) objective.score *= TUNING.weights[objective.kind] ?? 1;
-  const kinds = ["red", "alert", "capture", "defend", "destroy"];
-  return all.sort((a, b) => b.score - a.score || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.y - b.y || a.x - b.x);
+  return all.sort(byScore);
+}
+
+// L'ordre des objectifs : la meilleure note d'abord, puis la sorte (l'alerte
+// rouge avant tout), puis l'ordre de lecture.
+const KINDS = ["red", "alert", "capture", "defend", "destroy"];
+export function byScore(a, b) {
+  return b.score - a.score || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.y - b.y || a.x - b.x;
 }
 
 // La force d'unités autour de (x, y) : leur valeur, divisée par les tours
