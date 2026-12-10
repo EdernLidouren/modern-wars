@@ -292,7 +292,11 @@ l'antichar écrase les tanks. L'hélicoptère d'attaque, très polyvalent, n'y e
 l'IA apprend d'elle-même à en déployer beaucoup. Les types dont l'IA ne sait pas encore se servir (`recruit.notYet` : le génie,
 les transports, le porte-avions) ne sont jamais recrutés. Une vérification veut que
 chaque type du contenu soit dans l'un ou dans l'autre : un type ajouté au contenu doit y
-trouver sa place.
+trouver sa place. **Un type peut être de plusieurs groupes** (l'antichar est de la base
+et du tir indirect, comme dans l'ancienne IA de l'utilisateur, où il était aussi
+anti-terrestre) : il compte pour chacun à parts égales dans la doctrine, son besoin de
+doctrine est la moyenne des leurs, et un modèle de formation l'admet par le mieux placé
+de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
 
 **Le besoin** de chaque type pèse ensemble :
 
@@ -368,11 +372,18 @@ comblées) :
 | et les gardes comblées, sans le besoin de base | 5 contre 9 | 16 contre 18 |
 | **et les gardes comblées, avec le besoin de base** | **8 contre 9** | **18 contre 13** |
 
-Retenue : la dernière, l'idée complète. La base rend l'armée plus solide (elle finit
-plus souvent la plus grosse) mais moins décisive : elle gagne un peu moins. Le besoin de
-base rapporte trois victoires dans les deux cas ; combler les gardes ne nuit plus,
-maintenant qu'elles préfèrent la base. Reste à comprendre pourquoi cette armée plus
-solide conclut moins (moins de capteurs ?).
+Retenue : la dernière, l'idée complète. Le besoin de base rapporte trois victoires dans
+les deux cas ; combler les gardes ne nuit plus, maintenant qu'elles préfèrent la base.
+Elle ne conclut pas moins pour autant : sur ces 48 parties, elle prend autant de zones
+(321 contre 321), plus de QG (9 contre 7) et détruit plus (1 293 unités contre 1 213),
+avec un quart d'unités de capture en moins (3,2 en vie en moyenne contre 4,0). L'écart
+d'une victoire est du bruit : à ce stade, l'IA manque encore de finesse pour qu'un tel
+écart veuille dire grand-chose.
+
+L'antichar dans deux groupes, en duel contre l'antichar dans la base seule : 6 victoires
+contre 5, 16 contre 21 sans vainqueur, neutre. Attendu : tous les modèles admettent la
+base en premier, la double appartenance ne change aujourd'hui que la doctrine ; elle
+comptera pour un modèle qui préfère le tir indirect sans la base.
 
 Pas encore : une doctrine choisie à l'analyse de la carte (la part navale d'une carte
 d'îles, aérienne sans eau…), des groupes du tableau à revoir, des transports, le

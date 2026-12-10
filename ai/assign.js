@@ -45,7 +45,7 @@
 
 import { TUNING } from "./tuning.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
-import { unitValue, canDamage, groupOf } from "./forces.js";
+import { unitValue, canDamage, groupsOf } from "./forces.js";
 import { distance } from "../core/combat.js";
 import { WEAPON_SLOTS } from "../core/content.js";
 import { objectiveKey } from "./memory.js";
@@ -226,8 +226,9 @@ function inMarchOrder(formations, assignments) {
 }
 
 // Le rang d'un type d'unité parmi les escortes d'une formation servant
-// `objective` : celui de son groupe dans le modèle de sa sorte (0 : le
-// préféré ; après les autres, sans groupe), ou -1 s'il n'est pas admis
+// `objective` : celui du mieux placé de ses groupes dans le modèle de sa
+// sorte (0 : le préféré ; après les autres, sans groupe), ou -1 s'il n'est
+// pas admis
 // (sans arme, d'un groupe que le modèle n'admet pas, ou incapable de
 // blesser la cible d'une alerte ou d'une destruction). Le recrutement s'en
 // sert pour combler les formations (ai/recruit.js).
@@ -236,8 +237,10 @@ export function escortRank(content, objective, type) {
   const target = striking(objective);
   if (target !== null && !canDamage(content, type, target.type)) return -1;
   const template = TUNING.formations.templates[objective.kind];
-  const group = groupOf(type);
-  return group === null ? template.escorts.length : template.escorts.indexOf(group);
+  const groups = groupsOf(type);
+  if (groups.length === 0) return template.escorts.length;
+  const ranks = groups.map((group) => template.escorts.indexOf(group)).filter((rank) => rank >= 0);
+  return ranks.length === 0 ? -1 : Math.min(...ranks);
 }
 
 // L'unité ennemie qu'un objectif demande de frapper (alerte : le capteur ;

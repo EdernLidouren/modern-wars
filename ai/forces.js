@@ -8,19 +8,24 @@ import { TUNING } from "./tuning.js";
 import { WEAPON_SLOTS } from "../core/content.js";
 import { strikeTurns } from "./reach.js";
 
-// Le groupe de chaque type, d'après TUNING.recruit.groups (le tableau
-// général : le recrutement, les modèles de formation), refait quand le
+// Les groupes de chaque type, d'après TUNING.recruit.groups (le tableau
+// général : le recrutement, les modèles de formation), refaits quand le
 // tableau change (tools/ai-duel.js en pose un autre le temps d'un tour).
 let groupsRead = null;
-let groupOfType = new Map();
+let groupsOfType = new Map();
 
-// Le groupe d'un type d'unité, ou null s'il n'en a pas (jamais recruté).
-export function groupOf(type) {
+// Les groupes d'un type d'unité, dans l'ordre du tableau : un type peut en
+// avoir plusieurs (l'antichar est de la base et du tir indirect) ; aucun
+// s'il n'est jamais recruté.
+export function groupsOf(type) {
   if (groupsRead !== TUNING.recruit.groups) {
     groupsRead = TUNING.recruit.groups;
-    groupOfType = new Map(Object.entries(groupsRead).flatMap(([group, types]) => types.map((member) => [member, group])));
+    groupsOfType = new Map();
+    for (const [group, types] of Object.entries(groupsRead)) {
+      for (const member of types) groupsOfType.set(member, [...(groupsOfType.get(member) ?? []), group]);
+    }
   }
-  return groupOfType.get(type) ?? null;
+  return groupsOfType.get(type) ?? [];
 }
 
 // La valeur de `unit` : son coût, à proportion de son intégrité ; 0 pour une

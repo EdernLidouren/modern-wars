@@ -12,7 +12,7 @@
 // Domaine autonome, comme ceux du core : il construit son propre contenu.
 
 import { playComputerTurns, aiJournal } from "../index.js";
-import { unitValue, threatLevel, dangersOf, groupOf } from "../forces.js";
+import { unitValue, threatLevel, dangersOf, groupsOf } from "../forces.js";
 import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
@@ -491,21 +491,24 @@ export default function checkAi(run) {
 
   run.section("le recrutement : le tableau général", () => {
     const { groups, notYet, doctrine } = TUNING.recruit;
-    run.same("chaque type du contenu, une fois, dans un groupe ou parmi ceux pas encore", Object.keys(CONTENT.units).sort(), [...Object.values(groups).flat(), ...notYet].sort());
+    run.same("chaque type du contenu, dans un groupe au moins ou parmi ceux pas encore", Object.keys(CONTENT.units).sort(), [...new Set(Object.values(groups).flat()), ...notYet].sort());
+    run.same("jamais dans un groupe et parmi ceux pas encore", [], notYet.filter((type) => groupsOf(type).length > 0));
+    run.same("aucun type deux fois dans un même groupe", [], Object.entries(groups).filter(([, types]) => new Set(types).size !== types.length).map(([group]) => group));
     run.same("chaque groupe a sa part dans la doctrine", Object.keys(groups).sort(), Object.keys(doctrine).sort());
     run.same(
       "chaque modèle de formation n'admet que des groupes du tableau",
       [],
       Object.values(TUNING.formations.templates).flatMap((template) => template.escorts).filter((group) => !(group in groups))
     );
-    run("la base de l'armée : les tanks et l'antichar", true, ["light_tank", "heavy_tank", "war_machine", "tank_hunter"].every((type) => groupOf(type) === "basic"));
+    run("la base de l'armée : les tanks et l'antichar", true, ["light_tank", "heavy_tank", "war_machine", "tank_hunter"].every((type) => groupsOf(type).includes("basic")));
+    run.same("l'antichar, de la base et du tir indirect", ["basic", "indirect"], groupsOf("tank_hunter"));
     // Un autre tableau, posé le temps d'un essai (tools/ai-duel.js) : le
     // groupe suit.
     const saved = TUNING.recruit.groups;
-    TUNING.recruit.groups = { ...saved, basic: saved.basic.filter((type) => type !== "tank_hunter"), indirect: [...saved.indirect, "tank_hunter"] };
-    run("un autre tableau : le groupe le suit", "indirect", groupOf("tank_hunter"));
+    TUNING.recruit.groups = { ...saved, basic: saved.basic.filter((type) => type !== "tank_hunter") };
+    run.same("un autre tableau : les groupes le suivent", ["indirect"], groupsOf("tank_hunter"));
     TUNING.recruit.groups = saved;
-    run("le tableau remis : le groupe aussi", "basic", groupOf("tank_hunter"));
+    run.same("le tableau remis : les groupes aussi", ["basic", "indirect"], groupsOf("tank_hunter"));
   });
 
   run.section("le recrutement : les besoins", () => {
@@ -520,6 +523,13 @@ export default function checkAi(run) {
     const full = needsOf(CONTENT, view, objectives, [1, 2, 3, 4].map(() => ours("infantry")), types);
     run("assez de capteurs : plus de besoin", 0, full.get("infantry").capture);
     run("un groupe déjà plein : sa doctrine baisse", true, doctrine(full, "infantry") < doctrine(empty, "infantry"));
+    const shared = needsOf(CONTENT, view, objectives, [ours("light_tank")], ["light_tank", "artillery", "tank_hunter"]);
+    const doctrineOf = (type) => shared.get(type).doctrine;
+    run(
+      "de deux groupes, l'antichar a la moyenne de leurs doctrines",
+      true,
+      Math.abs(doctrineOf("tank_hunter") - (doctrineOf("light_tank") + doctrineOf("artillery")) / 2) < 1e-9
+    );
     run("un type déjà nombreux : il varie moins", true, full.get("infantry").variety > 0 && full.get("light_tank").variety === 0);
     // Un char lourd bleu en vue : le chasseur de chars le menace
     // critiquement, l'artillerie sérieusement, l'infanterie pas du tout.

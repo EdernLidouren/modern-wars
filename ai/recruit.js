@@ -4,7 +4,9 @@
 // Chaque type recrutable a un BESOIN, qui pèse ensemble :
 //   - la doctrine : la part de l'armée (en valeur) que vise son groupe
 //     (TUNING.recruit.groups, le tableau général), moins celle qu'il tient
-//     déjà : une armée moyenne, qui ne se laisse pas surprendre ;
+//     déjà : une armée moyenne, qui ne se laisse pas surprendre. Un type de
+//     plusieurs groupes compte pour chacun à parts égales, et son besoin est
+//     la moyenne des leurs ;
 //   - la riposte : les ennemis connus (vus ou retenus) dont il figure dans
 //     les listes de menaces, chacun à sa part de l'armée ennemie et à ce
 //     qu'il reste à contrer de lui : une armée taillée contre l'ennemi ;
@@ -27,7 +29,7 @@
 // donc pas une infanterie faute de mieux quand un char est à deux tours.
 
 import { TUNING } from "./tuning.js";
-import { unitValue, groupOf } from "./forces.js";
+import { unitValue, groupsOf } from "./forces.js";
 import { escortRank } from "./assign.js";
 import { reachField, turnsNear } from "./reach.js";
 import { recruitOptions } from "../core/recruit.js";
@@ -76,14 +78,19 @@ export function gapsOf(formations) {
 //    plus (une entrée de `gaps`, ou null).
 export function needsOf(content, view, objectives, mine, types, gaps = [], zone = null) {
   const { recruit } = TUNING;
-  const army = mine.filter((unit) => groupOf(unit.type) !== null);
+  const army = mine.filter((unit) => groupsOf(unit.type).length > 0);
   const total = army.reduce((sum, unit) => sum + unitValue(content, unit), 0);
-  const shareOf = (keep) => (total === 0 ? 0 : army.filter(keep).reduce((sum, unit) => sum + unitValue(content, unit), 0) / total);
+  // La part de l'armée que tiennent les unités `keep`, chacune à `portion`
+  // de sa valeur.
+  const shareOf = (keep, portion = () => 1) =>
+    total === 0 ? 0 : army.filter(keep).reduce((sum, unit) => sum + unitValue(content, unit) * portion(unit), 0) / total;
+  const groupShare = (group) => shareOf((unit) => groupsOf(unit.type).includes(group), (unit) => 1 / groupsOf(unit.type).length);
 
   // La doctrine, ramenée aux groupes recrutables.
-  const groups = new Set(types.map(groupOf));
+  const groups = new Set(types.flatMap(groupsOf));
   const weight = [...groups].reduce((sum, group) => sum + recruit.doctrine[group], 0);
-  const doctrine = (group) => (weight === 0 ? 0 : recruit.doctrine[group] / weight) - shareOf((unit) => groupOf(unit.type) === group);
+  const gapOf = (group) => (weight === 0 ? 0 : recruit.doctrine[group] / weight) - groupShare(group);
+  const doctrine = (type) => groupsOf(type).reduce((sum, group) => sum + gapOf(group), 0) / groupsOf(type).length;
 
   // La riposte : pour chaque ennemi connu, sa part de l'armée ennemie, et ce
   // qui reste à contrer de lui (sa valeur face à celle de mes unités dans
@@ -127,10 +134,10 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], zone 
   const needs = new Map();
   for (const type of types) {
     const entry = {
-      doctrine: doctrine(groupOf(type)),
+      doctrine: doctrine(type),
       counter: counter(type),
       capture: content.units[type].capture ? recruit.capture * missing : 0,
-      basic: groupOf(type) === "basic" ? recruit.basic.need * Math.min(1, view.turn / recruit.basic.turns) : 0,
+      basic: groupsOf(type).includes("basic") ? recruit.basic.need * Math.min(1, view.turn / recruit.basic.turns) : 0,
       ...fill(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
@@ -163,7 +170,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
   for (const zone of recruitingZones(content, view)) {
     const offer = recruitOptions(current, content, zone.x, zone.y);
     if (offer.status !== "ok") continue;
-    const options = offer.options.filter(({ type }) => groupOf(type) !== null && reachesSomething(current, content, view, zone, type, rules, reaches));
+    const options = offer.options.filter(({ type }) => groupsOf(type).length > 0 && reachesSomething(current, content, view, zone, type, rules, reaches));
     if (options.length === 0) continue;
     const mine = current.units.filter((unit) => unit.faction === view.factionId);
     const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, zone);

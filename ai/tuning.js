@@ -84,7 +84,12 @@ export const TUNING = {
   //                 tous les groupes n'est jamais recruté : `notYet` liste
   //                 ceux dont l'IA ne sait pas encore se servir (charger,
   //                 ravitailler), une vérification veut que chaque type du
-  //                 contenu soit dans l'un ou dans l'autre. Le groupe
+  //                 contenu soit dans l'un ou dans l'autre. Un type peut
+  //                 être de plusieurs groupes : il compte pour chacun à
+  //                 parts égales dans la doctrine, et une formation l'admet
+  //                 par le mieux placé (l'antichar, de la base et du tir
+  //                 indirect, n'en est pas plus acheté, mais mieux employé :
+  //                 l'ancienne IA de l'utilisateur le faisait). Le groupe
   //                 `basic`, la BASE de l'armée : des unités qui servent
   //                 partout (les tanks, l'antichar), un contre absolu à la
   //                 capture, jamais un mauvais achat ; elles ne peuvent rien
@@ -118,7 +123,7 @@ export const TUNING = {
       capture: ["infantry", "grenadier", "biker", "commando"],
       recon: ["scout"],
       basic: ["light_tank", "heavy_tank", "war_machine", "tank_hunter"],
-      indirect: ["artillery", "rocket_launcher"],
+      indirect: ["artillery", "tank_hunter", "rocket_launcher"],
       antiAir: ["anti_air_tank", "missile_launcher"],
       air: ["attack_helicopter", "interceptor", "fighter", "bomber", "seaplane"],
       naval: ["corvette", "patrol_boat", "cruiser", "destroyer", "submarine", "battleship"],

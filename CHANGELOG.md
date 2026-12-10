@@ -375,6 +375,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Le tableau général de l'IA a un groupe de base (tanks et antichar), préféré par tous
   ses modèles de formation, la garde comprise, et recruté en toute circonstance par un
   besoin imposé ; le recrutement comble aussi ses gardes.
+- Un type d'unité peut être de plusieurs groupes du tableau général de l'IA : il compte
+  pour chacun à parts égales dans la doctrine, et une formation l'admet par le mieux
+  placé. L'antichar est de la base et du tir indirect.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement
