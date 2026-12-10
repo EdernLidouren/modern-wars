@@ -20,7 +20,7 @@ import { TUNING } from "../tuning.js";
 import { assignmentsOf, planOf, escortRank } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
-import { bestAttack, alertBonus } from "../attack.js";
+import { bestAttack, alertBonus, strikeDamages, focusBonus } from "../attack.js";
 import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
 import { thinkOf, journalLines } from "../journal.js";
 import { gameFromMap } from "../../core/setup.js";
@@ -268,6 +268,26 @@ export default function checkAi(run) {
     finished.units[1].integrity = 30;
     const kill = option(finished, 1);
     run.same("achever : sans riposte, avec le bonus de la cible détruite", { lethal: true, riposte: null, value: 30 + TUNING.attack.lethal * 30 }, { lethal: kill.forecast.lethal, riposte: kill.forecast.riposte, value: kill.value });
+  });
+
+  run.section("concentrer le feu", () => {
+    // Deux fantassins bleus : le char rouge ouvre, le fantassin rouge achève.
+    const st = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 1, x: 5, y: 0 }, { type: "grunt", faction: 2, x: 7, y: 1 }, { type: "grunt", faction: 2, x: 7, y: 2 }], controllers: ["computer", "human"] });
+    const attacks = playFactionTurn(st, thinking, RULES).actions.filter((action) => action.kind === "attack");
+    run.same(
+      "deux coups sur la même cible, le premier pour l'achever à plusieurs",
+      [{ target: 3, focus: true, after: 40 }, { target: 3, focus: false, after: 0 }],
+      attacks.map((action) => ({ target: action.target.id, focus: action.focus, after: action.attack.after }))
+    );
+    const view = perceive(st, thinking, "red");
+    const damages = strikeDamages(st, thinking, st.units[0], reachableCells(st, thinking, 1, RULES), view);
+    run("les meilleurs dégâts du char sur chaque fantassin", true, damages.get(3) === 60 && damages.get(4) === 60);
+    const target = { id: 3, type: "grunt", integrity: 100 };
+    const others = (byTarget) => new Map([[1, new Map()], [2, new Map(byTarget)]]);
+    const bonus = (byTarget, damage, lethal = false) => focusBonus(thinking, 1, others(byTarget))(target, { damage, lethal });
+    run("achevable avec les autres : un bonus, à proportion des dégâts", (TUNING.attack.focus * 100 * 60) / 100, bonus([[3, 40]], 60));
+    run("les autres n'y suffiront pas : rien", 0, bonus([[3, 30]], 60));
+    run("le coup qui détruit : rien de plus que son bonus à lui", 0, bonus([[3, 40]], 100, true));
   });
 
   run.section("le tour de l'IA, avec les attaques", () => {

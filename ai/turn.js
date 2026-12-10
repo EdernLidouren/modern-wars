@@ -29,7 +29,7 @@ import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
 import { thinkOf } from "./journal.js";
 import { destinationOf } from "./move.js";
-import { bestAttack, alertBonus } from "./attack.js";
+import { bestAttack, alertBonus, strikeDamages, focusBonus } from "./attack.js";
 import { updateMemory } from "./memory.js";
 import { recruitTurn } from "./recruit.js";
 
@@ -43,9 +43,12 @@ import { recruitTurn } from "./recruit.js";
 //                                         `stop` comme moveUnit le dit,
 //                                         `reason` pourquoi là : "attack",
 //                                         ou celle de ai/move.js ;
-//   { kind: "attack", unit, target, attack, riposte } : `unit` et `target`
-//                                         telles qu'avant le tir, `attack` et
-//                                         `riposte` comme attackUnit les dit ;
+//   { kind: "attack", unit, target, attack, riposte, focus } : `unit` et
+//                                         `target` telles qu'avant le tir,
+//                                         `attack` et `riposte` comme
+//                                         attackUnit les dit, `focus` vrai
+//                                         si elle frappe pour achever la
+//                                         cible à plusieurs ;
 //   { kind: "capture", unit, zone, progress, threshold, complete } ;
 //   { kind: "recruit", zone, type, cost, need, needs, unitId } et
 //   { kind: "save", zone, type, cost, funds, income, needs } : ai/recruit.js ;
@@ -86,13 +89,22 @@ export function playFactionTurn(state, content, rules) {
   const tried = new Set();
   const bonus = alertBonus(thought.objectives);
   while (!over) {
-    let chosen = null;
+    // Qui peut encore frapper, d'où, et quels dégâts sur chaque cible : de
+    // quoi savoir quelles cibles s'achèvent à plusieurs (focusBonus).
+    const strikers = [];
     for (const assignment of thought.assignments) {
       const unit = unitById(current, assignment.unit.id);
       if (!unit || unit.status === "done" || tried.has(unit.id)) continue;
       const cells = attackCells(current, content, unit, assignment, rules, thought.view);
       if (cells.length === 0) continue;
-      const option = bestAttack(current, content, unit, cells, thought.view, allowedBy(assignment), bonus);
+      strikers.push({ unit, assignment, cells });
+    }
+    const damages = new Map(
+      strikers.map(({ unit, assignment, cells }) => [unit.id, strikeDamages(current, content, unit, cells, thought.view, allowedBy(assignment))])
+    );
+    let chosen = null;
+    for (const { unit, assignment, cells } of strikers) {
+      const option = bestAttack(current, content, unit, cells, thought.view, allowedBy(assignment), bonus, focusBonus(content, unit.id, damages));
       if (option !== null && (chosen === null || option.value > chosen.option.value)) chosen = { unit, option };
     }
     if (chosen === null) break;
@@ -107,7 +119,7 @@ export function playFactionTurn(state, content, rules) {
       continue;
     }
     current = result.state;
-    actions.push({ kind: "attack", unit: shooter, target: option.target, attack: result.attack, riposte: result.riposte });
+    actions.push({ kind: "attack", unit: shooter, target: option.target, attack: result.attack, riposte: result.riposte, focus: option.focus > 0 });
     after(result);
   }
 

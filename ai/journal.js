@@ -149,7 +149,8 @@ export function actionLines(actions, names = {}) {
       const { attack, riposte } = action;
       const result = attack.after === 0 ? "détruite" : `${attack.after} restants`;
       const back = riposte === null ? "pas de riposte" : `riposte ${riposte.damage}${riposte.after === 0 ? ", détruit" : `, ${riposte.after} restants`}`;
-      lines.push(`- ${who} attaque ${name.unit(action.target)} depuis ${name.cell(action.unit.x, action.unit.y)} : ${attack.damage} de dégâts (${result}) ; ${back}.`);
+      const together = action.focus ? ", pour l'achever à plusieurs" : "";
+      lines.push(`- ${who} attaque ${name.unit(action.target)} depuis ${name.cell(action.unit.x, action.unit.y)}${together} : ${attack.damage} de dégâts (${result}) ; ${back}.`);
     } else if (action.kind === "capture") {
       const zone = `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}`;
       lines.push(action.complete ? `- ${who} prend ${zone}.` : `- ${who} capture ${zone} : ${action.progress} sur ${action.threshold}.`);

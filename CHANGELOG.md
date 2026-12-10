@@ -378,6 +378,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Un type d'unité peut être de plusieurs groupes du tableau général de l'IA : il compte
   pour chacun à parts égales dans la doctrine, et une formation l'admet par le mieux
   placé. L'antichar est de la base et du tir indirect.
+- L'IA concentre son feu : un coup sur une cible que ses autres unités encore libres
+  pourront achever ce tour-ci vaut plus, et le journal le dit (« pour l'achever à
+  plusieurs »).
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

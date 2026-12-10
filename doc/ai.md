@@ -206,7 +206,8 @@ attendre), sa tête, ses escortes, sa force et celle voulue.
 Les modèles préfèrent partout la **base** de l'armée (`doc/ai.md`/"Le recrutement" :
 les tanks et l'antichar), la garde comprise, pour qu'une formation ne se remplisse pas
 que de spécialistes. Le recrutement comble les trous des formations
-(`doc/ai.md`/"Le recrutement"). Prochaine étape : la concentration du feu. À trancher :
+(`doc/ai.md`/"Le recrutement"), et l'attaque concentre le feu (`doc/ai.md`/"L'attaque").
+À trancher :
 une capture seule face à une forte opposition marche encore au suicide (une infanterie
 vers un QG gardé) ; la faire attendre elle aussi, sauf si elle prend sa zone ce
 tour-ci, a donné moins de prises et plus de parties sans vainqueur. Plus tard, idées de l'utilisateur : des **listes d'unités
@@ -263,6 +264,26 @@ Frapper l'unité qui capture une zone en **alerte** vaut en plus une part de la 
 chaque point de dégâts ôte un point à sa capture, la détruire vide la jauge.
 À valeur égale, la case la moins **exposée** (la somme des ennemis qui pourront la
 frapper au tour suivant, pesés par ses menaces), puis la moins chère.
+
+**Concentrer le feu** (`attack.focus`). Seule, chaque attaque éparpillerait les coups :
+une cible déjà abîmée rapporte moins (les dégâts sont plafonnés par ce qu'il lui reste)
+qu'une cible fraîche. Avant chaque attaque, l'IA estime donc, pour chaque cible, les
+meilleurs dégâts que chacune de ses unités encore libres peut lui faire ce tour-ci
+(`ai/attack.js`/`strikeDamages`, une estimation : deux unités ne frapperont pas
+forcément de la même case). Un coup sur une cible que les autres pourront achever vaut
+`attack.focus` de plus, en part de ses dégâts ; le coup qui détruit a déjà son bonus
+(`lethal`). L'ordre se fait seul : les tirs sans riposte valent le plus, ils frappent
+d'abord, et les attaques au contact suivent contre une cible affaiblie, qui riposte
+moins. Le journal le dit (« pour l'achever à plusieurs »).
+
+En duel contre une IA qui ne concentre pas (48 parties, `--incomes 50,100,200`), aucun
+poids ne se détache : 6 victoires contre 7 à 0,5 (19 contre 16 sans vainqueur), 7
+contre 4 à 1 (15 contre 22), 6 contre 9 à 0,25 (18 contre 15). La raison se lit au
+journal : sur 60 tours, 13 attaques concentrées sur 123 à la plaine, 22 sur 127 aux
+cols, 6 sur 142 au carrefour, et une sur deux environ aboutit (les autres unités
+frappent ailleurs, ou d'une case déjà prise). Les unités arrivent encore rarement
+ensemble à portée d'une même cible : la concentration comptera quand les formations
+marcheront et frapperont ensemble. Gardée à 0,5.
 
 Les rôles décident qui frappe : une unité qui peut **capturer** ce tour-ci capture
 plutôt ; une **garde** ne frappe que depuis la zone qu'elle garde, ou l'un des ennemis
@@ -443,8 +464,10 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
 déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une zone, et se
-souvient d'un tour à l'autre, recrute, et forme des formations ; son journal dit tout
-cela. Prochains pas : le ralliement et la marche des formations, et les comportements (dont l'alerte rouge, quand toutes les
-unités convergent vers un QG menacé). Les cartes
+souvient d'un tour à l'autre, recrute (en comblant ses formations), forme des
+formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
+journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Prochains
+pas : des formations qui frappent ensemble à l'arrivée, et les comportements (dont
+l'alerte rouge, quand toutes les unités convergent vers un QG menacé). Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

@@ -9,8 +9,11 @@
 // infligés rapportés au coût de la cible (un bonus si elle est détruite),
 // moins la riposte rapportée au coût de l'attaquant. Frapper l'unité qui
 // capture une zone en alerte vaut en plus une part de la zone
-// (alertBonus). À valeur égale, la case la moins exposée aux ennemis qui
-// pourront la frapper au tour suivant.
+// (alertBonus). Frapper une cible que mes autres unités pourront achever ce
+// tour-ci vaut TUNING.attack.focus de plus (focusBonus) : le feu se
+// concentre au lieu de s'éparpiller sur des cibles fraîches. À valeur
+// égale, la case la moins exposée aux ennemis qui pourront la frapper au
+// tour suivant.
 
 import { TUNING } from "./tuning.js";
 import { threatFactor } from "./forces.js";
@@ -23,11 +26,12 @@ import { unitById } from "../core/game.js";
 // les ennemis que voit sa faction (`view`, ai/perception.js), ou null s'il
 // n'y en a aucune qui vaille. `allow(target, cell)` : un filtre, pour un
 // rôle qui n'autorise pas toutes les attaques (ai/turn.js) ; `bonus(target,
-// plan)` : ce qu'une attaque vaut en plus (alertBonus).
-// -> { to, target, forecast, gain, loss, value, exposure } : `to` la case
-// d'où frapper, `target` l'unité visée (telle qu'avant), `forecast` la
-// prévision du core.
-export function bestAttack(state, content, unit, cells, view, allow = () => true, bonus = () => 0) {
+// plan)` : ce qu'une attaque vaut en plus (alertBonus) ; `focus(target,
+// plan)` : ce qu'elle vaut en plus pour concentrer le feu (focusBonus).
+// -> { to, target, forecast, gain, loss, focus, value, exposure } : `to` la
+// case d'où frapper, `target` l'unité visée (telle qu'avant), `forecast` la
+// prévision du core, `focus` sa part de concentration.
+export function bestAttack(state, content, unit, cells, view, allow = () => true, bonus = () => 0, focus = () => 0) {
   const weapons = Object.values(content.units[unit.type].weapons);
   if (weapons.length === 0) return null;
   const reach = Math.max(...weapons.map((weapon) => weapon.maxRange));
@@ -49,14 +53,58 @@ export function bestAttack(state, content, unit, cells, view, allow = () => true
       const gain =
         (targetCost * Math.min(plan.damage, target.integrity)) / 100 + (plan.lethal ? (TUNING.attack.lethal * targetCost * target.integrity) / 100 : 0) + bonus(target, plan);
       const loss = plan.riposte ? (ownCost * Math.min(plan.riposte.damage, unit.integrity)) / 100 : 0;
-      const value = gain - TUNING.attack.riposte * loss;
+      const focused = focus(target, plan);
+      const value = gain + focused - TUNING.attack.riposte * loss;
       if (value <= 0) continue;
       exposure ??= exposureAt(content, view, state, cell, unit.type);
-      const option = { to: { x: cell.x, y: cell.y }, cost: cell.cost, target, forecast: plan, gain, loss, value, exposure };
+      const option = { to: { x: cell.x, y: cell.y }, cost: cell.cost, target, forecast: plan, gain, loss, focus: focused, value, exposure };
       if (best === null || better(option, best)) best = option;
     }
   }
   return best;
+}
+
+// Les meilleurs dégâts que `unit` peut faire à chaque ennemi vu ce tour-ci,
+// depuis l'une des cases `cells`, plafonnés à l'intégrité de la cible :
+// Map id de cible -> dégâts. `allow` comme pour bestAttack. Une estimation
+// pour concentrer le feu : deux unités ne frapperont pas forcément de la
+// même case, ni la même cible.
+export function strikeDamages(state, content, unit, cells, view, allow = () => true) {
+  const damages = new Map();
+  const weapons = Object.values(content.units[unit.type].weapons);
+  if (weapons.length === 0) return damages;
+  const reach = Math.max(...weapons.map((weapon) => weapon.maxRange));
+  const targets = view.enemies.map((enemy) => unitById(state, enemy.id)).filter((enemy) => enemy !== null);
+  for (const cell of cells) {
+    const near = targets.filter((target) => distance(cell, target) <= reach && allow(target, cell));
+    if (near.length === 0) continue;
+    const moved = cell.x !== unit.x || cell.y !== unit.y;
+    const placed = moved ? { ...unit, x: cell.x, y: cell.y, status: "moved", spent: unit.spent + cell.cost } : unit;
+    const virtual = moved ? { ...state, units: state.units.map((other) => (other.id === unit.id ? placed : other)) } : state;
+    for (const target of near) {
+      const plan = forecast(virtual, content, unit.id, target.id);
+      if (!plan || plan.damage < TUNING.attack.minDamage) continue;
+      damages.set(target.id, Math.max(damages.get(target.id) ?? 0, Math.min(plan.damage, target.integrity)));
+    }
+  }
+  return damages;
+}
+
+// Ce que vaut en plus, pour `unitId`, une attaque qui n'achève pas sa cible
+// mais que mes autres unités encore libres pourront achever ce tour-ci :
+// TUNING.attack.focus × les dégâts rapportés au coût de la cible.
+// `damages` : Map id d'unité -> ses meilleurs dégâts par cible
+// (strikeDamages), pour toutes les unités qui peuvent encore frapper.
+// -> focus(target, plan).
+export function focusBonus(content, unitId, damages) {
+  return (target, plan) => {
+    if (plan.lethal) return 0;
+    let others = 0;
+    for (const [id, byTarget] of damages) if (id !== unitId) others += byTarget.get(target.id) ?? 0;
+    const dealt = Math.min(plan.damage, target.integrity);
+    if (dealt + others < target.integrity) return 0;
+    return (TUNING.attack.focus * (content.units[target.type].cost ?? 0) * dealt) / 100;
+  };
 }
 
 // Ce que vaut en plus une attaque sur l'unité qui capture une zone en

@@ -34,8 +34,10 @@ export const TUNING = {
   // dessous desquels elle ne vaut pas le geste ; `lethal` ce que rapporte en
   // plus une cible détruite, en part de sa valeur restante (elle ne frappera
   // plus) ; `riposte` le poids des dégâts reçus en riposte face à ceux
-  // infligés (1 : autant).
-  attack: { minDamage: 5, lethal: 0.25, riposte: 1 },
+  // infligés (1 : autant) ; `focus` ce que rapportent en plus, en part de
+  // leurs dégâts, les coups sur une cible que mes autres unités pourront
+  // achever ce tour-ci (concentrer le feu).
+  attack: { minDamage: 5, lethal: 0.25, riposte: 1, focus: 0.5 },
   // La mémoire (ai/memory.js) : `forget` les tours au-delà desquels un
   // ennemi vu puis perdu de vue est oublié ; `stick` le facteur qui favorise
   // l'objectif qu'une unité avait au tour précédent (1.25 : un quart de
