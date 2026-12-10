@@ -149,6 +149,10 @@ export function actionLines(actions, names = {}) {
       lines.push(`- ${where} : recrutement de ${name.type(action.type)} refusé (${action.status}).`);
       continue;
     }
+    if (action.kind === "spotted") {
+      lines.push(`- Éclairé avant de frapper : ${action.revealed.map((unit) => `${name.unit(unit)} en ${name.cell(unit.x, unit.y)}`).join(", ")}.`);
+      continue;
+    }
     if (action.kind === "hold") {
       const target = name.unit(action.objective.unit);
       const members = action.waiting > 1 ? `${action.waiting} membres encore loin` : "un membre encore loin";

@@ -257,6 +257,32 @@ function checkGarrison(run) {
     run.same("sans brouillard, elle se pose sur la zone", { patrol: undefined, goals: [{ x: 0, y: 1 }] }, { patrol: clear.patrol, goals: clear.goals });
     run("le journal le dit", true, journalLines(thinking, think(fogged(1))).some((line) => line.includes(": garde en patrouille, poste en 4,1, objectif")));
   });
+
+  run.section("éclairer d'abord, frapper ensuite", () => {
+    // Dans le brouillard, un fantassin bleu en (5, 1), que personne ne voit ;
+    // un canon rouge en (3, 1), qui le frapperait (de 2 à 3 pas) s'il le
+    // voyait, et un char qui patrouille autour du fort : il part d'abord, le
+    // révèle, et le canon tire.
+    const patrol = { importance: { keep: 1 }, keepers: [], patrols: ["tank"], share: 1 };
+    const st = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }, { type: "gun", faction: 1, x: 3, y: 1 }, { type: "grunt", faction: 2, x: 5, y: 1 }], fog: true });
+    const play = (scoutFirst) =>
+      withGarrison(patrol, () => {
+        const saved = TUNING.scoutFirst;
+        TUNING.scoutFirst = scoutFirst;
+        try {
+          return playFactionTurn(st, thinking, RULES);
+        } finally {
+          TUNING.scoutFirst = saved;
+        }
+      });
+    const turn = play(true);
+    const kinds = turn.actions.map((action) => action.kind);
+    run.same("le char bouge d'abord, révèle le fantassin, puis le canon le frappe", ["move", "spotted", "attack"], kinds.slice(0, 3));
+    run.same("ce qu'il a révélé", [3], turn.actions.find((action) => action.kind === "spotted").revealed.map((unit) => unit.id));
+    run.same("le canon tire", 2, turn.actions.find((action) => action.kind === "attack")?.unit.id);
+    run("le journal le dit", true, actionLines(turn.actions).some((line) => line.startsWith("- Éclairé avant de frapper : grunt blue 1 en 5,1")));
+    run("sans éclairer d'abord : le canon ne tire pas", false, play(false).actions.some((action) => action.kind === "attack"));
+  });
 }
 
 function checkLayers(run) {

@@ -30,6 +30,12 @@ export const TUNING = {
   // Une unité qui capture, affectée à la garde d'une zone, ne compte que pour
   // cette part de la note : on la préfère à capturer.
   guardByCapturer: 0.5,
+  // Éclairer d'abord, frapper ensuite (ai/turn.js) : dans le brouillard,
+  // les patrouilles (`garrison.patrols`) qui n'ont aucune attaque en vue
+  // vont à leur poste AVANT les attaques ; ce qu'elles révèlent devient une
+  // cible pour toutes. Pas les autres éclaireurs : partis les premiers vers
+  // l'inconnu, ils s'exposaient (duels, doc/ai.md/"L'attaque").
+  scoutFirst: true,
   // La GARNISON (ai/objectives.js, ai/assign.js) : la garde permanente de
   // ses zones, même sans ennemi en vue ; une zone qu'un ennemi menace est
   // gardée de toute façon (la garde, `pressure`), sa garnison en devient la

@@ -64,7 +64,8 @@ tour à l'autre tient dans sa mémoire (ci-dessous).
 3. **Les objectifs** (`ai/objectives.js`), notés.
 4. **Les formations** (`ai/assign.js`) : à chaque unité son objectif, sa place dans la
    formation qui le sert, et ses buts.
-5. **Le tour joué** (`ai/turn.js`), par les gestes du core, en trois temps : les
+5. **Le tour joué** (`ai/turn.js`), par les gestes du core, en trois temps (quatre
+   dans le brouillard, où elle **éclaire** d'abord, ci-dessous) : les
    **attaques** (`ai/attack.js`), à chaque fois la meilleure de toutes ses unités, puis
    on recommence ; puis le **déplacement** (`ai/move.js`) et la capture des autres,
    dans l'ordre des affectations ; enfin le **recrutement** (`ai/recruit.js`), sur ses
@@ -431,6 +432,20 @@ ce tour. Le journal dit les déplacements « à l'abri » (la case qui avançait
 
 ## L'attaque
 
+**Éclairer d'abord, frapper ensuite** (`ai/tuning.js`/`scoutFirst`) : dans le
+brouillard, les patrouilles (`doc/ai.md`/"Les objectifs", la garnison) qui n'ont aucune
+attaque en vue vont à leur poste AVANT les attaques ; puis la faction regarde à
+nouveau ce qu'elle voit, et ce qu'elles ont révélé devient une cible pour toutes (une
+artillerie restée en place tire dessus). Seules les cibles changent : le reste du plan
+tient. Le journal le dit (« Éclairé avant de frapper : … »).
+
+Duel dans le brouillard seulement (48 parties, six revenus), contre la même IA qui
+n'éclaire pas d'abord : 3 victoires contre 1, 23 contre 21 sans vainqueur. Une première
+version faisait partir d'abord tous les types qui voient loin, éclaireurs et chasseurs
+compris, vers leurs buts : 4 victoires contre 0, mais 18 contre 26 sans vainqueur ;
+partis les premiers vers l'inconnu, ils s'exposaient. Une patrouille, elle, reste
+près de sa zone, à un poste choisi pour voir.
+
 Pour chaque unité, toutes les cases que le core lui ouvre (la sienne seule pour une
 arme qui ne tire pas après un déplacement), et sur chacune, chaque ennemi vu à portée,
 par la prévision exacte du core (`core/combat.js`/`forecast`, celle que le joueur
@@ -626,7 +641,9 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   infanterie : appeler assez de force pour abattre le capteur, et non une unité par
   ennemi, viendra avec les groupes.
 - **Elle ne revoit pas son plan** après chaque geste : une unité qui en découvre une
-  autre en chemin n'en tient compte qu'au tour suivant.
+  autre en chemin n'en tient compte qu'au tour suivant. Seule exception, ses
+  patrouilles éclairent d'abord dans le brouillard, et ce qu'elles révèlent devient une cible
+  (`doc/ai.md`/"L'attaque").
 - **Le recrutement a relancé les parties** : la plaine rase se gagne vers le tour 40,
   l'archipel au tour 33 (une armée de commandos amphibies), là où tout s'enlisait au
   tour 40 faute de recrues. Les cartes plus grandes restent à l'équilibre au tour 60 :

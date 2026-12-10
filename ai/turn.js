@@ -11,6 +11,12 @@
 // ne finissent pas à sa portée. Quand tous en sont à un tour, ils y entrent
 // ensemble : la cible n'en frappe qu'un, tous la frappent ensuite. Une
 // unité qui peut frapper frappe : le premier coup vaut le plus.
+//   0. ÉCLAIRER (TUNING.scoutFirst) : dans le brouillard, les patrouilles
+//      (ai/assign.js : une garnison gardée par un type qui voit loin) qui
+//      n'ont aucune attaque en vue vont d'abord à leur poste ; puis la faction regarde à
+//      nouveau ce qu'elle voit, et ce qu'elles ont révélé devient une cible
+//      pour les attaques. Seules les cibles changent : le reste du plan
+//      tient (un joueur fait pareil : il éclaire, puis tire) ;
 //   1. les attaques : à chaque fois la meilleure de toutes ses unités
 //      (ai/attack.js), puis on recommence, la cible ayant changé ; une unité
 //      qui peut capturer ce tour-ci capture plutôt, une garde ne frappe que
@@ -27,7 +33,8 @@
 // Enfin, elle note dans son carnet ce qu'elle voit au bout de ses gestes et
 // ses affectations (ai/memory.js), par le geste core/turn.js/writeNotes.
 
-import { unitById } from "../core/game.js";
+import { unitById, areAllied } from "../core/game.js";
+import { visibleUnits } from "../core/visibility.js";
 import { distance } from "../core/combat.js";
 import { TUNING, withFactors } from "./tuning.js";
 import { effectsOf } from "./posture.js";
@@ -109,6 +116,48 @@ function playThought(state, content, rules, thought) {
   for (const hold of holds.values()) actions.push({ kind: "hold", objective: hold.objective, waiting: hold.waiting });
   const heldBy = new Map(plan.filter(({ formation }) => holds.has(formation)).map(({ unit, formation }) => [unit.id, holds.get(formation)]));
 
+  // Le déplacement d'une unité vers ses buts, au mieux (ai/move.js).
+  const moveOn = (unit, { role, goals, formation }) => {
+    const hold = heldBy.get(unit.id);
+    // Attendre hors de portée de la cible : les cases d'où elle frapperait
+    // l'unité au tour suivant.
+    const avoid = hold === undefined ? null : (cell) => strikeTurns(content, hold.field, cell.x, cell.y, unit.type, factionId) <= 1;
+    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, leashOf(unit, formation), avoid) : null;
+    if (to !== null) move(unit, to, to.reason);
+  };
+  const paces = new Map(thought.formations.filter((formation) => formation.pace !== null).map((formation) => [formation.key, formation.pace]));
+  // La laisse d'un membre d'une formation en marche, d'après où est son plus
+  // lent maintenant (il a joué avant lui), ou null.
+  const leashOf = (unit, formationKey) => {
+    const pace = paces.get(formationKey);
+    if (pace === undefined || pace.tail === unit.id) return null;
+    const tail = unitById(current, pace.tail);
+    return tail === null ? null : { to: pace.to, min: distance(tail, pace.to) - TUNING.formations.leash };
+  };
+
+  // 0. Éclairer : les patrouilles sans attaque en vue bougent d'abord, puis
+  // les cibles sont ce que la faction voit maintenant.
+  let sight = thought.view;
+  if (TUNING.scoutFirst && state.fog) {
+    const before = new Set(thought.view.enemies.map((enemy) => enemy.id));
+    let scouted = false;
+    for (const assignment of plan) {
+      if (over) break;
+      const unit = unitById(current, assignment.unit.id);
+      if (!unit || unit.status !== "ready" || !assignment.patrol || assignment.block) continue;
+      const cells = attackCells(current, content, unit, assignment, rules, thought.view);
+      if (cells.length > 0 && bestAttack(current, content, unit, cells, thought.view, allowedBy(assignment)) !== null) continue;
+      moveOn(unit, assignment);
+      scouted = true;
+    }
+    if (scouted && !over) {
+      const enemies = visibleUnits(current, content, factionId).filter((unit) => !areAllied(current, unit.faction, factionId));
+      const revealed = enemies.filter((enemy) => !before.has(enemy.id));
+      if (revealed.length > 0) actions.push({ kind: "spotted", revealed });
+      sight = { ...thought.view, enemies };
+    }
+  }
+
   // 1. Les attaques. Une unité dont le déplacement a tourné court ne
   // retente pas sa chance ce tour-ci.
   const tried = new Set();
@@ -120,16 +169,16 @@ function playThought(state, content, rules, thought) {
     for (const assignment of plan) {
       const unit = unitById(current, assignment.unit.id);
       if (!unit || unit.status === "done" || tried.has(unit.id)) continue;
-      const cells = attackCells(current, content, unit, assignment, rules, thought.view);
+      const cells = attackCells(current, content, unit, assignment, rules, sight);
       if (cells.length === 0) continue;
       strikers.push({ unit, assignment, cells });
     }
     const damages = new Map(
-      strikers.map(({ unit, assignment, cells }) => [unit.id, strikeDamages(current, content, unit, cells, thought.view, allowedBy(assignment))])
+      strikers.map(({ unit, assignment, cells }) => [unit.id, strikeDamages(current, content, unit, cells, sight, allowedBy(assignment))])
     );
     let chosen = null;
     for (const { unit, assignment, cells } of strikers) {
-      const option = bestAttack(current, content, unit, cells, thought.view, allowedBy(assignment), bonus, focusBonus(content, unit.id, damages));
+      const option = bestAttack(current, content, unit, cells, sight, allowedBy(assignment), bonus, focusBonus(content, unit.id, damages));
       if (option !== null && (chosen === null || option.value > chosen.option.value)) chosen = { unit, option };
     }
     if (chosen === null) break;
@@ -149,28 +198,13 @@ function playThought(state, content, rules, thought) {
   }
 
   // 2. Les déplacements et les captures.
-  const paces = new Map(thought.formations.filter((formation) => formation.pace !== null).map((formation) => [formation.key, formation.pace]));
-  // La laisse d'un membre d'une formation en marche, d'après où est son plus
-  // lent maintenant (il a joué avant lui), ou null.
-  const leashOf = (unit, formationKey) => {
-    const pace = paces.get(formationKey);
-    if (pace === undefined || pace.tail === unit.id) return null;
-    const tail = unitById(current, pace.tail);
-    return tail === null ? null : { to: pace.to, min: distance(tail, pace.to) - TUNING.formations.leash };
-  };
-  for (const { unit: planned, role, goals, formation } of plan) {
+  for (const assignment of plan) {
     if (over) break;
+    const { unit: planned, role } = assignment;
     const unit = unitById(current, planned.id);
     if (!unit || unit.status === "done") continue;
-    const hold = heldBy.get(unit.id);
-    // Attendre hors de portée de la cible : les cases d'où elle frapperait
-    // l'unité au tour suivant.
-    const avoid = hold === undefined ? null : (cell) => strikeTurns(content, hold.field, cell.x, cell.y, unit.type, factionId) <= 1;
-    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, leashOf(unit, formation), avoid) : null;
-    if (to !== null) {
-      move(unit, to, to.reason);
-      if (over) break;
-    }
+    moveOn(unit, assignment);
+    if (over) break;
     const moved = unitById(current, unit.id);
     if (role === "capture" && moved && moved.status !== "done" && captureForecast(current, content, unit.id) !== null) {
       const result = captureZone(current, content, unit.id);
