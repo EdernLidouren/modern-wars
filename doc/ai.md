@@ -36,6 +36,15 @@ de la partie. Pour chacune : ses gestes (`ai/turn.js`/`playFactionTurn`), puis l
 de son tour, le geste du core. Au plus un tour par faction de la partie : sans
 faction au clavier, la main s'arrête au lieu de tourner sans fin.
 
+## Ce qu'elle sait des unités
+
+- **Les menaces** (`threats` des unités, `doc/content.md`) : pour chaque type, ceux qui
+  le menacent sérieusement ou critiquement, écrits à la main. Le langage commun de la
+  stratégie : peser un groupe ennemi face à une unité, choisir une escorte, et, lues à
+  l'envers (qui menace ce qui me menace), les contres à recruter. Le calcul exact des
+  dégâts (`core/combat.js`/`forecast`) ne sert qu'à la tactique : décider si une attaque
+  précise vaut le coup.
+
 ## Où en est-elle
 
 Elle ne joue encore aucun geste : chaque faction de l'ordinateur passe son tour.

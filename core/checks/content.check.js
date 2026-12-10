@@ -45,13 +45,14 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { vision: 1, capture: false, flare: null, materials: 0, deploys: [], dives: false, resupplies: [], ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { vision: 1, capture: false, flare: null, materials: 0, deploys: [], threats: { serious: [], critical: [] }, dives: false, resupplies: [], ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.transport = null;
     expected.units.gunner.capture = false;
     expected.units.gunner.dives = false;
     expected.units.gunner.flare = null;
     expected.units.gunner.materials = 0;
     expected.units.gunner.deploys = [];
+    expected.units.gunner.threats = { serious: [], critical: [] };
     expected.units.gunner.resupplies = [];
     expected.units.gunner.cost = null;
     // Chaque arme d'une unité est résolue depuis la table, son coût en
@@ -227,6 +228,11 @@ export default function checkContent(run) {
     refused("vision donnée à une classe de zone", (raw) => (raw.terrains.field.visionBonus = { structure: 2 }));
     refused("vision donnée à une classe inconnue", (raw) => (raw.terrains.field.visionBonus = { ghost: 2 }));
     refused("un bonus de vision nul", (raw) => (raw.terrains.field.visionBonus = { troop: 0 }));
+    run.same("menaces : acceptées", { serious: ["scout"], critical: ["gunner"] }, (() => { const raw = minimal(); raw.units.gunner.threats = { serious: ["scout"], critical: ["gunner"] }; return validateContent(raw).units.gunner.threats; })());
+    refused("une menace d'un type inconnu", (raw) => (raw.units.gunner.threats = { critical: ["ghost"] }));
+    refused("une menace à la fois sérieuse et critique", (raw) => (raw.units.gunner.threats = { serious: ["scout"], critical: ["scout"] }));
+    refused("une menace en double", (raw) => (raw.units.gunner.threats = { serious: ["scout", "scout"] }));
+    refused("un niveau de menace inconnu", (raw) => (raw.units.gunner.threats = { deadly: ["scout"] }));
     refused("des matériaux négatifs", (raw) => (raw.units.gunner.materials = -1));
     refused("déploiement sans matériau pour le payer", (raw) => { raw.units.scout.cost = 10; raw.units.gunner.deploys = ["scout"]; });
     refused("déploiement d'un type inconnu", (raw) => { raw.units.gunner.materials = 1; raw.units.gunner.deploys = ["ghost"]; });

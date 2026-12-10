@@ -11,6 +11,20 @@
     },
     "locomotion": "tank",
     "movement": 6,
+    "threats": {
+      "serious": [
+        "bomber",
+        "light_tank",
+        "artillery"
+      ],
+      "critical": [
+        "tank_hunter",
+        "heavy_tank",
+        "war_machine",
+        "rocket_launcher",
+        "battleship"
+      ]
+    },
     "vision": 3,
     "weapons": {
       "primary": "anti_air_gun"
@@ -26,6 +40,24 @@
     },
     "locomotion": "tank",
     "movement": 5,
+    "threats": {
+      "serious": [
+        "grenadier",
+        "light_tank",
+        "heavy_tank",
+        "artillery",
+        "rocket_launcher",
+        "tank_hunter",
+        "attack_helicopter",
+        "battleship",
+        "seaplane",
+        "patrol_boat"
+      ],
+      "critical": [
+        "war_machine",
+        "bomber"
+      ]
+    },
     "vision": 3,
     "weapons": {
       "primary": "shells"
@@ -40,6 +72,20 @@
     },
     "locomotion": "helicopter",
     "movement": 6,
+    "threats": {
+      "serious": [
+        "tank_hunter",
+        "attack_helicopter",
+        "seaplane",
+        "interceptor"
+      ],
+      "critical": [
+        "missile_launcher",
+        "anti_air_tank",
+        "fighter",
+        "cruiser"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "primary": "air_to_ground_missiles",
@@ -57,6 +103,21 @@
     },
     "locomotion": "ship",
     "movement": 5,
+    "threats": {
+      "serious": [
+        "cruiser",
+        "battleship",
+        "artillery",
+        "rocket_launcher",
+        "attack_helicopter",
+        "seaplane"
+      ],
+      "critical": [
+        "bomber",
+        "submarine",
+        "destroyer"
+      ]
+    },
     "vision": 3,
     "weapons": {
       "primary": "naval_cannon"
@@ -71,6 +132,24 @@
     },
     "locomotion": "vehicle",
     "movement": 5,
+    "threats": {
+      "serious": [
+        "light_tank",
+        "heavy_tank",
+        "artillery",
+        "scout",
+        "seaplane",
+        "attack_helicopter",
+        "patrol_boat"
+      ],
+      "critical": [
+        "bomber",
+        "war_machine",
+        "rocket_launcher",
+        "anti_air_tank",
+        "battleship"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "secondary": "machine_gun"
@@ -82,6 +161,17 @@
     "cost": 2000,
     "locomotion": "plane",
     "movement": 7,
+    "threats": {
+      "serious": [
+        "anti_air_tank",
+        "seaplane"
+      ],
+      "critical": [
+        "missile_launcher",
+        "fighter",
+        "cruiser"
+      ]
+    },
     "vision": 3,
     "weapons": {
       "primary": "bombs"
@@ -105,6 +195,20 @@
       "helicopter",
       "plane"
     ],
+    "threats": {
+      "serious": [
+        "battleship",
+        "artillery",
+        "rocket_launcher",
+        "attack_helicopter",
+        "patrol_boat"
+      ],
+      "critical": [
+        "bomber",
+        "submarine",
+        "destroyer"
+      ]
+    },
     "transport": {
       "capacity": 2,
       "launch": true,
@@ -128,6 +232,24 @@
     },
     "locomotion": "amphibious",
     "movement": 2,
+    "threats": {
+      "serious": [
+        "light_tank",
+        "heavy_tank",
+        "artillery",
+        "scout",
+        "seaplane",
+        "attack_helicopter",
+        "patrol_boat"
+      ],
+      "critical": [
+        "bomber",
+        "war_machine",
+        "rocket_launcher",
+        "anti_air_tank",
+        "battleship"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "secondary": "machine_gun"
@@ -142,6 +264,23 @@
     },
     "locomotion": "ship",
     "movement": 7,
+    "threats": {
+      "serious": [
+        "artillery",
+        "attack_helicopter",
+        "corvette",
+        "cruiser",
+        "patrol_boat",
+        "submarine"
+      ],
+      "critical": [
+        "rocket_launcher",
+        "battleship",
+        "seaplane",
+        "bomber",
+        "destroyer"
+      ]
+    },
     "transport": {
       "capacity": 1,
       "locomotions": [
@@ -171,6 +310,18 @@
     "resupplies": [
       "helicopter"
     ],
+    "threats": {
+      "serious": [
+        "artillery",
+        "rocket_launcher",
+        "corvette",
+        "patrol_boat"
+      ],
+      "critical": [
+        "battleship",
+        "destroyer"
+      ]
+    },
     "transport": {
       "capacity": 1,
       "locomotions": [
@@ -196,6 +347,19 @@
     },
     "locomotion": "ship",
     "movement": 7,
+    "threats": {
+      "serious": [
+        "artillery",
+        "rocket_launcher",
+        "attack_helicopter",
+        "destroyer"
+      ],
+      "critical": [
+        "submarine",
+        "seaplane",
+        "bomber"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "primary": "cruise_missile"
@@ -222,6 +386,23 @@
       "ship",
       "submarine"
     ],
+    "threats": {
+      "serious": [
+        "grenadier",
+        "light_tank",
+        "artillery",
+        "attack_helicopter",
+        "seaplane",
+        "patrol_boat"
+      ],
+      "critical": [
+        "tank_hunter",
+        "heavy_tank",
+        "war_machine",
+        "rocket_launcher",
+        "bomber"
+      ]
+    },
     "transport": {
       "capacity": 1,
       "locomotions": [
@@ -237,6 +418,17 @@
     "cost": 1700,
     "locomotion": "plane",
     "movement": 9,
+    "threats": {
+      "serious": [
+        "anti_air_tank",
+        "seaplane"
+      ],
+      "critical": [
+        "missile_launcher",
+        "cruiser",
+        "fighter"
+      ]
+    },
     "vision": 5,
     "weapons": {
       "primary": "air_to_air_missiles"
@@ -255,6 +447,24 @@
     },
     "locomotion": "infantry",
     "movement": 2,
+    "threats": {
+      "serious": [
+        "light_tank",
+        "heavy_tank",
+        "artillery",
+        "scout",
+        "seaplane",
+        "attack_helicopter",
+        "patrol_boat"
+      ],
+      "critical": [
+        "bomber",
+        "war_machine",
+        "rocket_launcher",
+        "anti_air_tank",
+        "battleship"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "primary": "bazooka",
@@ -275,6 +485,21 @@
     },
     "locomotion": "tank",
     "movement": 5,
+    "threats": {
+      "serious": [
+        "heavy_tank",
+        "artillery",
+        "war_machine",
+        "attack_helicopter",
+        "seaplane",
+        "battleship"
+      ],
+      "critical": [
+        "tank_hunter",
+        "bomber",
+        "rocket_launcher"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "primary": "heavy_tank_gun",
@@ -287,6 +512,24 @@
     "cost": 150,
     "locomotion": "infantry",
     "movement": 3,
+    "threats": {
+      "serious": [
+        "scout",
+        "light_tank",
+        "attack_helicopter",
+        "patrol_boat"
+      ],
+      "critical": [
+        "heavy_tank",
+        "war_machine",
+        "artillery",
+        "rocket_launcher",
+        "anti_air_tank",
+        "seaplane",
+        "bomber",
+        "battleship"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "secondary": "assault_rifle"
@@ -298,6 +541,17 @@
     "cost": 1300,
     "locomotion": "plane",
     "movement": 8,
+    "threats": {
+      "serious": [
+        "anti_air_tank",
+        "seaplane"
+      ],
+      "critical": [
+        "missile_launcher",
+        "cruiser",
+        "fighter"
+      ]
+    },
     "vision": 4,
     "weapons": {
       "primary": "interceptor_machine_gun"
@@ -308,6 +562,19 @@
     "cost": 700,
     "locomotion": "ship",
     "movement": 6,
+    "threats": {
+      "serious": [
+        "rocket_launcher",
+        "seaplane",
+        "battleship",
+        "patrol_boat"
+      ],
+      "critical": [
+        "bomber",
+        "submarine",
+        "destroyer"
+      ]
+    },
     "transport": {
       "capacity": 2,
       "locomotions": [
@@ -334,6 +601,23 @@
     },
     "locomotion": "tank",
     "movement": 6,
+    "threats": {
+      "serious": [
+        "grenadier",
+        "heavy_tank",
+        "war_machine",
+        "artillery",
+        "attack_helicopter",
+        "seaplane",
+        "battleship",
+        "patrol_boat"
+      ],
+      "critical": [
+        "rocket_launcher",
+        "tank_hunter",
+        "bomber"
+      ]
+    },
     "vision": 3,
     "weapons": {
       "primary": "tank_gun",
@@ -352,6 +636,23 @@
     },
     "locomotion": "vehicle",
     "movement": 5,
+    "threats": {
+      "serious": [
+        "grenadier",
+        "light_tank",
+        "tank_hunter",
+        "artillery",
+        "seaplane",
+        "battleship",
+        "patrol_boat"
+      ],
+      "critical": [
+        "heavy_tank",
+        "war_machine",
+        "rocket_launcher",
+        "bomber"
+      ]
+    },
     "vision": 5,
     "weapons": {
       "primary": "anti_air_missiles"
@@ -363,6 +664,22 @@
     "cost": 1100,
     "locomotion": "ship",
     "movement": 5,
+    "threats": {
+      "serious": [
+        "artillery",
+        "attack_helicopter",
+        "corvette",
+        "cruiser"
+      ],
+      "critical": [
+        "rocket_launcher",
+        "battleship",
+        "submarine",
+        "seaplane",
+        "bomber",
+        "destroyer"
+      ]
+    },
     "vision": 3,
     "weapons": {
       "primary": "light_naval_gun"
@@ -378,6 +695,24 @@
     },
     "locomotion": "vehicle",
     "movement": 5,
+    "threats": {
+      "serious": [
+        "grenadier",
+        "artillery",
+        "rocket_launcher",
+        "light_tank",
+        "tank_hunter",
+        "attack_helicopter",
+        "seaplane",
+        "battleship",
+        "patrol_boat"
+      ],
+      "critical": [
+        "heavy_tank",
+        "war_machine",
+        "bomber"
+      ]
+    },
     "vision": 3,
     "weapons": {
       "primary": "rockets"
@@ -396,6 +731,24 @@
     },
     "locomotion": "vehicle",
     "movement": 8,
+    "threats": {
+      "serious": [
+        "grenadier",
+        "artillery",
+        "light_tank",
+        "tank_hunter",
+        "attack_helicopter",
+        "seaplane",
+        "battleship",
+        "patrol_boat"
+      ],
+      "critical": [
+        "heavy_tank",
+        "war_machine",
+        "rocket_launcher",
+        "bomber"
+      ]
+    },
     "vision": 5,
     "weapons": {
       "secondary": "machine_gun"
@@ -407,6 +760,17 @@
     "cost": 1500,
     "locomotion": "plane",
     "movement": 7,
+    "threats": {
+      "serious": [
+        "anti_air_tank",
+        "seaplane"
+      ],
+      "critical": [
+        "missile_launcher",
+        "cruiser",
+        "fighter"
+      ]
+    },
     "vision": 4,
     "weapons": {
       "primary": "homing_missiles"
@@ -419,6 +783,17 @@
     "dives": true,
     "locomotion": "submarine",
     "movement": 6,
+    "threats": {
+      "serious": [
+        "rocket_launcher",
+        "corvette"
+      ],
+      "critical": [
+        "cruiser",
+        "submarine",
+        "bomber"
+      ]
+    },
     "vision": 5,
     "weapons": {
       "primary": "torpedoes"
@@ -437,6 +812,21 @@
     },
     "locomotion": "vehicle",
     "movement": 4,
+    "threats": {
+      "serious": [
+        "infantry",
+        "biker",
+        "commando",
+        "tank_hunter",
+        "seaplane",
+        "battleship"
+      ],
+      "critical": [
+        "grenadier",
+        "bomber",
+        "rocket_launcher"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "primary": "anti_tank_gun"
@@ -450,6 +840,20 @@
     },
     "locomotion": "helicopter",
     "movement": 6,
+    "threats": {
+      "serious": [
+        "tank_hunter",
+        "anti_air_tank",
+        "attack_helicopter"
+      ],
+      "critical": [
+        "missile_launcher",
+        "interceptor",
+        "seaplane",
+        "fighter",
+        "cruiser"
+      ]
+    },
     "transport": {
       "capacity": 1,
       "locomotions": [
@@ -468,6 +872,19 @@
       "ship",
       "submarine"
     ],
+    "threats": {
+      "serious": [
+        "rocket_launcher",
+        "seaplane",
+        "battleship",
+        "patrol_boat"
+      ],
+      "critical": [
+        "bomber",
+        "submarine",
+        "destroyer"
+      ]
+    },
     "transport": {
       "capacity": 1,
       "locomotions": [
@@ -492,6 +909,20 @@
     },
     "locomotion": "tank",
     "movement": 4,
+    "threats": {
+      "serious": [
+        "heavy_tank",
+        "war_machine",
+        "rocket_launcher",
+        "attack_helicopter",
+        "seaplane",
+        "battleship"
+      ],
+      "critical": [
+        "tank_hunter",
+        "bomber"
+      ]
+    },
     "vision": 2,
     "weapons": {
       "primary": "oversized_gun",

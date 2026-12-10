@@ -322,6 +322,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   jamais regagnée. Le porte-avions en a 4, et déploie un hydravion sur une case
   adjacente pour son prix, un matériau et son action. Sauvegarde en version 19, avec sa
   migration.
+- Chaque unité déclare les unités qui la menacent, sérieusement ou critiquement, écrites
+  à la main (`threats`) ; ses fiches les disent, et l'IA s'en servira pour peser les
+  forces.
 - Quatre cartes classiques, symétriques : plaine rase (presque vide, pour les premiers
   pas de l'IA), deux cols (une crête et deux ponts à tenir), archipel (rien sans
   transport) et carrefour (quatre factions).

@@ -111,6 +111,12 @@
 //                   doublon ([] par défaut) : chacun a un coût, et chaque
 //                   déploiement coûte DEPLOY_MATERIAL_COST matériau, que la
 //                   réserve doit pouvoir payer,
+//                   threats?: { serious?, critical? }, les types d'unité qui
+//                   la menacent, écrits à la main ([] par défaut chacun) :
+//                   une menace SÉRIEUSE (un risque avéré) ou CRITIQUE ; un
+//                   jugement de joueur, plus juste qu'un calcul tiré des
+//                   dégâts, dont l'IA se sert pour peser les forces et que
+//                   les fiches disent (doc/content.md),
 //                   dives?: vrai si l'unité PLONGE (faux par défaut) : elle
 //                   se rend furtive d'elle-même, brouillard ou non, partout,
 //                   tant qu'aucune unité ou zone ennemie n'est à côté
@@ -312,7 +318,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "flare", "materials", "deploys", "dives", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "flare", "materials", "deploys", "threats", "dives", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(unitClasses, entry.class)) fail(`${where} : classe d'unité « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -359,6 +365,7 @@ export function validateContent(raw) {
       flare,
       materials,
       deploys: [...deploys],
+      threats: validateThreats(entry.threats ?? {}, `${where}.threats`, fail),
       dives,
       resupplies: [...resupplies],
       ammo,
@@ -389,8 +396,11 @@ export function validateContent(raw) {
   }
 
   // Ce que chaque unité déploie : des unités connues, qui ont un coût (pas
-  // de prix de zone ici : le leur).
+  // de prix de zone ici : le leur). Ses menaces : des unités connues.
   for (const [id, unit] of Object.entries(units)) {
+    for (const level of THREAT_LEVELS) {
+      for (const type of unit.threats[level]) if (!Object.hasOwn(units, type)) fail(`units.${id}.threats.${level} : « ${type} » n'est pas un type d'unité.`);
+    }
     for (const type of unit.deploys) {
       if (typeof type !== "string" || !Object.hasOwn(units, type)) fail(`units.${id}.deploys : « ${type} » n'est pas un type d'unité.`);
       if (units[type].cost === null) fail(`units.${id}.deploys : « ${type} » n'a pas de coût.`);
@@ -425,6 +435,27 @@ function validateGround(entry, where, locomotions, classes, fail) {
     visionBonus[classId] = bonus;
   }
   return { moveCosts, cover: entry.cover, conceals, landing, visionBonus };
+}
+
+// Les niveaux de menace d'une unité (`threats`), du moindre au pire.
+export const THREAT_LEVELS = ["serious", "critical"];
+
+// Les menaces d'une unité, relues : { serious, critical }, des listes de
+// types sans doublon, un type à un seul niveau. Que ce soient des types
+// connus se vérifie une fois toutes les unités lues.
+function validateThreats(raw, where, fail) {
+  if (!isPlainObject(raw)) fail(`${where} n'est pas un objet { serious, critical }.`);
+  rejectUnknownFields(raw, THREAT_LEVELS, where, fail);
+  const threats = {};
+  for (const level of THREAT_LEVELS) {
+    const list = raw[level] ?? [];
+    if (!Array.isArray(list)) fail(`${where}.${level} doit être une liste de types d'unité.`);
+    if (new Set(list).size !== list.length) fail(`${where}.${level} : un type en double.`);
+    threats[level] = [...list];
+  }
+  const both = threats.serious.filter((type) => threats.critical.includes(type));
+  if (both.length > 0) fail(`${where} : « ${both.join(", ")} » à la fois sérieuse et critique.`);
+  return threats;
 }
 
 // Les fusées éclairantes d'une unité, relues : { range, radius }.

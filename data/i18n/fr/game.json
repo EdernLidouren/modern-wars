@@ -157,6 +157,8 @@
   "game.sheet.repairs": "Répare {classes, list}.",
   "game.sheet.resupplies": "Réapprovisionne {classes, list}.",
   "game.sheet.resupply": "Réapprovisionne : {classes, list}.",
+  "game.sheet.threats_critical": "Menaces critiques : {units, list}.",
+  "game.sheet.threats_serious": "Menaces sérieuses : {units, list}.",
   "game.sheet.transport": "Transporte jusqu'à {capacity, plural, one {# unité} other {# unités}} : {locomotions, list, or}.",
   "game.sheet.vision_bonus": "Vision en plus : {bonuses, list}.",
   "game.sheet.vision_bonus_item": "{class} +{bonus}",

@@ -15,7 +15,7 @@
 
 import { t, nameRef } from "../data/i18n/index.js";
 import { areAllied, captureThreshold } from "../core/game.js";
-import { recruitPrice } from "../core/content.js";
+import { recruitPrice, THREAT_LEVELS } from "../core/content.js";
 import { factionInfo, integrityInfo, ammoInfo, visionInfo, movementInfo, levelInfo, weaponLines, bonusInfo } from "./info-texts.js";
 import { unitName, withIntegrity, zoneName, knownZoneAt, inSight } from "./game-texts.js";
 
@@ -41,6 +41,7 @@ export function unitSheet(state, content, unit, carrier = null) {
     ...weaponLines(content, unit.type),
     bonusInfo(state, content, { unit, aboard: carrier !== null }),
     ...abilityLines(content, unit.type),
+    ...threatLines(content, unit.type),
   ];
   // Ce qu'il porte : à sa faction et à ses alliés seulement.
   if (type.transport && areAllied(state, unit.faction, state.currentFaction)) {
@@ -64,6 +65,7 @@ export function typeSheet(content, unitType, cost) {
     ...(type.materials > 0 ? [t("game.sheet.materials", { materials: type.materials })] : []),
     ...weaponLines(content, unitType),
     ...abilityLines(content, unitType),
+    ...threatLines(content, unitType),
   ];
   return { title: t(`unit.${unitType}.name`), lines };
 }
@@ -143,4 +145,11 @@ function abilityLines(content, unitType) {
     }
   }
   return lines;
+}
+
+// Ce qui menace un type d'unité, écrit à la main dans le contenu
+// (`threats`) : une ligne par niveau, sérieux puis critique, s'il en a.
+function threatLines(content, unitType) {
+  const { threats } = content.units[unitType];
+  return THREAT_LEVELS.filter((level) => threats[level].length > 0).map((level) => t(`game.sheet.threats_${level}`, { units: threats[level].map((id) => t(`unit.${id}.name`)) }));
 }
