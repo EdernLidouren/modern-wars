@@ -607,6 +607,23 @@ attaque, `unload` pour la case d'un débarquement.
 - **Échap** : « Débarquement annulé. », le curseur revient sur le transport, en
   exploration.
 
+### Confirmer les choix
+
+Avec l'option « Confirmer les choix en visant » (Options > Partie, `confirmTargets`,
+désactivée par défaut), un choix valide, sur la carte comme dans la liste de Tab, ouvre
+d'abord le menu de confirmation du kit (`view/menus/confirmation.js`), « Annuler » en
+premier :
+
+- une destination : « Se déplacer en C - 4, pour 3 points ? » ; rester sur place, sans
+  rien d'irréversible, ne demande rien ;
+- une cible : « Attaquer ? Tank léger vert 3 en C - 4, forêt : 45 dégâts, riposte
+  12. », la prévision redite ;
+- où débarquer : « Débarquer infanterie rouge 2 en J - 2 ? ».
+
+« Confirmer » joue le geste. « Annuler » ou Échap reviennent où l'on visait : sur la
+carte, la case du curseur se redit ; dans la liste, on y retrouve son entrée. La
+question ne dit rien de plus que le survol : aucune information cachée.
+
 ## Victoire
 
 Une faction dont le quartier général est pris, ou qui n'a plus d'unité ni de zone de

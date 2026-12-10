@@ -149,9 +149,10 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   encore agir. Le joueur peut changer d'avis : elle garde tout ce qui lui restait
   (se déplacer si elle ne l'a pas fait, agir), et son prochain geste efface la marque.
   Toutes les marques s'effacent au début du tour de sa faction.
-- **Confirmation** : une option du joueur ajoute une étape qui annonce la destination
-  et le coût avant de valider. Aucune information cachée n'est révélée avant la
-  validation.
+- **Confirmation** : une option du joueur, désactivée par défaut, ajoute une étape qui
+  annonce le choix avant de le valider : la destination et son coût, la cible et la
+  prévision, la case du débarquement (`doc/interface.md`/"Confirmer les choix"). Aucune
+  information cachée n'est révélée avant la validation.
 - **Coûts de mouvement** : chaque terrain impose, pour chaque locomotion, un coût en
   points de mouvement (en général de 1 à 3), ou interdit le passage. Une unité n'entre
   sur une case adjacente que s'il lui reste assez de points pour ce coût. Le terrain de

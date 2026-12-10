@@ -20,6 +20,7 @@ export function createGameOptionsMenu() {
       toggle("historyAtTurnStart", "game.options.history_at_turn_start"),
       toggle("historyGrounds", "game.options.history_grounds"),
       toggle("attackCursorOnTarget", "game.options.attack_cursor_on_target"),
+      toggle("confirmTargets", "game.options.confirm_targets"),
       toggle("omitFullIntegrity", "game.options.omit_full_integrity"),
       toggle("rowsFromBottom", "game.options.rows_from_bottom"),
       { label: "menu.options.back", onActivate: () => popScreen() },

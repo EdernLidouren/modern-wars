@@ -81,6 +81,7 @@ import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
+import { openConfirmation } from "./menus/confirmation.js";
 import { unitName, numbered, coordinateOf, unitAt, unitProgress, withIntegrity, zoneName, knownZoneAt, inSight, groundText, cellText, byReadingOrder, withSentence, pref } from "./game-texts.js";
 import { factionInfo, integrityInfo, ammoInfo, visionInfo, movementInfo, levelInfo, weaponsInfo, subjectBonuses, subjectName, againstName, signed, bonusInfo } from "./info-texts.js";
 import { journalOf, historyText, historyCell, hasHistoryEvents } from "./history-text.js";
@@ -1193,6 +1194,19 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     else if (action === "confirm") aim.confirm(state);
   }
 
+  // Avec l'option « Confirmer les choix » (préférence confirmTargets), un
+  // choix valide en visant ouvre d'abord un menu « Annuler » / « Confirmer »,
+  // titré par `question` ; « Confirmer » joue `perform`, « Annuler » et Échap
+  // reviennent à la visée, au même endroit. Sans l'option, `perform` tout de
+  // suite. `perform` relit l'état de la session : il peut être joué plus tard.
+  function confirmChoice(question, perform) {
+    if (!pref("confirmTargets")) {
+      perform();
+      return;
+    }
+    openConfirmation("game.entry", perform, { titleParams: { text: question } });
+  }
+
   // Entrée sur une case, en visant une destination.
   function confirmMove(state) {
     const { unitId } = ui.target;
@@ -1202,16 +1216,24 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       announce(t("game.target.refused"), { assertive: true });
       return;
     }
-    ui.target = null;
-    const unit = unitById(state, unitId);
     // La case de départ : rester sur place, c'est passer à l'action sans se
     // déplacer (doc/rules.md/"Cases accessibles") ; aucun déplacement n'est
-    // joué, et le menu ne propose plus de se déplacer.
+    // joué, et le menu ne propose plus de se déplacer. Rien d'irréversible :
+    // pas de confirmation.
     if (cell.cost === 0) {
+      ui.target = null;
       playMenuSound("select");
-      openActionMenu(unit, availableActions(state, content, unitId).filter((a) => a !== "move"), t("game.stayed"));
+      openActionMenu(unitById(state, unitId), availableActions(state, content, unitId).filter((a) => a !== "move"), t("game.stayed"));
       return;
     }
+    confirmChoice(t("game.confirm.move", { coordinate: coordinateOf(state, cell.x, cell.y), cost: cell.cost }), () => performMove(getSession(), cell));
+  }
+
+  // Le déplacement est joué jusqu'à `cell`, et son compte rendu dit où
+  // l'unité s'est arrêtée et pourquoi.
+  function performMove(state, cell) {
+    const { unitId } = ui.target;
+    ui.target = null;
     const result = moveUnit(state, content, unitId, cell.x, cell.y);
     if (result.status !== "ok") {
       ui.target = { kind: "move", unitId, cells: reachableCells(state, content, unitId) };
@@ -1263,11 +1285,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const { x, y } = ui.cursor;
     const target = attackTargetAt(state, x, y);
     if (target) {
-      performAttack(state, target);
+      confirmUnitAttack(state, target);
       return;
     }
     if (isZoneTarget(x, y)) {
-      performZoneAttack(state, x, y);
+      confirmZoneAttack(state, x, y);
       return;
     }
     playMenuSound("refusal");
@@ -1289,10 +1311,19 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         // que le recopier.
         label: "game.attack.list.entry",
         labelParams: { text: target.unit ? forecastText(state, target.unit) : zoneForecastText(state, target.x, target.y) },
-        onActivate: () => (target.unit ? performAttack(getSession(), target.unit) : performZoneAttack(getSession(), target.x, target.y)),
+        onActivate: () => (target.unit ? confirmUnitAttack(getSession(), target.unit) : confirmZoneAttack(getSession(), target.x, target.y)),
       })),
     };
     pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // L'attaque de l'unité `target`, ou de la zone en (x, y), après la
+  // confirmation si l'option la demande : la question redit la prévision.
+  function confirmUnitAttack(state, target) {
+    confirmChoice(t("game.confirm.attack", { forecast: forecastText(state, target) }), () => performAttack(getSession(), target));
+  }
+  function confirmZoneAttack(state, x, y) {
+    confirmChoice(t("game.confirm.attack", { forecast: zoneForecastText(state, x, y) }), () => performZoneAttack(getSession(), x, y));
   }
 
   // La zone en (x, y) est attaquée, et le compte rendu dit son intégrité
@@ -1377,7 +1408,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       announce(t("game.unload.refused"), { assertive: true });
       return;
     }
-    performUnload(state, cell);
+    confirmUnloadAt(state, cell);
+  }
+
+  // Le débarquement en `cell`, après la confirmation si l'option la demande.
+  function confirmUnloadAt(state, cell) {
+    const carried = unitById(state, ui.target.unitId).cargo.find((unit) => unit.id === ui.target.cargoId);
+    confirmChoice(t("game.confirm.unload", { unit: unitName(carried), coordinate: coordinateOf(state, cell.x, cell.y) }), () => performUnload(getSession(), cell));
   }
 
   // La liste des cases de débarquement (Tab), dans l'ordre de lecture,
@@ -1390,7 +1427,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       entries: byReadingOrder(ui.target.cells).map((cell) => ({
         label: "game.entry",
         labelParams: { text: cellText(state, content, cell.x, cell.y) },
-        onActivate: () => performUnload(getSession(), cell),
+        onActivate: () => confirmUnloadAt(getSession(), cell),
       })),
     };
     pushScreen(makeMenuScreen(menu, t));

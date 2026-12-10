@@ -287,6 +287,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   région d'accès en deux côtés d'au moins 6 cases, entrées comprises. G les dit sur la case.
 - Scanner : une catégorie géographie, en dernier, avec le paysage (sans le terrain de fond),
   les passages et les îles ; chacun se situe et se rejoint par sa case la plus proche.
+- Option « Confirmer les choix en visant » (Options > Partie, désactivée par défaut) : une
+  destination, une cible ou une case de débarquement demande d'abord confirmation.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

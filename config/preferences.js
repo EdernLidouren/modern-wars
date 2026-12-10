@@ -74,6 +74,11 @@ export const PREF_CONSTRAINTS = {
   // valide (view/game-screen.js) ; désactivé, il reste sur l'unité qui
   // attaque, d'où le joueur mesure sa zone d'action, et Tab liste les cibles.
   attackCursorOnTarget: { type: "boolean", default: false },
+  // En visant (une destination, une cible, où débarquer), un choix valide
+  // ouvre d'abord un menu de confirmation, « Annuler » / « Confirmer »
+  // (view/game-screen.js/confirmChoice) ; désactivé, Entrée joue tout de
+  // suite.
+  confirmTargets: { type: "boolean", default: false },
   // Son de confirmation d'une sauvegarde réussie (view/save-storage.js/
   // playSaveSound) : l'utilisateur décide SI il veut l'entendre, l'appelant
   // décide QUAND le jouer.
