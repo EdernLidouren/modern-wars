@@ -187,9 +187,10 @@ la vue les tire de son analyse en cache, et l'IA fera de même.
 
 ## La carte d'analyse
 
-`data/maps/regions.json` : une carte écrite pour mettre l'analyse à l'épreuve, pas
-encore proposée en jeu. Deux terres, rouge à l'ouest et verte à l'est, séparées par un
-détroit et reliées au sud par une langue de terre (un futur passage). On y trouve :
+`data/maps/classic/regions.json` : une carte écrite pour mettre l'analyse à l'épreuve,
+dans la liste du mode classique en attendant de vraies cartes. Deux terres, celle de la
+faction 1 à l'ouest et celle de la faction 2 à l'est, séparées par un détroit et
+reliées au sud par une langue de terre. On y trouve :
 
 - une **vallée** fermée de montagnes au nord-ouest (C - 2, D - 2), avec une ville
   neutre : une région à elle seule pour les tanks et les véhicules, ouverte à
@@ -206,7 +207,7 @@ Ce qu'en dit l'outil, régions d'accès (sans l'hélicoptère, qui va partout) :
 ```
 - infantry : 120 cases, de A - 1 à P - 10, 9 zones : …
 - infantry, tank, vehicle : 4 cases, de H - 3 à I - 4, 2 zones : city neutre en H - 3 ; port neutre en I - 4.
-- ship : 27 cases, de F - 1 à K - 7, 3 zones : port green en K - 3 ; port neutre en I - 4 ; port red en F - 5.
+- ship : 27 cases, de F - 1 à K - 7, 3 zones : port faction 2 en K - 3 ; port neutre en I - 4 ; port faction 1 en F - 5.
 - ship : 4 cases, de M - 5 à N - 6, aucune zone.
 - ship : 8 cases, de G - 9 à J - 10, aucune zone.
 - tank, vehicle : 108 cases, de A - 1 à P - 10, 8 zones : …

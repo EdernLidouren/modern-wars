@@ -1,0 +1,40 @@
+{
+  "terrain": [
+    ["plain", "plain", "forest", "forest", "plain", "plain", "plain", "plain", "mountain", "plain", "sea", "sea"],
+    ["plain", "road", "road", "road", "road", "road", "road", "road", "mountain", "plain", "beach", "sea"],
+    ["plain", "road", "forest", "plain", "plain", "forest", "plain", "road", "plain", "plain", "sea", "sea"],
+    ["forest", "road", "plain", "mountain", "mountain", "plain", "plain", "road", "plain", "forest", "plain", "sea"],
+    ["forest", "road", "plain", "mountain", "plain", "plain", "forest", "road", "road", "road", "road", "sea"],
+    ["plain", "road", "plain", "plain", "forest", "plain", "plain", "road", "plain", "plain", "beach", "sea"],
+    ["plain", "road", "road", "road", "road", "road", "road", "road", "plain", "plain", "sea", "sea"],
+    ["plain", "plain", "forest", "forest", "plain", "plain", "mountain", "plain", "plain", "forest", "sea", "sea"]
+  ],
+  "fog": true,
+  "factions": [{}, {}],
+  "units": [
+    { "type": "infantry", "faction": 1, "x": 0, "y": 0 },
+    { "type": "light_tank", "faction": 1, "x": 1, "y": 1 },
+    { "type": "helicopter", "faction": 1, "x": 0, "y": 2 },
+    { "type": "corvette", "faction": 1, "x": 10, "y": 0 },
+    { "type": "infantry", "faction": 2, "x": 9, "y": 7 },
+    { "type": "light_tank", "faction": 2, "x": 8, "y": 6 },
+    { "type": "helicopter", "faction": 2, "x": 9, "y": 5 },
+    { "type": "corvette", "faction": 2, "x": 11, "y": 7 },
+    { "type": "engineer", "faction": 1, "x": 1, "y": 2 },
+    { "type": "landing_craft", "faction": 1, "x": 11, "y": 1, "cargo": [{ "type": "infantry" }] },
+    { "type": "engineer", "faction": 2, "x": 7, "y": 5 },
+    { "type": "landing_craft", "faction": 2, "x": 11, "y": 5, "cargo": [{ "type": "infantry" }] }
+  ],
+  "zones": [
+    { "type": "headquarters", "faction": 1, "x": 0, "y": 1 },
+    { "type": "base", "faction": 1, "x": 2, "y": 0 },
+    { "type": "city", "faction": 1, "x": 3, "y": 2 },
+    { "type": "city", "x": 5, "y": 3 },
+    { "type": "port", "x": 10, "y": 3 },
+    { "type": "city", "x": 6, "y": 4 },
+    { "type": "airport", "x": 4, "y": 5 },
+    { "type": "city", "faction": 2, "x": 8, "y": 5 },
+    { "type": "headquarters", "faction": 2, "x": 9, "y": 6 },
+    { "type": "base", "faction": 2, "x": 8, "y": 7 }
+  ]
+}

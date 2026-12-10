@@ -11,27 +11,26 @@
     ["forest", "plain", "plain", "plain", "forest", "plain", "sea", "sea", "sea", "sea", "plain", "plain", "plain", "forest", "plain", "plain"],
     ["plain", "plain", "plain", "forest", "plain", "plain", "sea", "sea", "sea", "sea", "plain", "plain", "plain", "plain", "plain", "plain"]
   ],
-  "fog": false,
-  "factions": [{ "id": "red" }, { "id": "green" }],
+  "factions": [{}, {}],
   "units": [
-    { "type": "infantry", "faction": "red", "x": 0, "y": 3 },
-    { "type": "light_tank", "faction": "red", "x": 3, "y": 6 },
-    { "type": "landing_craft", "faction": "red", "x": 6, "y": 5, "cargo": [{ "type": "infantry" }] },
-    { "type": "infantry", "faction": "green", "x": 13, "y": 8 },
-    { "type": "light_tank", "faction": "green", "x": 11, "y": 6 },
-    { "type": "corvette", "faction": "green", "x": 9, "y": 1 }
+    { "type": "infantry", "faction": 1, "x": 0, "y": 3 },
+    { "type": "light_tank", "faction": 1, "x": 3, "y": 6 },
+    { "type": "landing_craft", "faction": 1, "x": 6, "y": 5, "cargo": [{ "type": "infantry" }] },
+    { "type": "infantry", "faction": 2, "x": 13, "y": 8 },
+    { "type": "light_tank", "faction": 2, "x": 11, "y": 6 },
+    { "type": "corvette", "faction": 2, "x": 9, "y": 1 }
   ],
   "zones": [
     { "type": "city", "x": 2, "y": 1 },
     { "type": "city", "x": 7, "y": 2 },
-    { "type": "port", "faction": "green", "x": 10, "y": 2 },
+    { "type": "port", "faction": 2, "x": 10, "y": 2 },
     { "type": "port", "x": 8, "y": 3 },
-    { "type": "port", "faction": "red", "x": 5, "y": 4 },
+    { "type": "port", "faction": 1, "x": 5, "y": 4 },
     { "type": "city", "x": 14, "y": 4 },
-    { "type": "headquarters", "faction": "red", "x": 1, "y": 5 },
-    { "type": "headquarters", "faction": "green", "x": 15, "y": 5 },
-    { "type": "base", "faction": "red", "x": 2, "y": 6 },
-    { "type": "base", "faction": "green", "x": 14, "y": 6 },
+    { "type": "headquarters", "faction": 1, "x": 1, "y": 5 },
+    { "type": "headquarters", "faction": 2, "x": 15, "y": 5 },
+    { "type": "base", "faction": 1, "x": 2, "y": 6 },
+    { "type": "base", "faction": 2, "x": 14, "y": 6 },
     { "type": "city", "x": 8, "y": 7 }
   ]
 }

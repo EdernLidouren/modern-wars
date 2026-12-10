@@ -13,6 +13,7 @@ import { attackUnit, endTurn, embarkUnit, unloadUnit, availableActions } from ".
 import { embarkTargets, unloadOptions } from "../transport.js";
 import { validateContent } from "../content.js";
 import { MAPS } from "../../data/maps/index.js";
+import { gameFromMap } from "../setup.js";
 import { CONTENT } from "../../data/content/index.js";
 
 // Un contenu à part : un soldat à pied, armé d'un fusil qui coûte une
@@ -345,7 +346,7 @@ export default function checkTransport(run) {
 
   run.section("la carte de test", () => {
     // Le vrai contenu : chaque chaland part avec une infanterie à bord.
-    const state = createGame(MAPS.test, CONTENT);
+    const state = gameFromMap(MAPS.test, CONTENT);
     const loaded = state.units.filter((unit) => unit.cargo.length > 0);
     run.same("deux chalands chargés d'une infanterie", [["landing_craft", "infantry"], ["landing_craft", "infantry"]], loaded.map((unit) => [unit.type, unit.cargo[0].type]));
     run("valide", true, validateGameState(state, CONTENT).success);

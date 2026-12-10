@@ -11,52 +11,85 @@ les écrira un jour. Leur format sert d'abord le code.
 
 ```
 data/maps/
-  test.json     # une carte par fichier, son identifiant est le nom du fichier
-  regions.json  # la carte d'analyse : une île, une vallée, des mers séparées
-  index.js      # charge les cartes (fetch), les valide, exporte MAPS
+  index.js        # charge les cartes (fetch), les valide, exporte MAPS et CLASSIC_MAP_IDS
+  classic/        # les cartes du mode classique
+    index.json    # leurs identifiants, dans l'ordre de la liste du jeu
+    test.json     # une carte par fichier, son identifiant est le nom du fichier
+    regions.json  # la carte d'analyse : une île, une vallée, des mers séparées
 ```
+
+Un dossier par mode : pour l'instant, le mode classique. Les cartes de scénario auront
+le leur, avec des champs en plus (objectifs, conditions de victoire, couleurs imposées) ;
+le format ci-dessous est leur socle commun. Le nom d'une carte est un texte
+(`data/i18n/<langue>/maps.json`, `map.classic.<id>.name`), en minuscules comme tout nom.
 
 Une carte est un objet à trois champs obligatoires, et deux facultatifs :
 
 | Champ | Valeur |
 |---|---|
 | `terrain` | les lignes de la grille, du nord au sud ; chaque ligne, d'ouest en est, un identifiant de terrain par case. Toutes les lignes ont la même longueur. |
-| `factions` | les factions, dans l'ordre de jeu : `{ id }` ou `{ id, team }`. `id` est une couleur de la palette (`data/content/factions.json`, voir `doc/content.md`), qui nomme la faction et ses unités. Sans `team`, la faction fait équipe seule. Au moins deux équipes. |
-| `units` | les unités de départ : `{ type, faction, x, y, cargo? }`, `x` la colonne (0 à l'ouest), `y` la ligne (0 au nord) ; `cargo` (facultatif, vide par défaut) : les unités à bord d'un transport, `[{ type }]`, de sa faction |
-| `fog` | facultatif, `false` par défaut : la partie se joue sous le brouillard de guerre (`doc/rules.md`/"Visibilité") |
-| `zones` | facultatif : les zones, `{ type, x, y }` pour une zone neutre, `{ type, x, y, faction }` pour une zone contrôlée. Une zone au plus par case ; un quartier général n'est jamais neutre ; une unité qui ne capture pas ne commence jamais sur une zone ennemie. |
+| `factions` | les factions, dans l'ordre de jeu, de 2 à 8 (`core/setup.js`/`MAX_FACTIONS`) : un objet par faction, vide le plus souvent (`[{}, {}]`). Ses champs, facultatifs, sont des valeurs PAR DÉFAUT de la configuration : `team`, l'équipe que la carte propose, un nom de la palette des équipes (`gold`, `silver`..., `doc/content.md`), sans elle la faction fait équipe seule ; `color`, une couleur de la palette des factions que la carte impose (une carte de scénario), jamais la même pour deux factions. |
+| `units` | les unités de départ : `{ type, faction, x, y, cargo? }`, `faction` le NUMÉRO de sa faction (1 pour la première), `x` la colonne (0 à l'ouest), `y` la ligne (0 au nord) ; `cargo` (facultatif, vide par défaut) : les unités à bord d'un transport, `[{ type }]`, de sa faction |
+| `fog` | facultatif, `false` par défaut : le brouillard de guerre que la carte propose (`doc/rules.md`/"Visibilité") |
+| `zones` | facultatif : les zones, `{ type, x, y }` pour une zone neutre, `{ type, x, y, faction }` pour une zone contrôlée, `faction` le numéro de sa faction. Une zone au plus par case ; un quartier général n'est jamais neutre ; une unité qui ne capture pas ne commence jamais sur une zone ennemie. |
 
-La taille du plateau se déduit de la grille : elle n'est écrite nulle part ailleurs.
-Les identifiants d'équipe s'écrivent comme ceux du contenu (minuscules, chiffres,
-soulignés, une lettre en tête) ; une équipe n'est jamais annoncée.
+La taille du plateau se déduit de la grille : elle n'est écrite nulle part ailleurs. Le
+fichier ne nomme pas ses factions par leur couleur : elle se choisit à la configuration.
 
-Extrait réel (`data/maps/test.json`) :
+Extrait réel (`data/maps/classic/test.json`) :
 
 ```json
 "fog": true,
-"factions": [{ "id": "red" }, { "id": "green" }],
+"factions": [{}, {}],
 "units": [
-  { "type": "infantry", "faction": "red", "x": 0, "y": 0 },
+  { "type": "infantry", "faction": 1, "x": 0, "y": 0 },
 ```
 
 **Échec au chargement** : `data/maps/index.js` crée une partie à blanc avec chaque carte
-(`core/game.js`/`createGame`). Une carte fausse lève une erreur qui nomme la carte et
-la faute (« Carte : unité 2 : le terrain « field » est impraticable pour la locomotion
-« hull ». (data/maps/test.json) »), et le jeu ne démarre pas.
+et sa configuration par défaut (`core/setup.js`/`gameFromMap`). Une carte fausse lève
+une erreur qui nomme la carte et la faute (« Carte : unité 2 : le terrain « field » est
+impraticable pour la locomotion « hull ». (data/maps/classic/test.json) »), et le jeu
+ne démarre pas.
 
-Ajouter une carte : son fichier dans `data/maps/`, son identifiant dans `MAP_IDS`
-(`data/maps/index.js`), puis `node tools/verify.js`.
+Ajouter une carte classique : son fichier dans `data/maps/classic/`, son identifiant
+dans `data/maps/classic/index.json`, son nom dans `data/i18n/fr/maps.json` et
+`data/i18n/en/maps.json`, puis `node tools/verify.js`.
+
+## La configuration
+
+Ce qui se choisit avant de jouer une carte (`core/setup.js`) :
+`{ factions: [{ color, controller, team }], fog }`, une entrée par faction de la carte,
+dans l'ordre.
+
+- **Par défaut** (`defaultSetup`) : la couleur imposée par la carte, sinon la suivante
+  de la palette, dans son ordre (rouge, bleu, jaune, vert, blanc, noir, violet, orange,
+  turquoise, gris : la convention du genre pour les quatre premières), sans reprendre
+  une couleur imposée ; un joueur au clavier (`human`) ; l'équipe proposée par la carte,
+  sinon `null` (seule) ; le brouillard de la carte.
+- **Les pilotes** : `human`, au clavier, ou `computer`, l'ordinateur. En attendant l'IA,
+  une faction de l'ordinateur passe son tour.
+- **Les refus** (`setupProblem`) : `no_human`, aucune faction au clavier ; `one_team`,
+  toutes dans la même équipe.
+- **La partie** (`gameFromMap`) : la carte « résolue », ses factions nommées par leur
+  couleur, puis `core/game.js`/`createGame`, puis les pilotes choisis. Une
+  configuration mal formée (une couleur en double, une couleur imposée changée, une
+  valeur inconnue) lève une erreur : c'est une faute de programme, pas un refus.
+
+L'état de partie nomme ses factions par leur couleur : la configuration ne change rien
+à sa forme.
 
 ## L'état de partie
 
-`core/game.js`/`createGame` fait d'une carte une partie neuve. L'état EST la
+`core/game.js`/`createGame` fait d'une carte résolue (ses factions nommées par leur
+couleur, `{ id, team? }`) une partie neuve ; `core/setup.js`/`gameFromMap` l'appelle
+depuis le fichier d'une carte et sa configuration. L'état EST la
 sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 
 | Champ | Valeur |
 |---|---|
 | `terrain` | la grille de la carte, recopiée : une partie ne dépend jamais du fichier de sa carte, qui peut changer ou disparaître |
 | `fog` | le brouillard de guerre, `true` ou `false`, recopié de la carte |
-| `factions` | `{ id, team, controller, defeated, funds }` dans l'ordre de jeu, l'équipe toujours écrite ; `controller` dit qui pilote la faction : `human` (au clavier) pour l'instant, `computer` arrivera avec l'IA. Une carte ne le dit pas : c'est un choix de la partie, et toute partie neuve est pour l'instant jouée au clavier par toutes ses factions. `defeated` : la faction a perdu (`doc/rules.md`/"Victoire et défaite"), elle ne joue plus, jusqu'à la fin de la partie. `funds` : ses fonds de guerre, un entier à partir de 0 (`doc/rules.md`/"Déroulement d'un tour"). |
+| `factions` | `{ id, team, controller, defeated, funds }` dans l'ordre de jeu, l'équipe toujours écrite ; `controller` dit qui pilote la faction : `human` (au clavier) ou `computer` (l'ordinateur). Une carte ne le dit pas : c'est un choix de la configuration. `defeated` : la faction a perdu (`doc/rules.md`/"Victoire et défaite"), elle ne joue plus, jusqu'à la fin de la partie. `funds` : ses fonds de guerre, un entier à partir de 0 (`doc/rules.md`/"Déroulement d'un tour"). |
 | `units` | `{ id, type, faction, number, x, y, status, passed, captured, integrity, ammo, level, experience, hidden, spent, halted, cargo }`, les unités sur la carte, triées par `id` ; `cargo` : les unités à bord (`doc/rules.md`/"Transport d'unités"), triées par `id`, au plus la capacité du type, de la faction du transport et d'une locomotion qu'il accepte ; une unité à bord n'a que `{ id, type, faction, number, integrity, ammo, level, experience }`, ni case, ni statut de tour, ni chargement à elle (rien ne s'imbrique) ; ses id et numéro comptent avec ceux de la carte : à la création, chaque transport est suivi de son chargement dans l'ordre des ids ; `spent` : les points de mouvement dépensés pendant le tour de sa faction, de 0 à son mouvement, et `halted` : l'unité est là où une interruption l'a laissée, sans s'y être arrêtée (`doc/rules.md`/"Vocabulaire") ; tous deux remis à zéro au début du tour de sa faction ; `hidden` : l'unité est furtive (`doc/rules.md`/"Visibilité", `core/stealth.js`), faux à la création ; seule sa forme se vérifie, puisque des capacités pourront un jour rendre furtive hors des conditions naturelles ; `number` : son numéro dans les annonces, à partir de 1, unique parmi les unités de sa faction et de son type (`doc/rules.md`/"Les unités") ; `status` dit où en est l'unité dans le tour de sa faction : `ready` (peut se déplacer puis agir), `moved` (s'est déplacée, peut encore agir), `done` (a fini son tour). `passed` : son joueur lui a fait passer son tour (`doc/rules.md`/"Plateau, actions et déplacements"), toujours faux pour une unité au statut `done`. `captured` : l'unité a capturé pendant ce tour (`doc/rules.md`/"Capture"), vrai seulement pour une unité `done` de la faction qui joue ; la fin du tour de sa faction l'efface. Toutes les unités d'une faction redeviennent `ready`, sans marque, au début de son tour. `integrity` : de 1 à 100 (100 : indemne, l'état de toute unité neuve) ; à 0, l'unité est retirée de la partie, jamais gardée à 0. `ammo` : ses munitions, de 0 à la réserve de son type (`doc/content.md`), pleine à la création. `level` : son niveau, de 0 au maximum (`doc/rules.md`/"Niveaux et expérience"), 0 à la création ; `experience` : ses points vers le niveau suivant, de 0 au niveau actuel (il en faut le niveau plus 1), toujours 0 au niveau maximum. |
 | `zones` | `{ x, y, type, faction, integrity, capture, known }`, triées dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en est) : une au plus par case. `faction` : celle qui la contrôle, ou `null` pour une zone neutre, jamais une faction qui a perdu. `integrity` : de 0 à 100, 100 à la création ; une zone rasée reste sur la carte, à 0. `capture` : la jauge de capture, 0 sans capture en cours, toujours sous le plus haut seuil (200) ; elle peut avoir atteint le seuil actuel (100 plus l'intégrité) quand une attaque a fait baisser l'intégrité depuis, et l'unité conclura à sa prochaine capture ; une capture en cours demande, sur la case, une unité qui capture, ennemie de la zone. Un quartier général appartient toujours à une faction : celui d'une faction vaincue est devenu son type de repli (`doc/content.md`). `known` : ce que chaque faction sait de son propriétaire, `{ <faction>: faction ou null }`, une entrée par faction de la partie : le dernier qu'elle a vu, toujours le vrai là où elle doit le savoir (`doc/rules.md`/"Visibilité", `core/visibility.js`). Une faction citée peut avoir perdu depuis. |
 | `nextUnitId` | le prochain id d'unité |

@@ -19,7 +19,7 @@ import { formatCoordinate } from "../lib/coordinate-label.js";
 installFileFetch();
 const { CONTENT } = await import("../data/content/index.js");
 const { MAPS } = await import("../data/maps/index.js");
-const { createGame } = await import("../core/game.js");
+const { gameFromMap } = await import("../core/setup.js");
 const { accessRegions, terrainRegions } = await import("../core/regions.js");
 const { unitGroups } = await import("../core/groups.js");
 const { passages } = await import("../core/passages.js");
@@ -34,12 +34,16 @@ if (unknown.length > 0) {
 
 for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : Object.keys(MAPS)) {
   const map = MAPS[id];
-  const state = createGame(map, CONTENT);
+  const state = gameFromMap(map, CONTENT);
   const analysis = accessRegions(state, CONTENT);
   const at = (x, y) => formatCoordinate(x, y, analysis.height, { alphaX: true, invertY: true });
   // Les zones et leur propriétaire au départ, lus sur la carte (la région ne
   // connaît que leur type et leur place).
-  const ownerAt = (x, y) => map.zones.find((zone) => zone.x === x && zone.y === y)?.faction ?? "neutre";
+  // Le fichier numérote ses factions : « faction 2 », ou « neutre ».
+  const ownerAt = (x, y) => {
+    const number = map.zones.find((zone) => zone.x === x && zone.y === y)?.faction;
+    return number === undefined ? "neutre" : `faction ${number}`;
+  };
 
   console.log(`Carte ${id} : ${analysis.width} colonnes sur ${analysis.height} lignes.`);
   console.log("Régions d'accès :");

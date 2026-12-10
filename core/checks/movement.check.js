@@ -12,6 +12,7 @@ import { validateContent, moveCost } from "../content.js";
 import { auditNonSerializable } from "../../lib/check.js";
 import { CONTENT } from "../../data/content/index.js";
 import { MAPS } from "../../data/maps/index.js";
+import { gameFromMap } from "../setup.js";
 
 // Un contenu à part : des coûts choisis pour les cas à vérifier, qui ne
 // bougeront pas avec les valeurs du vrai contenu.
@@ -148,7 +149,7 @@ export default function checkMovement(run) {
     // propriétés qui doivent toujours tenir, quelles que soient les valeurs.
     const problems = [];
     for (const [mapId, map] of Object.entries(MAPS)) {
-      const state = createGame(map, CONTENT);
+      const state = gameFromMap(map, CONTENT);
       const width = state.terrain[0].length;
       for (const unit of state.units) {
         const reach = reachableCells(state, CONTENT, unit.id);
@@ -178,14 +179,14 @@ export default function checkMovement(run) {
     }
     run.same("chaque unité : ordre, coûts, destinations libres, chemins continus", [], problems);
     const findings = [];
-    auditNonSerializable(reachableCells(createGame(MAPS.test, CONTENT), CONTENT, 1), "cases", new Set(), findings);
+    auditNonSerializable(reachableCells(gameFromMap(MAPS.test, CONTENT), CONTENT, 1), "cases", new Set(), findings);
     run.same("résultat sérialisable", [], findings);
   });
 
   run.section("mouvement restant", () => {
     // La carte de test : l'infanterie rouge 1 (3 de mouvement) et
-    // l'infanterie verte (id 5) ; le rouge joue.
-    const state = createGame(MAPS.test, CONTENT);
+    // l'infanterie bleue (id 5) ; le rouge joue.
+    const state = gameFromMap(MAPS.test, CONTENT);
     const red = state.units[0];
     const green = state.units[4];
     run("prête : tout son mouvement", 3, movementLeft(state, CONTENT, red));

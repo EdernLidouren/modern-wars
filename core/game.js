@@ -125,13 +125,13 @@ const FACTION_FIELDS = ["id", "team", "controller", "defeated", "funds"];
 // Une carte ne dit pas qui pilote ses factions : c'est un choix de la partie.
 const MAP_FACTION_FIELDS = ["id", "team"];
 
-// Qui pilote une faction : un joueur au clavier (« human »). « computer »
-// (l'ordinateur) s'ajoutera à cette liste avec l'IA (doc/rules.md/
-// "Extensions prévues") : d'ici là, une faction de l'ordinateur ne jouerait
-// jamais, et la partie resterait bloquée à son tour. Ajouter une valeur ne
+// Qui pilote une faction : un joueur au clavier (« human ») ou l'ordinateur
+// (« computer »), choisi à la configuration de la partie (core/setup.js).
+// En attendant l'IA (doc/rules.md/"Extensions prévues"), une faction de
+// l'ordinateur passe son tour (view/game-screen.js). Ajouter une valeur ne
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
-const CONTROLLERS = ["human"];
+const CONTROLLERS = ["human", "computer"];
 const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience", "hidden", "spent", "halted", "cargo"];
 // Une unité à bord d'un transport : ce qui dure d'un tour à l'autre, rien de
 // ce qui tient à une case ou au tour en cours (voir l'en-tête).
@@ -210,8 +210,10 @@ export const STATE_VERSION = 17;
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
 // chaque transport suivi de son chargement ;
 // la première faction de la liste joue le tour 1. Toutes les factions sont
-// pilotées au clavier : le choix d'un pilote viendra avec l'IA et l'écran de
-// préparation d'une partie.
+// pilotées au clavier : core/setup.js/gameFromMap pose ensuite le pilote que
+// la configuration a choisi. La carte reçue ici est « résolue » : ses
+// factions sont nommées par leur couleur (le fichier d'une carte les numérote,
+// core/setup.js).
 // Une carte est une donnée de CONTENU : invalide, elle LÈVE une Error claire,
 // préfixée « Carte : » (CLAUDE.md, échouer au chargement), au lieu de rendre
 // un refus comme pour une sauvegarde.

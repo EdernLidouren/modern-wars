@@ -94,7 +94,7 @@ export default function checkRegions(run) {
     run.same("les zones d'une région, sans propriétaire", [{ x: 4, y: 0, type: "city" }], regionOf(analysis, "tread", 3, 0).zones);
     run.same("le port est dans la région des navires", [{ x: 1, y: 1, type: "port" }], regionOf(analysis, "ship", 0, 2).zones);
     // Une île au milieu d'une mer, et une langue de terre qui coupe la mer
-    // en deux (data/maps/regions.json en grand).
+    // en deux (data/maps/classic/regions.json en grand).
     const islands = accessRegions(board(["~~~~~", "~.~.~", "~~~~~", ".....", "~~~~~"], [], [[0, 3], [1, 3]]), content);
     run.same("une île : une région terrestre à elle seule", 1, regionOf(islands, "foot", 3, 1).cells.length);
     run.same("deux îles, deux régions", [true], [regionOf(islands, "foot", 1, 1) !== regionOf(islands, "foot", 3, 1)]);

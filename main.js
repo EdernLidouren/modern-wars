@@ -18,7 +18,7 @@ import { t } from "./data/i18n/index.js";
 import { getPref, setPref } from "./config/preferences.js";
 import { CONTENT } from "./data/content/index.js";
 import { MAPS } from "./data/maps/index.js";
-import { createGame } from "./core/game.js";
+import { gameFromMap } from "./core/setup.js";
 import { GLOBAL_BINDINGS } from "./view/input.js";
 import { playMenuSound } from "./view/menu-sounds.js";
 import { applyVolumePreferences } from "./view/audio-volumes.js";
@@ -113,7 +113,7 @@ const app = {
 // factions au clavier ; le choix de la carte viendra avec un écran de
 // préparation.
 function startNewGame() {
-  enterGame(createGame(MAPS.test, CONTENT));
+  enterGame(gameFromMap(MAPS.test, CONTENT));
 }
 
 function continueGame() {

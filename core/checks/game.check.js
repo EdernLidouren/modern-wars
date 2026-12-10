@@ -158,7 +158,7 @@ export default function checkGame(run) {
     invalid("équipe absente", (state) => delete state.factions[0].team);
     invalid("pilote absent", (state) => delete state.factions[0].controller);
     invalid("pilote inconnu", (state) => (state.factions[0].controller = "robot"));
-    invalid("pilote pas encore permis : l'ordinateur, sans IA", (state) => (state.factions[0].controller = "computer"));
+    run("valide : piloté par l'ordinateur", true, validateGameState({ ...fresh, factions: fresh.factions.map((faction, i) => (i === 0 ? { ...faction, controller: "computer" } : faction)) }, content).success);
     invalid("unité sans position", (state) => delete state.units[0].x);
     invalid("statut d'unité inconnu", (state) => (state.units[0].status = "sleeping"));
     invalid("statut d'unité absent", (state) => delete state.units[0].status);

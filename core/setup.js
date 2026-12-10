@@ -1,0 +1,131 @@
+// LA CONFIGURATION D'UNE PARTIE — d'une CARTE, telle qu'écrite dans son
+// fichier (doc/maps.md/"Le format des cartes"), et des choix faits avant de
+// jouer (doc/maps.md/"La configuration"), à une partie neuve.
+//
+// Le fichier d'une carte ne nomme pas ses factions par leur couleur : ses
+// unités et ses zones les désignent par leur NUMÉRO, 1 pour la première, dans
+// l'ordre de jeu. La couleur, le pilote, l'équipe et le brouillard sont des
+// choix de la partie, dont la carte ne propose que les valeurs par défaut :
+//   - la couleur : celle que la carte impose (une carte de scénario le fera),
+//     sinon la suivante de la palette (rouge, bleu, jaune, vert... : l'ordre
+//     de data/content/factions.json), sans reprendre une couleur imposée ;
+//   - l'équipe : celle que la carte propose, un nom de la palette des
+//     équipes, sinon aucune (la faction fait équipe seule) ;
+//   - le brouillard : celui de la carte, désactivé si elle n'en dit rien ;
+//   - le pilote : un joueur au clavier.
+// L'état de partie, lui, nomme toujours les factions par leur couleur
+// (core/game.js) : gameFromMap traduit la carte en carte « résolue », puis
+// appelle createGame.
+
+import { createGame, isPlainObject } from "./game.js";
+import { rejectUnknownFields } from "../lib/validate.js";
+
+// Le plus de factions qu'une carte peut compter. Assez pour toute partie, et
+// la palette en a davantage : chacune garde toujours une couleur à elle.
+export const MAX_FACTIONS = 8;
+
+// Qui peut piloter une faction (core/game.js/CONTROLLERS) : un joueur au
+// clavier, ou l'ordinateur.
+export const SETUP_CONTROLLERS = ["human", "computer"];
+
+// Les champs d'une faction dans le fichier d'une carte, tous facultatifs.
+const MAP_FACTION_FIELDS = ["team", "color"];
+
+// La configuration par défaut d'une carte : -> { factions: [{ color,
+// controller, team }], fog }, une faction par faction de la carte, dans
+// l'ordre ; `team` : un nom de la palette des équipes, ou null (seule).
+export function defaultSetup(map, content) {
+  const fail = (message) => {
+    throw new Error(`Carte : ${message}`);
+  };
+  checkMapFactions(map, content, fail);
+  const imposed = new Set(map.factions.map((faction) => faction.color).filter(Boolean));
+  const free = Object.keys(content.factions).filter((color) => !imposed.has(color));
+  let next = 0;
+  return {
+    factions: map.factions.map((faction) => ({
+      color: faction.color ?? free[next++],
+      controller: "human",
+      team: faction.team ?? null,
+    })),
+    fog: map.fog ?? false,
+  };
+}
+
+// Ce qui empêche de commencer la partie avec `setup`, ou null :
+//   no_human : aucune faction n'est pilotée au clavier ;
+//   one_team : toutes les factions sont dans la même équipe.
+// Une configuration mal FORMÉE (une couleur en double, une valeur inconnue)
+// n'est pas un refus : c'est une faute de programme, que gameFromMap lève.
+export function setupProblem(setup) {
+  if (!setup.factions.some((faction) => faction.controller === "human")) return "no_human";
+  const sides = new Set(setup.factions.map((faction, i) => faction.team ?? `alone:${i}`));
+  if (sides.size < 2) return "one_team";
+  return null;
+}
+
+// La partie neuve de la carte `map` (son fichier) selon `setup`
+// (defaultSetup par défaut). Lève une Error « Carte : … » sur une carte ou
+// une configuration fausse, comme createGame.
+export function gameFromMap(map, content, setup = defaultSetup(map, content)) {
+  const fail = (message) => {
+    throw new Error(`Carte : ${message}`);
+  };
+  checkMapFactions(map, content, fail);
+  checkSetup(map, setup, content, fail);
+  const colorOf = (number, where) => {
+    if (!Number.isInteger(number) || number < 1 || number > map.factions.length) fail(`${where} : faction « ${number} » inconnue (de 1 à ${map.factions.length}).`);
+    return setup.factions[number - 1].color;
+  };
+  const resolved = {
+    terrain: map.terrain,
+    fog: setup.fog,
+    factions: setup.factions.map((faction) => (faction.team === null ? { id: faction.color } : { id: faction.color, team: faction.team })),
+    units: (Array.isArray(map.units) ? map.units : []).map((unit, i) => (isPlainObject(unit) ? { ...unit, faction: colorOf(unit.faction, `units[${i}]`) } : unit)),
+  };
+  if (map.zones !== undefined) {
+    resolved.zones = Array.isArray(map.zones)
+      ? map.zones.map((zone, i) => (isPlainObject(zone) && zone.faction !== undefined ? { ...zone, faction: colorOf(zone.faction, `zones[${i}]`) } : zone))
+      : map.zones;
+  }
+  const state = createGame(resolved, content);
+  return { ...state, factions: state.factions.map((faction, i) => ({ ...faction, controller: setup.factions[i].controller })) };
+}
+
+// Les factions du fichier d'une carte : une liste de 2 à MAX_FACTIONS
+// objets, chacun avec au plus une équipe de la palette et une couleur imposée
+// de la palette, jamais deux fois la même.
+function checkMapFactions(map, content, fail) {
+  if (!isPlainObject(map)) fail("la carte est absente ou n'est pas un objet.");
+  if (!Array.isArray(map.factions)) fail("factions absent ou n'est pas une liste.");
+  if (map.factions.length < 2 || map.factions.length > MAX_FACTIONS) fail(`factions : de 2 à ${MAX_FACTIONS} factions, et non ${map.factions.length}.`);
+  const colors = new Set();
+  map.factions.forEach((faction, i) => {
+    if (!isPlainObject(faction)) fail(`factions[${i}] n'est pas un objet.`);
+    rejectUnknownFields(faction, MAP_FACTION_FIELDS, `factions[${i}]`, fail);
+    if (faction.team !== undefined && !(faction.team in content.teams)) fail(`factions[${i}] : équipe « ${faction.team} » inconnue (${Object.keys(content.teams).join(", ")}).`);
+    if (faction.color === undefined) return;
+    if (!(faction.color in content.factions)) fail(`factions[${i}] : couleur « ${faction.color} » inconnue.`);
+    if (colors.has(faction.color)) fail(`factions[${i}] : couleur « ${faction.color} » déjà prise.`);
+    colors.add(faction.color);
+  });
+}
+
+// Une configuration bien formée pour la carte : une entrée par faction, des
+// couleurs de la palette sans doublon (une couleur imposée gardée), des
+// pilotes connus, des équipes de la palette ou null, un brouillard oui ou non.
+function checkSetup(map, setup, content, fail) {
+  if (!isPlainObject(setup) || !Array.isArray(setup.factions)) fail("configuration absente.");
+  if (setup.factions.length !== map.factions.length) fail(`configuration : ${setup.factions.length} factions pour ${map.factions.length}.`);
+  if (typeof setup.fog !== "boolean") fail("configuration : brouillard ni oui ni non.");
+  const colors = new Set();
+  setup.factions.forEach((faction, i) => {
+    const where = `configuration, faction ${i + 1}`;
+    if (!(faction.color in content.factions)) fail(`${where} : couleur « ${faction.color} » inconnue.`);
+    if (colors.has(faction.color)) fail(`${where} : couleur « ${faction.color} » déjà prise.`);
+    colors.add(faction.color);
+    if (map.factions[i].color !== undefined && map.factions[i].color !== faction.color) fail(`${where} : la carte impose la couleur « ${map.factions[i].color} ».`);
+    if (!SETUP_CONTROLLERS.includes(faction.controller)) fail(`${where} : pilote « ${faction.controller} » inconnu.`);
+    if (faction.team !== null && !(faction.team in content.teams)) fail(`${where} : équipe « ${faction.team} » inconnue.`);
+  });
+}
