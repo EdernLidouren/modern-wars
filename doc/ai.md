@@ -323,10 +323,11 @@ Elle n'achète donc pas une infanterie faute de mieux quand un char est à deux 
 Le journal dit chaque recrue et chaque épargne, avec les trois plus forts besoins et la
 formation qu'elle comble le plus.
 
-**Combler les formations, en duel.** Mesuré en faisant jouer une IA qui comble ses
-formations contre la même qui n'en comble aucune, sur les quatre cartes, avec et sans
-brouillard, chaque camp à tour de rôle (16 parties de 60 tours ; la même IA des deux
-côtés donne 4 victoires et 4 avances partout) :
+**Combler les formations, en duel** (`node tools/ai-duel.js --old recruit.fill=0`,
+`doc/tools.md`). Mesuré en faisant jouer une IA qui comble ses formations contre la même
+qui n'en comble aucune, sur les quatre cartes, avec et sans brouillard, chaque camp à
+tour de rôle (16 parties de 60 tours ; la même IA des deux côtés sort à égalité
+parfaite) :
 
 Chaque case donne la nouvelle contre l'ancienne :
 
@@ -342,6 +343,11 @@ Sans la doctrine, la garde (qui préfère le tir indirect, et qui est toujours
 incomplète chez soi) faisait acheter artillerie et lance-roquettes, en épargnant un tour
 sur deux : une armée statique, avec deux tiers des recrues de l'autre. Le gain retenu
 reste modeste.
+
+Idée de l'utilisateur, à mesurer en duel : une **catégorie utilitaire imposée en toute
+circonstance**, les tanks en général. Son ancienne IA en recrutait toujours, quoi que
+disent la riposte ou le reste, et cela l'aidait énormément : des unités qui servent
+partout ne sont jamais un mauvais achat.
 
 Pas encore : une doctrine choisie à l'analyse de la carte (la part navale d'une carte
 d'îles, aérienne sans eau…), des groupes du tableau à revoir, des transports, le
@@ -393,6 +399,8 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 
 - Au terminal : `node tools/ai-journal.js` (`doc/tools.md`), et `--turns 20` pour une
   partie entière, toutes les factions jouées par l'IA, tour après tour.
+- Pour juger un réglage : `node tools/ai-duel.js` (`doc/tools.md`), une IA contre une
+  autre qui ne diffère que par ce réglage.
 - En jeu : en mode debug (Ctrl+D), la touche J (`doc/interface.md`/"Le mode debug").
 
 ## Où en est-elle

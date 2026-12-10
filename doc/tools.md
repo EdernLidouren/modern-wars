@@ -52,6 +52,31 @@ jusqu'au tour 20 ou à la victoire : pour chaque tour de chaque faction, son jou
 ses gestes (`--brief` : les gestes seulement), puis le bilan (vainqueur, unités, zones
 et fonds de chacune).
 
+## Le duel de l'IA : `node tools/ai-duel.js`
+
+Pour juger un réglage de l'IA (`ai/tuning.js`). Dans une partie où la même IA joue tous
+les camps, un réglage meilleur profite à tous et ne se voit pas. Le duel fait jouer une
+IA « nouvelle » contre une IA « ancienne », qui ne diffèrent que par les réglages donnés :
+
+- `--old recruit.fill=0` : un réglage de l'ancienne ; la nouvelle garde ceux du
+  fichier. `--new chemin=valeur` pour la nouvelle. Répétables. La valeur se lit en JSON
+  (`0.5`, `true`, `'["capture","destroy"]'`), sinon comme un texte. Un chemin qui
+  n'existe pas dans `TUNING` est refusé ;
+- `--maps flatland,passes` : les cartes (par défaut la plaine, les cols, l'archipel et
+  le carrefour) ; `--fog on`, `off` ou `both` (par défaut : chaque carte avec et sans) ;
+  `--turns 60` : la limite de tours ; `--verbose` : une ligne par partie (vainqueur,
+  armées, zones).
+
+Chaque partie se joue deux fois, les camps échangés : la nouvelle IA prend les factions
+de rang pair, puis celles de rang impair. Sur le carrefour, à quatre factions sans
+équipes, les deux factions d'une même IA se battent aussi entre elles. Le bilan : les
+victoires de chaque IA, et pour les parties sans vainqueur, celle dont l'armée (en
+valeur) est la plus grosse à la fin.
+
+Sans réglage, `node tools/ai-duel.js` est le **banc témoin** : la même IA des deux côtés
+doit sortir à égalité parfaite, preuve que le duel ne favorise aucun camp. Seize parties
+de 60 tours prennent une à deux minutes.
+
 ## Textes
 
 - `python tools/check_i18n_parity.py` : parité fr/en, clés triées, typographie

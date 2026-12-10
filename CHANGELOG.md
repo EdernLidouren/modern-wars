@@ -369,6 +369,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   types que leur modèle admet en escorte, d'autant plus que la zone est près de leur
   tête, sans dépasser la part de la doctrine. Le journal dit la formation que comble
   chaque recrue.
+- Outil `node tools/ai-duel.js` : une IA contre une autre qui ne diffère que par des
+  réglages, chaque partie jouée deux fois camps échangés, pour juger un réglage de l'IA
+  (`doc/tools.md`).
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement
