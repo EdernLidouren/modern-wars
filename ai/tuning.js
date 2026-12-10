@@ -345,8 +345,20 @@ export const TUNING = {
   //             complet, peu de traînards ;
   //             impétueux (`impetuous`) : partir avec ce qu'on a, des
   //             postures qui changent vite.
-  // Le tempérament joué : un pôle par axe, ou null (neutre).
-  temper: { risk: null, target: null, footing: null, pace: null },
+  // Les PROFILS (config/tempers.js) : les pôles de chacun, l'axe absent
+  // neutre. L'état de partie garde le profil de chaque faction.
+  profiles: {
+    balanced: {},
+    // Aventurier plutôt que téméraire, il s'étendait trop loin et perdait
+    // nettement en duel (1 victoire contre 5).
+    conqueror: { risk: "bold", target: "conqueror", pace: "impetuous" },
+    predator: { risk: "bold", target: "hunter", pace: "impetuous" },
+    strategist: { target: "hunter", footing: "warden", pace: "methodical" },
+    bastion: { risk: "cautious", footing: "warden", pace: "methodical" },
+  },
+  // Ce qui l'emporte sur le profil de la faction (le duel, un essai) :
+  // `profile` un autre profil, et chaque axe un pôle ; null : rien.
+  temper: { profile: null, risk: null, target: null, footing: null, pace: null },
   tempers: {
     risk: {
       // Plus fort (opposition 1,3, formations 1,25, seuils 1,1 et 1,05),
@@ -369,7 +381,10 @@ export const TUNING = {
       hunter: { weights: { capture: 0.8, destroy: 1.3 }, recruit: { doctrine: { capture: 0.85 } } },
     },
     footing: {
-      warden: { garrison: { share: 1.5, depth: 0.7 }, territory: 1.3, alert: { priority: 1.2, depth: 1.25 } },
+      // Plus fort (garnisons ×1,5, profondeur ×0,7, territoire ×1,3, alerte
+      // ×1,2 et de ×1,25 plus loin), il faisait perdre nettement le
+      // stratège et le bastion en duel.
+      warden: { garrison: { share: 1.25, depth: 0.85 }, territory: 1.15, alert: { priority: 1.1, depth: 1.1 } },
       adventurer: { garrison: { share: 0.6 }, territory: 0.7, alert: { priority: 0.85 } },
     },
     pace: {

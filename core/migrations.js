@@ -144,5 +144,11 @@ export function stateMigrations(content) {
     19: (data) => (isPlainObject(data) ? { ...data, baseIncome: 100 } : data),
     // Aucun carnet : rien n'était noté.
     20: (data) => (isPlainObject(data) ? { ...data, notes: {} } : data),
+    // Avant les tempéraments, l'ordinateur jouait sans style : équilibré.
+    // Écrit en dur, comme le revenu de base : la valeur qui valait alors.
+    21: (data) =>
+      isPlainObject(data) && Array.isArray(data.factions)
+        ? { ...data, factions: data.factions.map((faction) => (isPlainObject(faction) ? { ...faction, temper: "balanced" } : faction)) }
+        : data,
   };
 }

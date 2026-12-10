@@ -53,8 +53,8 @@ export default function checkGame(run) {
         flares: [],
         factions: [
           // La première faction a touché son revenu : son premier tour a commencé.
-          { id: "red", team: "red", controller: "human", defeated: false, funds: 100 },
-          { id: "blue", team: "blue", controller: "human", defeated: false, funds: 0 },
+          { id: "red", team: "red", controller: "human", temper: "balanced", defeated: false, funds: 100 },
+          { id: "blue", team: "blue", controller: "human", temper: "balanced", defeated: false, funds: 0 },
         ],
         units: [
           { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, materials: 0, level: 0, experience: 0, hidden: false, spent: 0, halted: false, cargo: [] },
@@ -161,6 +161,8 @@ export default function checkGame(run) {
     invalid("équipe absente", (state) => delete state.factions[0].team);
     invalid("pilote absent", (state) => delete state.factions[0].controller);
     invalid("pilote inconnu", (state) => (state.factions[0].controller = "robot"));
+    invalid("tempérament absent", (state) => delete state.factions[0].temper);
+    invalid("tempérament inconnu", (state) => (state.factions[0].temper = "furious"));
     run("valide : piloté par l'ordinateur", true, validateGameState({ ...fresh, factions: fresh.factions.map((faction, i) => (i === 0 ? { ...faction, controller: "computer" } : faction)) }, content).success);
     invalid("unité sans position", (state) => delete state.units[0].x);
     invalid("statut d'unité inconnu", (state) => (state.units[0].status = "sleeping"));
@@ -323,8 +325,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 20 : sans carnets.
-    const v20 = structuredClone(fresh);
+    // Un état de la version 21 : sans tempéraments.
+    const v21 = structuredClone(fresh);
+    for (const faction of v21.factions) delete faction.temper;
+    // Un état de la version 20 : sans carnets non plus.
+    const v20 = structuredClone(v21);
     delete v20.notes;
     // Un état de la version 19 : sans revenu de base non plus.
     const v19 = structuredClone(v20);
@@ -461,7 +466,7 @@ export default function checkGame(run) {
     run.same("13 -> 14 : aucun point dépensé, aucune interruption", v14, to14);
     const to15 = migrations[14](v14);
     run.same("14 -> 15 : personne ne transporte rien", v17, to15);
-    run("14 -> 15 : valide, une fois les fusées, les matériaux et le revenu ajoutés", true, validateGameState(migrations[20](migrations[19](migrations[18](migrations[17](to15)))), content).success);
+    run("14 -> 15 : valide, une fois les fusées, les matériaux et le revenu ajoutés", true, validateGameState(migrations[21](migrations[20](migrations[19](migrations[18](migrations[17](to15))))), content).success);
     run("14 -> 15 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v14.units[0], "cargo"));
     run("14 -> 15 : une donnée incomprise est rendue telle quelle", "x", migrations[14]("x"));
     run.same("15 -> 16 : sans embarquement ni débarquement, rien ne change", to15, migrations[15](to15));
@@ -484,7 +489,10 @@ export default function checkGame(run) {
     run("18 -> 19 : une donnée incomprise est rendue telle quelle", "x", migrations[18]("x"));
     run.same("19 -> 20 : le revenu de base d'alors, 100", v20, migrations[19](v19));
     run("19 -> 20 : une donnée incomprise est rendue telle quelle", "x", migrations[19]("x"));
-    run.same("20 -> 21 : aucun carnet", fresh, migrations[20](v20));
+    run.same("20 -> 21 : aucun carnet", v21, migrations[20](v20));
+    run.same("21 -> 22 : l'ordinateur jouait sans style, équilibré", fresh, migrations[21](v21));
+    run("21 -> 22 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v21.factions[0], "temper"));
+    run("21 -> 22 : une donnée incomprise est rendue telle quelle", "x", migrations[21]("x"));
     run("20 -> 21 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v20, "notes"));
     run("20 -> 21 : une donnée incomprise est rendue telle quelle", "x", migrations[20]("x"));
     run("13 -> 14 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v13.units[0], "spent"));
@@ -493,8 +501,8 @@ export default function checkGame(run) {
     run("12 -> 13 : une donnée incomprise est rendue telle quelle", "x", migrations[12]("x"));
     // De bout en bout, l'historique vide de la version 9 devient des journaux
     // vides.
-    const all = migrations[20](migrations[19](migrations[18](migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))))))))))))));
-    run.same("2 -> ... -> 21 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
+    const all = migrations[21](migrations[20](migrations[19](migrations[18](migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))))))))))))))));
+    run.same("2 -> ... -> 22 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

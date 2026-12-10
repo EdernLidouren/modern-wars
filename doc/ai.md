@@ -725,7 +725,7 @@ seuils.
 | | téméraire (`bold`) | abri ×0,5, opposition ×0,7, force voulue ×0,8 ; en défense plus tard (×0,9), à l'attaque plus tôt (×0,95) |
 | la cible (`target`) | conquérant (`conqueror`) | capturer ×1,3, détruire ×0,8 ; capteurs dans la doctrine ×1,2 |
 | | chasseur (`hunter`) | capturer ×0,8, détruire ×1,3 ; capteurs ×0,85 |
-| l'assise (`footing`) | gardien (`warden`) | garnisons ×1,5, et plus loin (profondeur ×0,7) ; territoire ×1,3 ; alerte ×1,2, de plus loin (×1,25) |
+| l'assise (`footing`) | gardien (`warden`) | garnisons ×1,25, et plus loin (profondeur ×0,85) ; territoire ×1,15 ; alerte ×1,1, de plus loin (×1,1) |
 | | aventurier (`adventurer`) | garnisons ×0,6 ; territoire ×0,7 ; alerte ×0,85 |
 | le rythme (`pace`) | méthodique (`methodical`) | patience du ralliement 5 tours au lieu de 3, traînards ×0,5 |
 | | impétueux (`impetuous`) | patience 1 tour, traînards ×1,5 ; postures tenues 2 tours |
@@ -735,10 +735,51 @@ lève une erreur. Jamais un pôle qui mise sur une famille d'unités qu'une cart
 pas avoir (l'air, la mer) : un style doit avoir un sens sur toutes les cartes. Des
 doctrines transversales (infanterie, chars, tirs indirects) pourront venir plus tard.
 
-Le journal le dit avant la posture : « Tempérament : téméraire, chasseur. », ou
-« Tempérament : neutre. ». Le duel l'impose à un camp (`--new temper.risk=bold`).
-Le choix du tempérament en partie (configuration, hasard, dit ou caché) reste à
-décider ; le tempérament joué est pour l'instant celui du fichier, neutre.
+**Les profils.** Une faction a un **profil**, son champ `temper` dans l'état de partie
+(`doc/maps.md`), qui réunit des pôles qui vont ensemble (`ai/tuning.js`/`profiles`).
+La liste des profils est une donnée de `config/tempers.js`, lue par le core (l'état, la
+configuration) et par la vue (le menu) ; ce que fait chacun n'appartient qu'à l'IA, qui
+vérifie au chargement que chaque profil a ses pôles.
+
+| Profil | Pôles | Son jeu |
+|---|---|---|
+| équilibré (`balanced`) | aucun, neutre partout | l'IA telle qu'on l'a réglée |
+| conquérant (`conqueror`) | téméraire, conquérant, impétueux | fonce sur les zones, neutres comme ennemies, et les prend vite |
+| prédateur (`predator`) | téméraire, chasseur, impétueux | frappe partout, use l'armée adverse sans se ménager |
+| stratège (`strategist`) | chasseur, gardien, méthodique | tient ses lignes, laisse l'ennemi s'y briser, contre-attaque en bloc |
+| bastion (`bastion`) | prudent, gardien, méthodique | tient tout, avance lentement |
+
+Le joueur le choisit dans le sous-menu de chaque faction, à la configuration de la
+partie (`doc/interface.md`/"Commencer une partie") : aléatoire par défaut, un profil tiré
+au lancement qu'il ne connaîtra pas, ou l'un des profils.
+
+**Les duels des profils** (48 parties, revenus 50, 100, 200), chacun contre l'IA
+équilibrée :
+
+| Profil | Victoires | Plus grosse armée, sans vainqueur |
+|---|---|---|
+| prédateur | 12 contre 6 | 13 contre 17 |
+| conquérant, aventurier | 1 contre 5 | 14 contre 26 |
+| conquérant, aventurier sans l'impétuosité | 2 contre 6 | 25 contre 13 |
+| conquérant, impétueux seulement | 4 contre 5 | 16 contre 21 |
+| **conquérant, téméraire (retenu)** | **8 contre 6** | **18 contre 16** |
+| stratège, gardien d'origine | 2 contre 6 | 24 contre 16 |
+| **stratège, gardien adouci (retenu)** | **7 contre 5** | **21 contre 15** |
+| bastion, gardien d'origine | 2 contre 6 | 18 contre 22 |
+| **bastion, gardien adouci (retenu)** | **5 contre 9, puis 2 contre 2 (revenus 150, 250, 300)** | **18 contre 16, puis 24 contre 20** |
+| bastion sans le pôle méthodique | 4 contre 7 | 25 contre 12 |
+
+Dans ce genre, les unités tombent vite, souvent d'un seul coup : la violence paie, et
+le prédateur gagne le plus. Le conquérant aventurier allait trop loin trop tôt ;
+téméraire, il prend vite et tient. Le gardien, trop fort, faisait perdre les deux
+profils qui l'ont : il est adouci de moitié. Le bastion reste le moins conclusif (7
+victoires contre 11 sur 96 parties), mais garde la plus grosse armée : c'est son
+style, celui du plus défensif.
+
+`TUNING.temper` l'emporte sur le profil de la faction, pour un essai ou le duel :
+`profile` un autre profil, et chaque axe un pôle (`--new temper.profile=bastion`,
+`--new temper.risk=bold`). Le journal dit le profil et ses pôles avant la posture :
+« Tempérament : prédateur (téméraire, chasseur, impétueux). ».
 
 **Les duels** (48 parties, revenus 50, 100, 200), chaque pôle seul contre l'IA neutre.
 Un pôle est un style, pas une force : il ne doit pas perdre nettement.
@@ -750,7 +791,7 @@ Un pôle est un style, pas une force : il ne doit pas perdre nettement.
 | téméraire | 8 contre 6 | 12 contre 22 |
 | conquérant | 5 contre 5 | 16 contre 20 |
 | chasseur | 3 contre 5 | 23 contre 17 |
-| gardien | 2 contre 5 | 21 contre 20 |
+| gardien, avant d'être adouci pour les profils | 2 contre 5 | 21 contre 20 |
 | aventurier | 11 contre 3, puis 2 contre 4 (revenus 150, 250, 300) | 15 contre 17, puis 16 contre 24 |
 | méthodique, postures tenues 4 tours | 2 contre 7 | 20 contre 17 |
 | méthodique, patience 4 tours | 2 contre 6, puis 3 contre 5 sans traînards réduits | 19 contre 19, puis 16 contre 22 |

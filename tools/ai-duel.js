@@ -142,7 +142,9 @@ function withTuning(list, play) {
 function duel(id, fog, income, parity) {
   const map = MAPS[id];
   const setup = defaultSetup(map, CONTENT);
-  let state = gameFromMap(map, CONTENT, { ...setup, fog, baseIncome: income, factions: setup.factions.map((faction) => ({ ...faction, controller: "computer" })) });
+  // Toutes équilibrées : un tempérament ne vient que d'un réglage
+  // (--new temper.profile=bastion, temper.risk=bold).
+  let state = gameFromMap(map, CONTENT, { ...setup, fog, baseIncome: income, factions: setup.factions.map((faction) => ({ ...faction, controller: "computer", temper: "balanced" })) });
   const ids = state.factions.map((faction) => faction.id);
   const sideOf = (factionId) => (ids.indexOf(factionId) % 2 === parity ? "new" : "old");
   let winner = null;

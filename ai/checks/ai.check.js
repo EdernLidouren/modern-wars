@@ -21,6 +21,7 @@ import { postureOf, wantedPosture, sectorPostures, sectorObjectives, shiftOf, ef
 import { sectorsOf } from "../sectors.js";
 import { AXES, temperOf, temperFactors } from "../temper.js";
 import { throws } from "../../lib/check.js";
+import { TEMPERS } from "../../config/tempers.js";
 import { assignmentsOf, planOf, escortRank } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
@@ -145,11 +146,19 @@ function withTemper(temper, play) {
 
 function checkTemper(run) {
   run.section("le tempérament", () => {
-    run.same("neutre par défaut", { risk: null, target: null, footing: null, pace: null }, temperOf());
-    run.same("neutre : aucun facteur", {}, temperFactors(temperOf()));
-    run("un pôle inconnu : une erreur claire", true, throws(() => withTemper({ risk: "reckless" }, temperOf)));
-    run.same("un pôle par axe, les facteurs de chacun", { weights: { capture: 1.3, destroy: 0.8 }, recruit: { doctrine: { capture: 1.2 } } }, temperFactors({ ...temperOf(), target: "conqueror" }));
-    const both = temperFactors({ risk: "cautious", target: null, footing: null, pace: "impetuous" });
+    const state = field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] });
+    const profiled = (temper) => ({ ...state, factions: state.factions.map((faction) => (faction.id === "red" ? { ...faction, temper } : faction)) });
+    const neutral = { profile: "balanced", risk: null, target: null, footing: null, pace: null };
+    run.same("équilibré : neutre sur chaque axe", neutral, temperOf(state, "red"));
+    run.same("neutre : aucun facteur", {}, temperFactors(neutral));
+    run.same("le profil de la faction, ses pôles", { profile: "bastion", risk: "cautious", target: null, footing: "warden", pace: "methodical" }, temperOf(profiled("bastion"), "red"));
+    run.same("un axe imposé l'emporte sur le profil", { profile: "bastion", risk: "bold", target: null, footing: "warden", pace: "methodical" }, withTemper({ risk: "bold" }, () => temperOf(profiled("bastion"), "red")));
+    run("un profil imposé l'emporte sur celui de la faction", "predator", withTemper({ profile: "predator" }, () => temperOf(profiled("bastion"), "red")).profile);
+    run("un pôle inconnu : une erreur claire", true, throws(() => withTemper({ risk: "reckless" }, () => temperOf(state, "red"))));
+    run("un profil inconnu aussi", true, throws(() => withTemper({ profile: "furious" }, () => temperOf(state, "red"))));
+    run.same("chaque profil du jeu a ses pôles", TEMPERS.profiles, Object.keys(TUNING.profiles));
+    run.same("un pôle, ses facteurs", { weights: { capture: 1.3, destroy: 0.8 }, recruit: { doctrine: { capture: 1.2 } } }, temperFactors({ ...neutral, target: "conqueror" }));
+    const both = temperFactors({ ...neutral, risk: "cautious", pace: "impetuous" });
     run.same(
       "deux pôles qui touchent le même réglage : leurs facteurs multipliés",
       TUNING.tempers.risk.cautious.posture.behind.enter * TUNING.tempers.pace.impetuous.posture.hold,
@@ -158,22 +167,21 @@ function checkTemper(run) {
 
     // Les seuils des postures restent dans l'ordre, quel que soit le risque.
     for (const risk of [null, ...Object.keys(TUNING.tempers.risk)]) {
-      const order = withTemper({ risk }, () => withFactors(temperFactors(temperOf()), () => {
+      const order = withFactors(temperFactors({ ...neutral, risk }), () => {
         const { behind, ahead } = TUNING.posture;
         return behind.enter < behind.leave && behind.leave < ahead.leave && ahead.leave < ahead.enter;
-      }));
+      });
       run(`risque ${risk ?? "neutre"} : les seuils des postures restent dans l'ordre`, true, order);
     }
     const signals = { forces: 0.45, zones: 0.45, standing: 0.45, neutral: 0, ratio: 1 };
-    const postureUnder = (risk) => withTemper({ risk }, () => withFactors(temperFactors(temperOf()), () => wantedPosture(signals, null, 10)));
+    const postureUnder = (risk) => withFactors(temperFactors({ ...neutral, risk }), () => wantedPosture(signals, null, 10));
     run("à 45 %, l'IA neutre reste équilibrée", "balanced", postureUnder(null));
     run("la prudente se met déjà en défense", "defensive", postureUnder("cautious"));
 
     // Le tour pense et joue sous son tempérament, et le journal le dit.
-    const state = field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] });
-    const played = withTemper({ risk: "bold", target: "hunter" }, () => playFactionTurn(state, thinking, RULES));
-    run.same("le tour retient son tempérament", { risk: "bold", target: "hunter", footing: null, pace: null }, played.thought.temper);
-    run("le journal le dit", true, journalLines(thinking, played.thought).includes("Tempérament : téméraire, chasseur."));
+    const played = playFactionTurn(profiled("predator"), thinking, RULES);
+    run.same("le tour joue le profil de sa faction", { profile: "predator", risk: "bold", target: "hunter", footing: null, pace: "impetuous" }, played.thought.temper);
+    run("le journal le dit", true, journalLines(thinking, played.thought).includes("Tempérament : prédateur (téméraire, chasseur, impétueux)."));
     run("le tour fini, les réglages sont revenus", 0.75, TUNING.opposition);
     run.same("les axes, dans l'ordre", ["risk", "target", "footing", "pace"], AXES);
   });

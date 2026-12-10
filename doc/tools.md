@@ -47,6 +47,9 @@ navigateur. La plaine rase par défaut ; `node tools/ai-journal.js passes archip
 pour d'autres cartes, `--fog` pour le brouillard. Les noms sont ceux du jeu, en
 français.
 
+Toutes les factions y sont équilibrées, sans tirage (`doc/ai.md`/"Le tempérament") :
+le même journal d'une fois sur l'autre.
+
 `--turns 20` fait jouer une partie entière à l'IA, toutes les factions à l'ordinateur,
 jusqu'au tour 20 ou à la victoire : pour chaque tour de chaque faction, son journal puis
 ses gestes (`--brief` : les gestes seulement), puis le bilan (vainqueur, unités, zones
@@ -69,6 +72,9 @@ IA « nouvelle » contre une IA « ancienne », qui ne diffèrent que par les r�
 - `--incomes 50,100,200` : rejouer chaque partie avec ces revenus de base (dans la plage
   des règles). Le jeu n'a pas d'aléa : seize parties ne départagent pas des réglages
   proches, ce qui élargit le banc (48 parties, cinq minutes environ).
+
+Toutes les factions y sont équilibrées : un tempérament ne vient que d'un réglage,
+`--new temper.profile=bastion` pour un profil, `--new temper.risk=bold` pour un pôle.
 
 Chaque partie se joue deux fois, les camps échangés : la nouvelle IA prend les factions
 de rang pair, puis celles de rang impair. Sur le carrefour, à quatre factions sans

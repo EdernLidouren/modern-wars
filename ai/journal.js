@@ -36,7 +36,7 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 export function thinkOf(state, content, factionId, rules) {
   // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
   // joué le repose pour ses gestes (ai/turn.js).
-  const temper = temperOf();
+  const temper = temperOf(state, factionId);
   return withFactors(temperFactors(temper), () => ({ temper, ...thinkUnder(state, content, factionId, rules) }));
 }
 
@@ -226,9 +226,10 @@ const POLE_NAMES = {
   methodical: "méthodique",
   impetuous: "impétueux",
 };
+const PROFILE_NAMES = { balanced: "équilibré", conqueror: "conquérant", predator: "prédateur", strategist: "stratège", bastion: "bastion" };
 function temperText(temper) {
   const poles = AXES.map((axis) => temper[axis]).filter((pole) => pole !== null);
-  return `Tempérament : ${poles.length === 0 ? "neutre" : poles.map((pole) => POLE_NAMES[pole] ?? pole).join(", ")}.`;
+  return `Tempérament : ${PROFILE_NAMES[temper.profile] ?? temper.profile} (${poles.length === 0 ? "neutre" : poles.map((pole) => POLE_NAMES[pole] ?? pole).join(", ")}).`;
 }
 
 // La ligne d'un secteur : sa première ancre, sa posture et ses signaux

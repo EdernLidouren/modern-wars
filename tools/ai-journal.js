@@ -46,8 +46,9 @@ if (unknown.length > 0) {
 for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : ["flatland"]) {
   const map = MAPS[id];
   const setup = defaultSetup(map, CONTENT);
-  // Une partie jouée : toutes les factions à l'ordinateur.
-  const factions = turns > 0 ? setup.factions.map((faction) => ({ ...faction, controller: "computer" })) : setup.factions;
+  // Une partie jouée : toutes les factions à l'ordinateur. Toutes
+  // équilibrées, sans tirage : le même journal d'une fois sur l'autre.
+  const factions = (turns > 0 ? setup.factions.map((faction) => ({ ...faction, controller: "computer" })) : setup.factions).map((faction) => ({ ...faction, temper: "balanced" }));
   let state = gameFromMap(map, CONTENT, { ...setup, factions, fog });
   const height = state.terrain.length;
   const names = {

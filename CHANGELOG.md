@@ -412,7 +412,13 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   secteur : se défendre chez soi pendant qu'on attaque l'aéroport d'en face.
 - L'IA a un tempérament, son style tenu toute la partie, sur quatre axes : prudente ou
   téméraire, conquérante ou chasseuse, gardienne ou aventurière, méthodique ou
-  impétueuse. Neutre pour l'instant : le choix en partie viendra plus tard.
+  impétueuse.
+- Configuration de partie : chaque faction a un tempérament, le style de l'ordinateur
+  qui la joue, aléatoire par défaut (tiré au lancement, sans le dire) ou l'un des
+  profils : équilibré, conquérant, prédateur, stratège, bastion. Chaque valeur dit ce
+  qu'elle fait. Sauvegarde en version 22, avec sa migration.
+- Configuration de partie : le statut « ordinateur » ne dit plus qu'il passe son tour,
+  l'IA le joue.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

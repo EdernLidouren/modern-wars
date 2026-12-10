@@ -10,12 +10,16 @@
 //                    plateau s'en déduit (terrain.length lignes de
 //                    terrain[0].length cases) : elle n'est écrite nulle part
 //                    ailleurs, donc jamais en désaccord avec la grille.
-//   factions       : [{ id, team, controller, defeated, funds }], dans l'ORDRE DE
+//   factions       : [{ id, team, controller, temper, defeated, funds }], dans l'ORDRE DE
 //                    JEU (doc/rules.md/"Déroulement d'un tour"). `id` : une
 //                    couleur de la palette du contenu (« red »), qui la nomme
 //                    dans les annonces (« infanterie rouge »). Même `team` =
 //                    alliées. `controller` : qui la pilote (CONTROLLERS
-//                    ci-dessous). `defeated` : la faction a perdu
+//                    ci-dessous). `temper` : son tempérament, un profil de
+//                    config/tempers.js, celui que l'ordinateur joue s'il la
+//                    pilote (doc/ai.md/"Le tempérament") ; tiré au lancement
+//                    si la configuration le voulait aléatoire, jamais dit au
+//                    joueur. `defeated` : la faction a perdu
 //                    (doc/rules.md/"Victoire et défaite") ; elle ne joue
 //                    plus, et le reste pour toute la partie. `funds` : ses
 //                    fonds de guerre, un entier >= 0 (le plafond,
@@ -116,6 +120,7 @@
 
 import { rejectUnknownFields } from "../lib/validate.js";
 import { RULES } from "../config/rules.js";
+import { TEMPERS } from "../config/tempers.js";
 import { findJournalsProblem } from "./history.js";
 import { refreshKnowledge, findKnowledgeProblem } from "./visibility.js";
 
@@ -141,7 +146,7 @@ const FLARE_FIELDS = ["faction", "x", "y", "radius"];
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture", "known"];
 // Une zone de carte : neutre si `faction` est absent.
 const MAP_ZONE_FIELDS = ["type", "x", "y", "faction"];
-const FACTION_FIELDS = ["id", "team", "controller", "defeated", "funds"];
+const FACTION_FIELDS = ["id", "team", "controller", "temper", "defeated", "funds"];
 // Une carte ne dit pas qui pilote ses factions : c'est un choix de la partie.
 const MAP_FACTION_FIELDS = ["id", "team"];
 
@@ -232,9 +237,10 @@ export function hasMoved(unit) {
 //  18 : les fusées éclairantes allumées (`flares`) ;
 //  19 : chaque unité porte `materials`, à bord comme sur la carte ;
 //  20 : le revenu de base de la partie (`baseIncome`) ;
-//  21 : le carnet de chaque faction (`notes`).
+//  21 : le carnet de chaque faction (`notes`) ;
+//  22 : le tempérament de chaque faction (`temper`).
 // Les migrations d'une version à la suivante : core/migrations.js.
-export const STATE_VERSION = 21;
+export const STATE_VERSION = 22;
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
@@ -299,7 +305,7 @@ export function createGame(map, content, rules = RULES) {
     // défaut est son propre id.
     // Sans fonds : la première faction touche son revenu juste après, au
     // début de son premier tour.
-    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human", defeated: false, funds: 0 })),
+    factions: map.factions.map((faction) => ({ id: faction.id, team: faction.team ?? faction.id, controller: "human", temper: TEMPERS.fallback, defeated: false, funds: 0 })),
     units: mapUnitsOf(map.units, content),
     // Intactes, sans capture en cours (doc/rules.md/"Les zones"), dans
     // l'ordre de lecture, quel que soit celui de la carte : une seule
@@ -521,6 +527,7 @@ function findStateProblem(state, content) {
     if (!isContentId(content.factions, faction.id)) return `factions[${i}] : « ${faction.id} » n'est pas une faction de la palette (data/content/factions.json).`;
     if (!isId(faction.team)) return `factions[${i}] : équipe « ${faction.team} » invalide.`;
     if (!CONTROLLERS.includes(faction.controller)) return `factions[${i}] : pilote « ${faction.controller} » inconnu (${CONTROLLERS.join(", ")}).`;
+    if (!TEMPERS.profiles.includes(faction.temper)) return `factions[${i}] : tempérament « ${faction.temper} » inconnu (${TEMPERS.profiles.join(", ")}).`;
     if (typeof faction.defeated !== "boolean") return `factions[${i}] : defeated doit être vrai ou faux.`;
     if (!Number.isInteger(faction.funds) || faction.funds < 0) return `factions[${i}] : funds doit être un entier >= 0.`;
     if (factionIds.has(faction.id)) return `factions : « ${faction.id} » en double.`;

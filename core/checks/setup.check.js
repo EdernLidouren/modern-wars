@@ -4,7 +4,8 @@
 // créée d'après une configuration, et ses refus. Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js setup`).
 
-import { defaultSetup, setupProblem, gameFromMap, MAX_FACTIONS } from "../setup.js";
+import { defaultSetup, setupProblem, gameFromMap, drawTempers, MAX_FACTIONS, SETUP_TEMPERS } from "../setup.js";
+import { TEMPERS } from "../../config/tempers.js";
 import { validateGameState } from "../game.js";
 import { validateContent } from "../content.js";
 import { MAPS, CLASSIC_MAP_IDS } from "../../data/maps/index.js";
@@ -46,8 +47,8 @@ function failsWith(fn, part) {
 export default function checkSetup(run) {
   run.section("la configuration par défaut", () => {
     run.same(
-      "les couleurs dans l'ordre de la palette, au clavier, seules, sans brouillard, le revenu de base des règles",
-      { factions: [{ color: "red", controller: "human", team: null }, { color: "blue", controller: "human", team: null }], fog: false, baseIncome: 100 },
+      "les couleurs dans l'ordre de la palette, au clavier, seules, au tempérament aléatoire, sans brouillard, le revenu de base des règles, la graine 0",
+      { factions: [{ color: "red", controller: "human", team: null, temper: "random" }, { color: "blue", controller: "human", team: null, temper: "random" }], fog: false, baseIncome: 100, seed: 0 },
       defaultSetup(mapFile(), content)
     );
     run.same("une couleur imposée gardée, les autres prennent les premières libres", ["blue", "red", "yellow"], defaultSetup(mapFile([{}, { color: "red" }, {}]), content).factions.map((faction) => faction.color));
@@ -70,6 +71,24 @@ export default function checkSetup(run) {
     });
     run.same("les équipes : un nom, ou la faction seule", ["gold", "gold", "yellow"], teamed.factions.map((faction) => faction.team));
     run.same("sans configuration : celle par défaut", ["red", "blue"], gameFromMap(mapFile(), content).factions.map((faction) => faction.id));
+  });
+
+  run.section("les tempéraments", () => {
+    const tempered = (tempers, seed) => ({ factions: tempers.map((temper, i) => ({ color: ["red", "blue", "yellow"][i], controller: "computer", team: null, ...(temper === undefined ? {} : { temper }) })), fog: false, baseIncome: 100, ...(seed === undefined ? {} : { seed }) });
+    const three = mapFile([{}, {}, {}]);
+    run.same("aléatoire d'abord, puis chaque profil", ["random", ...TEMPERS.profiles], SETUP_TEMPERS);
+    run.same("un profil choisi est gardé", ["bastion", "predator", "balanced"], gameFromMap(three, content, tempered(["bastion", "predator", "balanced"])).factions.map((faction) => faction.temper));
+    run.same("sans tempérament : celui de repli", [TEMPERS.fallback, TEMPERS.fallback, TEMPERS.fallback], gameFromMap(three, content, tempered([undefined, undefined, undefined])).factions.map((faction) => faction.temper));
+    const drawn = (seed) => drawTempers(tempered(["random", "random", "random"], seed));
+    run("aléatoire : un profil tiré pour chaque faction", true, drawn(1).every((temper) => TEMPERS.profiles.includes(temper)));
+    run.same("même graine, mêmes tempéraments", drawn(7), drawn(7));
+    const seeds = Array.from({ length: 40 }, (_, seed) => drawn(seed).join());
+    run("d'une graine à l'autre, ils changent", true, new Set(seeds).size > 10);
+    run("sur 40 graines, chaque profil sort", true, TEMPERS.profiles.every((profile) => seeds.some((line) => line.split(",").includes(profile))));
+    run.same("un profil choisi ne consomme aucun tirage", drawTempers(tempered(["random", "bastion"], 3))[0], drawTempers(tempered(["random"], 3))[0]);
+    run("valide", true, validateGameState(gameFromMap(three, content, tempered(["random", "random", "random"], 5)), content).success);
+    run("refusée : configuration : un tempérament inconnu", true, failsWith(() => gameFromMap(mapFile(), content, tempered(["furious", "balanced"])), "tempérament"));
+    run("refusée : configuration : une graine qui n'est pas un entier", true, failsWith(() => gameFromMap(mapFile(), content, tempered(["random", "random"], 0.5)), "graine"));
   });
 
   run.section("les refus", () => {

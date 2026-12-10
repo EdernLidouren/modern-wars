@@ -23,6 +23,8 @@
 import { createGame, isPlainObject } from "./game.js";
 import { rejectUnknownFields } from "../lib/validate.js";
 import { RULES } from "../config/rules.js";
+import { TEMPERS } from "../config/tempers.js";
+import { createSeed, drawIntInRange } from "../lib/rng.js";
 
 // Le plus de factions qu'une carte peut compter. Assez pour toute partie, et
 // la palette en a davantage : chacune garde toujours une couleur à elle.
@@ -32,13 +34,23 @@ export const MAX_FACTIONS = 8;
 // clavier, ou l'ordinateur.
 export const SETUP_CONTROLLERS = ["human", "computer"];
 
+// Les tempéraments qu'une configuration peut demander : aléatoire (un
+// profil tiré au lancement, que le joueur ne connaîtra pas), puis chaque
+// profil de config/tempers.js.
+export const SETUP_TEMPERS = ["random", ...TEMPERS.profiles];
+
 // Les champs d'une faction dans le fichier d'une carte, tous facultatifs.
 const MAP_FACTION_FIELDS = ["team", "color"];
 
 // La configuration par défaut d'une carte : -> { factions: [{ color,
-// controller, team }], fog, baseIncome }, une faction par faction de la
-// carte, dans l'ordre ; `team` : un nom de la palette des équipes, ou null
-// (seule).
+// controller, team, temper }], fog, baseIncome, seed }, une faction par
+// faction de la carte, dans l'ordre ; `team` : un nom de la palette des
+// équipes, ou null (seule) ; `temper` : un de SETUP_TEMPERS, aléatoire par
+// défaut ; `seed` : la graine des tirages du lancement (le tempérament
+// aléatoire), que la vue change à chaque partie : 0 par défaut, pour qu'une
+// partie lancée sans elle reste la même.
+// `temper` et `seed` sont facultatifs dans une configuration : sans eux,
+// le tempérament de repli (config/tempers.js) et la graine 0.
 export function defaultSetup(map, content) {
   const fail = (message) => {
     throw new Error(`Carte : ${message}`);
@@ -52,9 +64,11 @@ export function defaultSetup(map, content) {
       color: faction.color ?? free[next++],
       controller: "human",
       team: faction.team ?? null,
+      temper: "random",
     })),
     fog: map.fog ?? false,
     baseIncome: RULES.baseIncome,
+    seed: 0,
   };
 }
 
@@ -96,7 +110,23 @@ export function gameFromMap(map, content, setup = defaultSetup(map, content)) {
       : map.zones;
   }
   const state = createGame(resolved, content);
-  return { ...state, factions: state.factions.map((faction, i) => ({ ...faction, controller: setup.factions[i].controller })) };
+  const tempers = drawTempers(setup);
+  return { ...state, factions: state.factions.map((faction, i) => ({ ...faction, controller: setup.factions[i].controller, temper: tempers[i] })) };
+}
+
+// Le tempérament de chaque faction de `setup` : celui demandé, ou, pour un
+// aléatoire, un profil tiré par la graine de la configuration, les
+// factions dans l'ordre (un tirage par faction aléatoire). Même graine,
+// mêmes tempéraments.
+export function drawTempers(setup) {
+  let rngState = createSeed(setup.seed ?? 0);
+  return setup.factions.map((faction) => {
+    const temper = faction.temper ?? TEMPERS.fallback;
+    if (temper !== "random") return temper;
+    const draw = drawIntInRange({ min: 0, max: TEMPERS.profiles.length - 1 }, rngState);
+    rngState = draw.rngState;
+    return TEMPERS.profiles[draw.value];
+  });
 }
 
 // Les factions du fichier d'une carte : une liste de 2 à MAX_FACTIONS
@@ -128,6 +158,7 @@ function checkSetup(map, setup, content, fail) {
   if (typeof setup.fog !== "boolean") fail("configuration : brouillard ni oui ni non.");
   const { min, max } = RULES.baseIncomeRange;
   if (!Number.isInteger(setup.baseIncome) || setup.baseIncome < min || setup.baseIncome > max) fail(`configuration : revenu de base ${setup.baseIncome} hors de ${min} à ${max}.`);
+  if (setup.seed !== undefined && !Number.isInteger(setup.seed)) fail(`configuration : graine ${setup.seed} qui n'est pas un entier.`);
   const colors = new Set();
   setup.factions.forEach((faction, i) => {
     const where = `configuration, faction ${i + 1}`;
@@ -137,5 +168,6 @@ function checkSetup(map, setup, content, fail) {
     if (map.factions[i].color !== undefined && map.factions[i].color !== faction.color) fail(`${where} : la carte impose la couleur « ${map.factions[i].color} ».`);
     if (!SETUP_CONTROLLERS.includes(faction.controller)) fail(`${where} : pilote « ${faction.controller} » inconnu.`);
     if (faction.team !== null && !(faction.team in content.teams)) fail(`${where} : équipe « ${faction.team} » inconnue.`);
+    if (faction.temper !== undefined && !SETUP_TEMPERS.includes(faction.temper)) fail(`${where} : tempérament « ${faction.temper} » inconnu (${SETUP_TEMPERS.join(", ")}).`);
   });
 }

@@ -13,7 +13,7 @@ import { pushScreen, popScreen } from "../../lib/screens.js";
 import { makeMenuScreen } from "../../lib/menu.js";
 import { announce } from "../../lib/announce.js";
 import { t } from "../../data/i18n/index.js";
-import { defaultSetup, setupProblem, SETUP_CONTROLLERS } from "../../core/setup.js";
+import { defaultSetup, setupProblem, SETUP_CONTROLLERS, SETUP_TEMPERS } from "../../core/setup.js";
 import { openConfirmation } from "./confirmation.js";
 import { playMenuSound } from "../menu-sounds.js";
 import { hasSave } from "../save-storage.js";
@@ -69,7 +69,9 @@ function openSetup({ id, map, content, startGame }) {
       announce(t(`menu.setup.${problem}`), { assertive: true });
       return;
     }
-    const chosen = setup;
+    // Une graine neuve à chaque partie, pour les tempéraments aléatoires :
+    // l'aléa vient d'ici, de la vue, jamais du core, qui tire d'après elle.
+    const chosen = { ...setup, seed: Math.floor(Math.random() * 2 ** 31) };
     if (hasSave()) openConfirmation("menu.main.new_game_confirm_title", () => startGame(map, chosen));
     else startGame(map, chosen);
   }
@@ -123,7 +125,8 @@ function openSetup({ id, map, content, startGame }) {
   pushScreen(screen);
 
   // Le sous-menu de la faction d'index `index` : sa couleur, son pilote, son
-  // équipe. Les couleurs des autres factions n'y sont pas proposées : deux
+  // équipe, son tempérament (chaque valeur dit ce qu'elle fait).
+  // Les couleurs des autres factions n'y sont pas proposées : deux
   // factions ne peuvent jamais partager une couleur, et changer la sienne ne
   // touche jamais une autre faction en silence. Une couleur imposée par la
   // carte se lit, sans se changer.
@@ -169,6 +172,14 @@ function openSetup({ id, map, content, startGame }) {
               choices: [{ value: null, labelKey: "menu.setup.team.none" }, ...Object.keys(content.teams).map((team) => ({ value: team, labelKey: `team.${team}.name` }))],
               getValue: () => setup.factions[index].team,
               setValue: (value) => change(index, { team: value }),
+            },
+            {
+              kind: "choice",
+              labelKey: "menu.setup.temper",
+              default: faction.temper,
+              choices: SETUP_TEMPERS.map((temper) => ({ value: temper, labelKey: `menu.setup.temper.${temper}`, descriptionKey: `menu.setup.temper.${temper}.description` })),
+              getValue: () => setup.factions[index].temper,
+              setValue: (value) => change(index, { temper: value }),
             },
             { label: "menu.options.back", onActivate: () => popScreen() },
           ],

@@ -22,10 +22,15 @@ la partie (`doc/maps.md`/"La configuration"), titrée par son nom :
   - **couleur** : les couleurs de la palette, sans celles des autres factions (deux
     factions n'en partagent jamais une, et changer la sienne ne touche jamais une
     autre faction) ; une couleur imposée par la carte se lit sans se changer ;
-  - **statut** : joueur, au clavier, ou ordinateur, qui passe son tour en attendant
-    l'IA (`ai/index.js`) ;
+  - **statut** : joueur, au clavier, ou ordinateur, que l'IA joue (`ai/index.js`) ;
   - **équipe** : seule, ou un nom d'équipe (or, argent, bronze, fer) ; les factions
     d'une même équipe sont alliées ;
+  - **tempérament** : aléatoire par défaut, puis équilibré, conquérant, prédateur,
+    stratège, bastion (`doc/ai.md`/"Le tempérament"). Chaque valeur dit ce qu'elle
+    fait, à la place d'une explication commune : « Tempérament : bastion. Tient chacune
+    de ses zones et n'avance qu'à coup sûr. », et en y passant, « Bastion. Tient… ».
+    Aléatoire tire un profil au lancement, que le joueur ne connaîtra pas (seul le
+    journal du mode debug le montre). Le choix ne compte que pour l'ordinateur ;
   - « Retour » : le résumé de la faction suit ses réglages ;
 - **« Brouillard de guerre »**, oui ou non, celui de la carte par défaut ;
 - **« Revenu de base »**, un curseur de 0 à 500 par pas de 50 (Ctrl+flèches : 100),
