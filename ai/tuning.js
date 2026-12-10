@@ -54,6 +54,18 @@ export const TUNING = {
   //                patrouilleur ; `others` ce que pèse, pour une garde, une
   //                unité qui n'en est pas (celle qui capture pèse en plus
   //                `guardByCapturer`).
+  //   patrols    : dans le brouillard, les types qui gardent en PATROUILLE
+  //                (idée de l'utilisateur) : ils voient loin et vont vite ;
+  //                au lieu de se poser sur la zone, ils prennent un poste à
+  //                moins d'un mouvement d'elle (y revenir en un tour), celui
+  //                d'où ils voient le plus de cases qu'aucune autre de mes
+  //                unités ou zones ne voit. Ils gardent alors au prix d'une
+  //                garde fixe, hors de la part `share` (elle éclaire pour
+  //                toute l'armée) ; sans brouillard, comme les autres ;
+  //   patrol     : ce que vaut une case vue depuis un poste : `seen` si la
+  //                patrouille la voit déjà d'où elle est (elle va voir
+  //                ailleurs : elle tourne), `rear` si elle est moins
+  //                profonde que la zone (on guette d'abord le côté ennemi).
   garrison: {
     importance: {
       headquarters: 1,
@@ -71,6 +83,8 @@ export const TUNING = {
     share: 0.1,
     keepers: ["tank_hunter", "artillery", "rocket_launcher", "patrol_boat"],
     others: 0.5,
+    patrols: ["fighter", "scout", "submarine"],
+    patrol: { seen: 0.5, rear: 0.5 },
   },
   // L'attaque (ai/attack.js), en part de coût : `minDamage` les dégâts en
   // dessous desquels elle ne vaut pas le geste ; `lethal` ce que rapporte en

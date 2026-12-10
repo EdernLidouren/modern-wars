@@ -54,6 +54,7 @@ import { distance } from "../core/combat.js";
 import { WEAPON_SLOTS } from "../core/content.js";
 import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
+import { depthOf } from "./perception.js";
 
 const LEADS = ["alert", "capture", "defend", "destroy"];
 
@@ -104,7 +105,7 @@ export function planOf(content, view, objectives) {
       if (objective.kind === "capture" && !capturer) continue;
       const turns = reachTurns(content, view, unit, objective);
       if (turns === Infinity) continue;
-      const weight = objective.kind === "defend" ? guardWeight(content, unit.type) : 1;
+      const weight = objective.kind === "defend" ? guardWeight(content, view, unit.type) : 1;
       pairs.push({ unit, objective, rank, turns, value: (objective.score * weight * stick(unit, objective)) / Math.max(1, turns) });
     }
   });
@@ -113,9 +114,11 @@ export function planOf(content, view, objectives) {
 
   // Les garnisons seules (sans ennemi autour) ne prennent pas plus de
   // TUNING.garrison.share de l'armée, en valeur : le reste va de l'avant.
+  // Une patrouille n'y compte pas : elle éclaire pour toute l'armée, et ne
+  // retient pas sa zone.
   const allowance = TUNING.garrison.share * view.units.reduce((sum, unit) => sum + unitValue(content, unit), 0);
   let garrisoned = 0;
-  const fits = (pair) => !isGarrison(pair.objective) || garrisoned + unitValue(content, pair.unit) <= allowance;
+  const fits = (pair) => !isGarrison(pair.objective) || patrols(view, pair.unit, pair.objective) || garrisoned + unitValue(content, pair.unit) <= allowance;
 
   // Les places d'escorte d'une formation : (unité libre, valeur), calculées
   // une fois par formation, relues tant qu'elle a besoin de force.
@@ -154,7 +157,7 @@ export function planOf(content, view, objectives) {
       continue;
     }
     free.delete(lead.unit);
-    if (isGarrison(lead.objective)) garrisoned += unitValue(content, lead.unit);
+    if (isGarrison(lead.objective) && !patrols(view, lead.unit, lead.objective)) garrisoned += unitValue(content, lead.unit);
     const formation = { key: objectiveKey(lead.objective), kind: lead.objective.kind, objective: lead.objective, rank: lead.rank, members: [], force: 0, wanted: wantedForce(content, lead.objective) };
     led.set(lead.objective, formation);
     join(formation, lead.unit, "lead", lead.turns);
@@ -167,8 +170,11 @@ export function planOf(content, view, objectives) {
   function join(formation, unit, role, turns) {
     formation.members.push({ unit, role });
     formation.force += unitValue(content, unit);
-    const goals = goalsOf(content, view, unit, formation.objective, role);
-    assignments.push({ unit, role: role === "lead" ? formation.kind : "escort", objective: formation.objective, goals, turns, formation: formation.key });
+    const post = role === "lead" && patrols(view, unit, formation.objective) ? patrolPost(content, view, unit, formation.objective) : null;
+    const goals = post !== null ? [post] : goalsOf(content, view, unit, formation.objective, role);
+    const assignment = { unit, role: role === "lead" ? formation.kind : "escort", objective: formation.objective, goals, turns, formation: formation.key };
+    if (post !== null) assignment.patrol = true;
+    assignments.push(assignment);
   }
 
   // 2. Les soutiens, puis les unités qui n'arrivent à rien, dans l'ordre des
@@ -294,12 +300,88 @@ export function isGarrison(objective) {
 }
 
 // Ce que pèse un type d'unité pour garder une zone : 1 s'il est fait pour
-// garder sans bouger (TUNING.garrison.keepers), TUNING.garrison.others
-// sinon ; une unité qui capture, en plus, TUNING.guardByCapturer : on la
-// préfère à capturer.
-function guardWeight(content, type) {
-  const { keepers, others } = TUNING.garrison;
-  return (keepers.includes(type) ? 1 : others) * (content.units[type].capture ? TUNING.guardByCapturer : 1);
+// garder sans bouger (TUNING.garrison.keepers), ou pour garder en
+// patrouille dans le brouillard (TUNING.garrison.patrols),
+// TUNING.garrison.others sinon ; une unité qui capture, en plus,
+// TUNING.guardByCapturer : on la préfère à capturer.
+function guardWeight(content, view, type) {
+  const { keepers, patrols: patrolling, others } = TUNING.garrison;
+  const fit = keepers.includes(type) || (view.fog && patrolling.includes(type));
+  return (fit ? 1 : others) * (content.units[type].capture ? TUNING.guardByCapturer : 1);
+}
+
+// `unit`, tête de `objective`, le garde-t-elle en PATROUILLE ? Une garnison
+// seule, dans le brouillard, par un type qui patrouille
+// (TUNING.garrison.patrols). Menacée, la zone se garde de près.
+function patrols(view, unit, objective) {
+  return view.fog && isGarrison(objective) && TUNING.garrison.patrols.includes(unit.type);
+}
+
+// LA PATROUILLE : le poste d'où `unit` garde `objective`, ou null (aucun ne
+// voit rien de neuf : elle se pose sur la zone). Les postes : les cases à
+// moins de son mouvement de la zone (elle y revient en un tour), qu'elle
+// peut atteindre (ai/reach.js), hors de mes zones qui recrutent. Chacun vaut
+// la somme des cases qu'elle verrait de là (sa vision, sans les bonus du
+// sol : une estimation) : 0 pour une case que voit déjà une autre de mes
+// unités, une unité alliée ou une de mes zones ; TUNING.garrison.patrol.
+// seen pour une case qu'elle voit déjà d'où elle est (elle va voir
+// ailleurs, et tourne ainsi d'un tour à l'autre) ; TUNING.garrison.patrol.
+// rear pour une case moins profonde que la zone (ai/perception.js/
+// depthOf : on guette d'abord le côté ennemi). Le meilleur poste, puis le
+// plus près de la zone, puis l'ordre de lecture.
+function patrolPost(content, view, unit, objective) {
+  const { seen, rear } = TUNING.garrison.patrol;
+  const { width, height } = view;
+  const vision = content.units[unit.type].vision;
+  const range = content.units[unit.type].movement;
+  const field = view.fields.get(unit.id);
+  const diamond = (x, y, radius, visit) => {
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      const reach = radius - Math.abs(dy);
+      for (let dx = -reach; dx <= reach; dx += 1) {
+        const cx = x + dx;
+        const cy = y + dy;
+        if (cx >= 0 && cy >= 0 && cx < width && cy < height) visit(cx, cy);
+      }
+    }
+  };
+  // Ce que voient déjà les autres, et elle-même.
+  const watched = new Set();
+  for (const other of [...view.units, ...view.allies]) {
+    if (other !== unit) diamond(other.x, other.y, content.units[other.type].vision, (x, y) => watched.add(y * width + x));
+  }
+  for (const { zone, side } of view.zones) {
+    const sight = content.zones[zone.type].vision ?? 0;
+    if ((side === "mine" || side === "allied") && sight > 0) diamond(zone.x, zone.y, sight, (x, y) => watched.add(y * width + x));
+  }
+  const own = new Set();
+  diamond(unit.x, unit.y, vision, (x, y) => own.add(y * width + x));
+  const front = depthOf(view, objective);
+  const worth = new Map();
+  const worthAt = (x, y) => {
+    const index = y * width + x;
+    if (!worth.has(index)) {
+      const value = watched.has(index) ? 0 : (own.has(index) ? seen : 1) * (depthOf(view, { x, y }) < front ? rear : 1);
+      worth.set(index, value);
+    }
+    return worth.get(index);
+  };
+  const recruiting = new Set(
+    view.zones.filter(({ zone, side }) => side === "mine" && content.zones[zone.type].recruits.length > 0).map(({ zone }) => zone.y * width + zone.x)
+  );
+  let best = null;
+  diamond(objective.x, objective.y, range, (x, y) => {
+    if (recruiting.has(y * width + x) || turnsAt(field, x, y) === Infinity) return;
+    let value = 0;
+    diamond(x, y, vision, (vx, vy) => {
+      value += worthAt(vx, vy);
+    });
+    const steps = distance(objective, { x, y });
+    if (best === null || value > best.value || (value === best.value && (steps < best.steps || (steps === best.steps && (y < best.y || (y === best.y && x < best.x)))))) {
+      best = { x, y, value, steps };
+    }
+  });
+  return best === null || best.value === 0 ? null : { x: best.x, y: best.y };
 }
 
 // Le rang d'un type d'unité parmi les escortes d'une formation servant

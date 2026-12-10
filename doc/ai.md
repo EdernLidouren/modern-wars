@@ -213,6 +213,25 @@ voit loin).
   préférence, la garnison retient des tanks et des capteurs ; trop préférée, sans doute une
   garde fixe lointaine passe avant une unité sur place, et les zones restent vides
   plus longtemps. Les deux ne gagnent plus.
+
+  Dans le brouillard, certains types gardent en **patrouille** (`garrison.patrols` :
+  le chasseur, l'éclaireur, le sous-marin, idée de l'utilisateur) : ils voient loin et
+  vont vite, et gardent alors au prix d'une garde fixe, hors de la part de l'armée
+  permise aux garnisons (elle éclaire pour toute l'armée). Au lieu de se poser sur la
+  zone, la patrouille prend un **poste** à moins de son mouvement d'elle (elle y
+  revient en un tour), celui d'où elle voit le plus de cases qu'aucune autre de mes
+  unités ou zones ne voit. Une case qu'elle voit déjà d'où elle est compte moins
+  (`patrol.seen`) : elle va voir ailleurs, et tourne ainsi d'un poste à l'autre sans
+  rien retenir. Une case moins profonde que la zone compte moins aussi
+  (`patrol.rear`) : on guette d'abord le côté ennemi. Ce qu'elle repère, les tirs à
+  distance le frappent. Menacée, la zone se garde de près : la patrouille revient s'y
+  poser. Le journal dit le poste (« garde en patrouille, poste en … »).
+
+  En duel, contre la même IA sans patrouille (48 parties) : 5 victoires contre 3, 22
+  contre 18 sans vainqueur ; neutre, parce qu'elle est rare : la moitié des parties est
+  sans brouillard, et un chasseur a presque toujours mieux à faire (quatre patrouilles
+  en 40 tours aux cols). Comptée dans la part des garnisons, elle n'avait presque jamais
+  lieu (3 contre 3, quels que soient `patrol.seen` et `patrol.rear`).
 - **Détruire** une unité ennemie vue que mes unités peuvent frapper : sa valeur, à
   proportion de ma frappe (pesée par ce qu'elle craint de chacune) rapportée à ce qu'il
   faut pour l'abattre (`killStrike` fois sa valeur), puis du rapport entre ma frappe et
@@ -370,10 +389,8 @@ entre à portée de sa cible d'un bloc.
 une capture seule face à une forte opposition marche encore au suicide (une infanterie
 vers un QG gardé) ; la faire attendre elle aussi, sauf si elle prend sa zone ce
 tour-ci, a donné moins de prises et plus de parties sans vainqueur. La **garde fixe**
-est faite (la garnison, `doc/ai.md`/"Les objectifs"). Plus tard, idée de l'utilisateur :
-la **garde en patrouille** (chasseur, éclaireur, sous-marin : tourner autour de la zone
-pour profiter de leur vision, et repérer pour les tirs à distance), et un recrutement
-qui comble les garnisons vides.
+et la **garde en patrouille** sont faites (la garnison, `doc/ai.md`/"Les objectifs").
+Plus tard : un recrutement qui comble les garnisons vides.
 
 ## Le déplacement
 
@@ -631,8 +648,8 @@ journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
 formations de destruction entrent ensemble à portée de leur cible, toutes ses unités
 accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture
 (expansion, agressive, défensive, acculée) d'après la situation. Elle tient ses zones
-en garnison, de la base vers le front. Prochains pas : la garde qui patrouille, et des
-traits de caractère.
+en garnison, de la base vers le front, et patrouille autour dans le brouillard.
+Prochains pas : un recrutement qui comble les garnisons, et des traits de caractère.
 Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

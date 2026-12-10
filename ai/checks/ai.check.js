@@ -238,6 +238,24 @@ function checkGarrison(run) {
     run.same("menacée, la garnison est une garde, au moins à sa note", { key: "defend:0,1", attackers: 1, above: true }, { key: objectiveKey(guard), attackers: guard.attackers.length, above: guard.score >= value });
     run("la garde ne compte pas dans la part permise", "defend", roleOf(plan(threatened, { share: 0 }), 1).role);
   });
+
+  run.section("la patrouille", () => {
+    // Un char qui patrouille (vision 1, mouvement 4) garde le fort rouge, dans
+    // le brouillard. Le fort voit autour de lui, le char autour de sa case.
+    const patrol = { importance: { keep: 1 }, keepers: [], patrols: ["tank"], share: 1 };
+    const think = (state) => withGarrison(patrol, () => thinkOf(state, thinking, "red", RULES));
+    const fogged = (x) => field({ units: [{ type: "tank", faction: 1, x, y: 1 }], fog: true });
+    const first = think(fogged(1)).assignments[0];
+    run.same(
+      "dans le brouillard, elle prend le poste le plus proche d'où elle voit le plus de cases que rien ne voit",
+      { role: "defend", patrol: true, goals: [{ x: 4, y: 1 }] },
+      { role: first.role, patrol: first.patrol, goals: first.goals }
+    );
+    run.same("à son poste, elle va voir ailleurs : elle tourne", [{ x: 2, y: 0 }], think(fogged(4)).assignments[0].goals);
+    const clear = withGarrison(patrol, () => thinkOf(field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }] }), thinking, "red", RULES)).assignments[0];
+    run.same("sans brouillard, elle se pose sur la zone", { patrol: undefined, goals: [{ x: 0, y: 1 }] }, { patrol: clear.patrol, goals: clear.goals });
+    run("le journal le dit", true, journalLines(thinking, think(fogged(1))).some((line) => line.includes(": garde en patrouille, poste en 4,1, objectif")));
+  });
 }
 
 function checkLayers(run) {

@@ -113,11 +113,12 @@ export function journalLines(content, thought, names = {}) {
 
   if (assignments.length > 0) {
     lines.push("Affectations, dans l'ordre où elles jouent :");
-    for (const { unit, role, objective, turns } of assignments) {
+    for (const { unit, role, objective, turns, goals, patrol } of assignments) {
       if (role === "idle") lines.push(`- ${unitAt(unit)} : aucun objectif à sa portée.`);
       else {
         const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
-        lines.push(`- ${unitAt(unit)} : ${ROLES[role]}, objectif ${objectives.indexOf(objective) + 1} (${targetText(objective, name, at)}), ${turnsText(turns)}${kept}.`);
+        const post = patrol ? ` en patrouille, poste en ${at(goals[0])}` : "";
+        lines.push(`- ${unitAt(unit)} : ${ROLES[role]}${post}, objectif ${objectives.indexOf(objective) + 1} (${targetText(objective, name, at)}), ${turnsText(turns)}${kept}.`);
       }
     }
   }

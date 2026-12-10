@@ -395,6 +395,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   communication et les radars, les zones temporaires en dernier ; près de sa base
   avant le front, avec une part limitée de son armée, et de préférence des unités
   faites pour tenir sans bouger (antichar, artillerie, lance-roquettes, patrouilleur).
+- Dans le brouillard, le chasseur, l'éclaireur et le sous-marin de l'IA gardent en
+  patrouille : ils tournent autour de leur zone, là d'où ils voient ce que rien
+  d'autre ne voit, le côté ennemi d'abord.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

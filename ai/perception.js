@@ -19,7 +19,7 @@ import { emptyMemory, updateMemory, ghostsOf } from "./memory.js";
 // (config/rules.js), dont le blocage par les zones ennemies. `memory` : sa
 // mémoire relue (ai/memory.js/readMemory), vide par défaut.
 // -> { factionId, turn, width, height, units, allies, enemies, remembered,
-//      known, memory, zones, home, enemyHome, fields, regions, rivals } :
+//      known, memory, zones, home, enemyHome, fields, regions, rivals, fog } :
 //   units     : ses unités sur la carte (une unité à bord n'y est pas) ;
 //   allies    : celles de ses alliés qu'elle voit, toutes ;
 //   enemies   : les unités ennemies qu'elle VOIT, les seules qu'elle peut
@@ -42,7 +42,8 @@ import { emptyMemory, updateMemory, ghostsOf } from "./memory.js";
 //               (ai/reach.js/reachField), d'après ce qu'elle sait ;
 //   regions   : les régions d'accès (core/regions.js) ;
 //   rivals    : le nombre de factions ennemies encore en jeu (au moins 1),
-//               ce que tout le monde sait.
+//               ce que tout le monde sait ;
+//   fog       : la partie se joue-t-elle dans le brouillard ?
 export function perceive(state, content, factionId, rules = RULES, memory = emptyMemory()) {
   const seen = visibleUnits(state, content, factionId);
   const units = state.units.filter((unit) => unit.faction === factionId);
@@ -73,6 +74,7 @@ export function perceive(state, content, factionId, rules = RULES, memory = empt
     enemyHome: homeOf(content, zones, "enemy", known),
     fields,
     regions: accessRegions(state, content),
+    fog: state.fog,
     rivals: Math.max(1, state.factions.filter((faction) => !faction.defeated && !areAllied(state, faction.id, factionId)).length),
   };
 }
