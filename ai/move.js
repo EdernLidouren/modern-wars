@@ -19,7 +19,9 @@
 // Elle ne finit jamais sur une de ses zones qui recrutent, sauf si c'est
 // un but (une garde) : la zone ne pourrait plus recruter ; si elle y est,
 // elle en part. Sans but, elle ne bouge que pour être moins exposée qu'où
-// elle est.
+// elle est. En marche dans une formation (`leash`), elle ne finit pas plus
+// près du but de sa formation qu'il n'est permis (ai/turn.js : le pas du
+// plus lent) ; elle peut rester où elle est.
 
 import { reachableCells } from "../core/movement.js";
 import { groundAt } from "../core/game.js";
@@ -31,10 +33,11 @@ import { TUNING } from "./tuning.js";
 
 // La case où `unit` (à la faction qui joue) devrait aller vers `goals`,
 // d'après la perception `view` (ai/perception.js), ou null : déjà au mieux.
-// `role` : son rôle (ai/assign.js). -> { x, y, reason } : `reason`
+// `role` : son rôle (ai/assign.js) ; `leash` : { to, min }, ou null : ne
+// pas finir à moins de `min` pas de `to`. -> { x, y, reason } : `reason`
 // "repair" (elle va se faire réparer), "shelter" (elle a renoncé à la case
 // qui avançait le plus, plus exposée), ou "advance".
-export function destinationOf(state, content, unit, goals, view, rules, role = null) {
+export function destinationOf(state, content, unit, goals, view, rules, role = null, leash = null) {
   const cells = reachableCells(state, content, unit.id, rules);
   const here = cells.find((cell) => cell.x === unit.x && cell.y === unit.y) ?? { x: unit.x, y: unit.y, cost: 0 };
   const field = goals.length > 0 ? goalField(state, content, unit, goals, unit.faction, rules) : null;
@@ -58,7 +61,8 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
     view.zones.filter(({ zone, side }) => side === "mine" && content.zones[zone.type].recruits.length > 0).map(({ zone }) => zone.y * view.width + zone.x)
   );
   const blocks = (cell) => recruiting.has(cell.y * view.width + cell.x) && !(field !== null && remaining(cell) === 0);
-  const open = cells.filter((cell) => remaining(cell) !== Infinity && !blocks(cell));
+  const held = (cell) => leash !== null && distance(cell, leash.to) < leash.min && !(cell.x === unit.x && cell.y === unit.y);
+  const open = cells.filter((cell) => remaining(cell) !== Infinity && !blocks(cell) && !held(cell));
   if (open.length === 0) return null;
   const least = Math.min(...open.map(remaining));
   const candidates = least === 0 ? open.filter((cell) => remaining(cell) === 0) : open.filter((cell) => remaining(cell) <= least + TUNING.shelter.slack);

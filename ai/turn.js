@@ -13,13 +13,17 @@
 //      frapper le capteur d'une zone en alerte vaut plus ;
 //   2. les autres unités, dans l'ordre des affectations : chacune se déplace
 //      vers ses buts à l'abri, ou va se faire réparer (ai/move.js), puis
-//      capture si elle est sur la zone
+//      capture ; une formation en marche au pas de son plus lent, qui joue
+//      d'abord : les autres ne finissent pas plus de TUNING.formations.leash
+//      pas plus près du but que lui si elle est sur la zone
 //      qu'elle doit prendre.
 //   3. le recrutement, sur ses zones libérées (ai/recruit.js).
 // Enfin, elle note dans son carnet ce qu'elle voit au bout de ses gestes et
 // ses affectations (ai/memory.js), par le geste core/turn.js/writeNotes.
 
 import { unitById } from "../core/game.js";
+import { distance } from "../core/combat.js";
+import { TUNING } from "./tuning.js";
 import { moveUnit, captureZone, attackUnit, recruitUnit, writeNotes } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
@@ -108,11 +112,20 @@ export function playFactionTurn(state, content, rules) {
   }
 
   // 2. Les déplacements et les captures.
-  for (const { unit: planned, role, goals } of thought.assignments) {
+  const paces = new Map(thought.formations.filter((formation) => formation.pace !== null).map((formation) => [formation.key, formation.pace]));
+  // La laisse d'un membre d'une formation en marche, d'après où est son plus
+  // lent maintenant (il a joué avant lui), ou null.
+  const leashOf = (unit, formationKey) => {
+    const pace = paces.get(formationKey);
+    if (pace === undefined || pace.tail === unit.id) return null;
+    const tail = unitById(current, pace.tail);
+    return tail === null ? null : { to: pace.to, min: distance(tail, pace.to) - TUNING.formations.leash };
+  };
+  for (const { unit: planned, role, goals, formation } of thought.assignments) {
     if (over) break;
     const unit = unitById(current, planned.id);
     if (!unit || unit.status === "done") continue;
-    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role) : null;
+    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, leashOf(unit, formation)) : null;
     if (to !== null) {
       move(unit, to, to.reason);
       if (over) break;
@@ -140,7 +153,7 @@ export function playFactionTurn(state, content, rules) {
   // Le carnet : ce qu'elle a vu, ses affectations. Seulement si son tour
   // continue (une partie finie, ou une faction qui a perdu, n'écrit plus).
   if (!over && current.currentFaction === factionId) {
-    const memory = updateMemory(current, content, factionId, thought.view.memory, thought.assignments);
+    const memory = updateMemory(current, content, factionId, thought.view.memory, thought.assignments, thought.formations);
     const result = writeNotes(current, memory);
     if (result.status === "ok") current = result.state;
   }

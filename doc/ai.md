@@ -95,6 +95,9 @@ Ce qu'elle retient :
 - **Ses affectations** du tour précédent : reprendre le même objectif compte un peu
   plus (`memory.stick`), pour qu'une unité ne change pas d'avis au moindre écart de
   notes. Le journal le dit (« maintenu »).
+- **Le ralliement de ses formations** : depuis quel tour chacune attend ses escortes
+  (sa patience, `doc/ai.md`/"Les formations"). Ajouté en version 2 du carnet ; un
+  carnet de version 1 est oublié.
 
 Une faction au clavier n'a pas de carnet : le journal du mode debug la montre sans
 mémoire.
@@ -182,16 +185,29 @@ de quoi abattre une cible et sa couverture), et qu'elle a de la place.
 - **La durée** : une formation se retrouve d'un tour à l'autre par la clé de son
   objectif, gardée dans la mémoire ; reprendre sa place compte un peu plus
   (`memory.stick`).
+- **Le ralliement et la marche** (`ready`, `patience`, `leash`, `straggler`) : une
+  formation de capture ou de destruction qui n'a pas `ready` fois sa force voulue (les
+  deux tiers : autant que l'opposition) se **rallie** : sa tête tient sa position, à
+  l'abri, et ses escortes viennent autour d'elle. Elle ne le fait que si elle a de quoi
+  attendre : des escortes en route, ou une cible à détruire trop forte pour elle (une
+  destruction seule ne va pas au suicide) ; une capture seule y va. Au bout de
+  `patience` tours de ralliement, elle part avec ce qu'elle a. Assez forte, elle
+  **marche au pas de son plus lent** (le membre le plus loin du but, hors des traînards
+  à plus de `straggler` tours derrière les autres) : il joue d'abord, puis les autres,
+  dont aucun ne finit plus de `leash` pas plus près du but que lui. Les grenadiers
+  arrivent ainsi avec les tanks. L'alerte et la garde, elles, n'attendent jamais.
 - **Les soutiens** : chaque unité restante va vers l'objectif au meilleur rapport entre
   sa note et ses tours, sur les cases autour de lui. Une unité qui n'arrive à rien reste
   sans rôle.
 
-Le journal dit chaque formation : sa tête, ses escortes, sa force et celle voulue.
+Le journal dit chaque formation : son état (ralliement depuis tel tour, en marche, sans
+attendre), sa tête, ses escortes, sa force et celle voulue.
 
-Prochaines étapes : le **ralliement** (une formation incomplète attend à l'abri, sur sa
-route) et la **marche au pas du plus lent** (les grenadiers, lents, arrivent avec les
-tanks pour frapper les premiers) ; le recrutement qui comble les trous des modèles ;
-la concentration du feu. Plus tard, idées de l'utilisateur : des **listes d'unités
+Prochaines étapes : le recrutement qui comble les trous des modèles ; la concentration
+du feu. À trancher : une capture seule face à une forte opposition marche encore au
+suicide (une infanterie vers un QG gardé) ; la faire attendre elle aussi, sauf si elle
+prend sa zone ce tour-ci, a donné moins de prises et plus de parties sans vainqueur.
+Le recrutement qui comble les modèles changera sans doute la donne. Plus tard, idées de l'utilisateur : des **listes d'unités
 choisies à la main** dans tel modèle (l'antichar est excellent pour garder) ; distinguer
 la **garde fixe** (antichar, artillerie, patrouilleur, lance-roquettes : aucun intérêt à
 bouger) de la **garde en patrouille** (chasseur, éclaireur, sous-marin : tourner autour
@@ -312,10 +328,10 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   Elle ne voit toujours rien de ce qui se passe hors de sa vue pendant les tours
   ennemis : plus tard, elle pourra relire le journal de sa faction (ce qu'elle a vu
   bouger), comme un joueur relit son historique.
-- **Les formations groupent un peu** : aux cols, au tour 30, rouge a 9 unités en 3
-  groupes (17 en 9 avant elles). Au carrefour, à quatre factions et beaucoup
-  d'objectifs, il y a encore bien plus de têtes que d'escortes, et rien ne tient une
-  formation ensemble quand elle marche : c'est le ralliement à venir.
+- **Les formations groupent** : aux cols, au tour 40, rouge a 16 unités en 6 groupes,
+  dont un de 11 (17 en 9 groupes au tour 30 avant les formations), et la partie a un
+  vainqueur au tour 47. Au carrefour, à quatre factions, alertes et gardes dominent
+  (557 formations sans attendre sur 841) : les unités y restent dispersées.
 - **L'alerte sauve des QG** : au carrefour dans le brouillard, au tour 9, trois
   factions sur quatre reprennent leur QG au capteur ennemi, à deux ou trois unités.
   Celle qui le perd n'avait sous la main qu'un éclaireur, trop faible contre une

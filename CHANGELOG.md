@@ -361,6 +361,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   admises par le modèle de sa sorte la rejoignent tant qu'elle n'a pas la force voulue
   face à l'opposition, et une formation incomplète passe avant un objectif moins bien
   noté. Le journal les dit.
+- Les formations de l'IA se rallient avant d'attaquer : trop faible, une formation de
+  capture ou de destruction attend ses escortes autour de sa tête, quelques tours au
+  plus ; prête, elle marche au pas de son membre le plus lent, que les autres ne
+  distancent pas. Le carnet de l'IA passe en version 2.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

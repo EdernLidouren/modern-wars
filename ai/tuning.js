@@ -54,12 +54,23 @@ export const TUNING = {
   // servi, des escortes, tant que la formation n'a pas la force voulue
   // (`ratio` fois l'opposition) et qu'elle a de la place ; `preference` :
   // ce que perd une escorte par rang de son groupe dans le modèle.
+  // La marche (ai/assign.js, ai/turn.js) : une formation de capture ou de
+  // destruction n'avance qu'avec `ready` fois sa force voulue (2/3 : autant
+  // que l'opposition), sinon elle se RALLIE autour de sa tête ; au bout de
+  // `patience` tours de ralliement, elle part avec ce qu'elle a. En marche,
+  // aucun membre ne finit plus de `leash` pas plus près du but que le plus
+  // lent ; un membre à plus de `straggler` tours derrière les autres ne les
+  // retient pas (il rejoindra en route).
   //   templates : par sorte d'objectif, les groupes du tableau général
   //               (`recruit.groups`) admis en escorte, du préféré au
   //               moindre, et la taille au plus (tête comprise).
   formations: {
     ratio: 1.5,
     preference: 0.15,
+    ready: 2 / 3,
+    patience: 3,
+    leash: 1,
+    straggler: 2,
     templates: {
       alert: { escorts: ["assault", "indirect", "air", "antiAir", "recon", "capture"], max: 4 },
       capture: { escorts: ["assault", "recon", "antiAir", "air"], max: 3 },

@@ -393,6 +393,44 @@ export default function checkAi(run) {
     run("à son tour, elle frappe le capteur", 1, strike?.target.id);
   });
 
+  run.section("le ralliement et la marche", () => {
+    const red = (units) => field({ units, controllers: ["computer", "human"] });
+    const planned = (state, memory = emptyMemory()) => {
+      const seeing = perceive(state, thinking, "red", RULES, memory);
+      return planOf(thinking, seeing, objectivesOf(thinking, seeing));
+    };
+    const capture = (plan) => plan.formations.find((formation) => formation.kind === "capture");
+    // Deux fantassins rouges, un char bleu près de son QG : trop faibles.
+    const weak = red([{ type: "grunt", faction: 1, x: 2, y: 0 }, { type: "grunt", faction: 1, x: 2, y: 2 }, { type: "tank", faction: 2, x: 10, y: 0 }]);
+    const gathering = planned(weak);
+    run.same("trop faible : la formation se rallie, depuis ce tour", { state: "gather", since: 1, pace: null }, (({ state, since, pace }) => ({ state, since, pace }))(capture(gathering)));
+    const goalsOf = (plan, id) => plan.assignments.find((assignment) => assignment.unit.id === id).goals;
+    run.same("sa tête tient sa position", [], goalsOf(gathering, 1));
+    run.same("son escorte la rejoint", [{ x: 1, y: 0 }, { x: 3, y: 0 }, { x: 2, y: 1 }], goalsOf(gathering, 2));
+    const noted = updateMemory(weak, thinking, "red", emptyMemory(), gathering.assignments, gathering.formations);
+    run.same("le carnet retient depuis quand elle se rallie", { "capture:11,1": 1 }, noted.formations);
+    const patient = planned(weak, { ...emptyMemory(), formations: { "capture:11,1": 1 - TUNING.formations.patience } });
+    run.same("à bout de patience, elle part avec ce qu'elle a, au pas du plus lent", { state: "march", tail: 1 }, { state: capture(patient).state, tail: capture(patient).pace.tail });
+    run.same("et le carnet l'oublie", {}, updateMemory(weak, thinking, "red", noted, patient.assignments, patient.formations).formations);
+    // Une capture seule n'attend personne ; une destruction seule, si.
+    const alone = planned(red([{ type: "grunt", faction: 1, x: 2, y: 0 }, { type: "tank", faction: 1, x: 1, y: 2 }, { type: "tank", faction: 1, x: 2, y: 2 }, { type: "grunt", faction: 2, x: 9, y: 0 }, { type: "tank", faction: 2, x: 10, y: 2 }]));
+    run("une capture seule n'a personne à attendre", "march", capture(alone).state);
+    run("une destruction seule ne va pas au suicide", "gather", alone.formations.find((formation) => formation.kind === "destroy").state);
+    run("la garde, elle, n'attend jamais", "rush", alone.formations.find((formation) => formation.kind === "defend").state);
+    // Une armée rouge assez forte : la capture marche, le fantassin (le
+    // plus lent) d'abord, le char ne le distance pas.
+    const army = red([{ type: "grunt", faction: 1, x: 2, y: 0 }, { type: "tank", faction: 1, x: 1, y: 2 }, { type: "tank", faction: 1, x: 2, y: 2 }, { type: "tank", faction: 1, x: 3, y: 2 }, { type: "gun", faction: 1, x: 1, y: 0 }, { type: "grunt", faction: 2, x: 9, y: 0 }]);
+    const marching = capture(planned(army));
+    run.same("assez forte : en marche, une escorte avec la tête", { state: "march", members: ["lead", "escort"] }, { state: marching.state, members: marching.members.map(({ role }) => role) });
+    const order = planned(army).assignments.map((assignment) => assignment.unit.id);
+    run("le plus lent joue avant son escorte", true, order.indexOf(1) < order.indexOf(marching.members[1].unit.id));
+    const turn = playFactionTurn(army, thinking, RULES);
+    const to = marching.pace.to;
+    const steps = (id) => Math.abs(unitById(turn.state, id).x - to.x) + Math.abs(unitById(turn.state, id).y - to.y);
+    run("le char ne finit pas plus d'un pas devant le fantassin", true, steps(marching.members[1].unit.id) >= steps(1) - TUNING.formations.leash);
+    run("l'état reste valide", true, validateGameState(turn.state, thinking).success);
+  });
+
   run.section("l'abri", () => {
     const at = (state, goals, role = null, unit = state.units[0]) => destinationOf(state, thinking, unit, goals, perceive(state, thinking, unit.faction), RULES, role);
     // Un canon bleu en (7, 1) tire de 2 à 3 cases sans bouger : (4, 1), où

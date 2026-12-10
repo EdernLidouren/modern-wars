@@ -98,8 +98,9 @@ export function journalLines(content, thought, names = {}) {
     lines.push("Formations, de la mieux notée à la moindre :");
     for (const formation of formations) {
       const members = formation.members.map(({ unit, role }) => `${name.unit(unit)}${role === "lead" ? " (tête)" : ""}`);
+      const state = formation.state === "gather" ? `ralliement depuis le tour ${formation.since}` : formation.state === "march" ? "en marche" : "sans attendre";
       const strength = formation.wanted === 0 ? `force ${number(formation.force)}, rien ne s'y oppose` : `force ${number(formation.force)} sur ${number(formation.wanted)} voulus${formation.force >= formation.wanted ? "" : ", incomplète"}`;
-      lines.push(`- ${KINDS[formation.kind]}, objectif ${objectives.indexOf(formation.objective) + 1} (${targetText(formation.objective, name, at)}) : ${members.join(", ")} ; ${strength}.`);
+      lines.push(`- ${KINDS[formation.kind]}, objectif ${objectives.indexOf(formation.objective) + 1} (${targetText(formation.objective, name, at)}), ${state} : ${members.join(", ")} ; ${strength}.`);
     }
   }
 

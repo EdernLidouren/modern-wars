@@ -29,6 +29,19 @@
 // Toute place reprise du tour précédent (la mémoire, ai/memory.js : une
 // formation s'y retrouve par la clé de son objectif) compte un peu plus
 // (TUNING.memory.stick) : les formations durent d'un tour à l'autre.
+//
+// Chaque formation a enfin un ÉTAT (TUNING.formations) :
+//   rush   : alerte et garde, sans attendre personne ;
+//   gather : capture ou destruction sans la force qu'il faut (`ready` fois
+//            la force voulue), depuis moins de `patience` tours, et qui a
+//            de quoi attendre : des escortes en route (une capture seule n'a
+//            personne à attendre, elle y va), ou une cible trop forte pour
+//            elle (une destruction, même seule, ne va pas au suicide) : sa
+//            tête tient sa position (à l'abri, ai/move.js), ses escortes la
+//            rejoignent ;
+//   march  : elle avance, au pas de son membre le plus lent (`pace`, que
+//            ai/turn.js fait respecter) ; ses membres jouent du plus lent
+//            au plus rapide.
 
 import { TUNING } from "./tuning.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
@@ -47,10 +60,14 @@ export function assignmentsOf(content, view, objectives) {
 
 // Le plan de la faction, d'après sa perception et ses objectifs (triés,
 // ai/objectives.js/objectivesOf). -> { formations, assignments } :
-//   formations  : [{ key, kind, objective, members, force, wanted }], de la
-//                 mieux notée à la moindre ; `members` [{ unit, role }], la
-//                 tête (role "lead") puis les escortes ("escort") ; `force`
-//                 la somme de leurs valeurs, `wanted` celle voulue ;
+//   formations  : [{ key, kind, objective, members, force, wanted, state,
+//                 since, pace }], de la mieux notée à la moindre ; `members`
+//                 [{ unit, role }], la tête (role "lead") puis les escortes
+//                 ("escort") ; `force` la somme de leurs valeurs, `wanted`
+//                 celle voulue ; `state` "rush", "gather" ou "march" ;
+//                 `since` le tour où son ralliement a commencé (ou null) ;
+//                 `pace` en marche, { tail, to } : l'id de son membre le
+//                 plus lent et la case de son but, sinon null ;
 //   assignments : [{ unit, role, objective, goals, turns, formation }], dans
 //                 l'ordre où jouer : les têtes (de la meilleure paire à la
 //                 moindre), les escortes, les soutiens, puis les unités sans
@@ -132,6 +149,7 @@ export function planOf(content, view, objectives) {
     join(formation, lead.unit, "lead", lead.turns);
   }
   formations.push(...[...led.values()].sort((a, b) => a.rank - b.rank));
+  for (const formation of formations) settle(content, view, formation, assignments);
 
   // Une unité rejoint une formation, à sa place.
   function join(formation, unit, role, turns) {
@@ -156,7 +174,61 @@ export function planOf(content, view, objectives) {
     if (best === null) idle.push({ unit, role: "idle", objective: null, goals: [], turns: null, formation: null });
     else assignments.push({ unit, role: "support", objective: best.objective, goals: around(view, best.objective), turns: best.turns, formation: null });
   }
-  return { formations, assignments: [...assignments, ...idle] };
+  return { formations, assignments: [...inMarchOrder(formations, assignments), ...idle] };
+}
+
+// L'état d'une formation (voir l'en-tête), et ce qu'il change à ses
+// affectations : en ralliement, la tête n'a plus de but (elle tient sa
+// position) et les escortes vont autour d'elle.
+function settle(content, view, formation, assignments) {
+  const { formations: tuning } = TUNING;
+  formation.since = null;
+  formation.pace = null;
+  if (formation.kind === "alert" || formation.kind === "defend") {
+    formation.state = "rush";
+    return;
+  }
+  const mine = (unit) => assignments.find((assignment) => assignment.unit === unit);
+  const lead = formation.members[0].unit;
+  const since = view.memory.formations[formation.key] ?? view.turn;
+  const waitsFor = formation.kind === "destroy" || formation.members.length > 1;
+  if (formation.force < tuning.ready * formation.wanted && waitsFor && view.turn - since < tuning.patience) {
+    formation.state = "gather";
+    formation.since = since;
+    mine(lead).goals = [];
+    for (const { unit, role } of formation.members) if (role === "escort") mine(unit).goals = around(view, lead);
+    return;
+  }
+  formation.state = "march";
+  // Le plus lent : le plus de tours jusqu'au but, hors des traînards.
+  const turns = formation.members.map(({ unit }) => ({ unit, turns: mine(unit).turns }));
+  const fastest = Math.min(...turns.map((entry) => entry.turns));
+  const pacing = turns.filter((entry) => entry.turns <= fastest + tuning.straggler);
+  const tail = pacing.reduce((slowest, entry) => (entry.turns > slowest.turns || (entry.turns === slowest.turns && entry.unit.id < slowest.unit.id) ? entry : slowest));
+  const target = striking(formation.objective);
+  formation.pace = { tail: tail.unit.id, to: target !== null ? { x: target.x, y: target.y } : { x: formation.objective.x, y: formation.objective.y } };
+}
+
+// Les affectations dans l'ordre où jouer : à la place du premier de ses
+// membres, chaque formation en marche joue d'un bloc, son plus lent
+// d'abord, puis du plus de tours au moins.
+function inMarchOrder(formations, assignments) {
+  const marching = new Map(formations.filter((formation) => formation.state === "march").map((formation) => [formation.key, formation]));
+  const ordered = [];
+  const done = new Set();
+  for (const assignment of assignments) {
+    const formation = marching.get(assignment.formation);
+    if (formation === undefined) {
+      ordered.push(assignment);
+      continue;
+    }
+    if (done.has(formation.key)) continue;
+    done.add(formation.key);
+    const members = assignments.filter((other) => other.formation === formation.key);
+    members.sort((a, b) => (b.unit.id === formation.pace.tail) - (a.unit.id === formation.pace.tail) || b.turns - a.turns || a.unit.id - b.unit.id);
+    ordered.push(...members);
+  }
+  return ordered;
 }
 
 // L'unité ennemie qu'un objectif demande de frapper (alerte : le capteur ;
