@@ -53,6 +53,9 @@ faite d'un côté se reporte à la main de l'autre, en comparant les deux dossie
   au lieu de « libellé, valeur : explication », l'explication en dernier ;
   `formatValueLine` dans `lib/menu.js`, gabarits `menu.value` et `menu.value_described`,
   et sa vérification (`lib/checks/menu.check.js`).
+- **L'explication propre d'une valeur de choix** (2026-12-10) : `descriptionKey` dans
+  les `choices` d'un choix remplace l'explication de l'entrée et suit le nom de la
+  valeur quand on y passe (`lib/menu.js`/`choiceDescriptionKey`), avec sa vérification.
 
 ## Licence
 
