@@ -334,6 +334,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   menaces, et note ses objectifs (capturer, défendre, détruire). Son journal se lit au
   terminal (`node tools/ai-journal.js`) et en jeu : un mode debug (Ctrl+D) ouvre la
   touche J, le journal de chaque faction.
+- L'IA joue : elle affecte ses unités aux objectifs (capturer, garder, soutenir, de la
+  meilleure paire unité-objectif à la moindre), les déplace vers leurs buts et capture.
+  Son journal dit ses affectations et ses gestes ; `node tools/ai-journal.js --turns 20`
+  lui fait jouer une partie entière contre elle-même.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

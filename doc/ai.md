@@ -61,9 +61,12 @@ faudra une).
    sérieuse, ordinaire si elle peut la blesser sans être dans ses listes, aucune), et
    ce que craint chacune de ses unités.
 3. **Les objectifs** (`ai/objectives.js`), notés.
-4. Plus tard : l'affectation des unités aux objectifs, en groupes taillés sur des
-   modèles par objectif ; puis la tactique (où aller, qui frapper, d'après
-   `core/combat.js`/`forecast`) ; puis le recrutement.
+4. **L'affectation** (`ai/assign.js`) : à chaque unité son objectif et ses buts.
+5. **Le déplacement** (`ai/move.js`), puis la capture, par les gestes du core
+   (`ai/turn.js`), dans l'ordre des affectations. Elle pense une fois, au début de son
+   tour, et ne revoit pas son plan après chaque geste.
+6. Plus tard : les attaques (d'après `core/combat.js`/`forecast`), des groupes taillés
+   sur des modèles par objectif, puis le recrutement.
 
 ## Les distances
 
@@ -107,24 +110,60 @@ directe ou indirecte), qui dictera recrutement et groupes, entre spécialisation
 une menace et moyenne globale ; la mémoire de ce qu'elle a vu sous le brouillard (sans
 elle, ce qu'elle ne voit plus ne s'oppose à rien).
 
+## L'affectation
+
+Trois rôles. **Capturer** : une unité qui capture par zone à prendre. **Garder** : une
+unité par zone menacée, qui s'y pose (un ennemi ne capture pas une zone occupée).
+Captures et gardes se servent ensemble, de la meilleure paire (unité, objectif) à la
+moindre, la note de l'objectif divisée par les tours de l'unité ; une unité qui capture
+ne garde qu'à moitié prix (`guardByCapturer`), mais un QG sur le point d'être pris
+passe avant une zone lointaine. **Soutenir** : chaque unité restante va vers l'objectif
+au meilleur rapport entre sa note et ses tours, sur les cases autour de lui (jamais sur
+la zone même, pour ne pas la barrer à un capteur). Une unité qui n'arrive à rien reste
+sans rôle.
+
+## Le déplacement
+
+Parmi les cases que le core lui ouvre (`core/movement.js`/`reachableCells`), l'unité
+prend celle d'où il lui reste le moins de chemin jusqu'au plus proche de ses buts
+(`ai/reach.js`/`goalField`, un champ calculé depuis les buts) ; à égalité, la moins
+chère à atteindre. Sur la zone qu'elle doit prendre, elle capture. Un déplacement
+interrompu (une unité repérée en chemin) en reste là pour ce tour. Aucune prudence
+encore : elle avance sans regarder ce qui la menace.
+
+## Ce qu'il lui manque, vu en jouant
+
+Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --turns`) :
+
+- **Sans mémoire, rien ne dure** : une zone prise n'est plus gardée dès que la menace
+  sort de sa vue ; dans le brouillard, un QG se perd faute d'avoir vu venir le capteur
+  (au carrefour, les QG tombent en chaîne vers le tour 9) ; un soutien hésite d'un tour
+  à l'autre entre deux objectifs quand leurs notes se croisent, et fait des
+  allers-retours.
+- **Elle ne revoit pas son plan** après chaque geste : une unité qui en découvre une
+  autre en chemin n'en tient compte qu'au tour suivant.
+- **Aucune attaque, aucun recrutement** encore.
+
 ## Le journal
 
 Ce que pense l'IA, en texte, pour la regarder réfléchir et régler ses poids : sa base
 et celle de l'ennemi, ses forces et celles qu'elle voit (valeur par famille), ce que
 craint chacune de ses unités (de la pire menace à la moindre, avec son niveau et ses
-tours), puis ses objectifs du mieux noté au moins bien noté, chacun avec le détail de
-sa note. Un instrument de développement, pas un texte du jeu : **en français
+tours), ses objectifs du mieux noté au moins bien noté, chacun avec le détail de sa
+note, puis ses affectations, dans l'ordre où elles jouent. Après un tour joué
+(`ai/index.js`/`playComputerTurns`, ses `reports`), ses gestes : déplacements,
+captures, et tout geste que le core aurait refusé. Un instrument de développement, pas un texte du jeu : **en français
 seulement**, écrit dans `ai/journal.js`, hors de `data/i18n` ; les noms (unités, zones,
-cases, factions) lui sont fournis par qui l'affiche. Entrée unique :
-`ai/index.js`/`aiJournal`.
+cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
+`aiJournal` (ce qu'elle penserait dans un état) et `reportLines` (un tour joué).
 
-- Au terminal : `node tools/ai-journal.js` (`doc/tools.md`).
+- Au terminal : `node tools/ai-journal.js` (`doc/tools.md`), et `--turns 20` pour une
+  partie entière, toutes les factions jouées par l'IA, tour après tour.
 - En jeu : en mode debug (Ctrl+D), la touche J (`doc/interface.md`/"Le mode debug").
 
 ## Où en est-elle
 
-Elle perçoit, pèse les forces et note ses objectifs, que dit son journal ; elle ne joue
-encore aucun geste : chaque faction de l'ordinateur passe son tour. Prochains pas :
-affecter ses unités aux objectifs, les déplacer et capturer ; puis attaquer. Les cartes
+Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, les déplace
+et capture ; son journal dit tout cela. Prochain pas : attaquer. Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

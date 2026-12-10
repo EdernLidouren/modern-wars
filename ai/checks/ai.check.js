@@ -13,9 +13,14 @@ import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
 import { TUNING } from "../tuning.js";
+import { assignmentsOf } from "../assign.js";
+import { destinationOf } from "../move.js";
+import { playFactionTurn } from "../turn.js";
+import { thinkOf } from "../journal.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn } from "../../core/turn.js";
+import { unitById } from "../../core/game.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 
@@ -75,12 +80,12 @@ const thinking = validateContent({
 
 // Une plaine de 12 sur 3 : le fort rouge en (0, 1), le bleu en (11, 1),
 // d'autres zones et unités au choix ; `rocks` : des cases de rochers.
-function field({ units = [], zones = [], rocks = [], fog = false } = {}) {
+function field({ units = [], zones = [], rocks = [], fog = false, controllers = ["human", "computer"] } = {}) {
   const terrain = Array.from({ length: 3 }, (_, y) => Array.from({ length: 12 }, (_, x) => (rocks.some((rock) => rock.x === x && rock.y === y) ? "rock" : "field")));
   return gameFromMap(
     { terrain, factions: [{}, {}], units, zones: [{ type: "keep", x: 0, y: 1, faction: 1 }, { type: "keep", x: 11, y: 1, faction: 2 }, ...zones] },
     thinking,
-    { factions: [{ color: "red", controller: "human", team: null }, { color: "blue", controller: "computer", team: null }], fog, baseIncome: 100 }
+    { factions: [{ color: "red", controller: controllers[0], team: null }, { color: "blue", controller: controllers[1], team: null }], fog, baseIncome: 100 }
   );
 }
 
@@ -162,5 +167,64 @@ export default function checkAi(run) {
     run("il dit les objectifs", true, lines.some((line) => /^\d+\. Capturer town neutre en 3,0 : /.test(line)));
     run.same("déterministe : même état, même journal", lines, aiJournal(state, thinking, "red"));
     run.same("il ne change pas l'état", JSON.stringify(field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "tank", faction: 2, x: 9, y: 1 }], zones: [{ type: "town", x: 3, y: 0 }] })), JSON.stringify(state));
+  });
+
+  run.section("l'affectation", () => {
+    const towns = [{ type: "town", x: 3, y: 0 }, { type: "town", x: 3, y: 2 }];
+    const state = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 0 }, { type: "grunt", faction: 1, x: 2, y: 2 }, { type: "tank", faction: 1, x: 1, y: 1 }], zones: towns });
+    const plan = thinkOf(state, thinking, "red", RULES).assignments;
+    const roleOf = (id) => plan.find((assignment) => assignment.unit.id === id);
+    run.same("chaque fantassin prend la ville la plus proche", [{ x: 3, y: 0 }, { x: 3, y: 2 }], [roleOf(1), roleOf(2)].map((assignment) => assignment.role === "capture" && assignment.goals[0]));
+    run("le char, qui ne capture pas, soutient", "support", roleOf(3).role);
+    const threatened = field({ units: [{ type: "grunt", faction: 1, x: 9, y: 0 }, { type: "grunt", faction: 2, x: 10, y: 0 }], zones: [{ type: "town", x: 8, y: 2 }] });
+    run("un QG sur le point d'être pris passe avant une capture lointaine", "defend", thinkOf(threatened, thinking, "blue", RULES).assignments[0].role);
+    run("un soutien vise les cases autour de son objectif, pas l'objectif lui-même", false, roleOf(3).goals.some((goal) => goal.x === roleOf(3).objective.x && goal.y === roleOf(3).objective.y));
+    run("les captures jouent d'abord", "capture", plan[0].role);
+    const raid = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 1, x: 6, y: 1 }, { type: "grunt", faction: 2, x: 1, y: 1 }] });
+    const guarded = thinkOf(raid, thinking, "red", RULES).assignments.find((assignment) => assignment.role === "defend");
+    run.same("un capteur ennemi près du QG : le char le garde, plutôt que le fantassin", { unit: 1, goal: { x: 0, y: 1 } }, { unit: guarded.unit.id, goal: guarded.goals[0] });
+    const lonely = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }], rocks: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }] });
+    const view = perceive(lonely, thinking, "red");
+    run("sans objectif à sa portée : sans rôle", "idle", assignmentsOf(thinking, view, objectivesOf(thinking, view))[0].role);
+  });
+
+  run.section("le déplacement", () => {
+    const state = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }] });
+    const grunt = state.units[0];
+    run.same("vers son but, aussi loin que son mouvement le permet", { x: 4, y: 1 }, destinationOf(state, thinking, grunt, [{ x: 9, y: 1 }], RULES));
+    run.same("un but à portée : elle y va", { x: 2, y: 0 }, destinationOf(state, thinking, grunt, [{ x: 2, y: 0 }], RULES));
+    run("déjà sur son but : elle ne bouge pas", null, destinationOf(state, thinking, grunt, [{ x: 1, y: 1 }], RULES));
+    run("sans but : elle ne bouge pas", null, destinationOf(state, thinking, grunt, [], RULES));
+    const walled = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }], rocks: [{ x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 }] });
+    run("un but hors d'atteinte : elle ne bouge pas", null, destinationOf(walled, thinking, walled.units[0], [{ x: 9, y: 1 }], RULES));
+  });
+
+  run.section("le tour de l'IA", () => {
+    // Un char rouge au loin, qui ne capture pas : rien à garder.
+    const start = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }, { type: "grunt", faction: 2, x: 10, y: 0 }], zones: [{ type: "town", x: 9, y: 2 }], controllers: ["human", "computer"] });
+    const ready = endTurn(start, thinking).state;
+    const turn = playFactionTurn(ready, thinking, RULES);
+    run.same("le fantassin bleu va à la ville et la capture", ["move", "capture"], turn.actions.map((action) => action.kind));
+    run.same("la jauge monte de son intégrité", { progress: 100, complete: false }, (({ progress, complete }) => ({ progress, complete }))(turn.actions[1]));
+    run("l'état reste valide", true, validateGameState(turn.state, thinking).success);
+    run.same("déterministe : même état, mêmes gestes", JSON.stringify(turn.state), JSON.stringify(playFactionTurn(ready, thinking, RULES).state));
+    // Toute une partie à l'ordinateur : le rouge, au contact, prend le QG
+    // bleu, qu'aucun fantassin bleu ne garde.
+    let game = field({ units: [{ type: "grunt", faction: 1, x: 10, y: 1 }], controllers: ["computer", "computer"] });
+    let result = null;
+    for (let round = 0; round < 5 && (result === null || result.winner === null); round += 1) {
+      result = playComputerTurns(game, thinking);
+      game = result.state;
+    }
+    run.same("une partie entière : le rouge prend le QG bleu et gagne", { winner: "red", defeated: ["blue"] }, { winner: result.winner, defeated: result.defeated });
+    run("chaque tour joué a son compte rendu", true, result.reports.length > 0 && result.reports.every((report) => report.thought && Array.isArray(report.actions)));
+    // Ne pas tricher : dans le brouillard, un ennemi loin et caché ne change
+    // rien à ce que décide le rouge (un fantassin bleu dans les deux cas : sans
+    // unité, le bleu serait éliminé par épuisement au premier geste rouge).
+    const alone = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "grunt", faction: 2, x: 11, y: 0 }], zones: [{ type: "town", x: 3, y: 0 }], fog: true, controllers: ["computer", "human"] });
+    const watched = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "grunt", faction: 2, x: 11, y: 0 }, { type: "tank", faction: 2, x: 10, y: 2 }], zones: [{ type: "town", x: 3, y: 0 }], fog: true, controllers: ["computer", "human"] });
+    const gestures = (state) => JSON.stringify(playFactionTurn(state, thinking, RULES).actions.map(({ kind, to, unit }) => ({ kind, to, unit: unit.id })));
+    run("dans le brouillard, un ennemi qu'elle ne voit pas ne change rien", gestures(alone), gestures(watched));
+    run("le fantassin rouge a bien bougé", true, unitById(playFactionTurn(alone, thinking, RULES).state, 1).x !== 1 || unitById(playFactionTurn(alone, thinking, RULES).state, 1).y !== 1);
   });
 }

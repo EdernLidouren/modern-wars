@@ -47,6 +47,11 @@ navigateur. La plaine rase par défaut ; `node tools/ai-journal.js passes archip
 pour d'autres cartes, `--fog` pour le brouillard. Les noms sont ceux du jeu, en
 français.
 
+`--turns 20` fait jouer une partie entière à l'IA, toutes les factions à l'ordinateur,
+jusqu'au tour 20 ou à la victoire : pour chaque tour de chaque faction, son journal puis
+ses gestes (`--brief` : les gestes seulement), puis le bilan (vainqueur, unités, zones
+et fonds de chacune).
+
 ## Textes
 
 - `python tools/check_i18n_parity.py` : parité fr/en, clés triées, typographie

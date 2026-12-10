@@ -10,6 +10,7 @@ import { TUNING } from "./tuning.js";
 import { perceive } from "./perception.js";
 import { objectivesOf } from "./objectives.js";
 import { dangersOf, forceSummary } from "./forces.js";
+import { assignmentsOf } from "./assign.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
 const RAW_NAMES = {
@@ -24,10 +25,11 @@ const RAW_NAMES = {
 const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 
 // Ce que pense `factionId` de `state` : sa perception, ses craintes, ses
-// objectifs. -> { view, dangers, objectives }.
+// objectifs, ses affectations. -> { view, dangers, objectives, assignments }.
 export function thinkOf(state, content, factionId, rules) {
   const view = perceive(state, content, factionId, rules);
-  return { view, dangers: dangersOf(content, view), objectives: objectivesOf(content, view) };
+  const objectives = objectivesOf(content, view);
+  return { view, dangers: dangersOf(content, view), objectives, assignments: assignmentsOf(content, view, objectives) };
 }
 
 const number = (value) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value);
@@ -37,13 +39,14 @@ const percent = (value) => `${Math.round(value * 100)} %`;
 // prochain tour de jeu (ce tour-ci pour les miennes).
 const turnsText = (turns) => (turns === 0 ? "sur place" : turns === 1 ? "à 1 tour" : `à ${turns} tours`);
 const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire" };
+const ROLES = { capture: "capture", defend: "garde", support: "soutien" };
 
 // Le journal de ce que pense une faction (thinkOf), en lignes de texte.
 // `names` : { faction, unit, zone, cell }, des fonctions
 // qui rendent un nom ; celles qui manquent disent l'identifiant.
 export function journalLines(content, thought, names = {}) {
   const name = { ...RAW_NAMES, ...names };
-  const { view, dangers, objectives } = thought;
+  const { view, dangers, objectives, assignments } = thought;
   const at = (thing) => `${name.cell(thing.x, thing.y)}`;
   const unitAt = (unit) => `${name.unit(unit)} en ${at(unit)}`;
   const lines = [`Tour ${view.turn}, ${name.faction(view.factionId)} : journal de l'IA.`];
@@ -80,7 +83,41 @@ export function journalLines(content, thought, names = {}) {
     lines.push("Objectifs, du mieux noté au moins bien noté :");
     objectives.forEach((objective, i) => lines.push(`${i + 1}. ${objectiveText(objective, name, at, unitAt)}`));
   }
+
+  if (assignments.length > 0) {
+    lines.push("Affectations, dans l'ordre où elles jouent :");
+    for (const { unit, role, objective, turns } of assignments) {
+      if (role === "idle") lines.push(`- ${unitAt(unit)} : aucun objectif à sa portée.`);
+      else lines.push(`- ${unitAt(unit)} : ${ROLES[role]}, objectif ${objectives.indexOf(objective) + 1} (${targetText(objective, name, at)}), ${turnsText(turns)}.`);
+    }
+  }
   return lines;
+}
+
+// Les gestes d'un tour de l'IA (ai/turn.js/playFactionTurn), en lignes de
+// texte : rien s'il n'y en a pas.
+export function actionLines(actions, names = {}) {
+  const name = { ...RAW_NAMES, ...names };
+  if (actions.length === 0) return ["Gestes : aucun."];
+  const lines = ["Gestes :"];
+  for (const action of actions) {
+    const who = name.unit(action.unit);
+    if (action.kind === "move") {
+      const stop = action.stop === "arrived" ? "" : ` (${STOPS[action.stop] ?? action.stop})`;
+      lines.push(`- ${who} : de ${name.cell(action.unit.x, action.unit.y)} à ${name.cell(action.to.x, action.to.y)}${stop}.`);
+    } else if (action.kind === "capture") {
+      const zone = `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}`;
+      lines.push(action.complete ? `- ${who} prend ${zone}.` : `- ${who} capture ${zone} : ${action.progress} sur ${action.threshold}.`);
+    } else lines.push(`- ${who} : geste ${action.gesture} refusé (${action.status}).`);
+  }
+  return lines;
+}
+
+const STOPS = { interrupted: "interrompu", ambushed: "embuscade", blocked: "bloqué" };
+
+// La cible d'un objectif, en quelques mots.
+function targetText(objective, name, at) {
+  return objective.kind === "destroy" ? `${name.unit(objective.unit)} en ${at(objective)}` : `${name.zone(objective.zone)} en ${at(objective)}`;
 }
 
 // Une ligne d'objectif : sa sorte, sa cible, sa note, puis le détail de la

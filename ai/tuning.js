@@ -24,6 +24,9 @@ export const TUNING = {
   // près de ma base vaut sa note entière, une zone collée à la base ennemie
   // en perd cette part (0.5 : la moitié).
   territory: 0.5,
+  // Une unité qui capture, affectée à la garde d'une zone, ne compte que pour
+  // cette part de la note : on la préfère à capturer.
+  guardByCapturer: 0.5,
   // Ce que coûte la route d'une capture : chaque tour de route au-delà du
   // premier divise la note par (1 + delay × tours de plus) ; à 0.1, une
   // zone à 9 tours garde un peu plus de la moitié de sa note.

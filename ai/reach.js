@@ -109,3 +109,41 @@ export function strikeTurns(content, field, x, y, victimType, viewer) {
   }
   return best;
 }
+
+// Le champ INVERSE : pour chaque case, les points de mouvement qu'il faut à
+// `unit` pour aller de là jusqu'au plus proche de ses buts `goals` ([{ x, y
+// }]), d'après ce que sait `viewer` ; Infinity d'où elle n'y arrive pas.
+// Les mêmes règles que reachField (le sol, les zones ennemies connues, pas
+// les unités), parcourues depuis les buts : entrer dans une case coûte ce
+// que coûte son sol, la case de départ ne coûte rien.
+// -> { width, points }
+export function goalField(state, content, unit, goals, viewer, rules) {
+  const width = state.terrain[0].length;
+  const height = state.terrain.length;
+  const { enemyZones } = knownObstacles(state, content, unit, viewer, rules);
+  const costAt = (cell) => (enemyZones.get(cell) === "block" ? null : moveCost(content, unit.type, groundAt(state, content, cell % width, Math.floor(cell / width))));
+  const points = new Array(width * height).fill(Infinity);
+  const open = [];
+  for (const goal of goals) {
+    const cell = goal.y * width + goal.x;
+    if (costAt(cell) === null || points[cell] === 0) continue;
+    points[cell] = 0;
+    open.push(cell);
+  }
+  while (open.length > 0) {
+    let best = 0;
+    for (let i = 1; i < open.length; i += 1) if (points[open[i]] < points[open[best]] || (points[open[i]] === points[open[best]] && open[i] < open[best])) best = i;
+    const cell = open.splice(best, 1)[0];
+    // Venir de `next` dans `cell` coûte le sol de `cell`.
+    const step = costAt(cell);
+    for (const next of gridNeighbors(cell, width, height)) {
+      if (costAt(next) === null) continue;
+      const total = points[cell] + step;
+      if (total < points[next]) {
+        if (points[next] === Infinity) open.push(next);
+        points[next] = total;
+      }
+    }
+  }
+  return { width, points };
+}
