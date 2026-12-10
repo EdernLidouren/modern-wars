@@ -55,7 +55,8 @@ tour à l'autre tient dans sa mémoire (ci-dessous).
    rappelle sans les voir, chaque zone sous le
    propriétaire qu'elle lui connaît, sa base (son QG puis ses zones qui recrutent, sinon
    le centre de ses unités), celle de l'ennemi d'après ce qu'elle en sait, et la portée
-   en tours de chaque unité connue.
+   en tours de chaque unité connue. Le **front** s'en déduit (`depthOf`) : la profondeur
+   d'une case, 0 sur ma base, 1 sur celle de l'ennemi.
 2. **Les forces** (`ai/forces.js`) : la valeur d'une unité (son coût à son intégrité),
    le poids d'une menace d'après ses listes (`ai/tuning.js`/`threat` : critique,
    sérieuse, ordinaire si elle peut la blesser sans être dans ses listes, aucune), et
@@ -116,6 +117,15 @@ tire après un déplacement frappe le tour où l'unité arrive à portée, une a
 d'après. Assez juste pour peser des forces ; un déplacement joué passera toujours par
 les gestes du core.
 
+**Des mesures relatives** autant que possible (remarque de l'utilisateur) : un seuil en
+cases ne dit pas la même chose sur une petite carte et sur une grande. Les tours
+rapportent une distance à la vitesse des unités ; la **profondeur**
+(`ai/perception.js`/`depthOf`) rapporte une case à l'étendue du front, entre ma base et
+celle de l'ennemi (sa base inconnue : à la taille de la carte) ; la garnison se compte
+en part de l'armée. Restent en cases : `alert.distance` (le pré carré à sauver d'abord),
+candidat à passer en profondeur, à juger en duel ; et les seuils de marche (`leash`,
+`straggler`), qui parlent des membres d'une formation entre eux.
+
 ## Les objectifs
 
 Chacun part de ce que vaut sa cible, puis la pèse par les forces en présence, jamais
@@ -154,15 +164,55 @@ voit loin).
   l'entoure (`doc/ai.md`/"Les formations"). La zone d'un allié pèse moins (`alert.allied`) : aider ses alliés
   est bien, inutile si l'on perd ses propres zones. Une zone en alerte n'a plus d'objectif de garde : il ne s'agit plus
   de s'y poser, mais de la reprendre au capteur.
-- **Capturer** une zone neutre ou ennemie : sa valeur, moins ce qu'elle perd en territoire ennemi (`territory` : sa place entre
-  les deux bases), divisée par la route de son unité qui capture la plus proche
+- **Capturer** une zone neutre ou ennemie : sa valeur, moins ce qu'elle perd en territoire ennemi (`territory` : sa
+  profondeur), divisée par la route de son unité qui capture la plus proche
   (`delay`), réduite selon le rapport entre l'opposition (les ennemis qui peuvent
   frapper ce capteur sur la zone, pesés par ses menaces) et le soutien (mes unités qui
   peuvent venir sur elle ou à côté), au plus de `opposition`. Note 0 si aucune unité
   qui capture n'y arrive : il faudra un transport.
 - **Défendre** une de mes zones qu'un ennemi peut atteindre, elle ou une voisine : sa
   valeur, à proportion de la pression, la somme des poids des ennemis (`pressure`, plus
-  pour une unité qui capture) divisés par le carré de leurs tours.
+  pour une unité qui capture) divisés par le carré de leurs tours. Ou la tenir en
+  **garnison**, même sans ennemi en vue (`garrison`), si sa note est plus haute :
+  `garrison.value` fois l'**importance** de son type, fois 1 moins sa profondeur
+  (`garrison.depth`). L'ordre des importances est celui de l'utilisateur :
+
+  | Zone | Importance |
+  |---|---|
+  | QG, base militaire (elle donne l'infanterie, qui reprend les zones, et les unités les plus polyvalentes) | 100 % |
+  | port, aéroport | 85 % |
+  | ville (des fonds, et surtout une réparation, rare) | 60 % |
+  | tour de communication, radar | 40 % |
+  | zones temporaires | 20 % |
+
+  La profondeur fait tenir d'abord ce qui est près de chez soi : le périmètre s'étend
+  à mesure que l'armée grandit, puisque les garnisons ne prennent pas plus de
+  `garrison.share` de sa valeur (10 %). Une garnison et la garde d'une zone menacée
+  sont le même objectif (même clé) : quand un ennemi approche, l'unité en garnison en
+  devient la tête sans bouger, et cette garde ne compte plus dans la part permise.
+  Garder préfère les unités faites pour tenir sans bouger, la **garde fixe**
+  (`garrison.keepers` : l'antichar, l'artillerie, le lance-roquettes, le patrouilleur,
+  idée de l'utilisateur) ; les autres comptent pour `garrison.others`, une unité qui
+  capture moins encore (`guardByCapturer`). Une garnison n'a ni escorte ni soutien :
+  rien ne la menace, et ils ramèneraient l'armée chez elle. Le journal la dit
+  (« Garnison : … Importance 100 %, profondeur 0 %. »).
+
+  Duel contre la même IA sans garnison, chaque unité gardant au même prix (48
+  parties) :
+
+  | Garnisons | Victoires | Plus grosse armée, sans vainqueur |
+  |---|---|---|
+  | 5 % de l'armée | 9 contre 3 | 16 contre 20 |
+  | **10 % (retenu)** | **11 contre 4** | **17 contre 16** |
+  | 15 % | 7 contre 4 | 21 contre 16 |
+  | 20 % | 7 contre 3 | 17 contre 21 |
+  | 20 %, sans préférer la garde fixe (`others` 1) | 3 contre 4 | 18 contre 23 |
+  | 10 %, la garde fixe bien plus préférée (`others` 0,25) | 3 contre 5 | 25 contre 15 |
+
+  Toute part de garnison gagne, si la garde fixe est préférée à moitié : sans
+  préférence, la garnison retient des tanks et des capteurs ; trop préférée, sans doute une
+  garde fixe lointaine passe avant une unité sur place, et les zones restent vides
+  plus longtemps. Les deux ne gagnent plus.
 - **Détruire** une unité ennemie vue que mes unités peuvent frapper : sa valeur, à
   proportion de ma frappe (pesée par ce qu'elle craint de chacune) rapportée à ce qu'il
   faut pour l'abattre (`killStrike` fois sa valeur), puis du rapport entre ma frappe et
@@ -190,10 +240,10 @@ la connaît ; elle passe par les curseurs qui existent déjà :
 
 | Posture | Objectifs | Formations, abri | Recrutement |
 |---|---|---|---|
-| expansion | capturer ×1,5, détruire ×0,7 ; territoire ×0,5 (aller loin) | force voulue ×0,75 | capture ×1,6, éclaireurs ×1,5, capteurs voulus ×1,5 |
-| agressive | détruire ×1,4, capturer ×1,2, défendre ×0,8 ; territoire ×0,6, opposition ×0,6 | destruction jusqu'à 5 membres | base et indirect ×1,3, capture ×0,8 |
-| défensive | défendre ×1,5, capturer ×0,7, détruire ×0,9 ; territoire ×1,6 ; alerte ×1,25 | force voulue ×1,3 ; abri : `slack` ×1,5 | contres (`specialize`) ×1,4 |
-| acculée | défendre ×2, capturer ×0,4, détruire ×0,8 ; territoire ×2 (plus rien loin) ; alerte ×1,5 ; alerte rouge à 3 tours, de 5 tours | comme la défensive | contres ×1,4, capteurs voulus ×0,5 |
+| expansion | capturer ×1,5, détruire ×0,7 ; territoire ×0,5 (aller loin) | force voulue ×0,75 ; garnisons ×0,5 | capture ×1,6, éclaireurs ×1,5, capteurs voulus ×1,5 |
+| agressive | détruire ×1,4, capturer ×1,2, défendre ×0,8 ; territoire ×0,6, opposition ×0,6 | destruction jusqu'à 5 membres ; garnisons ×0,75 | base et indirect ×1,3, capture ×0,8 |
+| défensive | défendre ×1,5, capturer ×0,7, détruire ×0,9 ; territoire ×1,6 ; alerte ×1,25 | force voulue ×1,3 ; abri : `slack` ×1,5 ; garnisons ×1,5 | contres (`specialize`) ×1,4 |
+| acculée | défendre ×2, capturer ×0,4, détruire ×0,8 ; territoire ×2 (plus rien loin) ; alerte ×1,5 ; alerte rouge à 3 tours, de 5 tours | comme la défensive, garnisons ×2 | contres ×1,4, capteurs voulus ×0,5 |
 
 **Les signaux**, tous dans la perception. L'ennemi y est une faction **moyenne** : ce
 qu'ont toutes les factions ennemies en jeu, divisé par leur nombre (`rivals`), comme
@@ -257,7 +307,8 @@ de quoi abattre une cible et sa couverture), et qu'elle a de la place.
 - **Les têtes** : **alerte**, une unité qui peut frapper le capteur ; **capture**, une
   unité qui capture ; **garde**, une unité qui se pose sur la zone (un ennemi ne
   capture pas une zone occupée), à côté d'une zone qui recrute, qu'elle ne doit pas
-  bloquer (la recrue de fin de tour l'occupera) ; **destruction**, une unité qui peut
+  bloquer (la recrue de fin de tour l'occupera), de préférence une garde fixe ;
+  **destruction**, une unité qui peut
   frapper la cible.
 - **Les escortes** : des unités armées dont le groupe du tableau général est admis par
   le **modèle** de la sorte d'objectif (`templates` : les groupes admis, du préféré au
@@ -318,11 +369,11 @@ entre à portée de sa cible d'un bloc.
 À trancher :
 une capture seule face à une forte opposition marche encore au suicide (une infanterie
 vers un QG gardé) ; la faire attendre elle aussi, sauf si elle prend sa zone ce
-tour-ci, a donné moins de prises et plus de parties sans vainqueur. Plus tard, idées de l'utilisateur : des **listes d'unités
-choisies à la main** dans tel modèle (l'antichar est excellent pour garder) ; distinguer
-la **garde fixe** (antichar, artillerie, patrouilleur, lance-roquettes : aucun intérêt à
-bouger) de la **garde en patrouille** (chasseur, éclaireur, sous-marin : tourner autour
-de la zone pour profiter de leur vision, et repérer pour les tirs à distance).
+tour-ci, a donné moins de prises et plus de parties sans vainqueur. La **garde fixe**
+est faite (la garnison, `doc/ai.md`/"Les objectifs"). Plus tard, idée de l'utilisateur :
+la **garde en patrouille** (chasseur, éclaireur, sous-marin : tourner autour de la zone
+pour profiter de leur vision, et repérer pour les tirs à distance), et un recrutement
+qui comble les garnisons vides.
 
 ## Le déplacement
 
@@ -579,8 +630,9 @@ formations qui se rallient et marchent au pas du plus lent, et concentre son feu
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
 formations de destruction entrent ensemble à portée de leur cible, toutes ses unités
 accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture
-(expansion, agressive, défensive, acculée) d'après la situation. Prochains pas : la
-garde fixe ou qui patrouille, et des traits de caractère.
+(expansion, agressive, défensive, acculée) d'après la situation. Elle tient ses zones
+en garnison, de la base vers le front. Prochains pas : la garde qui patrouille, et des
+traits de caractère.
 Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

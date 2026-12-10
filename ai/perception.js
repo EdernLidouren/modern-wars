@@ -11,6 +11,7 @@ import { areAllied } from "../core/game.js";
 import { visibleUnits, knownFaction } from "../core/visibility.js";
 import { accessRegions } from "../core/regions.js";
 import { RULES } from "../config/rules.js";
+import { distance } from "../core/combat.js";
 import { reachField } from "./reach.js";
 import { emptyMemory, updateMemory, ghostsOf } from "./memory.js";
 
@@ -88,4 +89,20 @@ function homeOf(content, zones, side, units) {
   if (units.length === 0) return { zones: [], center: null };
   const mean = (axis) => Math.round(units.reduce((sum, unit) => sum + unit[axis], 0) / units.length);
   return { zones: [], center: { x: mean("x"), y: mean("y") } };
+}
+
+// LE FRONT : la PROFONDEUR d'une case, sa place entre ma base et celle de
+// l'ennemi, 0 sur la mienne, 1 sur la sienne. Une mesure RELATIVE : la même
+// zone à six pas de ma base est au cœur de mon territoire sur une grande
+// carte, sur le front d'une petite. Sa base inconnue, ma distance rapportée
+// à la mesure de la carte (sa largeur plus sa hauteur) ; la mienne aussi,
+// 0.5. La capture et la garnison la lisent (ai/objectives.js).
+export function depthOf(view, cell) {
+  const mine = view.home.center;
+  const theirs = view.enemyHome.center;
+  if (mine === null) return 0.5;
+  const fromMine = distance(mine, cell);
+  if (theirs === null) return Math.min(1, fromMine / (view.width + view.height));
+  const fromTheirs = distance(theirs, cell);
+  return fromMine + fromTheirs === 0 ? 0 : fromMine / (fromMine + fromTheirs);
 }

@@ -14,7 +14,7 @@
 import { playComputerTurns, aiJournal } from "../index.js";
 import { unitValue, threatLevel, dangersOf, groupsOf } from "../forces.js";
 import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
-import { perceive } from "../perception.js";
+import { perceive, depthOf } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
 import { TUNING, withFactors } from "../tuning.js";
 import { postureOf, wantedPosture } from "../posture.js";
@@ -119,6 +119,7 @@ export default function checkAi(run) {
   TUNING.posture.force = "balanced";
   try {
     checkLayers(run);
+    checkGarrison(run);
   } finally {
     TUNING.posture.force = force;
   }
@@ -176,6 +177,66 @@ function checkPostures(run) {
     const played = playFactionTurn(field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] }), thinking, RULES);
     run.same("le carnet retient la posture", { name: played.thought.posture.name, since: 1 }, readMemory(played.state, thinking, "red").posture);
     run("le journal la dit", true, journalLines(thinking, played.thought).some((line) => line.startsWith("Posture : agressive, depuis ce tour.")));
+  });
+}
+
+// Joue `play()` avec TUNING.garrison complété de `patch` (les types de zone
+// et d'unité du contenu de la réflexion n'y sont pas), puis le rétablit.
+function withGarrison(patch, play) {
+  const saved = { ...TUNING.garrison };
+  Object.assign(TUNING.garrison, patch);
+  try {
+    return play();
+  } finally {
+    for (const key of Object.keys(TUNING.garrison)) delete TUNING.garrison[key];
+    Object.assign(TUNING.garrison, saved);
+  }
+}
+
+function checkGarrison(run) {
+  run.section("le front", () => {
+    const view = perceive(field(), thinking, "red");
+    run("profondeur de ma base : 0", 0, depthOf(view, { x: 0, y: 1 }));
+    run("profondeur de la sienne : 1", 1, depthOf(view, { x: 11, y: 1 }));
+    run("entre les deux : ma distance sur la somme des deux", 5 / 11, depthOf(view, { x: 5, y: 1 }));
+  });
+
+  run.section("la garnison", () => {
+    run.same("chaque type de zone du jeu a son importance", Object.keys(CONTENT.zones).sort(), Object.keys(TUNING.garrison.importance).sort());
+    run.same("les gardes fixes sont des unités du jeu", [], TUNING.garrison.keepers.filter((type) => CONTENT.units[type] === undefined));
+    const importance = { keep: 1, town: 0.5, camp: 1 };
+    const towns = [{ type: "town", x: 2, y: 0, faction: 1 }, { type: "town", x: 8, y: 0, faction: 1 }, { type: "depot", x: 4, y: 2, faction: 1 }];
+    const quiet = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }], zones: towns });
+    const objectives = withGarrison({ importance }, () => objectivesOf(thinking, perceive(quiet, thinking, "red")));
+    const garrison = (x, y) => objectives.find((objective) => objective.kind === "defend" && objective.x === x && objective.y === y);
+    const { value } = TUNING.garrison;
+    run.same("sans ennemi autour, mon QG mérite une garnison, à sa note entière", { score: value, attackers: 0 }, { score: garrison(0, 1).score, attackers: garrison(0, 1).attackers.length });
+    run("une ville vaut moins que le QG (son importance)", true, garrison(2, 0).score < garrison(0, 1).score);
+    run("une ville près de chez moi vaut plus qu'une ville au front (sa profondeur)", true, garrison(2, 0).score > garrison(8, 0).score);
+    run("la note : valeur × importance × (1 - profondeur)", value * 0.5 * (1 - 3 / 13), garrison(2, 0).score);
+    run("un type sans importance : pas de garnison", undefined, garrison(4, 2));
+
+    // Un canon fait pour garder, un char qui ne l'est pas, à un tour du QG.
+    const keep = { importance, keepers: ["gun"] };
+    const two = field({ units: [{ type: "tank", faction: 1, x: 3, y: 1 }, { type: "gun", faction: 1, x: 2, y: 2 }] });
+    const plan = (state, patch) => withGarrison({ ...keep, ...patch }, () => thinkOf(state, thinking, "red", RULES));
+    const roleOf = (thought, id) => thought.assignments.find((assignment) => assignment.unit.id === id);
+    const both = plan(two, { share: 1 });
+    run.same("celui qui est fait pour garder tient le QG", { role: "defend", goal: { x: 0, y: 1 } }, { role: roleOf(both, 2).role, goal: roleOf(both, 2).goals[0] });
+    const tight = plan(two, { share: 0.5 });
+    run("la part de l'armée permise : le canon seul (400 sur 450)", "defend", roleOf(tight, 2).role);
+    run("le char n'y tient plus, ni ne la soutient", true, roleOf(tight, 1).role !== "defend" && !(roleOf(tight, 1).role === "support" && roleOf(tight, 1).objective.kind === "defend"));
+    run("sans part permise : aucune garnison", false, plan(two, { share: 0 }).assignments.some((assignment) => assignment.role === "defend"));
+    run("le journal la dit", true, journalLines(thinking, both).some((line) => /^\d+\. Garnison : keep red en 0,1 : 300\. Importance 100 %, profondeur 0 %\.$/.test(line)));
+    run("et sa formation", true, journalLines(thinking, both).some((line) => line.startsWith("- Garnison, objectif")));
+
+    // Un fantassin bleu à deux tours du QG : la garnison devient sa garde,
+    // le même objectif, sous la même clé.
+    const threatened = field({ units: [{ type: "gun", faction: 1, x: 1, y: 1 }, { type: "grunt", faction: 2, x: 4, y: 0 }] });
+    const guarded = plan(threatened, { share: 1 });
+    const guard = guarded.objectives.find((objective) => objective.kind === "defend" && objective.x === 0);
+    run.same("menacée, la garnison est une garde, au moins à sa note", { key: "defend:0,1", attackers: 1, above: true }, { key: objectiveKey(guard), attackers: guard.attackers.length, above: guard.score >= value });
+    run("la garde ne compte pas dans la part permise", "defend", roleOf(plan(threatened, { share: 0 }), 1).role);
   });
 }
 
@@ -383,9 +444,11 @@ function checkLayers(run) {
   run.section("entrer ensemble à portée", () => {
     // Un char rouge garde le fort ; deux autres vont détruire le char bleu :
     // la tête, en (0, 1), à un tour de pouvoir le frapper ; son escorte, en
-    // (0, 2), à deux. La tête l'attend hors de portée de la cible.
+    // (0, 2), à deux. La tête l'attend hors de portée de la cible. Un char
+    // garde ici au même prix qu'une unité faite pour garder
+    // (TUNING.garrison.others à 1) : celui du fort reste à son poste.
     const st = field({ units: [{ type: "tank", faction: 1, x: 0, y: 1 }, { type: "tank", faction: 1, x: 3, y: 0 }, { type: "tank", faction: 1, x: 0, y: 2 }, { type: "tank", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] });
-    const turn = playFactionTurn(st, thinking, RULES);
+    const turn = withFactors({ garrison: { others: 1 / TUNING.garrison.others } }, () => playFactionTurn(st, thinking, RULES));
     const hold = turn.actions.find((action) => action.kind === "hold");
     run("la formation attend au bord de la portée", 1, hold?.waiting);
     const lead = unitById(turn.state, 1);
@@ -395,7 +458,7 @@ function checkLayers(run) {
     run("le journal le dit", true, actionLines(turn.actions).some((line) => line.includes("attend au bord de sa portée")));
     // Les deux à un tour : ils avancent ensemble, sans attendre.
     const ready = field({ units: [{ type: "tank", faction: 1, x: 0, y: 1 }, { type: "tank", faction: 1, x: 3, y: 0 }, { type: "tank", faction: 1, x: 1, y: 2 }, { type: "tank", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] });
-    run("tous à un tour : pas d'attente", false, playFactionTurn(ready, thinking, RULES).actions.some((action) => action.kind === "hold"));
+    run("tous à un tour : pas d'attente", false, withFactors({ garrison: { others: 1 / TUNING.garrison.others } }, () => playFactionTurn(ready, thinking, RULES)).actions.some((action) => action.kind === "hold"));
   });
 
   run.section("concentrer le feu", () => {

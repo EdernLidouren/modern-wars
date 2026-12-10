@@ -30,6 +30,48 @@ export const TUNING = {
   // Une unité qui capture, affectée à la garde d'une zone, ne compte que pour
   // cette part de la note : on la préfère à capturer.
   guardByCapturer: 0.5,
+  // La GARNISON (ai/objectives.js, ai/assign.js) : la garde permanente de
+  // ses zones, même sans ennemi en vue ; une zone qu'un ennemi menace est
+  // gardée de toute façon (la garde, `pressure`), sa garnison en devient la
+  // tête sans bouger.
+  //   importance : l'ordre dans lequel on tient ses zones, par type, réglé
+  //                à la main (choix de l'utilisateur) : le QG et la base
+  //                militaire d'abord (la base donne l'infanterie, qui
+  //                reprend les zones, et les unités les plus polyvalentes),
+  //                le port et l'aéroport à peine moins, puis les villes
+  //                (des fonds, et surtout une réparation, rare), les tours
+  //                de communication et les radars, les zones temporaires en
+  //                dernier. Un type absent n'a jamais de garnison ; une
+  //                vérification veut que chaque type de zone du contenu y
+  //                figure ;
+  //   value      : la note d'une garnison d'importance 1 sur ma base ;
+  //   depth      : ce qu'elle perd à proportion de sa profondeur (le front,
+  //                ai/perception.js/depthOf) : on tient d'abord ce qui est
+  //                près de chez soi, et le périmètre s'étend avec l'armée ;
+  //   share      : la part de l'armée (en valeur) en garnison, au plus ;
+  //   keepers    : les types faits pour garder sans bouger (garde fixe,
+  //                idée de l'utilisateur) : l'antichar, le tir indirect, le
+  //                patrouilleur ; `others` ce que pèse, pour une garde, une
+  //                unité qui n'en est pas (celle qui capture pèse en plus
+  //                `guardByCapturer`).
+  garrison: {
+    importance: {
+      headquarters: 1,
+      base: 1,
+      airport: 0.85,
+      port: 0.85,
+      city: 0.6,
+      communication_tower: 0.4,
+      radar: 0.4,
+      temporary_airport: 0.2,
+      temporary_port: 0.2,
+    },
+    value: 300,
+    depth: 1,
+    share: 0.1,
+    keepers: ["tank_hunter", "artillery", "rocket_launcher", "patrol_boat"],
+    others: 0.5,
+  },
   // L'attaque (ai/attack.js), en part de coût : `minDamage` les dégâts en
   // dessous desquels elle ne vaut pas le geste ; `lethal` ce que rapporte en
   // plus une cible détruite, en part de sa valeur restante (elle ne frappera
@@ -203,37 +245,40 @@ export const TUNING = {
     expansion: { enter: 0.3, leave: 0.15 },
     cornered: { after: 8, enter: 3, leave: 2 },
     effects: {
-      // S'étendre : les captures d'abord, même loin, à formations légères ;
-      // recruter de quoi capturer et éclairer.
+      // S'étendre : les captures d'abord, même loin, à formations légères,
+      // peu de garnisons ; recruter de quoi capturer et éclairer.
       expansion: {
         weights: { capture: 1.5, destroy: 0.7 },
         territory: 0.5,
         formations: { ratio: 0.75 },
+        garrison: { share: 0.5 },
         recruit: { doctrine: { capture: 1.6, recon: 1.5 }, capturers: 1.5 },
       },
       // Attaquer : détruire et prendre chez l'ennemi, l'opposition décourage
-      // moins ; des formations de destruction plus fournies ; recruter de
-      // quoi percer.
+      // moins ; des formations de destruction plus fournies, moins de
+      // garnisons ; recruter de quoi percer.
       aggressive: {
         weights: { capture: 1.2, defend: 0.8, destroy: 1.4 },
         territory: 0.6,
         opposition: 0.6,
         formations: { templates: { destroy: { max: 1.25 } } },
+        garrison: { share: 0.75 },
         recruit: { doctrine: { basic: 1.3, indirect: 1.3, capture: 0.8 } },
       },
       // Se défendre : garder, sauver ses zones, prendre seulement près de
-      // chez soi ; de plus fortes formations, plus à l'abri ; recruter des
-      // contres.
+      // chez soi ; de plus fortes formations, plus à l'abri, plus de
+      // garnisons ; recruter des contres.
       defensive: {
         weights: { capture: 0.7, defend: 1.5, destroy: 0.9 },
         territory: 1.6,
         alert: { priority: 1.25 },
         formations: { ratio: 1.3 },
         shelter: { slack: 1.5 },
+        garrison: { share: 1.5 },
         recruit: { specialize: 1.4 },
       },
       // Acculée : tout autour de la base, plus aucune capture lointaine,
-      // l'alerte rouge plus tôt et de plus loin.
+      // l'alerte rouge plus tôt et de plus loin, deux fois plus de garnisons.
       cornered: {
         weights: { capture: 0.4, defend: 2, destroy: 0.8 },
         territory: 2,
@@ -241,6 +286,7 @@ export const TUNING = {
         red: { horizon: 1.5, reach: 5 / 3 },
         formations: { ratio: 1.3 },
         shelter: { slack: 1.5 },
+        garrison: { share: 2 },
         recruit: { specialize: 1.4, capturers: 0.5 },
       },
     },

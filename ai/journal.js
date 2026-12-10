@@ -11,7 +11,7 @@ import { postureOf, effectsOf } from "./posture.js";
 import { perceive } from "./perception.js";
 import { objectivesOf } from "./objectives.js";
 import { dangersOf, forceSummary } from "./forces.js";
-import { planOf } from "./assign.js";
+import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
@@ -107,7 +107,7 @@ export function journalLines(content, thought, names = {}) {
       const members = formation.members.map(({ unit, role }) => `${name.unit(unit)}${role === "lead" ? " (tête)" : ""}`);
       const state = formation.state === "gather" ? `ralliement depuis le tour ${formation.since}` : formation.state === "march" ? "en marche" : "sans attendre";
       const strength = formation.wanted === 0 ? `force ${number(formation.force)}, rien ne s'y oppose` : `force ${number(formation.force)} sur ${number(formation.wanted)} voulus${formation.force >= formation.wanted ? "" : ", incomplète"}`;
-      lines.push(`- ${KINDS[formation.kind]}, objectif ${objectives.indexOf(formation.objective) + 1} (${targetText(formation.objective, name, at)}), ${state} : ${members.join(", ")} ; ${strength}.`);
+      lines.push(`- ${isGarrison(formation.objective) ? "Garnison" : KINDS[formation.kind]}, objectif ${objectives.indexOf(formation.objective) + 1} (${targetText(formation.objective, name, at)}), ${state} : ${members.join(", ")} ; ${strength}.`);
     }
   }
 
@@ -207,6 +207,9 @@ function objectiveText(objective, name, at, unitAt) {
   if (objective.kind === "alert") {
     const list = objective.attackers.map(({ unit, turns }) => `${name.unit(unit)} ${turnsText(turns)}`);
     return `Alerte : ${name.zone(objective.zone)} en ${at(objective)}, capturée par ${name.unit(objective.capturer)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, jauge ${percent(objective.progress)}, proximité de ma base ${percent(objective.proximity)}, menace ${forces(objective.threat)} : ${list.join(" ; ")}.`;
+  }
+  if (objective.kind === "defend" && objective.attackers.length === 0) {
+    return `Garnison : ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Importance ${percent(objective.importance)}, profondeur ${percent(objective.depth)}.`;
   }
   if (objective.kind === "defend") {
     const list = objective.attackers.map(({ unit, turns, capturer }) => `${name.unit(unit)} ${turnsText(turns)}${capturer ? ", qui capture" : ""}`);

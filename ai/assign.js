@@ -7,7 +7,8 @@
 // (TUNING.formations). Les têtes d'abord :
 //   alert   : une unité qui peut frapper le capteur d'une zone en alerte ;
 //   capture : une unité qui capture, par zone à prendre ;
-//   defend  : une unité par zone à garder, qui s'y pose (un ennemi ne
+//   defend  : une unité par zone à garder (menacée, ou qui mérite une
+//             garnison), qui s'y pose (un ennemi ne
 //             capture pas une zone occupée) ; à côté d'une zone qui
 //             recrute, qu'elle ne doit pas bloquer (la recrue de fin de
 //             tour l'occupera) ;
@@ -21,9 +22,12 @@
 // l'unité (pour frapper : les tours qu'il lui faut pour le pouvoir). Ainsi
 // une formation qui manque de force passe avant la tête d'un objectif moins
 // bien noté : on complète ce qu'on a commencé avant d'en commencer d'autres.
-// Une unité qui capture garde à moindre prix (TUNING.guardByCapturer) ; une
-// escorte d'un groupe moins préféré par le modèle aussi
-// (TUNING.formations.preference par rang).
+// Une unité faite pour garder (TUNING.garrison.keepers) garde à meilleur
+// prix que les autres, une unité qui capture à moindre prix encore
+// (TUNING.guardByCapturer) ; une escorte d'un groupe moins préféré par le
+// modèle aussi (TUNING.formations.preference par rang). Les GARNISONS (la
+// garde d'une zone qu'aucun ennemi ne menace) ne prennent pas plus de
+// TUNING.garrison.share de l'armée.
 // Les unités restantes soutiennent l'objectif au meilleur rapport entre sa
 // note et leurs tours ; celle qui n'arrive à rien reste sans rôle (idle).
 // Toute place reprise du tour précédent (la mémoire, ai/memory.js : une
@@ -100,12 +104,18 @@ export function planOf(content, view, objectives) {
       if (objective.kind === "capture" && !capturer) continue;
       const turns = reachTurns(content, view, unit, objective);
       if (turns === Infinity) continue;
-      const weight = objective.kind === "defend" && capturer ? TUNING.guardByCapturer : 1;
+      const weight = objective.kind === "defend" ? guardWeight(content, unit.type) : 1;
       pairs.push({ unit, objective, rank, turns, value: (objective.score * weight * stick(unit, objective)) / Math.max(1, turns) });
     }
   });
   pairs.sort((a, b) => b.value - a.value || a.rank - b.rank || a.unit.id - b.unit.id);
   const led = new Map();
+
+  // Les garnisons seules (sans ennemi autour) ne prennent pas plus de
+  // TUNING.garrison.share de l'armée, en valeur : le reste va de l'avant.
+  const allowance = TUNING.garrison.share * view.units.reduce((sum, unit) => sum + unitValue(content, unit), 0);
+  let garrisoned = 0;
+  const fits = (pair) => !isGarrison(pair.objective) || garrisoned + unitValue(content, pair.unit) <= allowance;
 
   // Les places d'escorte d'une formation : (unité libre, valeur), calculées
   // une fois par formation, relues tant qu'elle a besoin de force.
@@ -130,7 +140,7 @@ export function planOf(content, view, objectives) {
 
   // La meilleure place, tête ou escorte, jusqu'à ce qu'il n'y en ait plus.
   for (;;) {
-    const lead = pairs.find((pair) => free.has(pair.unit) && !led.has(pair.objective)) ?? null;
+    const lead = pairs.find((pair) => free.has(pair.unit) && !led.has(pair.objective) && fits(pair)) ?? null;
     let escort = null;
     for (const formation of led.values()) {
       if (!needsEscort(formation)) continue;
@@ -144,6 +154,7 @@ export function planOf(content, view, objectives) {
       continue;
     }
     free.delete(lead.unit);
+    if (isGarrison(lead.objective)) garrisoned += unitValue(content, lead.unit);
     const formation = { key: objectiveKey(lead.objective), kind: lead.objective.kind, objective: lead.objective, rank: lead.rank, members: [], force: 0, wanted: wantedForce(content, lead.objective) };
     led.set(lead.objective, formation);
     join(formation, lead.unit, "lead", lead.turns);
@@ -161,12 +172,13 @@ export function planOf(content, view, objectives) {
   }
 
   // 2. Les soutiens, puis les unités qui n'arrivent à rien, dans l'ordre des
-  // ids.
+  // ids. Une garnison seule n'a pas de soutiens : rien ne la menace, et ils
+  // ramèneraient l'armée chez elle.
   const idle = [];
   for (const unit of [...free].sort((a, b) => a.id - b.id)) {
     let best = null;
     for (const objective of objectives) {
-      if (objective.score === 0) continue;
+      if (objective.score === 0 || isGarrison(objective)) continue;
       const turns = turnsNear(field(unit), objective.x, objective.y);
       if (turns === Infinity) continue;
       const value = (objective.score * stick(unit, objective)) / Math.max(1, turns);
@@ -273,6 +285,21 @@ function inMarchOrder(formations, assignments) {
     ordered.push(...members);
   }
   return ordered;
+}
+
+// Une garnison seule : la garde d'une zone qu'aucun ennemi connu ne menace
+// (ai/objectives.js).
+export function isGarrison(objective) {
+  return objective.kind === "defend" && objective.attackers.length === 0;
+}
+
+// Ce que pèse un type d'unité pour garder une zone : 1 s'il est fait pour
+// garder sans bouger (TUNING.garrison.keepers), TUNING.garrison.others
+// sinon ; une unité qui capture, en plus, TUNING.guardByCapturer : on la
+// préfère à capturer.
+function guardWeight(content, type) {
+  const { keepers, others } = TUNING.garrison;
+  return (keepers.includes(type) ? 1 : others) * (content.units[type].capture ? TUNING.guardByCapturer : 1);
 }
 
 // Le rang d'un type d'unité parmi les escortes d'une formation servant

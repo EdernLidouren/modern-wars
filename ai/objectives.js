@@ -4,7 +4,8 @@
 //   red     : l'alerte rouge, un de mes QG qui peut tomber sous peu ;
 //   alert   : sauver une zone à moi ou à un allié qu'un ennemi capture ;
 //   capture : prendre une zone neutre ou ennemie ;
-//   defend  : garder une de ses zones qu'un ennemi peut atteindre ;
+//   defend  : garder une de ses zones qu'un ennemi peut atteindre, ou
+//             qui mérite une garnison (une garde permanente) ;
 //   destroy : détruire une unité ennemie qu'elle voit et peut frapper.
 // Toute note part de ce que vaut la cible (une zone : ai/objectives.js/
 // zoneWorth ; une unité : ai/forces.js/unitValue), puis la pèse par les
@@ -16,6 +17,7 @@ import { unitValue, canDamage, threatFactor } from "./forces.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
 import { distance } from "../core/combat.js";
 import { captureThreshold } from "../core/game.js";
+import { depthOf } from "./perception.js";
 
 // Ce que vaut une zone : son quartier général, son recrutement, sa
 // production, et ce qu'un type à part vaut en plus (TUNING.worth).
@@ -167,7 +169,7 @@ function captureObjectives(content, view) {
     if (side !== "neutral" && side !== "enemy") continue;
     const worth = zoneWorth(content, zone);
     if (worth === 0) continue;
-    const territory = territoryOf(view, zone);
+    const territory = depthOf(view, zone);
     const base = worth * (1 - TUNING.territory * territory);
     const turnsTo = (unit) => turnsAt(view.fields.get(unit.id), zone.x, zone.y);
     let capturer = null;
@@ -191,28 +193,25 @@ function captureObjectives(content, view) {
   return objectives;
 }
 
-// La place d'une case entre ma base et celle de l'ennemi : 0 sur la mienne,
-// 1 sur la sienne. Sa base inconnue, ma distance rapportée à la mesure de
-// la carte ; la mienne aussi, 0.5.
-function territoryOf(view, cell) {
-  const mine = view.home.center;
-  const theirs = view.enemyHome.center;
-  if (mine === null) return 0.5;
-  const fromMine = distance(mine, cell);
-  if (theirs === null) return Math.min(1, fromMine / (view.width + view.height));
-  const fromTheirs = distance(theirs, cell);
-  return fromMine + fromTheirs === 0 ? 0 : fromMine / (fromMine + fromTheirs);
-}
-
 // Défendre : chaque zone à moi qu'une unité ennemie peut atteindre, elle
-// ou une case voisine, hors des zones en alerte (`alerted`).
-//   pressure : la somme, sur ces ennemis, de leur poids (TUNING.pressure :
-//              une unité qui capture pèse plus) divisé par le carré de
-//              leurs tours ;
-//   score    : la valeur de la zone, à proportion de la pression (au plus
-//              la valeur entière).
+// ou une case voisine, ou qui mérite une GARNISON (TUNING.garrison), hors
+// des zones en alerte (`alerted`). Une seule garde par zone : la garnison
+// d'une zone menacée en devient la tête sans bouger (même objectif, même
+// clé).
+//   pressure  : la somme, sur ces ennemis, de leur poids (TUNING.pressure :
+//               une unité qui capture pèse plus) divisé par le carré de
+//               leurs tours ;
+//   importance: celle de son type (TUNING.garrison.importance) ;
+//   depth     : sa profondeur (ai/perception.js/depthOf) ;
+//   garrison  : la note de sa garnison, TUNING.garrison.value × importance
+//               × (1 - TUNING.garrison.depth × profondeur), au moins 0 ;
+//   score     : la valeur de la zone à proportion de la pression (au plus
+//               la valeur entière), ou la note de sa garnison si elle est
+//               plus haute. Sans ennemi autour, une garnison seule : elle
+//               compte dans la part de l'armée permise (ai/assign.js).
 function defendObjectives(content, view, alerted) {
   const objectives = [];
+  const { garrison: tuning } = TUNING;
   for (const { zone, side } of view.zones) {
     if (side !== "mine" || alerted.has(zone)) continue;
     const worth = zoneWorth(content, zone);
@@ -225,8 +224,12 @@ function defendObjectives(content, view, alerted) {
       pressure += (capturer ? TUNING.pressure.capturer : TUNING.pressure.other) / Math.max(1, turns) ** 2;
       attackers.push({ unit: enemy, turns, capturer });
     }
-    if (attackers.length === 0) continue;
-    objectives.push({ kind: "defend", x: zone.x, y: zone.y, zone, worth, pressure, attackers, score: worth * Math.min(1, pressure) });
+    const importance = tuning.importance[zone.type] ?? 0;
+    const depth = depthOf(view, zone);
+    const garrison = Math.max(0, tuning.value * importance * (1 - tuning.depth * depth));
+    if (attackers.length === 0 && garrison === 0) continue;
+    const score = Math.max(worth * Math.min(1, pressure), garrison);
+    objectives.push({ kind: "defend", x: zone.x, y: zone.y, zone, worth, pressure, attackers, importance, depth, garrison, score });
   }
   return objectives;
 }
