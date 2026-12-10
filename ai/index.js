@@ -10,6 +10,7 @@
 import { endTurn } from "../core/turn.js";
 import { RULES } from "../config/rules.js";
 import { playFactionTurn } from "./turn.js";
+import { thinkOf, journalLines } from "./journal.js";
 
 // Les tours des factions de l'ordinateur, à partir de `state`, jusqu'à celui
 // d'une faction au clavier ou à la fin de la partie.
@@ -35,4 +36,12 @@ export function playComputerTurns(state, content, rules = RULES) {
     played += 1;
   }
   return { state: current, defeated, winner, played };
+}
+
+// Le journal de l'IA pour `factionId` dans `state` (ai/journal.js) : ce
+// qu'elle y voit, craint et vise, en lignes de texte en français. `names` :
+// les fonctions qui nomment unités, zones, cases et factions, fournies par
+// qui l'affiche. Un instrument de développement (doc/ai.md/"Le journal").
+export function aiJournal(state, content, factionId, names = {}, rules = RULES) {
+  return journalLines(content, thinkOf(state, content, factionId, rules), names);
 }

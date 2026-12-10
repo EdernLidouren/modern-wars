@@ -1,0 +1,101 @@
+// LE JOURNAL DE L'IA — ce qu'elle voit, ce qu'elle craint et ce qu'elle
+// vise, en texte, pour la regarder réfléchir (doc/ai.md/"Le journal").
+// Un instrument de développement, pas un texte du jeu : en français
+// seulement, écrit ici, hors de data/i18n. Les NOMS (unités, zones, cases,
+// factions) lui sont fournis par qui l'affiche (`names`) : le jeu les dit
+// comme ailleurs, l'outil de terminal (tools/ai-journal.js) les tire des
+// mêmes textes ; l'IA ne connaît ni la vue ni les langues.
+
+import { TUNING } from "./tuning.js";
+import { perceive } from "./perception.js";
+import { objectivesOf } from "./objectives.js";
+import { dangersOf, forceSummary } from "./forces.js";
+
+// Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
+const RAW_NAMES = {
+  faction: (id) => id,
+  unit: (unit) => `${unit.type} ${unit.faction} ${unit.number}`,
+  zone: (zone) => `${zone.type} ${zone.faction ?? "neutre"}`,
+  cell: (x, y) => `${x},${y}`,
+};
+
+// Les familles de locomotion, au féminin des « forces » (le journal est en
+// français seulement).
+const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
+
+// Ce que pense `factionId` de `state` : sa perception, ses craintes, ses
+// objectifs. -> { view, dangers, objectives }.
+export function thinkOf(state, content, factionId, rules) {
+  const view = perceive(state, content, factionId, rules);
+  return { view, dangers: dangersOf(content, view), objectives: objectivesOf(content, view) };
+}
+
+const number = (value) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value);
+const decimal = (value) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(value);
+const percent = (value) => `${Math.round(value * 100)} %`;
+// Les tours d'une unité, à elle comme à l'ennemi : « à 1 tour », c'est à son
+// prochain tour de jeu (ce tour-ci pour les miennes).
+const turnsText = (turns) => (turns === 0 ? "sur place" : turns === 1 ? "à 1 tour" : `à ${turns} tours`);
+const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire" };
+
+// Le journal de ce que pense une faction (thinkOf), en lignes de texte.
+// `names` : { faction, unit, zone, cell }, des fonctions
+// qui rendent un nom ; celles qui manquent disent l'identifiant.
+export function journalLines(content, thought, names = {}) {
+  const name = { ...RAW_NAMES, ...names };
+  const { view, dangers, objectives } = thought;
+  const at = (thing) => `${name.cell(thing.x, thing.y)}`;
+  const unitAt = (unit) => `${name.unit(unit)} en ${at(unit)}`;
+  const lines = [`Tour ${view.turn}, ${name.faction(view.factionId)} : journal de l'IA.`];
+
+  const homeText = (home, known) => {
+    if (home.zones.length > 0) return home.zones.map((zone) => `${name.zone(zone)} en ${at(zone)}`).join(" ; ");
+    if (home.center === null) return known;
+    return `aucune zone, ses unités autour de ${at(home.center)}`;
+  };
+  lines.push(`Ma base : ${homeText(view.home, "aucune, et plus aucune unité")}.`);
+  lines.push(`Base ennemie : ${homeText(view.enemyHome, "inconnue")}.`);
+
+  const summary = (units) => {
+    const { count, value, byFamily } = forceSummary(content, units);
+    if (count === 0) return "aucune";
+    const families = Object.entries(byFamily).map(([family, worth]) => `${FAMILIES[family] ?? family} ${number(worth)}`);
+    return `${count} ${count > 1 ? "unités" : "unité"}, valeur ${number(value)} (${families.join(", ")})`;
+  };
+  lines.push(`Mes forces : ${summary(view.units)}.`);
+  if (view.allies.length > 0) lines.push(`Alliés vus : ${summary(view.allies)}.`);
+  lines.push(`Ennemis vus : ${summary(view.enemies)}.`);
+
+  if (dangers.length === 0) lines.push(`Craintes : aucune de mes unités n'est à portée ennemie d'ici ${TUNING.horizon} tours.`);
+  else {
+    lines.push(`Craintes, de la pire à la moindre :`);
+    for (const { unit, danger, threats } of dangers) {
+      const list = threats.map((threat) => `${name.unit(threat.unit)} (${LEVELS[threat.level]}, ${turnsText(threat.turns)})`);
+      lines.push(`- ${unitAt(unit)}, danger ${number(danger)} : ${list.join(", ")}.`);
+    }
+  }
+
+  if (objectives.length === 0) lines.push("Objectifs : aucun.");
+  else {
+    lines.push("Objectifs, du mieux noté au moins bien noté :");
+    objectives.forEach((objective, i) => lines.push(`${i + 1}. ${objectiveText(objective, name, at, unitAt)}`));
+  }
+  return lines;
+}
+
+// Une ligne d'objectif : sa sorte, sa cible, sa note, puis le détail de la
+// note.
+function objectiveText(objective, name, at, unitAt) {
+  const forces = (force) => (force.units.length === 0 ? "aucune" : `${number(force.force)} (${force.units.length} ${force.units.length > 1 ? "unités" : "unité"})`);
+  if (objective.kind === "capture") {
+    const head = `Capturer ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, territoire ${percent(objective.territory)}`;
+    if (objective.capturer === null) return `${head} ; aucune de mes unités qui capturent n'y arrive.`;
+    const { unit, turns } = objective.capturer;
+    return `${head} ; ${name.unit(unit)} ${turnsText(turns)} ; opposition ${forces(objective.opposition)}, soutien ${forces(objective.support)}.`;
+  }
+  if (objective.kind === "defend") {
+    const list = objective.attackers.map(({ unit, turns, capturer }) => `${name.unit(unit)} ${turnsText(turns)}${capturer ? ", qui capture" : ""}`);
+    return `Défendre ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, pression ${decimal(objective.pressure)} : ${list.join(" ; ")}.`;
+  }
+  return `Détruire ${unitAt(objective.unit)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, ma frappe ${forces(objective.strike)}, sa couverture ${forces(objective.cover)}.`;
+}

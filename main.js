@@ -15,6 +15,8 @@ import { makeMenuScreen, makeMessageScreen, configureMenuPreferences, configureM
 import { startLoop } from "./lib/loop.js";
 import { configureAssetManifest } from "./lib/assets.js";
 import { t } from "./data/i18n/index.js";
+import { announce } from "./lib/announce.js";
+import { isDebugEnabled, setDebugEnabled } from "./config/debug.js";
 import { getPref, setPref } from "./config/preferences.js";
 import { CONTENT } from "./data/content/index.js";
 import { MAPS, CLASSIC_MAP_IDS } from "./data/maps/index.js";
@@ -150,10 +152,20 @@ const gameZone = document.getElementById("game");
 // premier appui (un navigateur refuse le son avant un geste de l'utilisateur).
 initInput(gameZone, { onFirstInput: ensureAudioUnlocked });
 
+// Le mode debug (config/debug.js) : Ctrl+D, ou toggleDebug() depuis la
+// console.
+function toggleDebug() {
+  setDebugEnabled(!isDebugEnabled());
+  announce(t(isDebugEnabled() ? "debug.on" : "debug.off"), { assertive: true });
+}
+window.toggleDebug = toggleDebug;
+
 // Raccourcis GLOBAUX, résolus avant l'écran actif : l'aide des touches,
-// contextuelle (celles de l'écran actif, puis celles-ci).
-const GLOBAL_HELP_SECTIONS = [{ id: "global" }];
+// contextuelle (celles de l'écran actif, puis celles-ci). La bascule du mode
+// debug ne s'y montre qu'en mode debug.
+const GLOBAL_HELP_SECTIONS = [{ id: "global", include: (action) => action !== "toggleDebug" || isDebugEnabled() }];
 onGlobalPress(GLOBAL_BINDINGS, (action) => {
+  if (action === "toggleDebug") toggleDebug();
   if (action === "openHelp" || action === "openHelpAlt") openHelp(t, { globalSections: GLOBAL_HELP_SECTIONS });
 });
 

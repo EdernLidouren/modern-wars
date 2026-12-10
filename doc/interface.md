@@ -873,6 +873,17 @@ ne bouge pas : son `block` et ligne redite étoilée, comme au bout d'un menu.
 `lib/menu.js` n'a pas cette navigation : `view/heading-menu.js` enveloppe l'écran du
 menu, sans toucher au kit.
 
+## Le mode debug
+
+Un drapeau, jamais une préférence (`config/debug.js`) : **Ctrl+D** le bascule et le
+dit (« Mode debug activé. »), un rechargement l'éteint. Il ouvre des touches réservées
+au développement, que l'aide (F1) tait sans lui :
+
+- **J**, sur la carte : le journal de l'IA (`doc/ai.md`/"Le journal"), un menu à
+  en-têtes, un en-tête par faction (la première ligne de son journal), puis ses lignes
+  en lecture seule. Chaque faction d'après ce qu'elle sait, dans l'état présent : il
+  montre donc l'ennemi. Les lignes sont en français, les noms ceux du jeu.
+
 ## Ce qui n'est pas sauvegardé
 
 La position du curseur, le mode, l'unité qui vise, la sélection du scanner, les réglages du radar et le mode des menaces sont de la présentation : ils se recalculent depuis l'état de partie, et ne font pas partie de la

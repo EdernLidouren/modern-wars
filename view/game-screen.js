@@ -84,7 +84,8 @@ import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 import { openConfirmation } from "./menus/confirmation.js";
-import { playComputerTurns } from "../ai/index.js";
+import { playComputerTurns, aiJournal } from "../ai/index.js";
+import { isDebugEnabled } from "../config/debug.js";
 import { unitName, numbered, coordinateOf, unitAt, unitProgress, withIntegrity, zoneName, knownZoneAt, inSight, groundText, cellText, byReadingOrder, withSentence, pref } from "./game-texts.js";
 import { factionInfo, integrityInfo, ammoInfo, visionInfo, movementInfo, levelInfo, weaponsInfo, subjectBonuses, subjectName, againstName, signed, bonusInfo } from "./info-texts.js";
 import { journalOf, historyText, historyCell, hasHistoryEvents } from "./history-text.js";
@@ -984,6 +985,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       openHistoryMenu(state);
       return;
     }
+    if (action === "debugAiJournal") {
+      if (isDebugEnabled()) openAiJournal(state);
+      return;
+    }
     if (action === "save") {
       const { success } = saveGame(getSession());
       if (!success) playMenuSound("refusal");
@@ -1880,6 +1885,34 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     pushScreen(makeHeadingMenuScreen(menu, headings, t));
   }
 
+  // --- Le journal de l'IA (mode debug) -----------------------------------------
+
+  // Ce que l'IA penserait à la place de chaque faction, dans l'état présent
+  // (ai/journal.js, doc/ai.md/"Le journal") : un en-tête par faction, la
+  // première ligne de son journal, puis le reste, en lecture seule. Chaque
+  // faction d'après ce qu'ELLE sait : un instrument de développement, qui
+  // montre l'ennemi. Les lignes sont en français ; les noms, ceux du jeu.
+  function openAiJournal(state) {
+    const names = {
+      faction: (id) => t(`faction.${id}.name`),
+      unit: unitName,
+      zone: zoneName,
+      cell: (x, y) => coordinateOf(state, x, y),
+    };
+    const lines = [];
+    const headings = [];
+    for (const faction of state.factions) {
+      headings.push(lines.length);
+      lines.push(...aiJournal(state, content, faction.id, names));
+    }
+    const menu = {
+      title: "debug.journal.title",
+      closable: true,
+      entries: lines.map((text) => ({ label: "debug.journal.line", labelParams: { text } })),
+    };
+    pushScreen(makeHeadingMenuScreen(menu, headings, t));
+  }
+
   // --- Le contrat d'écran --------------------------------------------------------
 
   const screen = {
@@ -1992,7 +2025,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
     // Aide des touches (lib/help.js) : la table du mode courant ; les touches
     // globales sont ajoutées par main.js.
-    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map" }, { id: "cursor" }, { id: "scanner" }, { id: "radar" }, { id: "threats" }, { id: "info" }],
+    helpSections: () => [{ id: ui.target ? AIMS[ui.target.kind].help : "map", include: (action) => !action.startsWith("debug") || isDebugEnabled() }, { id: "cursor" }, { id: "scanner" }, { id: "radar" }, { id: "threats" }, { id: "info" }],
 
     setNotice(text) {
       notice = text;

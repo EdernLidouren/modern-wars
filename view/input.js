@@ -22,6 +22,9 @@ import { defineBindings } from "../lib/input.js";
 export const GLOBAL_BINDINGS = defineBindings("global", {
   openHelp: { keys: ["F1"], mods: [] },
   openHelpAlt: { keys: ["h"], mods: ["shift"] },
+  // Le mode debug (config/debug.js) : Ctrl, jamais Alt (Alt ouvre les menus
+  // du navigateur).
+  toggleDebug: { keys: ["d"], mods: ["ctrl"] },
 });
 
 // Le CURSEUR de l'écran de partie (view/game-screen.js), le même dans tous
@@ -66,6 +69,8 @@ export const MAP_BINDINGS = defineBindings("map", {
   endTurn: { keys: ["f"], mods: ["shift"] },
   save: { keys: ["s"], mods: ["shift"] },
   pause: { keys: ["Escape"], mods: [] },
+  // En mode debug seulement (config/debug.js) : l'aide le tait sans lui.
+  debugAiJournal: { keys: ["j"], mods: [] },
 });
 
 // Le SCANNER (view/scanner.js, doc/interface.md/"Le scanner") : repérer

@@ -328,6 +328,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Quatre cartes classiques, symétriques : plaine rase (presque vide, pour les premiers
   pas de l'IA), deux cols (une crête et deux ponts à tenir), archipel (rien sans
   transport) et carrefour (quatre factions).
+- Premiers pas de l'IA, sans aucun geste encore : elle perçoit ce que sait sa faction
+  (sa base, celle de l'ennemi, les forces vues), estime en tours où chaque unité arrive
+  et peut frapper, dit ce que craint chacune de ses unités d'après les listes de
+  menaces, et note ses objectifs (capturer, défendre, détruire). Son journal se lit au
+  terminal (`node tools/ai-journal.js`) et en jeu : un mode debug (Ctrl+D) ouvre la
+  touche J, le journal de chaque faction.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

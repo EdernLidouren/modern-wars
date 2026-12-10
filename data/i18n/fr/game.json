@@ -1,4 +1,8 @@
 {
+  "debug.journal.line": "{text}",
+  "debug.journal.title": "Journal de l'IA",
+  "debug.off": "Mode debug désactivé.",
+  "debug.on": "Mode debug activé.",
   "game.action.attack": "Attaquer",
   "game.action.capture": "Capturer : {complete, select, yes {prise} other {{progress} sur {threshold}}}",
   "game.action.deploy": "Déployer",

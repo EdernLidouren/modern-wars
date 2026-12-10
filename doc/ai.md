@@ -45,9 +45,86 @@ faction au clavier, la main s'arrête au lieu de tourner sans fin.
   dégâts (`core/combat.js`/`forecast`) ne sert qu'à la tactique : décider si une attaque
   précise vaut le coup.
 
+## Le tour, couche par couche
+
+Chaque couche lit la précédente, et rien d'un tour à l'autre : l'IA recalcule tout à
+chaque tour, sans mémoire (elle viendra dans l'état, sauvegardée, le jour où il en
+faudra une).
+
+1. **La perception** (`ai/perception.js`/`perceive`) : ce que sait la faction, rassemblé
+   une fois. Ses unités, les alliées et ennemies qu'elle voit, chaque zone sous le
+   propriétaire qu'elle lui connaît, sa base (son QG puis ses zones qui recrutent, sinon
+   le centre de ses unités), celle de l'ennemi d'après ce qu'elle en sait, et la portée
+   en tours de chaque unité connue.
+2. **Les forces** (`ai/forces.js`) : la valeur d'une unité (son coût à son intégrité),
+   le poids d'une menace d'après ses listes (`ai/tuning.js`/`threat` : critique,
+   sérieuse, ordinaire si elle peut la blesser sans être dans ses listes, aucune), et
+   ce que craint chacune de ses unités.
+3. **Les objectifs** (`ai/objectives.js`), notés.
+4. Plus tard : l'affectation des unités aux objectifs, en groupes taillés sur des
+   modèles par objectif ; puis la tactique (où aller, qui frapper, d'après
+   `core/combat.js`/`forecast`) ; puis le recrutement.
+
+## Les distances
+
+En **tours**, jamais en cases : un tank à dix cases sur la route arrive avant une
+infanterie à six. `ai/reach.js` en fait une ESTIMATION, une fois par unité pour toute
+la carte : le chemin compte le sol et les zones ennemies connues, pas les unités (elles
+auront bougé), et les points de mouvement se répartissent en tours sans regarder où un
+tour peut finir. « À 1 tour », c'est au prochain tour de jeu de l'unité : ce tour-ci
+pour les siennes, le suivant de l'ennemi pour les siennes à lui. Frapper : une arme qui
+tire après un déplacement frappe le tour où l'unité arrive à portée, une autre le tour
+d'après. Assez juste pour peser des forces ; un déplacement joué passera toujours par
+les gestes du core.
+
+## Les objectifs
+
+Chacun part de ce que vaut sa cible, puis la pèse par les forces en présence, jamais
+au-delà de `ai/tuning.js`/`horizon` tours. Les poids vivent dans `ai/tuning.js`, à
+régler en lisant le journal.
+
+- **Capturer** une zone neutre ou ennemie : sa valeur (QG, recrutement, production :
+  `worth`), moins ce qu'elle perd en territoire ennemi (`territory` : sa place entre
+  les deux bases), divisée par la route de son unité qui capture la plus proche
+  (`delay`), réduite selon le rapport entre l'opposition (les ennemis qui peuvent
+  frapper ce capteur sur la zone, pesés par ses menaces) et le soutien (mes unités qui
+  peuvent venir sur elle ou à côté), au plus de `opposition`. Note 0 si aucune unité
+  qui capture n'y arrive : il faudra un transport.
+- **Défendre** une de mes zones qu'un ennemi peut atteindre, elle ou une voisine : sa
+  valeur, à proportion de la pression, la somme des poids des ennemis (`pressure`, plus
+  pour une unité qui capture) divisés par le carré de leurs tours.
+- **Détruire** une unité ennemie vue que mes unités peuvent frapper : sa valeur, à
+  proportion de ma frappe (pesée par ce qu'elle craint de chacune) rapportée à ce qu'il
+  faut pour l'abattre (`killStrike` fois sa valeur), puis du rapport entre ma frappe et
+  sa couverture (les ennemis qui peuvent venir à son aide). Une unité isolée, à portée
+  de ce qu'elle craint, est une proie.
+
+Plus tard, pas encore : une **posture** (défensive, d'expansion, agressive…), le cadre
+où retomber quand les objectifs sont flous, qui module leurs poids et la forme des
+groupes ; une **doctrine de composition** choisie dès l'analyse de la carte (part
+d'unités terrestres, aériennes, navales, de capture, de ravitaillement, d'attaque
+directe ou indirecte), qui dictera recrutement et groupes, entre spécialisation contre
+une menace et moyenne globale ; la mémoire de ce qu'elle a vu sous le brouillard (sans
+elle, ce qu'elle ne voit plus ne s'oppose à rien).
+
+## Le journal
+
+Ce que pense l'IA, en texte, pour la regarder réfléchir et régler ses poids : sa base
+et celle de l'ennemi, ses forces et celles qu'elle voit (valeur par famille), ce que
+craint chacune de ses unités (de la pire menace à la moindre, avec son niveau et ses
+tours), puis ses objectifs du mieux noté au moins bien noté, chacun avec le détail de
+sa note. Un instrument de développement, pas un texte du jeu : **en français
+seulement**, écrit dans `ai/journal.js`, hors de `data/i18n` ; les noms (unités, zones,
+cases, factions) lui sont fournis par qui l'affiche. Entrée unique :
+`ai/index.js`/`aiJournal`.
+
+- Au terminal : `node tools/ai-journal.js` (`doc/tools.md`).
+- En jeu : en mode debug (Ctrl+D), la touche J (`doc/interface.md`/"Le mode debug").
+
 ## Où en est-elle
 
-Elle ne joue encore aucun geste : chaque faction de l'ordinateur passe son tour.
-Premiers pas prévus : déplacer ses unités, puis attaquer. Les cartes classiques
-l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format des
-cartes") : la plaine rase d'abord.
+Elle perçoit, pèse les forces et note ses objectifs, que dit son journal ; elle ne joue
+encore aucun geste : chaque faction de l'ordinateur passe son tour. Prochains pas :
+affecter ses unités aux objectifs, les déplacer et capturer ; puis attaquer. Les cartes
+classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
+des cartes") : la plaine rase d'abord.

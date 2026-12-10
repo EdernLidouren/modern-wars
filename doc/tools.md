@@ -39,6 +39,14 @@ de terrain, par terrain, de la plus grande à la plus petite ; ses passages ; se
 d'unités au départ, vus par la première faction.
 `node tools/analyze-map.js test` pour certaines cartes seulement.
 
+## Le journal de l'IA : `node tools/ai-journal.js`
+
+Ce que chaque faction verrait, craindrait et viserait au début d'une partie, d'après
+l'IA (`doc/ai.md`/"Le journal") : pour régler ses poids (`ai/tuning.js`) sans le
+navigateur. La plaine rase par défaut ; `node tools/ai-journal.js passes archipelago`
+pour d'autres cartes, `--fog` pour le brouillard. Les noms sont ceux du jeu, en
+français.
+
 ## Textes
 
 - `python tools/check_i18n_parity.py` : parité fr/en, clés triées, typographie
