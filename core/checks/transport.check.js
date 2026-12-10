@@ -9,8 +9,8 @@
 
 import { createGame, validateGameState, unitById, allUnits, freeUnitNumber } from "../game.js";
 import { stateMigrations } from "../migrations.js";
-import { attackUnit, endTurn, embarkUnit, unloadUnit, availableActions } from "../turn.js";
-import { embarkTargets, unloadOptions } from "../transport.js";
+import { attackUnit, endTurn, embarkUnit, unloadUnit, launchUnit, availableActions } from "../turn.js";
+import { embarkTargets, unloadOptions, launchOptions } from "../transport.js";
 import { validateContent } from "../content.js";
 import { MAPS } from "../../data/maps/index.js";
 import { gameFromMap } from "../setup.js";
@@ -19,7 +19,8 @@ import { CONTENT } from "../../data/content/index.js";
 // Un contenu à part : un soldat à pied, armé d'un fusil qui coûte une
 // munition ; un camion qui porte un soldat ; une barge navale qui en porte
 // deux, soldats ou camions ; un ravitailleur qui porte un soldat et
-// réapprovisionne ; une canonnière qui coule une barge d'un tir.
+// réapprovisionne ; une canonnière qui coule une barge d'un tir ; une rampe
+// qui fait décoller deux soldats.
 const content = validateContent({
   factions: { red: {}, blue: {} },
   classes: { troop: {}, wheel: {}, boat: {}, structure: { zone: true } },
@@ -45,6 +46,7 @@ const content = validateContent({
     barge: { class: "boat", locomotion: "hull", movement: 5, transport: { capacity: 2, locomotions: ["foot", "wheels"], naval: true } },
     supplier: { class: "wheel", locomotion: "wheels", movement: 5, resupplies: ["troop", "wheel", "boat"], transport: { capacity: 1, locomotions: ["foot"] } },
     gunboat: { class: "boat", locomotion: "hull", movement: 5, ammo: 3, weapons: { primary: "cannon" } },
+    ramp: { class: "wheel", locomotion: "wheels", movement: 5, transport: { capacity: 2, locomotions: ["foot"], launch: true } },
   },
 });
 
@@ -311,6 +313,12 @@ export default function checkTransport(run) {
     );
     const west = unloadUnit(scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true }), content, 1, 2, 0, 0);
     run("débarqué hors de sa vue : il n'en sait rien", false, west.state.journals.blue.some((event) => event.kind === "unload"));
+    // Le décollage se voit de qui voit le transport : la rampe en (2, 0),
+    // vue ; en (1, 0), pas.
+    const launchedFrom = (x) => launchUnit(scene([{ type: "ramp", faction: "red", x, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true }), content, 1, 2, x - 1, 0).state;
+    run("il voit la rampe faire décoller", true, launchedFrom(2).journals.blue.some((event) => event.kind === "launch"));
+    run("un journal qui le raconte est valide", "valide", validity(launchedFrom(2)));
+    run("une rampe hors de sa vue : il n'en sait rien", false, launchedFrom(1).journals.blue.some((event) => event.kind === "launch"));
   });
 
   run.section("la zone des entrées de journal", () => {
@@ -342,6 +350,82 @@ export default function checkTransport(run) {
     run("16 -> 17 : plus de `ground`", false, Object.hasOwn(migrated.journals.red.at(-1), "ground"));
     run("16 -> 17 : l'état d'origine n'est pas modifié", true, Object.hasOwn(entry, "ground"));
     run("16 -> 17 : valide", "valide", validity(migrated));
+  });
+
+  run.section("où décoller", () => {
+    // La rampe rouge 1 en (1, 0) porte le soldat 2 ; le soldat bleu 3 en
+    // (3, 0) barre le reste de la rangée.
+    const start = scene([{ type: "ramp", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }]);
+    const cells = (option) => option.cells.map(({ x, y, cost }) => [x, y, cost]);
+    run.same("depuis la case de la rampe, pas sur elle", [[0, 0, 1], [2, 0, 1]], cells(launchOptions(start, content, 1)[0]));
+    run.same("une rampe ne débarque pas", [], unloadOptions(start, content, 1));
+    run.same("un camion ne fait pas décoller", [], launchOptions(scene([{ type: "truck", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }]), content, 1));
+    run.same("les actions de la rampe", ["move", "launch", "pass"], availableActions(start, content, 1));
+    const finished = structuredClone(start);
+    finished.units[0].status = "done";
+    run.same("pas d'une rampe au tour fini", [], launchOptions(finished, content, 1));
+  });
+
+  run.section("décoller", () => {
+    const start = scene([{ type: "ramp", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }, { type: "soldier" }] }]);
+    const result = launchUnit(start, content, 1, 2, 2, 0);
+    run("accepté", "ok", result.status);
+    run.same("parti, arrivé", [true, "arrived", [{ x: 2, y: 0 }]], [result.launched, result.stop, result.path]);
+    const soldier = unitById(result.state, 2);
+    run.same("en (2, 0), déplacé, un point dépensé", [2, 0, "moved", 1], [soldier.x, soldier.y, soldier.status, soldier.spent]);
+    run.same("la rampe a fini son tour, l'autre soldat à bord", ["done", [3]], [unitById(result.state, 1).status, unitById(result.state, 1).cargo.map((unit) => unit.id)]);
+    run.same(
+      "raconté : le décollage, puis le trajet",
+      ["launch", "move"],
+      result.state.journals.red.slice(-2).map((event) => event.kind)
+    );
+    run.same("le décollage", { kind: "launch", unit: { faction: "red", type: "ramp", number: 1 }, at: { x: 1, y: 0 }, cargo: { faction: "red", type: "soldier", number: 1 }, grounds: { at: null } }, result.state.journals.red.at(-2));
+    run("un état valide", "valide", validity(result.state));
+    // Il agit ensuite : attaquer le soldat bleu, ou remonter à bord (permis
+    // le même tour), ou passer.
+    run.same("ce qui lui reste à faire", ["attack", "embark", "pass"], availableActions(result.state, content, 2));
+    run("remonter à bord, accepté", "ok", embarkUnit(result.state, content, 2, 1).status);
+    run.same("la rampe n'a plus rien à faire", [], availableActions(result.state, content, 1));
+    run("refusé : pas à bord", "not_aboard", launchUnit(start, content, 1, 4, 2, 0).status);
+    run("refusé : une case hors d'atteinte", "cannot_launch", launchUnit(start, content, 1, 2, 3, 0).status);
+    run("refusé : sa propre case", "cannot_launch", launchUnit(start, content, 1, 2, 1, 0).status);
+    run("refusé : tour fini", "already_done", launchUnit(result.state, content, 1, 3, 0, 0).status);
+  });
+
+  run.section("décoller : embuscade et débusquage", () => {
+    // Sous le brouillard, le soldat bleu 3, furtif, en (0, 0) à côté de la
+    // rampe rouge 1, interrompue en (1, 0), qui porte le soldat 2.
+    const hidden = (blue) => {
+      const state = scene([{ type: "ramp", faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true, blue });
+      state.units[0].halted = true;
+      state.units[1].hidden = true;
+      return state;
+    };
+    run("la case du soldat bleu paraît accessible", true, launchOptions(hidden(0), content, 1)[0].cells.some((cell) => cell.x === 0));
+    // L'arrêt de la rampe le débusque : la case n'est plus libre, le
+    // décollage est manqué.
+    const failed = launchUnit(hidden(0), content, 1, 2, 0, 0);
+    run.same("manqué, le soldat bleu débusqué", ["ok", false, [3]], [failed.status, failed.launched, failed.revealed]);
+    run.same("le soldat rouge reste à bord, la rampe a fini", [[2], "done"], [unitById(failed.state, 1).cargo.map((unit) => unit.id), unitById(failed.state, 1).status]);
+    run("pas de décollage raconté", false, failed.state.journals.red.some((event) => event.kind === "launch"));
+    run("un état valide", "valide", validity(failed.state));
+    // Plus loin : le soldat bleu, furtif en (3, 0), hors de portée de
+    // l'arrêt de la rampe ; le soldat rouge s'arrête à côté et le débusque.
+    const beyond = launchUnit(hidden(3), content, 1, 2, 2, 0);
+    run.same("parti, et il débusque sa voisine", [true, [3]], [beyond.launched, beyond.revealed]);
+    run("un état valide", "valide", validity(beyond.state));
+  });
+
+  run.section("décoller : embuscade en chemin", () => {
+    // Sous le brouillard, le soldat bleu 3, furtif en (0, 0), à deux cases
+    // de la rampe rouge 1 en (2, 0) : l'arrêt de la rampe ne le débusque
+    // pas. Le soldat rouge part vers lui et le heurte : une embuscade, en
+    // (1, 0), mais il a quitté la rampe.
+    const state = scene([{ type: "ramp", faction: "red", x: 2, y: 0, cargo: [{ type: "soldier" }] }], [], { fog: true, blue: 0 });
+    state.units[1].hidden = true;
+    const result = launchUnit(state, content, 1, 2, 0, 0);
+    run.same("parti, arrêté en (1, 0), tour fini", [true, "ambushed", [{ x: 1, y: 0 }], "done"], [result.launched, result.stop, result.path, unitById(result.state, 2).status]);
+    run("un état valide", "valide", validity(result.state));
   });
 
   run.section("la carte de test", () => {

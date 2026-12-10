@@ -9,6 +9,7 @@
   "history.embark_unseen": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} embarque dans un transport hors de vue.",
   "history.empty": "Historique vide.",
   "history.entry": "{text}",
+  "history.launch": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} fait décoller {cargo}.",
   "history.levelUp": "{unit} en {coordinate}{grounds, select, all {, {ground},} other {}} passe au niveau {level} !",
   "history.move": "{unit} en {from}{grounds, select, all {, {fromGround},} other {}} se déplace en {to}, {toGround}.",
   "history.move_emerge": "{unit} sort du brouillard et s'arrête en {to}, {toGround}.",

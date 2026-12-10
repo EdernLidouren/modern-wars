@@ -62,7 +62,10 @@
 //             vu, à rien (`transport`, `transportAt` : null) ;
 //   unload  : { unit, at, cargo, to } un transport, en sa case, qui débarque
 //             une unité en `to` ; un transport non vu, à rien (`unit`,
-//             `at` : null).
+//             `at` : null) ;
+//   launch  : { unit, at, cargo } un transport, en sa case, qui fait
+//             décoller une unité ; son trajet suit, en `move`. Vu de qui voit
+//             le transport, ou de son camp.
 //
 // Le sol des cases citées : les sortes de GROUND_FIELDS portent en plus
 // `grounds`, { <champ>: zoneRef | null }, la zone de chacune de ces cases
@@ -107,6 +110,7 @@ export const GROUND_FIELDS = {
   block: ["at", "enemyAt"],
   embark: ["at", "transportAt"],
   unload: ["at", "to"],
+  launch: ["at"],
 };
 
 export function zoneRef(zone) {
@@ -206,6 +210,8 @@ function witness(event, { sees, seesUnit, ownSide }) {
       const carrier = seesUnit(event.at);
       return { ...event, unit: carrier ? event.unit : null, at: carrier ? event.at : null };
     }
+    case "launch":
+      return ownSide(event.unit.faction) || seesUnit(event.at) ? event : null;
     case "ambush":
     case "block":
       return ownSide(event.unit.faction) || ownSide(event.enemy.faction) || sees(event.at) || sees(event.enemyAt) ? event : null;
@@ -298,6 +304,7 @@ const SHAPES = {
   block: { unit: "unit", at: "cell", enemy: "unit", enemyAt: "cell" },
   embark: { unit: "unit", at: "cell", transport: "unitOrNull", transportAt: "cellOrNull" },
   unload: { unit: "unitOrNull", at: "cellOrNull", cargo: "unit", to: "cell" },
+  launch: { unit: "unit", at: "cell", cargo: "unit" },
 };
 
 // Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue

@@ -146,6 +146,8 @@ export function historyText(state, event) {
         ? say("history.unload_unseen", params)
         : say("history.unload", { ...params, unit: unitName(event.unit), at: at(event.at), atGround: ground("at") });
     }
+    case "launch":
+      return say("history.launch", { unit: unitName(event.unit), at: at(event.at), atGround: ground("at"), cargo: unitName(event.cargo) });
     case "ambush":
     case "block":
       return say(`history.${event.kind}`, { unit: placed(event.unit, "at"), enemy: placed(event.enemy, "enemyAt") });
@@ -186,6 +188,9 @@ export function historyCell(event) {
     // Là où l'unité est apparue.
     case "unload":
       return event.to;
+    // Le transport d'où elle part.
+    case "launch":
+      return event.at;
     default:
       return null;
   }

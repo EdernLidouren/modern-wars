@@ -205,13 +205,15 @@ export default function checkContent(run) {
     refused("réapprovisionnement d'une classe de zone", (raw) => (raw.units.scout.resupplies = ["structure"]));
     refused("réapprovisionnement d'une classe en double", (raw) => (raw.units.scout.resupplies = ["troop", "troop"]));
     const carrier = (transport) => validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, transport } } }).units.scout.transport;
-    run.same("transport : accepté, naval faux par défaut", { capacity: 2, locomotions: ["foot", "rotor"], naval: false }, carrier({ capacity: 2, locomotions: ["foot", "rotor"] }));
+    run.same("transport : accepté, naval et décollage faux par défaut", { capacity: 2, locomotions: ["foot", "rotor"], naval: false, launch: false }, carrier({ capacity: 2, locomotions: ["foot", "rotor"] }));
     run("transport naval : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], naval: true }).naval);
+    run("transport qui fait décoller : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], launch: true }).launch);
     refused("transport sans place", (raw) => (raw.units.scout.transport = { capacity: 0, locomotions: ["foot"] }));
     refused("transport sans locomotion acceptée", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: [] }));
     refused("transport d'une locomotion inconnue", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["wheels"] }));
     refused("transport : une locomotion en double", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot", "foot"] }));
     refused("transport naval ni vrai ni faux", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], naval: "yes" }));
+    refused("décollage ni vrai ni faux", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], launch: 1 }));
     refused("transport avec un champ inconnu", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], speed: 2 }));
     refused("transport qui n'est pas un objet", (raw) => (raw.units.scout.transport = 2));
     refused("bonus contre une classe inconnue", (raw) => (raw.units.gunner.attackBonus.dragon = 10));

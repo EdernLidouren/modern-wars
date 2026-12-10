@@ -308,6 +308,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   désormais certaines classes seulement (le remorqueur, les navires).
 - Les fiches (Espace) commencent par la description de l'unité, de la zone ou du
   terrain.
+- Décollage : le porte-avions fait décoller un de ses avions ou hélicoptères, qui part
+  de sa case avec tout son mouvement et agit ensuite ; le porte-avions a fini son
+  tour.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

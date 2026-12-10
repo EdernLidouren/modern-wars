@@ -593,6 +593,17 @@ l'événement.
   tour, comme après une embuscade (« Débusquage : infanterie verte 1 en C - 9.
   Débarquement impossible. »). Ailleurs, une case adjacente au transport n'a jamais
   d'unité furtive : l'arrêt du transport l'aurait débusquée.
+- **Décollage** : un transport qui fait décoller (le porte-avions, `launch` dans ses
+  données) ne débarque pas ; il fait décoller une unité à son bord, au choix, avant ou
+  après son déplacement. C'est d'abord l'arrêt du transport, qui débusque les unités
+  furtives à côté de lui. Puis l'unité part de la case du transport, avec tout son
+  mouvement, et se déplace comme toute unité (repérages, interruption, embuscade,
+  blocage) ; elle ne peut pas rester sur la case du transport. Arrivée, elle agit
+  normalement : attaquer, capturer, passer, ou remonter à bord, même dans le
+  transport qu'elle vient de quitter. Le transport a fini son tour : une seule unité
+  décolle par tour. Le décollage est manqué, et l'unité reste à bord, si l'arrêt du
+  transport découvre de quoi lui barrer la route. Qui voit le transport voit l'unité
+  en partir.
 - **Transports maritimes** : ils n'embarquent et ne débarquent que sur un terrain ou une
   zone qui autorise le débarquement maritime, la case où se trouve le transport.
 - **Ce qu'on voit du chargement** : sa faction et ses alliés voient ce qu'un transport

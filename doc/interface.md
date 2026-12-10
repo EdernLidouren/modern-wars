@@ -458,8 +458,9 @@ Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les acti
 core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
 « Déplacer » si une case autre que la sienne lui est accessible, « Capturer » si elle
 capture et se tient sur une zone neutre ou ennemie, « Attaquer » si un ennemi est à
-portée d'une de ses armes utilisables, « Débarquer » si c'est un transport qui peut
-poser une des unités à son bord, « Embarquer » si un transport adjacent peut la prendre,
+portée d'une de ses armes utilisables, « Faire décoller » si c'est un transport qui
+fait décoller (le porte-avions) une des unités à son bord, « Débarquer » si c'est un
+transport qui peut poser une des unités à son bord, « Embarquer » si un transport adjacent peut la prendre,
 puis « Passer le tour », avant comme après le déplacement. Choisir une action la joue, et le menu se
 referme sur son résultat (« Infanterie rouge 1 passe son tour. », puis la case). Échap le
 referme sans rien faire.
@@ -482,6 +483,9 @@ tour.
 suite à « Où débarquer » (voir « Viser une case ») ; avec plusieurs, un menu
 « Débarquer » les liste, chacune avec son intégrité, et Échap revient au menu
 d'actions.
+
+« Faire décoller » fait de même : une seule unité qui peut partir, et l'écran passe à
+« Où décoller » ; plusieurs, et un menu « Faire décoller » les liste.
 
 Une unité qui a passé son tour ne compte plus parmi celles qui peuvent agir, mais
 Entrée sur elle rouvre son menu, sans « Passer le tour » : le joueur peut changer
@@ -534,8 +538,8 @@ Les mêmes règles que les touches d'information : une zone dans le brouillard d
 
 ## Viser une case
 
-Table `target` pour la destination d'un déplacement, `attack` pour la cible d'une
-attaque, `unload` pour la case d'un débarquement.
+Table `target` pour la destination d'un déplacement ou d'un décollage, `attack` pour la
+cible d'une attaque, `unload` pour la case d'un débarquement.
 
 ### Une destination
 
@@ -635,6 +639,21 @@ attaque, `unload` pour la case d'un débarquement.
 - **Entrée ailleurs** : « Impossible de débarquer ici. », son de refus.
 - **Échap** : « Débarquement annulé. », le curseur revient sur le transport, en
   exploration.
+
+### Où décoller
+
+- Comme « Une destination », depuis la case du transport, où reste le
+  curseur : « Choisissez où envoyer chasseur rouge 2. ». Chaque case accessible
+  (`core/transport.js`/`launchOptions`) dit son coût ; la case du transport n'en fait
+  pas partie. Pas de Tab.
+- **Entrée** sur une case accessible : le décollage, puis le compte rendu d'un
+  déplacement, et la case : « Chasseur rouge 2 décolle. Arrivée en J - 2. ». Le
+  curseur part sur l'unité, en exploration ; Entrée sur elle ouvre ce qui lui reste à
+  faire. Le transport a fini son tour. Si l'arrêt du transport découvre de quoi barrer
+  la route : « Chasseur rouge 2 décolle. Débusquage : … Décollage manqué, retour à
+  bord. », avec le son de refus, et le curseur reste sur le transport.
+- **Échap** : « Décollage annulé. », l'unité reste à bord, le curseur revient sur le
+  transport, en exploration.
 
 ### Confirmer les choix
 

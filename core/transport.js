@@ -1,7 +1,8 @@
 // LE TRANSPORT — dans quel transport une unité peut embarquer, et où un
-// transport peut débarquer chacune des unités à son bord, sans le faire
-// (doc/rules.md/"Transport d'unités"). Headless, et sans geste : les
-// transactions sont core/turn.js/embarkUnit et unloadUnit, avec les autres
+// transport peut débarquer chacune des unités à son bord, ou la faire
+// décoller, sans le faire (doc/rules.md/"Transport d'unités"). Headless, et
+// sans geste : les transactions sont core/turn.js/embarkUnit, unloadUnit et
+// launchUnit, avec les autres
 // gestes du tour ; ce fichier ne fait que CALCULER, comme core/capture.js
 // pour la capture.
 //
@@ -12,6 +13,8 @@
 import { unitById, zoneAt, groundAt, areAllied, winningTeam } from "./game.js";
 import { moveCost } from "./content.js";
 import { visibleUnits, knownFaction } from "./visibility.js";
+import { reachableCells } from "./movement.js";
+import { RULES } from "../config/rules.js";
 
 // Les quatre voisines d'une case, dans l'ordre nord, est, sud, ouest (celui
 // des chemins, core/movement.js), sans celles hors du plateau.
@@ -71,10 +74,12 @@ export function embarkTargets(state, content, unitId) {
 // un sol praticable pour sa locomotion, sans unité qu'elle voie, et pas une
 // zone qu'elle sait ennemie, sauf pour une unité qui capture
 // (doc/rules.md/"Empilement et traversée").
+// Un transport qui fait décoller ses unités ne les débarque pas : décoller
+// fait tout ce que ferait un débarquement, et plus (launchOptions).
 export function unloadOptions(state, content, transportId) {
   const transport = unitById(state, transportId);
   if (winningTeam(state) !== null || !transport || transport.faction !== state.currentFaction || transport.status === "done") return [];
-  if (transport.cargo.length === 0 || !canLoadHere(state, content, transport)) return [];
+  if (transport.cargo.length === 0 || content.units[transport.type].transport.launch || !canLoadHere(state, content, transport)) return [];
   const seen = visibleUnits(state, content, transport.faction);
   const free = (cell) => !seen.some((other) => other.x === cell.x && other.y === cell.y);
   const options = transport.cargo.map((carried) => {
@@ -88,4 +93,37 @@ export function unloadOptions(state, content, transportId) {
     return { unitId: carried.id, cells: neighbors(state, transport).filter((cell) => free(cell) && stops(cell)) };
   });
   return options.filter((option) => option.cells.length > 0);
+}
+
+// L'état où l'unité `unitId`, à bord du transport `transportId`, vient de
+// décoller : posée sur la case du transport (qu'elle partage, le temps de
+// la quitter), prête, tout son mouvement devant elle, visible. Le transport
+// la porte encore : c'est à la transaction de l'en retirer. Un état
+// intermédiaire, jamais rendu tel quel : launchOptions y calcule les cases
+// accessibles, core/turn.js/launchUnit y joue le déplacement.
+export function takeOff(state, transportId, unitId) {
+  const transport = unitById(state, transportId);
+  const carried = transport.cargo.find((unit) => unit.id === unitId);
+  const airborne = { ...carried, x: transport.x, y: transport.y, status: "ready", passed: false, captured: false, hidden: false, spent: 0, halted: false, cargo: [] };
+  return { ...state, units: [...state.units, airborne].sort((a, b) => a.id - b.id) };
+}
+
+// Où le transport `transportId` peut faire décoller chaque unité à son bord
+// (doc/rules.md/"Transport d'unités", le décollage) : les cases où elle
+// pourrait se déplacer en partant de la case du transport, avec tout son
+// mouvement (core/movement.js/reachableCells, sans la case de départ).
+// -> [{ unitId, cells: [{ x, y, cost, path }] }], une entrée par unité à
+// bord qui a au moins une case, dans l'ordre du chargement ; [] si le
+// transport ne fait pas décoller (partie gagnée, unité inconnue, d'une autre
+// faction que celle qui joue, au tour fini, ou un transport sans décollage).
+export function launchOptions(state, content, transportId, rules = RULES) {
+  const transport = unitById(state, transportId);
+  if (winningTeam(state) !== null || !transport || transport.faction !== state.currentFaction || transport.status === "done") return [];
+  if (transport.cargo.length === 0 || !content.units[transport.type].transport?.launch) return [];
+  return transport.cargo
+    .map((carried) => ({
+      unitId: carried.id,
+      cells: reachableCells(takeOff(state, transportId, carried.id), content, carried.id, rules).filter((cell) => cell.path.length > 0),
+    }))
+    .filter((option) => option.cells.length > 0);
 }

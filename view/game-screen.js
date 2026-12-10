@@ -68,8 +68,8 @@ import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, attackableZones, zoneForecast, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
-import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
-import { embarkTargets, unloadOptions } from "../core/transport.js";
+import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { embarkTargets, unloadOptions, launchOptions } from "../core/transport.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
 import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS, THREAT_BINDINGS } from "./input.js";
@@ -213,7 +213,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   //            zoneCells } (les unités et les cases des zones attaquables,
   //            core/combat.js), ou { kind:
   //            "unload", unitId, cargoId, cells } (le transport, l'unité à
-  //            débarquer et ses cases, core/transport.js/unloadOptions).
+  //            débarquer et ses cases, core/transport.js/unloadOptions), ou
+  //            { kind: "launch", unitId, cargoId, cells } (le transport,
+  //            l'unité qui décolle et ses destinations, core/transport.js/
+  //            launchOptions).
   // `cursors` : la case où chaque faction a laissé le curseur à la fin de son
   // tour, et `cursorOwner` celle à qui est le curseur actuel. Chacune
   // retrouve le sien : sous le brouillard, le curseur laissé par l'une
@@ -264,8 +267,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   const threatView = makeThreatView({
     content,
     subjectOf: (state) => {
-      // En visant où débarquer : l'unité qui débarque, pas le transport.
-      if (ui.target?.kind === "unload") return unitById(state, ui.target.unitId)?.cargo.find((carried) => carried.id === ui.target.cargoId) ?? null;
+      // En visant où débarquer ou décoller : l'unité qui part, pas le
+      // transport.
+      if (ui.target?.kind === "unload" || ui.target?.kind === "launch") return unitById(state, ui.target.unitId)?.cargo.find((carried) => carried.id === ui.target.cargoId) ?? null;
       if (ui.target) return unitById(state, ui.target.unitId);
       if (!ui.picked || ui.picked.faction !== state.currentFaction) return null;
       return unitById(state, ui.picked.id) ?? null;
@@ -358,15 +362,20 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     move: {
       bindings: TARGET_BINDINGS,
       help: "target",
-      line: (state, x, y, base) => {
-        const cell = targetCell(x, y);
-        if (!cell) return t("game.target.out_of_range", { cell: base });
-        if (cell.cost === 0) return t("game.target.stay", { cell: base });
-        return t("game.target.cost", { cell: base, cost: cell.cost });
-      },
+      line: (state, x, y, base) => destinationLine(x, y, base),
       aimable: (state, x, y) => targetCell(x, y) !== null,
       confirm: (state) => confirmMove(state),
       cancelled: "game.move_cancelled",
+    },
+    // La destination d'une unité qui décolle : comme un déplacement, depuis
+    // la case de son transport (qu'elle ne peut pas choisir : elle part).
+    launch: {
+      bindings: TARGET_BINDINGS,
+      help: "target",
+      line: (state, x, y, base) => destinationLine(x, y, base),
+      aimable: (state, x, y) => targetCell(x, y) !== null,
+      confirm: (state) => confirmLaunch(state),
+      cancelled: "game.launch.cancelled",
     },
     // Une cible, unité ou zone : chaque cible valide dit la prévision du
     // combat. Une unité visible sur une zone est la cible : sa case ne
@@ -397,8 +406,17 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     },
   };
 
-  // La case accessible (x, y) du déplacement en cours, ou la case de
-  // débarquement (x, y), ou null.
+  // Ce que dit la case (x, y) en visant une destination : son coût, ou
+  // rester sur place, ou hors de portée.
+  function destinationLine(x, y, base) {
+    const cell = targetCell(x, y);
+    if (!cell) return t("game.target.out_of_range", { cell: base });
+    if (cell.cost === 0) return t("game.target.stay", { cell: base });
+    return t("game.target.cost", { cell: base, cost: cell.cost });
+  }
+
+  // La case accessible (x, y) du déplacement ou du décollage en cours, ou
+  // la case de débarquement (x, y), ou null.
   function targetCell(x, y) {
     return ui.target?.cells.find((cell) => cell.x === x && cell.y === y) ?? null;
   }
@@ -558,6 +576,32 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       pushScreen(makeMenuScreen(menu, t));
       return OPENED_SCREEN;
     },
+    // L'unité à faire décoller, s'il n'y en a qu'une qui le peut ; sinon la
+    // liste des unités à bord qui le peuvent. Puis le mode « viser » sur
+    // ses destinations.
+    launch(transportId) {
+      const state = getSession();
+      const options = launchOptions(state, content, transportId);
+      if (options.length === 1) return aimLaunch(state, transportId, options[0]);
+      const transport = unitById(state, transportId);
+      const menu = {
+        title: "game.launch.choose.title",
+        closable: true,
+        entries: options.map((option) => {
+          const carried = transport.cargo.find((unit) => unit.id === option.unitId);
+          return {
+            label: "game.entry",
+            labelParams: { text: withIntegrity(unitName(carried), carried) },
+            onActivate: () => {
+              aimLaunch(getSession(), transportId, option);
+              revealSelf();
+            },
+          };
+        }),
+      };
+      pushScreen(makeMenuScreen(menu, t));
+      return OPENED_SCREEN;
+    },
     pass(unitId) {
       const state = getSession();
       const result = passUnit(state, unitId);
@@ -611,6 +655,17 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     ui.target = { kind: "unload", unitId: transportId, cargoId: option.unitId, cells: option.cells };
     ui.cursor = { x: transport.x, y: transport.y };
     notice = t("game.unload.prompt", { unit: unitName(carried) });
+  }
+
+  // Le mode « viser » d'un décollage : le curseur reste sur le transport,
+  // d'où l'unité part, et parcourt ses destinations comme pour un
+  // déplacement.
+  function aimLaunch(state, transportId, option) {
+    const transport = unitById(state, transportId);
+    const carried = transport.cargo.find((unit) => unit.id === option.unitId);
+    ui.target = { kind: "launch", unitId: transportId, cargoId: option.unitId, cells: option.cells };
+    ui.cursor = { x: transport.x, y: transport.y };
+    notice = t("game.launch.prompt", { unit: unitName(carried) });
   }
 
   // Un geste proposé par le core et pourtant refusé : un défaut du jeu, pas
@@ -962,7 +1017,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // curseur y saute après l'avoir annoncée (Maj+Origine le ramène) ; ailleurs,
   // on la dit seulement, sa distance et sa direction.
   function onSafeCell(state) {
-    const choosing = ui.target && (ui.target.kind === "move" || ui.target.kind === "unload");
+    const choosing = ui.target && ["move", "unload", "launch"].includes(ui.target.kind);
     const { found, text, intro } = threatView.safeOf(state, ui.cursor, choosing ? ui.target.cells : null);
     if (found === null) playMenuSound("refusal");
     if (!choosing || found === null) {
@@ -1251,6 +1306,62 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // l'élimine (épuisement) : dit à la suite de l'arrivée, ou la victoire.
     const moved = unitById(result.state, unitId);
     ui.cursor = { x: moved.x, y: moved.y };
+    const arrival = moveReport(result, unitId);
+    if (result.winner !== null) {
+      openVictoryMenu(result.state, result.winner, arrival);
+      return;
+    }
+    announce(joinSentences(arrival, currentLine(result.state)), { assertive: true });
+  }
+
+  // Entrée sur une case, en visant où décoller : la confirmation si l'option
+  // la demande, puis le décollage.
+  function confirmLaunch(state) {
+    const { unitId, cargoId } = ui.target;
+    const cell = targetCell(ui.cursor.x, ui.cursor.y);
+    if (!cell) {
+      playMenuSound("refusal");
+      announce(t("game.target.refused"), { assertive: true });
+      return;
+    }
+    const carried = unitById(state, unitId).cargo.find((unit) => unit.id === cargoId);
+    const question = t("game.confirm.launch", { unit: unitName(carried), coordinate: coordinateOf(state, cell.x, cell.y), cost: cell.cost });
+    confirmChoice(question, () => performLaunch(getSession(), cell));
+  }
+
+  // Le décollage est joué jusqu'à `cell` : l'unité part du transport, et
+  // son compte rendu est celui d'un déplacement, précédé du décollage. Comme
+  // après un déplacement, l'écran revient en exploration, le curseur sur
+  // elle, et Entrée ouvre ce qui lui reste à faire. Restée à bord (heurtée
+  // dès sa première case), le curseur reste sur le transport.
+  function performLaunch(state, cell) {
+    const { unitId: transportId, cargoId } = ui.target;
+    const carried = unitById(state, transportId).cargo.find((unit) => unit.id === cargoId);
+    ui.target = null;
+    const result = launchUnit(state, content, transportId, cargoId, cell.x, cell.y);
+    if (result.status !== "ok") {
+      refuseUnexpected(result.status);
+      return;
+    }
+    commit(result.state);
+    playMenuSound(result.launched ? STOP_SOUNDS[result.stop] : "refusal");
+    const where = result.launched ? unitById(result.state, cargoId) : unitById(result.state, transportId);
+    ui.cursor = { x: where.x, y: where.y };
+    const report = moveReport(result, cargoId, t("game.launch.done", { unit: unitName(carried) }));
+    if (result.winner !== null) {
+      openVictoryMenu(result.state, result.winner, report);
+      return;
+    }
+    announce(joinSentences(report, currentLine(result.state)), { assertive: true });
+  }
+
+  // Le compte rendu d'un déplacement joué (le résultat de moveUnit, ou de
+  // launchUnit), pour l'unité `unitId` : où elle s'est arrêtée et pourquoi,
+  // ce qu'elle a débusqué, les factions éliminées. `intro` : une phrase dite
+  // d'abord (le décollage). Un décollage manqué (l'unité heurtée dès sa
+  // première case, restée à bord) dit le heurt, puis qu'elle reste à bord.
+  function moveReport(result, unitId, intro = null) {
+    const aboard = result.launched === false;
     const where = (thing) => coordinateOf(result.state, thing.x, thing.y);
     const unitHere = (id) => {
       const unit = unitById(result.state, id);
@@ -1264,20 +1375,17 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const spotted = result.spotted.length > 0 ? t("game.spotted", { units: result.spotted.map(unitHere) }) : null;
     const barred = result.barred && t("game.barred", { zone: zoneName(knownZoneAt(result.state, result.barred.x, result.barred.y)), coordinate: where(result.barred) });
     const struck = result.obstacle !== null ? t(result.stop === "ambushed" ? "game.ambush" : "game.block", { unit: unitHere(result.obstacle) }) : null;
-    const coordinate = where(moved);
+    const flushed = result.revealed.map((id) => t("game.revealed", { unit: unitHere(id) }));
+    const defeats = defeatsText(result.defeated);
+    if (aboard) return withSentence([intro, spotted, struck, ...flushed, t("game.launch.failed")].filter(Boolean).reduce(joinSentences), defeats);
+    const coordinate = where(unitById(result.state, unitId));
     const parts = {
       arrived: () => [t("game.moved", { coordinate }), spotted],
       interrupted: () => [spotted, barred, t("game.interrupted", { coordinate })],
       ambushed: () => [spotted, struck, t("game.stopped", { coordinate })],
       blocked: () => [spotted, struck, t("game.stopped", { coordinate })],
     }[result.stop]();
-    const flushed = result.revealed.map((id) => t("game.revealed", { unit: unitHere(id) }));
-    const arrival = withSentence([...parts, ...flushed].filter(Boolean).reduce(joinSentences), defeatsText(result.defeated));
-    if (result.winner !== null) {
-      openVictoryMenu(result.state, result.winner, arrival);
-      return;
-    }
-    announce(joinSentences(arrival, currentLine(result.state)), { assertive: true });
+    return withSentence([intro, ...parts, ...flushed].filter(Boolean).reduce(joinSentences), defeats);
   }
 
   // Entrée sur une case, en visant une cible : l'attaque si la case porte une

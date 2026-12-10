@@ -70,7 +70,7 @@ import { startTurnUpkeep } from "./upkeep.js";
 import { refreshKnowledge, visibleUnits, knownFaction } from "./visibility.js";
 import { layerOf, moveCost } from "./content.js";
 import { canConceal, revealExposed } from "./stealth.js";
-import { embarkTargets, unloadOptions } from "./transport.js";
+import { embarkTargets, unloadOptions, launchOptions, takeOff } from "./transport.js";
 
 // Déplace l'unité `unitId` jusqu'en (x, y), par le chemin départagé
 // (core/movement.js), case par case : la vision de sa faction se recalcule à
@@ -616,6 +616,62 @@ export function unloadUnit(state, content, transportId, unitId, x, y) {
   return { state: next, status: "ok", unloaded: true, revealed, defeated: settled.defeated, winner: winningTeam(next) };
 }
 
+// Le transport `transportId` fait décoller l'unité `unitId`, à son bord,
+// jusqu'en (x, y) (doc/rules.md/"Transport d'unités", le décollage). C'est
+// d'abord l'arrêt du transport, qui débusque les unités furtives à côté de
+// lui, comme avant un débarquement. Puis l'unité part de sa case, avec tout
+// son mouvement, et son déplacement se joue comme tout autre (moveUnit :
+// repérages, interruption, embuscade, blocage) ; elle garde ensuite ce
+// qu'un déplacement laisse : agir, ou se déplacer encore après une
+// interruption. Le transport a fini son tour, quoi qu'il arrive.
+// Le décollage est manqué, et l'unité reste à bord, si l'arrêt du transport
+// a découvert de quoi rendre la destination inaccessible, ou si l'unité ne
+// quitte pas la case du transport (heurtée dès sa première case).
+// -> { state, status: "ok", launched, path, stop, spotted, barred,
+// obstacle, revealed, concealed, defeated, winner } | { state, status:
+// <refus> }.
+//   launched : l'unité a quitté le transport ;
+//   revealed : les unités débusquées par l'arrêt du transport, puis par
+//              l'unité ;
+//   le reste : comme pour moveUnit (vide ou null quand l'arrêt du
+//              transport a suffi à manquer le décollage).
+export function launchUnit(state, content, transportId, unitId, x, y, rules = RULES) {
+  const { unit: transport, refused } = actingUnit(state, transportId);
+  if (refused) return refused;
+  const carried = transport.cargo.find((unit) => unit.id === unitId);
+  if (!carried) return { state, status: "not_aboard" };
+  const option = launchOptions(state, content, transportId, rules).find((entry) => entry.unitId === unitId);
+  if (!option || !option.cells.some((cell) => cell.x === x && cell.y === y)) return { state, status: "cannot_launch" };
+
+  // L'arrêt du transport, qui finit son tour.
+  const done = { status: "done", passed: false, halted: false };
+  const stopped = discover(updateUnit(state, transportId, { halted: false }), content);
+  // Raconté avant le décollage : qui voit le transport voit l'unité en
+  // partir ; son trajet se raconte ensuite comme tout déplacement.
+  let next = record(stopped.state, content, { kind: "launch", unit: unitRef(transport), at: cellOf(transport), cargo: unitRef(carried) });
+  next = takeOff(next, transportId, unitId);
+  next = updateUnit(next, transportId, { ...done, cargo: transport.cargo.filter((other) => other.id !== unitId) });
+  const moved = moveUnit(next, content, unitId, x, y, rules);
+  if (moved.status !== "ok") {
+    // Ce que l'arrêt a découvert barre la route : l'unité n'est pas partie.
+    const kept = refreshKnowledge(updateUnit(stopped.state, transportId, done), content);
+    const nothing = { path: [], stop: "blocked", spotted: [], barred: null, obstacle: null, concealed: false, defeated: [], winner: null };
+    return { ...nothing, state: kept, status: "ok", launched: false, revealed: stopped.revealed };
+  }
+  const revealed = [...stopped.revealed, ...moved.revealed];
+  if (moved.path.length > 0) return { ...moved, launched: true, revealed };
+  // Restée sur la case du transport : elle remonte à bord, avec ce qui dure
+  // d'un tour à l'autre (voir embarkUnit).
+  const { id, type, faction, number, integrity, ammo, level, experience } = unitById(moved.state, unitId);
+  const aboard = {
+    ...moved.state,
+    units: moved.state.units
+      .filter((other) => other.id !== unitId)
+      .map((other) => (other.id === transportId ? { ...other, cargo: [...other.cargo, { id, type, faction, number, integrity, ammo, level, experience }].sort((a, b) => a.id - b.id) } : other)),
+  };
+  return { ...moved, state: refreshKnowledge(aboard, content), launched: false, revealed };
+}
+
 // La faction qui joue finit son tour : la suivante dans l'ordre de jeu, en
 // sautant les factions qui ont perdu, prend la main ; ses unités
 // redeviennent prêtes, sans marque de tour passé, et elle touche son revenu
@@ -693,7 +749,7 @@ function passTurn(state, content, rules) {
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
-// proposer : -> ["move", "capture", "attack", "unload", "embark", "pass"], ou une
+// proposer : -> ["move", "capture", "attack", "launch", "unload", "embark", "pass"], ou une
 // partie de cette liste, ou
 // [] (partie gagnée, unité inconnue, d'une autre faction que celle qui joue,
 // ou qui a fini son tour).
@@ -725,6 +781,7 @@ export function availableActions(state, content, unitId) {
   if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
   if (captureForecast(state, content, unitId) !== null) actions.push("capture");
   if (attackTargets(state, content, unitId).length > 0 || attackableZones(state, content, unitId).length > 0) actions.push("attack");
+  if (launchOptions(state, content, unitId).length > 0) actions.push("launch");
   if (unloadOptions(state, content, unitId).length > 0) actions.push("unload");
   if (embarkTargets(state, content, unitId).length > 0) actions.push("embark");
   if (!unit.passed) actions.push("pass");

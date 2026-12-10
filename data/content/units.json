@@ -103,6 +103,7 @@
     ],
     "transport": {
       "capacity": 2,
+      "launch": true,
       "locomotions": [
         "helicopter",
         "plane"
