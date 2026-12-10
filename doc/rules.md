@@ -71,7 +71,8 @@ mêmes noms ; ce point sera réévalué pendant les tests.
 
 - **Ordre de jeu** : les factions jouent dans un ordre fixe, qui ne change pas en cours
   de partie.
-- **Début du tour, fonds** : la faction touche une base fixe (100 par défaut), plus la
+- **Début du tour, fonds** : la faction touche le revenu de base de la partie (100 par
+  défaut, de 0 à 500 par pas de 50 à la configuration de la partie), plus la
   production des zones qu'elle contrôle. Ses fonds sont plafonnés (3000 par défaut) :
   le surplus est perdu. Chaque faction commence la partie à 0, et la première touche
   son revenu dès la création : son premier tour commence.
@@ -756,8 +757,10 @@ Ce que ces règles imposent à l'architecture du core (principes généraux : `C
 - **Fonds** : `core/game.js`/`incomeOf` dit le revenu d'une faction (base plus
   production de ses zones, d'après l'état reçu), que l'interface annonce comme
   estimation ; `collectIncome` le verse, plafond appliqué, au début de chaque tour
-  (`core/turn.js`/`endTurn`) et à la création. La base et le plafond sont des valeurs
-  de `config/rules.js` (`baseIncome`, `maxFunds`), reçues en paramètre comme les règles
+  (`core/turn.js`/`endTurn`) et à la création. La base est celle de la partie, dans son
+  état (`baseIncome`), choisie à sa configuration : `config/rules.js` n'en donne que la
+  valeur par défaut et l'intervalle (`baseIncome`, `baseIncomeRange`). Le plafond est
+  une valeur de `config/rules.js` (`maxFunds`), reçue en paramètre comme les règles
   réglables.
 - **Recrutement** : `core/recruit.js`/`recruitOptions` dit ce qu'une case permet de
   recruter, et `core/turn.js`/`recruitUnit` le fait. La zone doit être à la faction qui

@@ -55,6 +55,9 @@
 //                    ne s'imbrique. Elle est de la faction de son
 //                    transport, d'une locomotion qu'il accepte. Ses ids et
 //                    numéros comptent avec ceux des unités de la carte.
+//   baseIncome     : le revenu de base de chaque faction à chaque début de
+//                    tour, entier >= 0 (doc/rules.md/"Déroulement d'un
+//                    tour"), choisi à la configuration de la partie ;
 //   fog            : le brouillard de guerre est actif (doc/rules.md/
 //                    "Visibilité") : vrai ou faux, recopié de la carte. Ce
 //                    que chaque faction voit et sait s'en déduit
@@ -125,7 +128,7 @@ export function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "fog", "flares", "factions", "units", "zones", "journals", "nextUnitId", "turn", "currentFaction"];
+const STATE_FIELDS = ["terrain", "fog", "baseIncome", "flares", "factions", "units", "zones", "journals", "nextUnitId", "turn", "currentFaction"];
 const FLARE_FIELDS = ["faction", "x", "y", "radius"];
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture", "known"];
 // Une zone de carte : neutre si `faction` est absent.
@@ -219,9 +222,10 @@ export function hasMoved(unit) {
 //  17 : les entrées des journaux gardent le sol de chaque case citée
 //       (`grounds`, core/history.js/GROUND_FIELDS) au lieu de `ground` ;
 //  18 : les fusées éclairantes allumées (`flares`) ;
-//  19 : chaque unité porte `materials`, à bord comme sur la carte.
+//  19 : chaque unité porte `materials`, à bord comme sur la carte ;
+//  20 : le revenu de base de la partie (`baseIncome`).
 // Les migrations d'une version à la suivante : core/migrations.js.
-export const STATE_VERSION = 19;
+export const STATE_VERSION = 20;
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
@@ -241,7 +245,9 @@ export function createGame(map, content, rules = RULES) {
     throw new Error(`Carte : ${message}`);
   };
   if (!isPlainObject(map)) fail("la carte est absente ou n'est pas un objet.");
-  rejectUnknownFields(map, ["terrain", "fog", "factions", "units", "zones"], "racine", fail);
+  rejectUnknownFields(map, ["terrain", "fog", "baseIncome", "factions", "units", "zones"], "racine", fail);
+  const baseIncome = map.baseIncome ?? rules.baseIncome;
+  if (!Number.isInteger(baseIncome) || baseIncome < 0) fail("baseIncome doit être un entier >= 0.");
   if (!Array.isArray(map.factions)) fail("factions absent ou n'est pas une liste.");
   if (!Array.isArray(map.units)) fail("units absent ou n'est pas une liste.");
   map.factions.forEach((faction, i) => {
@@ -276,6 +282,8 @@ export function createGame(map, content, rules = RULES) {
     terrain: map.terrain,
     // Sans brouillard si la carte ne le demande pas.
     fog: map.fog ?? false,
+    // Le revenu de base des règles, si la configuration n'en dit rien.
+    baseIncome,
     // Aucune fusée allumée.
     flares: [],
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
@@ -435,18 +443,19 @@ export function captureThreshold(zone) {
 }
 
 // Le revenu d'une faction à chaque début de tour, s'il commençait maintenant :
-// le revenu de base, plus la production des zones qu'elle contrôle
-// (doc/rules.md/"Déroulement d'un tour"). Sans le plafond, que seul l'ajout
-// applique. `rules` : les valeurs des règles, celles du jeu par défaut.
-export function incomeOf(state, content, factionId, rules = RULES) {
+// le revenu de base de la partie (`baseIncome`), plus la production des
+// zones qu'elle contrôle (doc/rules.md/"Déroulement d'un tour"). Sans le
+// plafond, que seul l'ajout applique.
+export function incomeOf(state, content, factionId) {
   const production = state.zones.filter((zone) => zone.faction === factionId).reduce((sum, zone) => sum + content.zones[zone.type].production, 0);
-  return rules.baseIncome + production;
+  return state.baseIncome + production;
 }
 
 // La faction `factionId` touche son revenu (incomeOf), sans dépasser le
 // plafond des fonds : le surplus est perdu. -> le nouvel état.
+// `rules` : les valeurs des règles (le plafond), celles du jeu par défaut.
 export function collectIncome(state, content, factionId, rules = RULES) {
-  const income = incomeOf(state, content, factionId, rules);
+  const income = incomeOf(state, content, factionId);
   return {
     ...state,
     factions: state.factions.map((faction) =>
@@ -488,6 +497,7 @@ function findStateProblem(state, content) {
   }
 
   if (typeof state.fog !== "boolean") return "fog : doit être vrai ou faux.";
+  if (!Number.isInteger(state.baseIncome) || state.baseIncome < 0) return "baseIncome : doit être un entier >= 0.";
 
   // --- Factions : au moins deux équipes, sinon il n'y a personne à vaincre.
   const { factions } = state;

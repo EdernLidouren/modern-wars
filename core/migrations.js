@@ -138,5 +138,9 @@ export function stateMigrations(content) {
         return Array.isArray(unit.cargo) ? { ...full, cargo: unit.cargo.map((carried) => (isPlainObject(carried) ? stocked(carried) : carried)) } : full;
       });
     },
+    // Avant le réglage, le revenu de base était celui des règles, 100. Écrit
+    // en dur, et non lu dans config/rules.js : c'est la valeur qui valait
+    // alors, quelle que soit celle des règles aujourd'hui.
+    19: (data) => (isPlainObject(data) ? { ...data, baseIncome: 100 } : data),
   };
 }

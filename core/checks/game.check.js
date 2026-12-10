@@ -49,6 +49,7 @@ export default function checkGame(run) {
       {
         terrain: smallMap().terrain,
         fog: false,
+        baseIncome: 100,
         flares: [],
         factions: [
           // La première faction a touché son revenu : son premier tour a commencé.
@@ -247,7 +248,7 @@ export default function checkGame(run) {
     run("revenu : la base, plus la production de ses zones", 130, incomeOf(zoned, content, "blue"));
     run("revenu : une zone neutre ne rapporte rien", 100, incomeOf(zoned, content, "red"));
     const rules = { ...RULES, baseIncome: 10, maxFunds: 150 };
-    run("revenu : les valeurs des règles reçues", 40, incomeOf(zoned, content, "blue", rules));
+    run("revenu : le revenu de base de la partie", 40, incomeOf({ ...zoned, baseIncome: 10 }, content, "blue"));
     run("création : la première faction touche son revenu, selon les règles reçues", 10, createGame(zonedMap(), content, rules).factions[0].funds);
     const rich = structuredClone(zoned);
     rich.factions[1].funds = 120;
@@ -316,8 +317,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 18 : sans matériaux.
-    const v18 = structuredClone(fresh);
+    // Un état de la version 19 : sans revenu de base.
+    const v19 = structuredClone(fresh);
+    delete v19.baseIncome;
+    // Un état de la version 18 : sans matériaux non plus.
+    const v18 = structuredClone(v19);
     for (const unit of v18.units) delete unit.materials;
     // Un état de la version 17 : sans fusées éclairantes non plus.
     const v17 = structuredClone(v18);
@@ -448,7 +452,7 @@ export default function checkGame(run) {
     run.same("13 -> 14 : aucun point dépensé, aucune interruption", v14, to14);
     const to15 = migrations[14](v14);
     run.same("14 -> 15 : personne ne transporte rien", v17, to15);
-    run("14 -> 15 : valide, une fois les fusées et les matériaux ajoutés", true, validateGameState(migrations[18](migrations[17](to15)), content).success);
+    run("14 -> 15 : valide, une fois les fusées, les matériaux et le revenu ajoutés", true, validateGameState(migrations[19](migrations[18](migrations[17](to15))), content).success);
     run("14 -> 15 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v14.units[0], "cargo"));
     run("14 -> 15 : une donnée incomprise est rendue telle quelle", "x", migrations[14]("x"));
     run.same("15 -> 16 : sans embarquement ni débarquement, rien ne change", to15, migrations[15](to15));
@@ -458,7 +462,7 @@ export default function checkGame(run) {
     run.same("17 -> 18 : aucune fusée allumée", v18, migrations[17](v17));
     run("17 -> 18 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v17, "flares"));
     run("17 -> 18 : une donnée incomprise est rendue telle quelle", "x", migrations[17]("x"));
-    run.same("18 -> 19 : chaque unité, sa réserve de matériaux pleine", fresh, migrations[18](v18));
+    run.same("18 -> 19 : chaque unité, sa réserve de matériaux pleine", v19, migrations[18](v18));
     run("18 -> 19 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v18.units[0], "materials"));
     run.same(
       "18 -> 19 : à bord aussi",
@@ -469,14 +473,16 @@ export default function checkGame(run) {
       })()
     );
     run("18 -> 19 : une donnée incomprise est rendue telle quelle", "x", migrations[18]("x"));
+    run.same("19 -> 20 : le revenu de base d'alors, 100", fresh, migrations[19](v19));
+    run("19 -> 20 : une donnée incomprise est rendue telle quelle", "x", migrations[19]("x"));
     run("13 -> 14 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v13.units[0], "spent"));
     run("13 -> 14 : une donnée incomprise est rendue telle quelle", "x", migrations[13]("x"));
     run("12 -> 13 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v12.units[0], "hidden"));
     run("12 -> 13 : une donnée incomprise est rendue telle quelle", "x", migrations[12]("x"));
     // De bout en bout, l'historique vide de la version 9 devient des journaux
     // vides.
-    const all = migrations[18](migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))))))))))));
-    run.same("2 -> ... -> 19 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
+    const all = migrations[19](migrations[18](migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))))))))))))));
+    run.same("2 -> ... -> 20 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

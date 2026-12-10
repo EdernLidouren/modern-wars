@@ -28,6 +28,9 @@ la partie (`doc/maps.md`/"La configuration"), titrée par son nom :
     d'une même équipe sont alliées ;
   - « Retour » : le résumé de la faction suit ses réglages ;
 - **« Brouillard de guerre »**, oui ou non, celui de la carte par défaut ;
+- **« Revenu de base »**, un curseur de 0 à 500 par pas de 50 (Ctrl+flèches : 100),
+  100 par défaut : « Revenu de base : 100. Les fonds de guerre que chaque faction
+  touche… » ;
 - **« Annuler »**, en avant-dernier ;
 - **« Commencer la partie »**, en dernier. Refusé, avec le son de refus et la raison,
   sans faction au clavier ou avec une seule équipe ; sinon, si une sauvegarde existe, sa

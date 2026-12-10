@@ -4,14 +4,17 @@
 //
 // Le fichier d'une carte ne nomme pas ses factions par leur couleur : ses
 // unités et ses zones les désignent par leur NUMÉRO, 1 pour la première, dans
-// l'ordre de jeu. La couleur, le pilote, l'équipe et le brouillard sont des
-// choix de la partie, dont la carte ne propose que les valeurs par défaut :
+// l'ordre de jeu. La couleur, le pilote, l'équipe, le brouillard et le
+// revenu de base sont des choix de la partie, dont la carte ne propose que
+// les valeurs par défaut :
 //   - la couleur : celle que la carte impose (une carte de scénario le fera),
 //     sinon la suivante de la palette (rouge, bleu, jaune, vert... : l'ordre
 //     de data/content/factions.json), sans reprendre une couleur imposée ;
 //   - l'équipe : celle que la carte propose, un nom de la palette des
 //     équipes, sinon aucune (la faction fait équipe seule) ;
 //   - le brouillard : celui de la carte, désactivé si elle n'en dit rien ;
+//   - le revenu de base : celui des règles (config/rules.js), dans
+//     l'intervalle `baseIncomeRange` ;
 //   - le pilote : un joueur au clavier.
 // L'état de partie, lui, nomme toujours les factions par leur couleur
 // (core/game.js) : gameFromMap traduit la carte en carte « résolue », puis
@@ -19,6 +22,7 @@
 
 import { createGame, isPlainObject } from "./game.js";
 import { rejectUnknownFields } from "../lib/validate.js";
+import { RULES } from "../config/rules.js";
 
 // Le plus de factions qu'une carte peut compter. Assez pour toute partie, et
 // la palette en a davantage : chacune garde toujours une couleur à elle.
@@ -32,8 +36,9 @@ export const SETUP_CONTROLLERS = ["human", "computer"];
 const MAP_FACTION_FIELDS = ["team", "color"];
 
 // La configuration par défaut d'une carte : -> { factions: [{ color,
-// controller, team }], fog }, une faction par faction de la carte, dans
-// l'ordre ; `team` : un nom de la palette des équipes, ou null (seule).
+// controller, team }], fog, baseIncome }, une faction par faction de la
+// carte, dans l'ordre ; `team` : un nom de la palette des équipes, ou null
+// (seule).
 export function defaultSetup(map, content) {
   const fail = (message) => {
     throw new Error(`Carte : ${message}`);
@@ -49,6 +54,7 @@ export function defaultSetup(map, content) {
       team: faction.team ?? null,
     })),
     fog: map.fog ?? false,
+    baseIncome: RULES.baseIncome,
   };
 }
 
@@ -80,6 +86,7 @@ export function gameFromMap(map, content, setup = defaultSetup(map, content)) {
   const resolved = {
     terrain: map.terrain,
     fog: setup.fog,
+    baseIncome: setup.baseIncome,
     factions: setup.factions.map((faction) => (faction.team === null ? { id: faction.color } : { id: faction.color, team: faction.team })),
     units: (Array.isArray(map.units) ? map.units : []).map((unit, i) => (isPlainObject(unit) ? { ...unit, faction: colorOf(unit.faction, `units[${i}]`) } : unit)),
   };
@@ -113,11 +120,14 @@ function checkMapFactions(map, content, fail) {
 
 // Une configuration bien formée pour la carte : une entrée par faction, des
 // couleurs de la palette sans doublon (une couleur imposée gardée), des
-// pilotes connus, des équipes de la palette ou null, un brouillard oui ou non.
+// pilotes connus, des équipes de la palette ou null, un brouillard oui ou non,
+// un revenu de base entier dans l'intervalle des règles.
 function checkSetup(map, setup, content, fail) {
   if (!isPlainObject(setup) || !Array.isArray(setup.factions)) fail("configuration absente.");
   if (setup.factions.length !== map.factions.length) fail(`configuration : ${setup.factions.length} factions pour ${map.factions.length}.`);
   if (typeof setup.fog !== "boolean") fail("configuration : brouillard ni oui ni non.");
+  const { min, max } = RULES.baseIncomeRange;
+  if (!Number.isInteger(setup.baseIncome) || setup.baseIncome < min || setup.baseIncome > max) fail(`configuration : revenu de base ${setup.baseIncome} hors de ${min} à ${max}.`);
   const colors = new Set();
   setup.factions.forEach((faction, i) => {
     const where = `configuration, faction ${i + 1}`;

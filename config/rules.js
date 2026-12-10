@@ -11,8 +11,11 @@ export const RULES = {
   enemyZonesBlock: true,
   // Les fonds de guerre touchés par une faction au début de chacun de ses
   // tours, en plus de la production de ses zones (doc/rules.md/
-  // "Déroulement d'un tour").
+  // "Déroulement d'un tour") : la valeur par défaut d'une partie neuve, que
+  // sa configuration peut changer dans `baseIncomeRange` (min, max, et le
+  // pas du curseur). La partie garde la sienne dans son état.
   baseIncome: 100,
+  baseIncomeRange: { min: 0, max: 500, step: 50 },
   // Le plafond des fonds de guerre d'une faction : ce qui le dépasserait est
   // perdu.
   maxFunds: 3000,

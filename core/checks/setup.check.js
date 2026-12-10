@@ -49,8 +49,8 @@ function failsWith(fn, part) {
 export default function checkSetup(run) {
   run.section("la configuration par défaut", () => {
     run.same(
-      "les couleurs dans l'ordre de la palette, au clavier, seules, sans brouillard",
-      { factions: [{ color: "red", controller: "human", team: null }, { color: "blue", controller: "human", team: null }], fog: false },
+      "les couleurs dans l'ordre de la palette, au clavier, seules, sans brouillard, le revenu de base des règles",
+      { factions: [{ color: "red", controller: "human", team: null }, { color: "blue", controller: "human", team: null }], fog: false, baseIncome: 100 },
       defaultSetup(mapFile(), content)
     );
     run.same("une couleur imposée gardée, les autres prennent les premières libres", ["blue", "red", "yellow"], defaultSetup(mapFile([{}, { color: "red" }, {}]), content).factions.map((faction) => faction.color));
@@ -58,23 +58,25 @@ export default function checkSetup(run) {
   });
 
   run.section("la partie créée", () => {
-    const setup = { factions: [{ color: "green", controller: "human", team: null }, { color: "yellow", controller: "computer", team: null }], fog: true };
+    const setup = { factions: [{ color: "green", controller: "human", team: null }, { color: "yellow", controller: "computer", team: null }], fog: true, baseIncome: 250 };
     const state = gameFromMap(mapFile(), content, setup);
     run.same("les factions par leur couleur, dans l'ordre", ["green", "yellow"], state.factions.map((faction) => faction.id));
     run.same("les unités et les zones de chaque faction", [["green", "yellow"], ["yellow", null]], [state.units.map((unit) => unit.faction), state.zones.map((zone) => zone.faction)]);
     run.same("les pilotes choisis", ["human", "computer"], state.factions.map((faction) => faction.controller));
     run("le brouillard choisi", true, state.fog);
+    run("le revenu de base choisi", 250, state.baseIncome);
     run("valide", true, validateGameState(state, content).success);
     const teamed = gameFromMap(mapFile([{}, {}, {}]), content, {
       factions: [{ color: "red", controller: "human", team: "gold" }, { color: "blue", controller: "human", team: "gold" }, { color: "yellow", controller: "human", team: null }],
       fog: false,
+      baseIncome: 100,
     });
     run.same("les équipes : un nom, ou la faction seule", ["gold", "gold", "yellow"], teamed.factions.map((faction) => faction.team));
     run.same("sans configuration : celle par défaut", ["red", "blue"], gameFromMap(mapFile(), content).factions.map((faction) => faction.id));
   });
 
   run.section("les refus", () => {
-    const setup = (controllers, teams) => ({ factions: controllers.map((controller, i) => ({ color: ["red", "blue", "yellow"][i], controller, team: teams[i] })), fog: false });
+    const setup = (controllers, teams) => ({ factions: controllers.map((controller, i) => ({ color: ["red", "blue", "yellow"][i], controller, team: teams[i] })), fog: false, baseIncome: 100 });
     run("possible", null, setupProblem(setup(["human", "computer"], [null, null])));
     run("aucun joueur au clavier", "no_human", setupProblem(setup(["computer", "computer"], [null, null])));
     run("une seule équipe", "one_team", setupProblem(setup(["human", "human"], ["gold", "gold"])));
@@ -89,14 +91,15 @@ export default function checkSetup(run) {
     run("refusée : un champ de faction inconnu", true, failsWith(() => defaultSetup(mapFile([{ id: "red" }, {}]), content), "Carte"));
     run("refusée : une unité d'une faction inconnue", true, failsWith(() => gameFromMap({ ...mapFile(), units: [{ type: "grunt", faction: 3, x: 0, y: 0 }] }, content), "faction « 3 »"));
     run("refusée : une zone d'une faction par sa couleur", true, failsWith(() => gameFromMap({ ...mapFile(), zones: [{ type: "town", x: 0, y: 1, faction: "red" }] }, content), "faction « red »"));
-    const twice = { factions: [{ color: "red", controller: "human", team: null }, { color: "red", controller: "human", team: null }], fog: false };
+    const twice = { factions: [{ color: "red", controller: "human", team: null }, { color: "red", controller: "human", team: null }], fog: false, baseIncome: 100 };
     run("refusée : configuration : une couleur en double", true, failsWith(() => gameFromMap(mapFile(), content, twice), "déjà prise"));
-    const imposed = { factions: [{ color: "blue", controller: "human", team: null }, { color: "red", controller: "human", team: null }], fog: false };
+    const imposed = { factions: [{ color: "blue", controller: "human", team: null }, { color: "red", controller: "human", team: null }], fog: false, baseIncome: 100 };
     run("refusée : configuration : une couleur imposée changée", true, failsWith(() => gameFromMap(mapFile([{ color: "red" }, {}]), content, imposed), "impose"));
+    run("refusée : configuration : un revenu de base hors de l'intervalle", true, failsWith(() => gameFromMap(mapFile(), content, { ...defaultSetup(mapFile(), content), baseIncome: 600 }), "revenu de base"));
   });
 
   run.section("l'ordinateur passe son tour", () => {
-    const pilots = (controllers) => ({ factions: controllers.map((controller, i) => ({ color: ["red", "blue", "yellow"][i], controller, team: null })), fog: false });
+    const pilots = (controllers) => ({ factions: controllers.map((controller, i) => ({ color: ["red", "blue", "yellow"][i], controller, team: null })), fog: false, baseIncome: 100 });
     const start = gameFromMap(mapFile([{}, {}, {}]), content, pilots(["human", "computer", "computer"]));
     run.same("au tour d'un joueur : rien", { played: 0, current: "red" }, (({ played, state }) => ({ played, current: state.currentFaction }))(playComputerTurns(start, content)));
     const after = playComputerTurns(endTurn(start, content).state, content);

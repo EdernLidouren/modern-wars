@@ -1,7 +1,8 @@
 // LE MODE CLASSIQUE — la liste de ses cartes, puis la configuration de la
 // partie sur la carte choisie (doc/interface.md/"Commencer une partie") :
 // une entrée par faction, qui résume ses réglages et ouvre son sous-menu,
-// puis le brouillard, « Annuler » et « Commencer la partie », en dernier.
+// puis le brouillard, le revenu de base, « Annuler » et « Commencer la
+// partie », en dernier.
 //
 // Aucune règle ici : la configuration par défaut, ses refus et la partie
 // viennent du core (core/setup.js). Ce fichier ne garde que la configuration
@@ -16,6 +17,7 @@ import { defaultSetup, setupProblem, SETUP_CONTROLLERS } from "../../core/setup.
 import { openConfirmation } from "./confirmation.js";
 import { playMenuSound } from "../menu-sounds.js";
 import { hasSave } from "../save-storage.js";
+import { RULES } from "../../config/rules.js";
 
 // `maps` : les cartes classiques, [{ id, map }], dans l'ordre de leur liste ;
 // `content` : le registre ; `startGame(map, setup)` : lance la partie (main.js).
@@ -86,6 +88,23 @@ function openSetup({ id, map, content, startGame }) {
         getValue: () => setup.fog,
         setValue: (value) => {
           setup = { ...setup, fog: value };
+        },
+      },
+      // Le revenu de base, d'un pas de l'intervalle des règles par flèche,
+      // de deux avec Ctrl ; dit comme une somme (« 1 500 »).
+      {
+        kind: "slider",
+        labelKey: "menu.setup.base_income",
+        descriptionKey: "menu.setup.base_income.description",
+        min: RULES.baseIncomeRange.min,
+        max: RULES.baseIncomeRange.max,
+        step: RULES.baseIncomeRange.step,
+        bigStep: RULES.baseIncomeRange.step * 2,
+        default: setup.baseIncome,
+        format: (value) => t("menu.setup.base_income.value", { value }),
+        getValue: () => setup.baseIncome,
+        setValue: (value) => {
+          setup = { ...setup, baseIncome: value };
         },
       },
       { label: "menu.setup.cancel", onActivate: () => popScreen() },

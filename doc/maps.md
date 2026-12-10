@@ -58,14 +58,17 @@ dans `data/maps/classic/index.json`, son nom dans `data/i18n/fr/maps.json` et
 ## La configuration
 
 Ce qui se choisit avant de jouer une carte (`core/setup.js`) :
-`{ factions: [{ color, controller, team }], fog }`, une entrée par faction de la carte,
-dans l'ordre.
+`{ factions: [{ color, controller, team }], fog, baseIncome }`, une entrée par faction
+de la carte, dans l'ordre.
 
 - **Par défaut** (`defaultSetup`) : la couleur imposée par la carte, sinon la suivante
   de la palette, dans son ordre (rouge, bleu, jaune, vert, blanc, noir, violet, orange,
   turquoise, gris : la convention du genre pour les quatre premières), sans reprendre
   une couleur imposée ; un joueur au clavier (`human`) ; l'équipe proposée par la carte,
-  sinon `null` (seule) ; le brouillard de la carte.
+  sinon `null` (seule) ; le brouillard de la carte ; le revenu de base des règles
+  (`config/rules.js`/`baseIncome`, 100).
+- **Le revenu de base** : un entier dans l'intervalle des règles (`baseIncomeRange`, de
+  0 à 500) ; hors de lui, c'est une configuration mal formée.
 - **Les pilotes** : `human`, au clavier, ou `computer`, l'ordinateur. En attendant l'IA,
   une faction de l'ordinateur passe son tour.
 - **Les refus** (`setupProblem`) : `no_human`, aucune faction au clavier ; `one_team`,
@@ -89,6 +92,7 @@ sauvegarde (`doc/save.md`) : rien n'est caché ailleurs.
 |---|---|
 | `terrain` | la grille de la carte, recopiée : une partie ne dépend jamais du fichier de sa carte, qui peut changer ou disparaître |
 | `fog` | le brouillard de guerre, `true` ou `false`, recopié de la carte |
+| `baseIncome` | le revenu de base de chaque faction à chaque début de tour, entier d'au moins 0, choisi à la configuration (`doc/rules.md`/"Déroulement d'un tour") |
 | `flares` | les fusées éclairantes allumées, `{ faction, x, y, radius }`, dans l'ordre où elles ont été tirées : la faction qui l'a tirée, jamais une faction qui a perdu, la case visée, sur le plateau, et le rayon éclairé, recopié des données au tir. Aucune à la création ; une fusée s'éteint au début du tour suivant de sa faction (`doc/rules.md`/"Fusées éclairantes"). |
 | `factions` | `{ id, team, controller, defeated, funds }` dans l'ordre de jeu, l'équipe toujours écrite ; `controller` dit qui pilote la faction : `human` (au clavier) ou `computer` (l'ordinateur). Une carte ne le dit pas : c'est un choix de la configuration. `defeated` : la faction a perdu (`doc/rules.md`/"Victoire et défaite"), elle ne joue plus, jusqu'à la fin de la partie. `funds` : ses fonds de guerre, un entier à partir de 0 (`doc/rules.md`/"Déroulement d'un tour"). |
 | `units` | `{ id, type, faction, number, x, y, status, passed, captured, integrity, ammo, materials, level, experience, hidden, spent, halted, cargo }`, les unités sur la carte, triées par `id` ; `cargo` : les unités à bord (`doc/rules.md`/"Transport d'unités"), triées par `id`, au plus la capacité du type, de la faction du transport et d'une locomotion qu'il accepte ; une unité à bord n'a que `{ id, type, faction, number, integrity, ammo, materials, level, experience }`, ni case, ni statut de tour, ni chargement à elle (rien ne s'imbrique) ; ses id et numéro comptent avec ceux de la carte : à la création, chaque transport est suivi de son chargement dans l'ordre des ids ; `spent` : les points de mouvement dépensés pendant le tour de sa faction, de 0 à son mouvement, et `halted` : l'unité est là où une interruption l'a laissée, sans s'y être arrêtée (`doc/rules.md`/"Vocabulaire") ; tous deux remis à zéro au début du tour de sa faction ; `hidden` : l'unité est furtive (`doc/rules.md`/"Visibilité", `core/stealth.js`), faux à la création ; seule sa forme se vérifie, puisque des capacités pourront un jour rendre furtive hors des conditions naturelles ; `number` : son numéro dans les annonces, à partir de 1, unique parmi les unités de sa faction et de son type (`doc/rules.md`/"Les unités") ; `status` dit où en est l'unité dans le tour de sa faction : `ready` (peut se déplacer puis agir), `moved` (s'est déplacée, peut encore agir), `done` (a fini son tour). `passed` : son joueur lui a fait passer son tour (`doc/rules.md`/"Plateau, actions et déplacements"), toujours faux pour une unité au statut `done`. `captured` : l'unité a capturé pendant ce tour (`doc/rules.md`/"Capture"), vrai seulement pour une unité `done` de la faction qui joue ; la fin du tour de sa faction l'efface. Toutes les unités d'une faction redeviennent `ready`, sans marque, au début de son tour. `integrity` : de 1 à 100 (100 : indemne, l'état de toute unité neuve) ; à 0, l'unité est retirée de la partie, jamais gardée à 0. `ammo` : ses munitions, de 0 à la réserve de son type (`doc/content.md`), pleine à la création. `materials` : ses matériaux, de 0 à la réserve de son type, pleine à la création, jamais regagnés (`doc/rules.md`/"Matériaux et déploiement"). `level` : son niveau, de 0 au maximum (`doc/rules.md`/"Niveaux et expérience"), 0 à la création ; `experience` : ses points vers le niveau suivant, de 0 au niveau actuel (il en faut le niveau plus 1), toujours 0 au niveau maximum. |

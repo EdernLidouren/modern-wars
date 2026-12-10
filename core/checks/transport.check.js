@@ -12,7 +12,6 @@ import { stateMigrations } from "../migrations.js";
 import { attackUnit, endTurn, embarkUnit, unloadUnit, launchUnit, availableActions } from "../turn.js";
 import { embarkTargets, unloadOptions, launchOptions } from "../transport.js";
 import { validateContent } from "../content.js";
-import { RULES } from "../../config/rules.js";
 import { MAPS } from "../../data/maps/index.js";
 import { gameFromMap } from "../setup.js";
 import { CONTENT } from "../../data/content/index.js";
@@ -181,12 +180,12 @@ export default function checkTransport(run) {
   run.section("réparation du chargement", () => {
     // Au début du tour rouge suivant, avec `funds`, sans revenu : un soldat
     // à 50 à bord, 10 la tranche (10 % de ses 100).
-    const rules = { ...RULES, baseIncome: 0 };
     const nextRedTurn = (type, funds) => {
       const state = scene([{ type, faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }]);
       state.units[0].cargo[0].integrity = 50;
       state.factions[0].funds = funds;
-      return endTurn(endTurn(state, content, rules).state, content, rules).state;
+      state.baseIncome = 0;
+      return endTurn(endTurn(state, content).state, content).state;
     };
     const repaired = nextRedTurn("ferry", 100);
     run("à bord d'un bac : +20", 70, unitById(repaired, 1).cargo[0].integrity);
