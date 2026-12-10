@@ -1,8 +1,122 @@
 {
-  "weapon.air_missiles.name": { "base": "missiles air-sol", "gender": "m" },
-  "weapon.heavy_machine_gun.name": { "base": "mitrailleuse lourde", "gender": "f" },
-  "weapon.light_cannon.name": { "base": "canon léger", "gender": "m" },
-  "weapon.light_machine_gun.name": { "base": "mitrailleuse légère", "gender": "f" },
-  "weapon.naval_cannon.name": { "base": "canon naval", "gender": "m" },
-  "weapon.rifle.name": { "base": "fusil", "gender": "m" }
+  "weapon.air_missiles.name": {
+    "base": "missiles air-sol",
+    "gender": "m"
+  },
+  "weapon.air_to_air_missiles.name": {
+    "base": "missiles air-air",
+    "gender": "m"
+  },
+  "weapon.air_to_ground_missiles.name": {
+    "base": "missiles air-sol",
+    "gender": "m"
+  },
+  "weapon.anti_air_gun.name": {
+    "base": "canon antiaérien",
+    "gender": "m"
+  },
+  "weapon.anti_air_machine_gun.name": {
+    "base": "mitrailleuse antiaérienne",
+    "gender": "f"
+  },
+  "weapon.anti_air_missiles.name": {
+    "base": "missiles antiaériens",
+    "gender": "m"
+  },
+  "weapon.anti_ship_missiles.name": {
+    "base": "missiles antinavires",
+    "gender": "m"
+  },
+  "weapon.anti_tank_gun.name": {
+    "base": "canon antichar",
+    "gender": "m"
+  },
+  "weapon.assault_rifle.name": {
+    "base": "fusil d'assaut",
+    "gender": "m"
+  },
+  "weapon.bazooka.name": {
+    "base": "bazooka",
+    "gender": "m"
+  },
+  "weapon.bombs.name": {
+    "base": "bombes",
+    "gender": "f"
+  },
+  "weapon.cruise_missile.name": {
+    "base": "missile de croisière",
+    "gender": "m"
+  },
+  "weapon.heavy_anti_air_machine_gun.name": {
+    "base": "mitrailleuse antiaérienne lourde",
+    "gender": "f"
+  },
+  "weapon.heavy_machine_gun.name": {
+    "base": "mitrailleuse lourde",
+    "gender": "f"
+  },
+  "weapon.heavy_tank_gun.name": {
+    "base": "canon lourd",
+    "gender": "m"
+  },
+  "weapon.helicopter_machine_gun.name": {
+    "base": "mitrailleuse d'hélicoptère",
+    "gender": "f"
+  },
+  "weapon.homing_missiles.name": {
+    "base": "missiles à tête chercheuse",
+    "gender": "m"
+  },
+  "weapon.interceptor_machine_gun.name": {
+    "base": "mitrailleuse d'intercepteur",
+    "gender": "f"
+  },
+  "weapon.light_cannon.name": {
+    "base": "canon léger",
+    "gender": "m"
+  },
+  "weapon.light_machine_gun.name": {
+    "base": "mitrailleuse légère",
+    "gender": "f"
+  },
+  "weapon.light_naval_gun.name": {
+    "base": "canon naval léger",
+    "gender": "m"
+  },
+  "weapon.machine_gun.name": {
+    "base": "mitrailleuse",
+    "gender": "f"
+  },
+  "weapon.naval_cannon.name": {
+    "base": "canon naval",
+    "gender": "m"
+  },
+  "weapon.oversized_gun.name": {
+    "base": "canon démesuré",
+    "gender": "m"
+  },
+  "weapon.rifle.name": {
+    "base": "fusil",
+    "gender": "m"
+  },
+  "weapon.rockets.name": {
+    "base": "roquettes",
+    "gender": "f"
+  },
+  "weapon.rotary_machine_gun.name": {
+    "base": "mitrailleuse rotative",
+    "gender": "f"
+  },
+  "weapon.shells.name": {
+    "base": "obus",
+    "gender": "m"
+  },
+  "weapon.tank_gun.name": {
+    "base": "canon de char",
+    "gender": "m"
+  },
+  "weapon.torpedoes.name": {
+    "base": "torpilles",
+    "gender": "f"
+  }
 }

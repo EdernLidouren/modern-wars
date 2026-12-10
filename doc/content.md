@@ -163,9 +163,18 @@ couverture, coûts de recrutement ÷ 10, sans carburant ni trains).
   chenilles), hélicoptère et avion (aériens, partout), navire, sous-marin, amphibie.
   L'amphibie va à terre comme l'infanterie, et sur l'eau comme un sous-marin, la houle
   exceptée.
-- **Unités et armes : encore de test**, en attendant leur tour : infanterie (qui
+- **Armes : définitives**, 26 armes, celles que portent les unités hors trains.
+  Portée minimale à 1 au moins ; une arme qui tire de loin ne tire pas après un
+  déplacement (`afterMove` faux), ni le canon antichar et le canon naval léger, qui
+  portent de 1 à 3 cases : ils ripostent au contact (`doc/rules.md`/"Combat"). Les
+  dégâts contre les zones sont nouveaux, l'ancien jeu n'attaquait pas les zones :
+  bombes, canons navals, roquettes et obus en tête, les canons de char ensuite, rien
+  pour les armes légères ni les armes antiaériennes ou antinavires.
+- **Unités : encore de test**, en attendant leur tour : infanterie (qui
   capture), tank léger, hélicoptère, corvette, génie (un véhicule sans arme qui
   réapprovisionne ses voisines et transporte une infanterie), chaland (un transport
   naval sans arme, deux places pour l'infanterie, les véhicules et les tanks). Les
-  zones ne recrutent qu'elles. Ses valeurs sont provisoires, armes comprises : de quoi
-  vérifier que le combat fonctionne, sans rien d'équilibré.
+  zones ne recrutent qu'elles. Leurs valeurs sont provisoires, comme les quatre armes
+  de test qu'elles sont seules à porter (fusil, canon léger, mitrailleuse légère,
+  missiles de l'hélicoptère) : de quoi vérifier que le combat fonctionne, sans rien
+  d'équilibré.
