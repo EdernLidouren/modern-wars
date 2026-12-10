@@ -23,7 +23,7 @@ la partie (`doc/maps.md`/"La configuration"), titrée par son nom :
     factions n'en partagent jamais une, et changer la sienne ne touche jamais une
     autre faction) ; une couleur imposée par la carte se lit sans se changer ;
   - **statut** : joueur, au clavier, ou ordinateur, qui passe son tour en attendant
-    l'IA (`core/computer.js`) ;
+    l'IA (`ai/index.js`) ;
   - **équipe** : seule, ou un nom d'équipe (or, argent, bronze, fer) ; les factions
     d'une même équipe sont alliées ;
   - « Retour » : le résumé de la faction suit ses réglages ;

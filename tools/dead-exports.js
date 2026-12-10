@@ -78,11 +78,11 @@ function exportedNames(code) {
 }
 
 // Fichiers faits pour les seules vérifications : leurs fixtures
-// (core/checks/, lib/checks/) et leur moteur (lib/check.js).
+// (core/checks/, lib/checks/, ai/checks/) et leur moteur (lib/check.js).
 // Leurs exports ne servent qu'aux vérifications, par construction : jamais
 // rapportés.
 const isCheckInfrastructure = (file) =>
-  /[\\/](?:core|lib)[\\/]checks[\\/]/.test(file) || file === join(ROOT, "lib", "check.js");
+  /[\\/](?:core|lib|ai)[\\/]checks[\\/]/.test(file) || file === join(ROOT, "lib", "check.js");
 
 // Les outils : tools/.
 const isTool = (file) => file.startsWith(join(ROOT, "tools") + sep);

@@ -1,11 +1,15 @@
-// L'ORDINATEUR — ce que fait une faction pilotée par l'ordinateur
-// (`controller: "computer"`, core/setup.js). En attendant l'IA
-// (doc/rules.md/"Extensions prévues"), elle passe son tour : de quoi déjà
-// jouer seul contre une faction immobile, et tester. L'IA remplacera ce
-// module : elle jouera des gestes du core (core/turn.js), comme un joueur.
+// L'IA — l'entrée unique du répertoire ai/, la seule que le reste du jeu
+// importe (main.js, view/game-screen.js) : les tours des factions pilotées
+// par l'ordinateur (`controller: "computer"`, core/setup.js). Le répertoire
+// et ses règles : doc/ai.md.
+//
+// Chaque faction de l'ordinateur joue ses gestes (ai/turn.js/
+// playFactionTurn), puis finit son tour par le geste du core, comme un
+// joueur.
 
-import { endTurn } from "./turn.js";
+import { endTurn } from "../core/turn.js";
 import { RULES } from "../config/rules.js";
+import { playFactionTurn } from "./turn.js";
 
 // Les tours des factions de l'ordinateur, à partir de `state`, jusqu'à celui
 // d'une faction au clavier ou à la fin de la partie.
@@ -22,7 +26,8 @@ export function playComputerTurns(state, content, rules = RULES) {
   let played = 0;
   const controllerOf = (next) => next.factions.find((faction) => faction.id === next.currentFaction).controller;
   while (winner === null && controllerOf(current) === "computer" && played < current.factions.length) {
-    const result = endTurn(current, content, rules);
+    const turn = playFactionTurn(current, content, rules);
+    const result = endTurn(turn.state, content, rules);
     if (result.status !== "ok") break;
     current = result.state;
     defeated.push(...result.defeated);

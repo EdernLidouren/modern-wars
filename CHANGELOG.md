@@ -322,6 +322,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   jamais regagnée. Le porte-avions en a 4, et déploie un hydravion sur une case
   adjacente pour son prix, un matériau et son action. Sauvegarde en version 19, avec sa
   migration.
+- L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
+  importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
+- Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement
+  est une action de l'unité transportée ; les zones ennemies restent infranchissables.
 - La corvette devient l'escorte anti-sous-marine bon marché : +30 % de défense contre
   les sous-marins, vision 3, deux munitions.
 - Le revenu de base se règle à la configuration de la partie, de 0 à 500 par pas de 50,

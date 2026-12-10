@@ -723,10 +723,13 @@ Elles sont listées pour que l'architecture ne les empêche pas plus tard.
 
 ## À valider en jeu
 
+Rien pour l'instant. Tranchés le 2026-12-10, avant l'IA, qui les appliquera :
+
 - **Blocage** : l'unité garde son action, et peut donc attaquer l'unité qu'elle vient
-  de repérer. Si c'est trop fort, lui retirer l'action.
-- **Embarquement comme action de l'unité transportée** : à confirmer à l'usage.
-- **Zones ennemies infranchissables** : voir Règles réglables.
+  de repérer.
+- **Embarquement** : une action de l'unité transportée.
+- **Zones ennemies infranchissables** : la règle réglable reste active par défaut
+  (voir Règles réglables).
 
 
 ## Notes pour le code

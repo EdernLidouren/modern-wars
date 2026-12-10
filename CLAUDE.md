@@ -115,6 +115,8 @@ core/                   # règles du jeu, headless
 config/                 # valeurs pures, préférences et règles réglables
 data/i18n/              # fr/ et en/ : un JSON par domaine, MÊMES noms des deux côtés
 view/                   # présentation : écrans, menus/, sons d'interface, sauvegarde
+ai/                     # l'IA, retravaillée librement : seule entrée ai/index.js
+  checks/
 ```
 
 ## Conventions de code
@@ -144,6 +146,8 @@ view/                   # présentation : écrans, menus/, sons d'interface, sau
   `doc/content.md`. **Cartes et état de partie** — `doc/maps.md`.
 - **Analyse de la carte** (régions d'accès, plus tard groupes et passages, communes au
   joueur et à l'IA) — `doc/map-analysis.md`.
+- **L'IA** — `doc/ai.md`. Un répertoire à part, `ai/`, qui lit le core sans que le core
+  le connaisse ; ses réglages vivent chez elle, pas dans `config/`.
 - **Accessibilité** — `doc/accessibility.md`. **L'écran de partie** (modes, annonces,
   menus d'actions) — `doc/interface.md`.
 - **Raccourcis et aide** — `doc/help.md`.

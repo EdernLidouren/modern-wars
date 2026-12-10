@@ -18,8 +18,8 @@
 // (./<domaine>.check.js — le contenu du jeu, "content", l'état de partie et les cartes, "game", les
 // déplacements et la vue de faction, "movement", la vision et le brouillard, "visibility", la furtivité, "stealth", les fusées éclairantes, "flares", les matériaux et le déploiement, "deploy", le déplacement case par case, "interruption", le transport, "transport", les bonus, "bonuses", le calcul du combat,
 // "combat", l'attaque des zones, "siege", le relevé de la carte, "survey", les menaces, "threats", les régions d'accès, "regions", les itinéraires, "routes", les groupes d'unités, "groups", les passages, "passages", la configuration d'une partie, "setup", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history", le début de tour, "upkeep") ;
-// le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
-// (lib/checks/).
+// le contenu des textes ("i18n-content") ; l'IA, "ai" (ai/checks/) ; les
+// mécanismes portables de lib/ (lib/checks/).
 //
 // Ajouter un domaine : un fichier <domaine>.check.js qui exporte par défaut
 // `function check<Domaine>(run)`, et sa ligne dans SUITES (l'ordre de SUITES
@@ -54,6 +54,8 @@ import checkRecruit from "./recruit.check.js";
 import checkHistory from "./history.check.js";
 import checkUpkeep from "./upkeep.check.js";
 import checkTurn from "./turn.check.js";
+// Domaine de l'IA (ai/checks/).
+import checkAi from "../../ai/checks/ai.check.js";
 // Domaines de lib/ (mécanismes portables).
 import checkI18n from "../../lib/checks/i18n.check.js";
 import checkInput from "../../lib/checks/input.check.js";
@@ -87,6 +89,7 @@ const SUITES = [
   { name: "passages", check: checkPassages },
   { name: "setup", check: checkSetup },
   { name: "turn", check: checkTurn },
+  { name: "ai", check: checkAi },
   { name: "capture", check: checkCapture },
   { name: "recruit", check: checkRecruit },
   { name: "history", check: checkHistory },

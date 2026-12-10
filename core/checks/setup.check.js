@@ -1,14 +1,11 @@
 // Vérifications du core — domaine « setup ». La configuration d'une partie
 // (core/setup.js) : le fichier d'une carte, ses factions numérotées, les
 // valeurs par défaut qu'il propose (couleurs, équipes, brouillard), la partie
-// créée d'après une configuration, et ses refus ; puis les factions de
-// l'ordinateur, qui passent leur tour en attendant l'IA (core/computer.js). Lancées par
+// créée d'après une configuration, et ses refus. Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js setup`).
 
 import { defaultSetup, setupProblem, gameFromMap, MAX_FACTIONS } from "../setup.js";
 import { validateGameState } from "../game.js";
-import { playComputerTurns } from "../computer.js";
-import { endTurn } from "../turn.js";
 import { validateContent } from "../content.js";
 import { MAPS, CLASSIC_MAP_IDS } from "../../data/maps/index.js";
 import { CONTENT } from "../../data/content/index.js";
@@ -96,17 +93,6 @@ export default function checkSetup(run) {
     const imposed = { factions: [{ color: "blue", controller: "human", team: null }, { color: "red", controller: "human", team: null }], fog: false, baseIncome: 100 };
     run("refusée : configuration : une couleur imposée changée", true, failsWith(() => gameFromMap(mapFile([{ color: "red" }, {}]), content, imposed), "impose"));
     run("refusée : configuration : un revenu de base hors de l'intervalle", true, failsWith(() => gameFromMap(mapFile(), content, { ...defaultSetup(mapFile(), content), baseIncome: 600 }), "revenu de base"));
-  });
-
-  run.section("l'ordinateur passe son tour", () => {
-    const pilots = (controllers) => ({ factions: controllers.map((controller, i) => ({ color: ["red", "blue", "yellow"][i], controller, team: null })), fog: false, baseIncome: 100 });
-    const start = gameFromMap(mapFile([{}, {}, {}]), content, pilots(["human", "computer", "computer"]));
-    run.same("au tour d'un joueur : rien", { played: 0, current: "red" }, (({ played, state }) => ({ played, current: state.currentFaction }))(playComputerTurns(start, content)));
-    const after = playComputerTurns(endTurn(start, content).state, content);
-    run.same("chaque faction de l'ordinateur passe, jusqu'au joueur", { played: 2, current: "red", turn: 2 }, { played: after.played, current: after.state.currentFaction, turn: after.state.turn });
-    run("l'état reste valide", true, validateGameState(after.state, content).success);
-    const robots = gameFromMap(mapFile(), content, pilots(["computer", "computer"]));
-    run("sans joueur : au plus un tour par faction, jamais sans fin", 2, playComputerTurns(robots, content).played);
   });
 
   run.section("les cartes du jeu", () => {

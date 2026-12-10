@@ -84,7 +84,7 @@ import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 import { openConfirmation } from "./menus/confirmation.js";
-import { playComputerTurns } from "../core/computer.js";
+import { playComputerTurns } from "../ai/index.js";
 import { unitName, numbered, coordinateOf, unitAt, unitProgress, withIntegrity, zoneName, knownZoneAt, inSight, groundText, cellText, byReadingOrder, withSentence, pref } from "./game-texts.js";
 import { factionInfo, integrityInfo, ammoInfo, visionInfo, movementInfo, levelInfo, weaponsInfo, subjectBonuses, subjectName, againstName, signed, bonusInfo } from "./info-texts.js";
 import { journalOf, historyText, historyCell, hasHistoryEvents } from "./history-text.js";
@@ -1814,7 +1814,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
 
   // La main vient de passer (`result` : celui d'une transaction qui finit le
   // tour, { state, defeated, winner }) : les factions de l'ordinateur passent
-  // à leur tour jusqu'à un joueur (core/computer.js), et le nouvel état est
+  // à leur tour jusqu'à un joueur (ai/index.js), et le nouvel état est
   // posé. -> le même résultat, mis à jour : ses éliminations comptent aussi
   // celles des tours passés.
   function passToPlayer(result) {
