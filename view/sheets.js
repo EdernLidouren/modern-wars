@@ -100,7 +100,8 @@ export function groundSheet(state, content, x, y) {
   return { title: seen ? withIntegrity(zoneName(zone), zone) : zoneName(zone), lines };
 }
 
-// Ce que fait un sol, zone ou terrain : sa couverture, ce qu'il permet, ce
+// Ce que fait un sol, zone ou terrain : sa couverture, ce qu'il permet (et
+// la vision qu'il donne), ce
 // que coûte d'y entrer pour chaque locomotion, et qui ne le peut pas.
 function groundLines(content, ground) {
   const locomotions = Object.keys(content.locomotions);
@@ -108,6 +109,8 @@ function groundLines(content, ground) {
   const lines = [t("game.sheet.cover", { cover: ground.cover })];
   if (ground.conceals) lines.push(t("game.sheet.conceals"));
   if (ground.landing) lines.push(t("game.sheet.landing"));
+  const bonuses = Object.entries(ground.visionBonus);
+  if (bonuses.length > 0) lines.push(t("game.sheet.vision_bonus", { bonuses: bonuses.map(([classId, bonus]) => t("game.sheet.vision_bonus_item", { class: t(`class.${classId}.name`), bonus })) }));
   const allowed = locomotions.filter((id) => ground.moveCosts[id] !== undefined);
   const blocked = locomotions.filter((id) => ground.moveCosts[id] === undefined);
   if (allowed.length > 0) lines.push(t("game.sheet.move_costs", { costs: allowed.map((id) => t("game.sheet.move_cost", { locomotion: name(id), cost: ground.moveCosts[id] })) }));

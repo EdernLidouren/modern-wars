@@ -10,7 +10,7 @@ import { areAllied } from "../core/game.js";
 import { RULES } from "../config/rules.js";
 import { WEAPON_SLOTS, ALL_CLASSES } from "../core/content.js";
 import { unitBonuses, zoneBonuses, bonusCategories, BONUS_KINDS } from "../core/bonuses.js";
-import { unitVision, zoneVision } from "../core/visibility.js";
+import { unitVision, zoneVision, groundVisionBonus } from "../core/visibility.js";
 import { movementLeft } from "../core/movement.js";
 import { unitName, unitProgress, zoneName, withSentence } from "./game-texts.js";
 
@@ -60,11 +60,13 @@ export function ammoInfo(content, unit) {
 }
 
 // S : le champ de vision, de l'unité, de la zone, ou des deux, tel que le
-// core le calcule (core/visibility.js).
+// core le calcule (core/visibility.js). Celui d'une unité dit la part que
+// lui donne le sol de sa case : « Vision 4, dont 2 du terrain. »
 export function visionInfo(state, content, unit, zone) {
   if (!unit) return t("game.info.vision", { vision: zoneVision(state, content, zone) });
   const ownVision = unitVision(state, content, unit);
-  if (!zone) return t("game.info.vision", { vision: ownVision });
+  const bonus = groundVisionBonus(state, content, unit);
+  if (!zone) return bonus > 0 ? t("game.info.vision_ground", { vision: ownVision, bonus }) : t("game.info.vision", { vision: ownVision });
   return t("game.info.vision_both", { unit: nameRef(`unit.${unit.type}.name`), unitVision: ownVision, zone: zoneName(zone), zoneVision: zoneVision(state, content, zone) });
 }
 

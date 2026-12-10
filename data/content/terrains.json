@@ -50,6 +50,9 @@
       "helicopter": 1,
       "infantry": 2,
       "plane": 1
+    },
+    "visionBonus": {
+      "infantry": 2
     }
   },
   "plain": {

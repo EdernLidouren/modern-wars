@@ -160,7 +160,8 @@ sans annonce, comme Entrée.
 - **A** : les munitions de l'unité, « 2 sur 3 munitions. », ou « Aucune munition
   particulière. » pour une unité sans réserve : « aucune munition » laisserait croire à
   une réserve vide.
-- **S** : le champ de vision, « Vision 3. », ou « Infanterie vision 2, ville vision 1. »
+- **S** : le champ de vision, « Vision 3. », « Vision 4, dont 2 du terrain. » pour une
+  unité que son sol fait voir plus loin, ou « Infanterie vision 2, ville vision 1. »
 - **D** : le mouvement restant sur son maximum, la locomotion et, pour une unité de la
   faction qui joue, le statut : « 6 sur 6 mouvement, hélicoptère, déplacement
   possible. », « 0 sur 6 mouvement, tank, déplacement fait. », « 2 sur 6 mouvement,
@@ -537,7 +538,8 @@ avant ce qu'elle vaut, qu'un joueur qui la connaît passe d'une flèche.
 - **Zone** : faction, intégrité et classe, jauge de capture en cours, quartier général,
   revenu, unités recrutées avec leur prix ici, classes réparées et réapprovisionnées,
   coût de sa réparation, vision, bonus (fortifications), puis ce que fait son sol.
-- **Terrain**, et le sol d'une zone : couverture, furtivité, débarquement maritime, coût
+- **Terrain**, et le sol d'une zone : couverture, furtivité, débarquement maritime,
+  vision en plus par classe (« Vision en plus : infanterie +2. »), coût
   de déplacement par locomotion, locomotions qui ne peuvent pas y entrer.
 - **Type recrutable** (depuis le menu de recrutement) : voir « Recruter ».
 

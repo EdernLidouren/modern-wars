@@ -21,10 +21,22 @@
 // (core/game.js) se sert de lui pour vérifier ce que savent les factions.
 
 // La portée de vision d'une unité, en pas (doc/rules.md/"Géométrie"). Le
-// SEUL endroit où elle se lit : un effet qui la changera (terrain, météo,
-// scénario) s'ajoutera ici, comme les sources de bonus (core/bonuses.js).
+// SEUL endroit où elle se lit : un effet qui la changera (météo, scénario)
+// s'ajoutera ici, comme les sources de bonus (core/bonuses.js).
+// Le sol de sa case lui en ajoute, selon sa classe (`visionBonus` des
+// terrains et des zones, core/content.js) : l'infanterie en montagne.
 export function unitVision(state, content, unit) {
-  return content.units[unit.type].vision;
+  return content.units[unit.type].vision + groundVisionBonus(state, content, unit);
+}
+
+// Ce que le sol de la case de `unit` ajoute à sa vision, selon sa classe ;
+// 0 sans bonus. La zone de la case, s'il y en a une, remplace le terrain
+// (le même choix que core/game.js/groundAt, recopié ici : ce fichier ne
+// dépend pas de core/game.js).
+export function groundVisionBonus(state, content, unit) {
+  const zone = state.zones.find((candidate) => candidate.x === unit.x && candidate.y === unit.y);
+  const ground = zone ? content.zones[zone.type] : content.terrains[state.terrain[unit.y][unit.x]];
+  return ground.visionBonus[content.units[unit.type].class] ?? 0;
 }
 
 // La portée de vision d'une zone, en pas ; 0 possible : elle ne voit alors

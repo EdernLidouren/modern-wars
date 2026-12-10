@@ -79,7 +79,7 @@ export default function checkContent(run) {
     expected.classes.rover.zone = false;
     // Un sol ne cache pas et ne permet pas le débarquement maritime, par
     // défaut (doc/content.md).
-    for (const ground of [expected.terrains.field, expected.terrains.cliff, expected.zones.town]) Object.assign(ground, { conceals: false, landing: false });
+    for (const ground of [expected.terrains.field, expected.terrains.cliff, expected.zones.town]) Object.assign(ground, { conceals: false, landing: false, visionBonus: {} });
     run.same("contenu minimal : rendu tel quel, défauts posés", expected, content);
     run("registre gelé : une table", true, Object.isFrozen(content.terrains));
     run("registre gelé : une entrée en profondeur", true, Object.isFrozen(content.terrains.field.moveCosts));
@@ -223,6 +223,10 @@ export default function checkContent(run) {
     refused("fusées : un champ inconnu", (raw) => (raw.units.gunner.flare = { range: 6, radius: 2, color: "red" }));
     refused("fusées sans munition pour les tirer", (raw) => (raw.units.scout.flare = { range: 6, radius: 2 }));
     run.same("déploiement : accepté", [2, ["scout"]], (() => { const raw = minimal(); raw.units.gunner.materials = 2; raw.units.gunner.deploys = ["scout"]; raw.units.scout.cost = 10; const unit = validateContent(raw).units.gunner; return [unit.materials, unit.deploys]; })());
+    run.same("vision donnée par le sol : acceptée", { troop: 2 }, (() => { const raw = minimal(); raw.terrains.field.visionBonus = { troop: 2 }; return validateContent(raw).terrains.field.visionBonus; })());
+    refused("vision donnée à une classe de zone", (raw) => (raw.terrains.field.visionBonus = { structure: 2 }));
+    refused("vision donnée à une classe inconnue", (raw) => (raw.terrains.field.visionBonus = { ghost: 2 }));
+    refused("un bonus de vision nul", (raw) => (raw.terrains.field.visionBonus = { troop: 0 }));
     refused("des matériaux négatifs", (raw) => (raw.units.gunner.materials = -1));
     refused("déploiement sans matériau pour le payer", (raw) => { raw.units.scout.cost = 10; raw.units.gunner.deploys = ["scout"]; });
     refused("déploiement d'un type inconnu", (raw) => { raw.units.gunner.materials = 1; raw.units.gunner.deploys = ["ghost"]; });

@@ -184,6 +184,12 @@ mêmes noms ; ce point sera réévalué pendant les tests.
 
 - **Champ de vision** : chaque unité et chaque zone a une vision, qui dit quelles cases
   elle voit. Une unité a toujours au moins 1 de vision ; une zone peut avoir 0.
+- **Vision donnée par le sol** : un terrain ou une zone peut ajouter de la vision aux
+  unités d'une classe posées dessus (`visionBonus`, `doc/content.md`). La montagne
+  donne +2 à l'infanterie : un poste d'observation bon marché, qui ne remplace pas un
+  éclaireur ou un avion. Seules l'infanterie, le grenadier et le commando y montent ;
+  le motard, de classe infanterie lui aussi, ne s'y déplace pas. Une zone remplace le
+  terrain de sa case, son bonus compris.
 - **Brouillard de guerre** (option de partie, donnée par la carte pour l'instant) :
   pour chaque faction, il masque les cases hors du champ de vision de ses zones et
   unités. Une case masquée laisse voir son terrain et sa zone, mais pas l'unité qui s'y

@@ -322,6 +322,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   jamais regagnée. Le porte-avions en a 4, et déploie un hydravion sur une case
   adjacente pour son prix, un matériau et son action. Sauvegarde en version 19, avec sa
   migration.
+- L'infanterie voit 2 cases plus loin depuis une montagne, par un bonus de vision par
+  classe que tout terrain ou zone peut donner ; la fiche du terrain et l'information de
+  vision le disent.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

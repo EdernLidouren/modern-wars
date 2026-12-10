@@ -5,18 +5,19 @@
 // vérifié à la relecture d'un état. Lancées par core/checks/index.js/
 // runChecks (`node tools/run-checks.js visibility`).
 
-import { visibleCells, visibleUnits, canSee, cellIndex, refreshKnowledge, knownFaction } from "../visibility.js";
+import { visibleCells, visibleUnits, canSee, cellIndex, refreshKnowledge, knownFaction, unitVision } from "../visibility.js";
 import { createGame, validateGameState, zoneAt } from "../game.js";
 import { moveUnit } from "../turn.js";
 import { validateContent } from "../content.js";
 
-// Un contenu à part : un éclaireur qui voit à 2, une sentinelle à 1 ; une
-// tour qui voit à 2, une cabane aveugle.
+// Un contenu à part : un éclaireur qui voit à 2, une sentinelle à 1, un
+// drone à 2 (une autre classe) ; une tour qui voit à 2, une cabane aveugle ;
+// un sommet, où la troupe voit 2 cases plus loin.
 const content = validateContent({
   factions: { red: {}, green: {}, blue: {} },
-  classes: { troop: {}, structure: { zone: true } },
+  classes: { troop: {}, machine: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface", family: "land" } },
-  terrains: { field: { moveCosts: { foot: 1 }, cover: 0 } },
+  terrains: { field: { moveCosts: { foot: 1 }, cover: 0 }, peak: { moveCosts: { foot: 1 }, cover: 0, visionBonus: { troop: 2 } } },
   zones: {
     tower: { class: "structure", moveCosts: { foot: 1 }, cover: 0, vision: 2 },
     hut: { class: "structure", moveCosts: { foot: 1 }, cover: 0, vision: 0 },
@@ -25,6 +26,7 @@ const content = validateContent({
   units: {
     scout: { class: "troop", locomotion: "foot", movement: 3, vision: 2 },
     sentry: { class: "troop", locomotion: "foot", movement: 3, vision: 1 },
+    drone: { class: "machine", locomotion: "foot", movement: 3, vision: 2 },
   },
 });
 
@@ -115,6 +117,23 @@ export default function checkVisibility(run) {
     // Un geste du tour met à jour : l'éclaireur avance, voit la tour.
     const moved = moveUnit(changed, content, 1, 1, 1).state;
     run("après un déplacement, la tour vue : le rouge sait qu'elle est neutre", null, knownFaction(zoneAt(moved, 2, 0), "red"));
+  });
+
+  run.section("vision donnée par le sol", () => {
+    // L'éclaireur rouge, une troupe, sur un sommet en (0, 1) : il voit à 4.
+    const state = scene();
+    state.terrain[1][0] = "peak";
+    run("l'éclaireur au sommet voit à 2 + 2", 4, unitVision(state, content, state.units[0]));
+    run("rien ne voit (3, 0) depuis le champ", false, sees(scene(), "red", 3, 0));
+    run("depuis le sommet, il voit (3, 0), à 4 pas", true, sees(state, "red", 3, 0));
+    const drone = structuredClone(state);
+    drone.units[0].type = "drone";
+    run("un drone, d'une autre classe, n'y gagne rien", 2, unitVision(drone, content, drone.units[0]));
+    // La tour verte en (2, 0) remplace le sommet posé dessous.
+    const zone = structuredClone(state);
+    zone.terrain[0][2] = "peak";
+    Object.assign(zone.units[0], { x: 2, y: 0 });
+    run("sur une zone, le terrain dessous ne compte pas", 2, unitVision(zone, content, zone.units[0]));
   });
 
   run.section("validation", () => {

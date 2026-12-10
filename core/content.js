@@ -36,7 +36,11 @@
 //                   conceals?: vrai si une unité de surface peut s'y
 //                   dissimuler (faux par défaut),
 //                   landing?: vrai si un transport naval peut y embarquer et
-//                   débarquer des unités (faux par défaut) }
+//                   débarquer des unités (faux par défaut),
+//                   visionBonus?: { <classe d'unité>: entier >= 1 }, les
+//                   cases de vision en plus d'une unité de cette classe
+//                   posée là ({} par défaut) : l'infanterie en montagne
+//                   (doc/rules.md/"Visibilité") }
 //                 une locomotion ABSENTE de moveCosts ne peut ni traverser
 //                 ni occuper ce terrain (doc/rules.md/"Empilement et
 //                 traversée") ; `cover` réduit les dégâts subis par une
@@ -44,7 +48,7 @@
 //                 permet la furtivité (doc/rules.md/"Visibilité") ;
 //                 `landing`, le débarquement maritime (doc/rules.md/
 //                 "Transport d'unités").
-//   zones       : { class, moveCosts, cover, conceals?, landing?, production?, headquarters?, fallback?,
+//   zones       : { class, moveCosts, cover, conceals?, landing?, visionBonus?, production?, headquarters?, fallback?,
 //                   recruits?, prices?, vision?, repairCost?, repairs?, resupplies?,
 //                   defenseBonus?, factionAttackBonus?, factionDefenseBonus? }
 //                 — les types de zone (ville,
@@ -257,7 +261,7 @@ export function validateContent(raw) {
   }
 
   const terrains = {};
-  for (const [id, entry] of Object.entries(raw.terrains)) terrains[id] = validateGround(entry, `terrains.${id}`, locomotions, fail);
+  for (const [id, entry] of Object.entries(raw.terrains)) terrains[id] = validateGround(entry, `terrains.${id}`, locomotions, classes, fail);
   const zones = {};
   for (const [id, entry] of Object.entries(raw.zones)) {
     const where = `zones.${id}`;
@@ -280,7 +284,7 @@ export function validateContent(raw) {
     // Les types recrutés se vérifient une fois les unités lues (plus bas).
     zones[id] = {
       class: classId,
-      ...validateGround(ground, where, locomotions, fail),
+      ...validateGround(ground, where, locomotions, classes, fail),
       production,
       headquarters,
       fallback,
@@ -399,8 +403,8 @@ export function validateContent(raw) {
 // Le SOL d'une case, terrain ou zone (voir l'en-tête) : ses coûts de
 // mouvement, sa couverture, s'il cache et s'il permet le débarquement
 // maritime, validés et recopiés.
-function validateGround(entry, where, locomotions, fail) {
-  rejectUnknownFields(entry, ["moveCosts", "cover", "conceals", "landing"], where, fail);
+function validateGround(entry, where, locomotions, classes, fail) {
+  rejectUnknownFields(entry, ["moveCosts", "cover", "conceals", "landing", "visionBonus"], where, fail);
   if (!Number.isInteger(entry.cover) || entry.cover < 0 || entry.cover > 100) fail(`${where} : cover doit être un pourcentage entier de 0 à 100.`);
   const { conceals = false, landing = false } = entry;
   if (typeof conceals !== "boolean") fail(`${where} : conceals doit être vrai ou faux.`);
@@ -412,7 +416,15 @@ function validateGround(entry, where, locomotions, fail) {
     if (!Number.isInteger(cost) || cost < 1) fail(`${where}.moveCosts.${locomotion} : le coût doit être un entier >= 1 (absent = impraticable).`);
     moveCosts[locomotion] = cost;
   }
-  return { moveCosts, cover: entry.cover, conceals, landing };
+  const rawBonus = entry.visionBonus ?? {};
+  if (!isPlainObject(rawBonus)) fail(`${where} : visionBonus doit être un objet { <classe d'unité>: bonus }.`);
+  const visionBonus = {};
+  for (const [classId, bonus] of Object.entries(rawBonus)) {
+    if (!Object.hasOwn(classes, classId) || classes[classId].zone) fail(`${where}.visionBonus : « ${classId} » n'est pas une classe d'unité.`);
+    if (!Number.isInteger(bonus) || bonus < 1) fail(`${where}.visionBonus.${classId} : le bonus doit être un entier >= 1.`);
+    visionBonus[classId] = bonus;
+  }
+  return { moveCosts, cover: entry.cover, conceals, landing, visionBonus };
 }
 
 // Les fusées éclairantes d'une unité, relues : { range, radius }.
