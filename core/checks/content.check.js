@@ -270,6 +270,15 @@ export default function checkContent(run) {
         }
       }
     }
+    // Un terrain, une zone, une unité ont aussi leur description, la
+    // première ligne de leur fiche (view/sheets.js).
+    for (const [table, prefix] of [["terrains", "terrain"], ["zones", "zone"], ["units", "unit"]]) {
+      for (const id of Object.keys(CONTENT[table])) {
+        for (const [locale, texts] of Object.entries(LOCALE_TABLES)) {
+          if (texts[`${prefix}.${id}.description`] === undefined) missing.push(`${locale} : ${prefix}.${id}.description`);
+        }
+      }
+    }
     // Une faction nomme aussi ce qui lui appartient (« infanterie verte ») :
     // son gabarit `.member` en plus de son nom ; et sa couleur seule, pour la
     // configuration d'une partie (« couleur : rouge »).

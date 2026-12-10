@@ -513,7 +513,9 @@ la chose (`view/sheets.js`). Échap le referme.
   transporte (à sa faction et à ses alliés seulement, comme sur la case), puis le sol.
   La fiche s'ouvre par-dessus : Échap revient au choix.
 
-Contenu :
+Contenu, toujours précédé de la description du type, en première ligne (« Une troupe
+légère et mobile, capable de capturer les points stratégiques. ») : ce qu'est la chose
+avant ce qu'elle vaut, qu'un joueur qui la connaît passe d'une flèche.
 
 - **Unité** : faction, intégrité et classe, mouvement (restant, locomotion, état du
   tour), vision, munitions, niveau, chaque arme, bonus, ce qu'elle sait faire (capturer,

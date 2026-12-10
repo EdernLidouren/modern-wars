@@ -8,6 +8,10 @@
 // règles que les touches d'information (view/info-texts.js) : le chargement
 // d'un transport ennemi ne se dit pas, ni l'intégrité ou la jauge de
 // capture d'une zone dans le brouillard.
+//
+// La première ligne est la description du type (`unit.<id>.description`,
+// `zone.<id>.description`, `terrain.<id>.description`) : ce qu'est la chose,
+// avant ce qu'elle vaut. Le joueur qui la connaît passe à la suite.
 
 import { t, nameRef } from "../data/i18n/index.js";
 import { areAllied, captureThreshold } from "../core/game.js";
@@ -25,6 +29,7 @@ export function unitSheet(state, content, unit, carrier = null) {
     ? t("game.sheet.movement", { movement: type.movement, locomotion: nameRef(`locomotion.${type.locomotion}.name`) })
     : movementInfo(state, content, unit);
   const lines = [
+    t(`unit.${unit.type}.description`),
     factionInfo(state, unit, null),
     integrityInfo(content, unit, null),
     ...(carrier ? [t("game.sheet.aboard", { transport: unitName(carrier) })] : []),
@@ -48,6 +53,7 @@ export function unitSheet(state, content, unit, carrier = null) {
 export function typeSheet(content, zoneType, unitType) {
   const type = content.units[unitType];
   const lines = [
+    t(`unit.${unitType}.description`),
     t("game.sheet.price", { cost: recruitPrice(content, zoneType, unitType) }),
     t("game.sheet.class", { class: nameRef(`class.${type.class}.name`) }),
     t("game.sheet.movement", { movement: type.movement, locomotion: nameRef(`locomotion.${type.locomotion}.name`) }),
@@ -65,11 +71,11 @@ export function groundSheet(state, content, x, y) {
   const zone = knownZoneAt(state, x, y);
   if (!zone) {
     const terrain = state.terrain[y][x];
-    return { title: t(`terrain.${terrain}.name`), lines: groundLines(content, content.terrains[terrain]) };
+    return { title: t(`terrain.${terrain}.name`), lines: [t(`terrain.${terrain}.description`), ...groundLines(content, content.terrains[terrain])] };
   }
   const type = content.zones[zone.type];
   const seen = inSight(state, content, x, y);
-  const lines = [factionInfo(state, null, zone)];
+  const lines = [t(`zone.${zone.type}.description`), factionInfo(state, null, zone)];
   // Ce qui change sans qu'on le voie ne se dit que de ce qu'on voit.
   if (seen) {
     lines.push(integrityInfo(content, null, zone));

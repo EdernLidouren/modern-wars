@@ -105,7 +105,8 @@ langue, et son nom dans `DOMAINS` (`data/i18n/index.js`).
 Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom de la
 table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `zone.`, `weapon.`, `unit.`. Ses autres textes
 viennent sous le même `<préfixe>.<id>.` : les terrains et les zones ont leur
-`.description`, une phrase, que l'interface ne dit pas encore. Un nom s'écrit en minuscules
+`.description`, en phrases, la première ligne de leur fiche (`doc/interface.md`/"Les
+fiches") ; les unités aussi. Le domaine `content` signale toute description manquante. Un nom s'écrit en minuscules
 (`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
 genre...) s'ajoutent quand un gabarit en a besoin. Les noms d'unités ont leur
 `plural` dans chaque langue, pour compter les unités d'un groupe (« 2 tanks légers ») :
