@@ -79,7 +79,8 @@ function forceAround(content, units, turnsOf, weightOf = () => 1) {
 //               suffit rarement), au plus TUNING.alert.maxUnits ;
 //   score     : TUNING.alert.priority × valeur × proximité × (1 + jauge) ×
 //               (1 + la menace autour rapportée à la valeur, au plus
-//               TUNING.alert.threat).
+//               TUNING.alert.threat), et × TUNING.alert.allied pour la zone
+//               d'un allié : ses propres zones d'abord.
 function alertObjectives(content, view) {
   const objectives = [];
   for (const { zone, side } of view.zones) {
@@ -95,7 +96,8 @@ function alertObjectives(content, view) {
     const menace = TUNING.alert.threat * Math.min(1, threat.force / worth);
     const attackers = threat.units.map(({ unit, turns }) => ({ unit, turns, capturer: content.units[unit.type].capture }));
     const slots = Math.min(TUNING.alert.maxUnits, 1 + threat.units.length);
-    const score = TUNING.alert.priority * worth * proximity * (1 + progress) * (1 + menace);
+    const loyalty = side === "allied" ? TUNING.alert.allied : 1;
+    const score = TUNING.alert.priority * worth * proximity * (1 + progress) * (1 + menace) * loyalty;
     objectives.push({ kind: "alert", x: zone.x, y: zone.y, zone, side, worth, capturer, progress, proximity, threat, attackers, slots, score });
   }
   return objectives;

@@ -123,7 +123,8 @@ voit loin).
   zone à ma base (de moitié à `alert.distance` pas : on sauve d'abord son pré carré),
   accrue par la jauge déjà remplie et par la force ennemie autour (au plus de
   `alert.threat`). Elle appelle une unité de plus que d'ennemis autour, au plus
-  `alert.maxUnits`. Une zone en alerte n'a plus d'objectif de garde : il ne s'agit plus
+  `alert.maxUnits`. La zone d'un allié pèse moins (`alert.allied`) : aider ses alliés
+  est bien, inutile si l'on perd ses propres zones. Une zone en alerte n'a plus d'objectif de garde : il ne s'agit plus
   de s'y poser, mais de la reprendre au capteur.
 - **Capturer** une zone neutre ou ennemie : sa valeur, moins ce qu'elle perd en territoire ennemi (`territory` : sa place entre
   les deux bases), divisée par la route de son unité qui capture la plus proche

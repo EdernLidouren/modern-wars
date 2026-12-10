@@ -47,8 +47,10 @@ export const TUNING = {
   // moitié ; `threat` : ce que la force ennemie autour y ajoute, au plus ;
   // `maxUnits` : les unités qu'elle appelle au plus (une de plus que
   // d'ennemis autour) ; `strike` : la part de la valeur de la zone qu'ajoute à une
-  // attaque chaque point de dégâts fait au capteur (ai/attack.js).
-  alert: { priority: 2, distance: 8, threat: 1, maxUnits: 3, strike: 1 },
+  // attaque chaque point de dégâts fait au capteur (ai/attack.js) ;
+  // `allied` : ce que pèse la zone d'un allié, rapportée à une des siennes
+  // (aider ses alliés est bien, inutile si l'on perd ses propres zones).
+  alert: { priority: 2, distance: 8, threat: 1, maxUnits: 3, strike: 1, allied: 0.5 },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste
   // de son exposition sur une case où elle peut se cacher ; `hideBonus` : ce

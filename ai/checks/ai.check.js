@@ -357,6 +357,10 @@ export default function checkAi(run) {
     const far = objectivesOf(thinking, perceive(besieged({ at: { x: 8, y: 1 }, units: [{ type: "tank", faction: 1, x: 5, y: 0 }] }), thinking, "red")).find((objective) => objective.kind === "alert");
     run("plus loin de ma base, moins urgente", true, far.kind === "alert" && far.proximity < alert.proximity && far.score < alert.score);
     run("elle appelle une unité de plus que d'ennemis autour", 2, alert.slots);
+    // La même zone, vue comme celle d'un allié.
+    const allied = { ...view, zones: view.zones.map((entry) => (entry.zone.x === 3 && entry.zone.y === 1 ? { ...entry, side: "allied" } : entry)) };
+    const helping = objectivesOf(thinking, allied).find((objective) => objective.kind === "alert");
+    run("la zone d'un allié : ses propres zones d'abord", true, Math.abs(helping.score - alert.score * TUNING.alert.allied) < 1e-9);
     const called = assignmentsOf(thinking, view, objectives).filter((assignment) => assignment.role === "alert");
     run.same("les unités appelées", [2, 3], called.map((assignment) => assignment.unit.id).sort());
     run.same(
