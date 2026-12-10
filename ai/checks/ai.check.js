@@ -17,7 +17,7 @@ import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
 import { TUNING } from "../tuning.js";
-import { assignmentsOf } from "../assign.js";
+import { assignmentsOf, planOf } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
 import { bestAttack, alertBonus } from "../attack.js";
@@ -361,18 +361,26 @@ export default function checkAi(run) {
     run("plus d'objectif de garde pour elle", false, objectives.some((objective) => objective.kind === "defend" && objective.x === 3 && objective.y === 1));
     const far = objectivesOf(thinking, perceive(besieged({ at: { x: 8, y: 1 }, units: [{ type: "tank", faction: 1, x: 5, y: 0 }] }), thinking, "red")).find((objective) => objective.kind === "alert");
     run("plus loin de ma base, moins urgente", true, far.kind === "alert" && far.proximity < alert.proximity && far.score < alert.score);
-    run("elle appelle une unité de plus que d'ennemis autour", 2, alert.slots);
     // La même zone, vue comme celle d'un allié.
     const allied = { ...view, zones: view.zones.map((entry) => (entry.zone.x === 3 && entry.zone.y === 1 ? { ...entry, side: "allied" } : entry)) };
     const helping = objectivesOf(thinking, allied).find((objective) => objective.kind === "alert");
     run("la zone d'un allié : ses propres zones d'abord", true, Math.abs(helping.score - alert.score * TUNING.alert.allied) < 1e-9);
-    const called = assignmentsOf(thinking, view, objectives).filter((assignment) => assignment.role === "alert");
-    run.same("les unités appelées", [2, 3], called.map((assignment) => assignment.unit.id).sort());
+    const plan = planOf(thinking, view, objectives);
+    const rescue = plan.formations.find((formation) => formation.kind === "alert");
+    run.same("le char, tête de sa formation, suffit contre un fantassin", [{ id: 2, role: "lead" }], rescue.members.map(({ unit, role }) => ({ id: unit.id, role })));
     run.same(
-      "elles vont là d'où frapper le capteur",
+      "il va là d'où frapper le capteur",
       [{ x: 3, y: 0 }, { x: 2, y: 1 }, { x: 4, y: 1 }, { x: 3, y: 2 }],
-      called.find((assignment) => assignment.unit.type === "tank").goals
+      plan.assignments.find((assignment) => assignment.unit.id === 2).goals
     );
+    // Loin du fort rouge, deux fantassins rouges seulement, et un char bleu
+    // près de la zone : la tête ne suffit pas, l'autre fantassin l'escorte.
+    const weak = besieged({ at: { x: 8, y: 1 }, units: [{ type: "grunt", faction: 1, x: 6, y: 1 }, { type: "grunt", faction: 1, x: 6, y: 0 }, { type: "tank", faction: 2, x: 10, y: 0 }] });
+    const weakView = perceive(weak, thinking, "red");
+    const weakPlan = planOf(thinking, weakView, objectivesOf(thinking, weakView));
+    const grunts = weakPlan.formations.find((formation) => formation.kind === "alert");
+    run.same("trop faible : une escorte la rejoint", ["lead", "escort"], grunts.members.map(({ role }) => role));
+    run("et la formation le sait incomplète", true, grunts.force < grunts.wanted);
     const bonus = alertBonus(objectives);
     run("frapper le capteur vaut plus", true, bonus(alert.capturer, { damage: 50 }) > 0);
     run("frapper une autre unité, rien de plus", 0, bonus({ id: 99 }, { damage: 50 }));

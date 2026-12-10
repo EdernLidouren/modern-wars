@@ -170,11 +170,14 @@ function recruitsHere(content, view, cell) {
 //   - à une garde, qui ne frappe que depuis la zone qu'elle garde, ou l'un
 //     des ennemis qui la menacent (ai/objectives.js, `attackers` de son
 //     objectif) : elle ne quitte pas son poste pour une proie sans rapport ;
-//   - à une unité appelée par une alerte, qui ne frappe que les ennemis
-//     autour de la zone : elle vient pour eux.
+//   - à une unité de la formation d'une alerte (sa tête ou ses escortes),
+//     qui ne frappe que les ennemis autour de la zone : elle vient pour eux.
 function allowedBy({ role, goals, objective }) {
-  if (role !== "defend" && role !== "alert") return () => true;
+  if (objective?.kind === "alert" && role !== "support") {
+    const threats = new Set(objective.attackers.map(({ unit }) => unit.id));
+    return (target) => threats.has(target.id);
+  }
+  if (role !== "defend") return () => true;
   const threats = new Set(objective.attackers.map(({ unit }) => unit.id));
-  if (role === "alert") return (target) => threats.has(target.id);
   return (target, cell) => threats.has(target.id) || goals.some((goal) => goal.x === cell.x && goal.y === cell.y);
 }

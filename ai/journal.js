@@ -10,7 +10,7 @@ import { TUNING } from "./tuning.js";
 import { perceive } from "./perception.js";
 import { objectivesOf } from "./objectives.js";
 import { dangersOf, forceSummary } from "./forces.js";
-import { assignmentsOf } from "./assign.js";
+import { planOf } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
@@ -27,12 +27,14 @@ const RAW_NAMES = {
 const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 
 // Ce que pense `factionId` de `state` : sa perception (avec sa mémoire, lue
-// dans son carnet), ses craintes, ses objectifs, ses affectations.
-// -> { view, dangers, objectives, assignments }.
+// dans son carnet), ses craintes, ses objectifs, ses formations et ses
+// affectations (ai/assign.js/planOf).
+// -> { view, dangers, objectives, formations, assignments }.
 export function thinkOf(state, content, factionId, rules) {
   const view = perceive(state, content, factionId, rules, readMemory(state, content, factionId));
   const objectives = objectivesOf(content, view);
-  return { view, dangers: dangersOf(content, view), objectives, assignments: assignmentsOf(content, view, objectives) };
+  const { formations, assignments } = planOf(content, view, objectives);
+  return { view, dangers: dangersOf(content, view), objectives, formations, assignments };
 }
 
 const number = (value) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value);
@@ -42,14 +44,15 @@ const percent = (value) => `${Math.round(value * 100)} %`;
 // prochain tour de jeu (ce tour-ci pour les miennes).
 const turnsText = (turns) => (turns === 0 ? "sur place" : turns === 1 ? "à 1 tour" : `à ${turns} tours`);
 const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire" };
-const ROLES = { alert: "alerte", capture: "capture", defend: "garde", support: "soutien" };
+const ROLES = { alert: "alerte", capture: "capture", defend: "garde", destroy: "destruction", escort: "escorte", support: "soutien" };
+const KINDS = { alert: "Alerte", capture: "Capture", defend: "Garde", destroy: "Destruction" };
 
 // Le journal de ce que pense une faction (thinkOf), en lignes de texte.
 // `names` : { faction, unit, type, zone, cell }, des fonctions
 // qui rendent un nom ; celles qui manquent disent l'identifiant.
 export function journalLines(content, thought, names = {}) {
   const name = { ...RAW_NAMES, ...names };
-  const { view, dangers, objectives, assignments } = thought;
+  const { view, dangers, objectives, formations = [], assignments } = thought;
   const at = (thing) => `${name.cell(thing.x, thing.y)}`;
   const unitAt = (unit) => `${name.unit(unit)} en ${at(unit)}`;
   const lines = [`Tour ${view.turn}, ${name.faction(view.factionId)} : journal de l'IA.`];
@@ -89,6 +92,15 @@ export function journalLines(content, thought, names = {}) {
   else {
     lines.push("Objectifs, du mieux noté au moins bien noté :");
     objectives.forEach((objective, i) => lines.push(`${i + 1}. ${objectiveText(objective, name, at, unitAt)}`));
+  }
+
+  if (formations.length > 0) {
+    lines.push("Formations, de la mieux notée à la moindre :");
+    for (const formation of formations) {
+      const members = formation.members.map(({ unit, role }) => `${name.unit(unit)}${role === "lead" ? " (tête)" : ""}`);
+      const strength = formation.wanted === 0 ? `force ${number(formation.force)}, rien ne s'y oppose` : `force ${number(formation.force)} sur ${number(formation.wanted)} voulus${formation.force >= formation.wanted ? "" : ", incomplète"}`;
+      lines.push(`- ${KINDS[formation.kind]}, objectif ${objectives.indexOf(formation.objective) + 1} (${targetText(formation.objective, name, at)}) : ${members.join(", ")} ; ${strength}.`);
+    }
   }
 
   if (assignments.length > 0) {
@@ -163,8 +175,7 @@ function objectiveText(objective, name, at, unitAt) {
   }
   if (objective.kind === "alert") {
     const list = objective.attackers.map(({ unit, turns }) => `${name.unit(unit)} ${turnsText(turns)}`);
-    const calls = `${objective.slots} ${objective.slots > 1 ? "unités appelées" : "unité appelée"}`;
-    return `Alerte : ${name.zone(objective.zone)} en ${at(objective)}, capturée par ${name.unit(objective.capturer)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, jauge ${percent(objective.progress)}, proximité de ma base ${percent(objective.proximity)}, menace ${forces(objective.threat)} : ${list.join(" ; ")} ; ${calls}.`;
+    return `Alerte : ${name.zone(objective.zone)} en ${at(objective)}, capturée par ${name.unit(objective.capturer)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, jauge ${percent(objective.progress)}, proximité de ma base ${percent(objective.proximity)}, menace ${forces(objective.threat)} : ${list.join(" ; ")}.`;
   }
   if (objective.kind === "defend") {
     const list = objective.attackers.map(({ unit, turns, capturer }) => `${name.unit(unit)} ${turnsText(turns)}${capturer ? ", qui capture" : ""}`);

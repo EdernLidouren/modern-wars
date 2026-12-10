@@ -45,12 +45,28 @@ export const TUNING = {
   // capture. `priority` multiplie sa note (elle passe avant presque tout) ;
   // `distance` : à tant de pas de ma base, la priorité est réduite de
   // moitié ; `threat` : ce que la force ennemie autour y ajoute, au plus ;
-  // `maxUnits` : les unités qu'elle appelle au plus (une de plus que
-  // d'ennemis autour) ; `strike` : la part de la valeur de la zone qu'ajoute à une
+  // `strike` : la part de la valeur de la zone qu'ajoute à une
   // attaque chaque point de dégâts fait au capteur (ai/attack.js) ;
   // `allied` : ce que pèse la zone d'un allié, rapportée à une des siennes
   // (aider ses alliés est bien, inutile si l'on perd ses propres zones).
-  alert: { priority: 2, distance: 8, threat: 1, maxUnits: 3, strike: 1, allied: 0.5 },
+  alert: { priority: 2, distance: 8, threat: 1, strike: 1, allied: 0.5 },
+  // Les formations (ai/assign.js) : autour de la tête de chaque objectif
+  // servi, des escortes, tant que la formation n'a pas la force voulue
+  // (`ratio` fois l'opposition) et qu'elle a de la place ; `preference` :
+  // ce que perd une escorte par rang de son groupe dans le modèle.
+  //   templates : par sorte d'objectif, les groupes du tableau général
+  //               (`recruit.groups`) admis en escorte, du préféré au
+  //               moindre, et la taille au plus (tête comprise).
+  formations: {
+    ratio: 1.5,
+    preference: 0.15,
+    templates: {
+      alert: { escorts: ["assault", "indirect", "air", "antiAir", "recon", "capture"], max: 4 },
+      capture: { escorts: ["assault", "recon", "antiAir", "air"], max: 3 },
+      defend: { escorts: ["indirect", "assault", "antiAir"], max: 3 },
+      destroy: { escorts: ["assault", "air", "indirect", "antiAir"], max: 4 },
+    },
+  },
   // Le recrutement (ai/recruit.js).
   //   groups      : le TABLEAU GÉNÉRAL, chaque type d'unité recrutable dans
   //                 un groupe (son rôle dans l'armée). Un type absent de

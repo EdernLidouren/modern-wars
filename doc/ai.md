@@ -61,7 +61,8 @@ tour à l'autre tient dans sa mémoire (ci-dessous).
    sérieuse, ordinaire si elle peut la blesser sans être dans ses listes, aucune), et
    ce que craint chacune de ses unités.
 3. **Les objectifs** (`ai/objectives.js`), notés.
-4. **L'affectation** (`ai/assign.js`) : à chaque unité son objectif et ses buts.
+4. **Les formations** (`ai/assign.js`) : à chaque unité son objectif, sa place dans la
+   formation qui le sert, et ses buts.
 5. **Le tour joué** (`ai/turn.js`), par les gestes du core, en trois temps : les
    **attaques** (`ai/attack.js`), à chaque fois la meilleure de toutes ses unités, puis
    on recommence ; puis le **déplacement** (`ai/move.js`) et la capture des autres,
@@ -69,7 +70,7 @@ tour à l'autre tient dans sa mémoire (ci-dessous).
    zones libérées. Elle pense une fois, au début de son tour : ses
    affectations ne changent pas en cours de tour. Au bout de ses gestes, elle écrit sa
    mémoire dans son carnet.
-6. Plus tard : des groupes taillés sur des modèles par objectif.
+6. Plus tard : le ralliement et la marche des formations, des comportements.
 
 ## La mémoire
 
@@ -123,8 +124,8 @@ voit loin).
   qui capture. Une haute priorité (`alert.priority`), réduite par la distance de la
   zone à ma base (de moitié à `alert.distance` pas : on sauve d'abord son pré carré),
   accrue par la jauge déjà remplie et par la force ennemie autour (au plus de
-  `alert.threat`). Elle appelle une unité de plus que d'ennemis autour, au plus
-  `alert.maxUnits`. La zone d'un allié pèse moins (`alert.allied`) : aider ses alliés
+  `alert.threat`). Sa formation réunit assez de force pour abattre le capteur et ce qui
+  l'entoure (`doc/ai.md`/"Les formations"). La zone d'un allié pèse moins (`alert.allied`) : aider ses alliés
   est bien, inutile si l'on perd ses propres zones. Une zone en alerte n'a plus d'objectif de garde : il ne s'agit plus
   de s'y poser, mais de la reprendre au capteur.
 - **Capturer** une zone neutre ou ennemie : sa valeur, moins ce qu'elle perd en territoire ennemi (`territory` : sa place entre
@@ -150,21 +151,51 @@ directe ou indirecte), qui dictera recrutement et groupes, entre spécialisation
 une menace et moyenne globale ; l'**alerte rouge**, quand un QG est directement menacé
 et que toutes les unités convergent vers lui.
 
-## L'affectation
+## Les formations
 
-Quatre rôles. **Alerte** : les unités appelées au secours d'une zone qu'un ennemi
-capture, parmi celles qui peuvent frapper le capteur ; elles vont vers les cases d'où
-leurs armes l'atteignent. **Capturer** : une unité qui capture par zone à prendre.
-**Garder** : une unité par zone menacée, qui s'y pose (un ennemi ne capture pas une
-zone occupée) ; à côté d'une zone qui recrute, qu'elle ne doit pas bloquer : la recrue
-de fin de tour l'occupera. Alertes, captures et gardes se servent ensemble, de la meilleure paire
-(unité, objectif) à la moindre, la note de l'objectif divisée par les tours de l'unité
-(pour une alerte, les tours qu'il lui faut pour frapper le capteur) ; une unité qui capture
-ne garde qu'à moitié prix (`guardByCapturer`), mais un QG sur le point d'être pris
-passe avant une zone lointaine. **Soutenir** : chaque unité restante va vers l'objectif
-au meilleur rapport entre sa note et ses tours, sur les cases autour de lui (jamais sur
-la zone même, pour ne pas la barrer à un capteur). Une unité qui n'arrive à rien reste
-sans rôle.
+`ai/assign.js`, réglages `ai/tuning.js`/`formations`. (« Formation » plutôt que
+« groupe » : le mot sert déjà aux groupes observés du core, `doc/map-analysis.md`, et
+aux groupes du tableau général du recrutement.)
+
+Une **formation** sert un objectif : une **tête**, et des **escortes** qui la rejoignent
+tant qu'elle n'a pas la **force voulue**, `ratio` fois ce qui s'y oppose (l'opposition
+au capteur, les ennemis qui menacent la zone, la force autour d'une zone en alerte, ou
+de quoi abattre une cible et sa couverture), et qu'elle a de la place.
+
+- **Les têtes** : **alerte**, une unité qui peut frapper le capteur ; **capture**, une
+  unité qui capture ; **garde**, une unité qui se pose sur la zone (un ennemi ne
+  capture pas une zone occupée), à côté d'une zone qui recrute, qu'elle ne doit pas
+  bloquer (la recrue de fin de tour l'occupera) ; **destruction**, une unité qui peut
+  frapper la cible.
+- **Les escortes** : des unités armées dont le groupe du tableau général est admis par
+  le **modèle** de la sorte d'objectif (`templates` : les groupes admis, du préféré au
+  moindre, et la taille au plus) ; une escorte d'alerte ou de destruction doit pouvoir
+  blesser la cible. Elles vont là d'où frapper la cible, ou autour de la zone (jamais
+  dessus, pour ne pas la barrer à la tête).
+- **Une seule file** : têtes et escortes se servent ensemble, de la meilleure place
+  (unité, formation) à la moindre, la note de l'objectif divisée par les tours de
+  l'unité (pour frapper : les tours qu'il lui faut pour le pouvoir). Une formation qui
+  manque de force passe donc avant la tête d'un objectif moins bien noté : elle complète
+  ce qu'elle a commencé avant d'en commencer d'autres. Une unité qui capture garde à
+  moindre prix (`guardByCapturer`), une escorte d'un groupe moins préféré aussi
+  (`preference` par rang).
+- **La durée** : une formation se retrouve d'un tour à l'autre par la clé de son
+  objectif, gardée dans la mémoire ; reprendre sa place compte un peu plus
+  (`memory.stick`).
+- **Les soutiens** : chaque unité restante va vers l'objectif au meilleur rapport entre
+  sa note et ses tours, sur les cases autour de lui. Une unité qui n'arrive à rien reste
+  sans rôle.
+
+Le journal dit chaque formation : sa tête, ses escortes, sa force et celle voulue.
+
+Prochaines étapes : le **ralliement** (une formation incomplète attend à l'abri, sur sa
+route) et la **marche au pas du plus lent** (les grenadiers, lents, arrivent avec les
+tanks pour frapper les premiers) ; le recrutement qui comble les trous des modèles ;
+la concentration du feu. Plus tard, idées de l'utilisateur : des **listes d'unités
+choisies à la main** dans tel modèle (l'antichar est excellent pour garder) ; distinguer
+la **garde fixe** (antichar, artillerie, patrouilleur, lance-roquettes : aucun intérêt à
+bouger) de la **garde en patrouille** (chasseur, éclaireur, sous-marin : tourner autour
+de la zone pour profiter de leur vision, et repérer pour les tirs à distance).
 
 ## Le déplacement
 
@@ -281,6 +312,10 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   Elle ne voit toujours rien de ce qui se passe hors de sa vue pendant les tours
   ennemis : plus tard, elle pourra relire le journal de sa faction (ce qu'elle a vu
   bouger), comme un joueur relit son historique.
+- **Les formations groupent un peu** : aux cols, au tour 30, rouge a 9 unités en 3
+  groupes (17 en 9 avant elles). Au carrefour, à quatre factions et beaucoup
+  d'objectifs, il y a encore bien plus de têtes que d'escortes, et rien ne tient une
+  formation ensemble quand elle marche : c'est le ralliement à venir.
 - **L'alerte sauve des QG** : au carrefour dans le brouillard, au tour 9, trois
   factions sur quatre reprennent leur QG au capteur ennemi, à deux ou trois unités.
   Celle qui le perd n'avait sous la main qu'un éclaireur, trop faible contre une
@@ -320,8 +355,8 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
 déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une zone, et se
-souvient d'un tour à l'autre, et recrute ; son journal dit tout cela. Prochains pas :
-des groupes, et les comportements (dont l'alerte rouge, quand toutes les
+souvient d'un tour à l'autre, recrute, et forme des formations ; son journal dit tout
+cela. Prochains pas : le ralliement et la marche des formations, et les comportements (dont l'alerte rouge, quand toutes les
 unités convergent vers un QG menacé). Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

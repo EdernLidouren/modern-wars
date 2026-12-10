@@ -1,87 +1,150 @@
-// L'AFFECTATION — à chaque unité son objectif (doc/ai.md/"L'affectation"),
-// d'après les objectifs notés (ai/objectives.js). Quatre rôles :
-//   alert   : les unités appelées au secours d'une zone qu'un ennemi
-//             capture, autant qu'elle en appelle (`slots`), parmi celles
-//             qui peuvent frapper le capteur ; elles vont là d'où le
-//             frapper ;
-//   capture : une unité qui capture par zone à prendre ;
+// L'AFFECTATION ET LES FORMATIONS — à chaque unité son objectif et sa place
+// (doc/ai.md/"Les formations"), d'après les objectifs notés
+// (ai/objectives.js).
+//
+// Une FORMATION sert un objectif : une TÊTE, et des ESCORTES qui la
+// rejoignent tant qu'elle n'a pas la force voulue face à l'opposition
+// (TUNING.formations). Les têtes d'abord :
+//   alert   : une unité qui peut frapper le capteur d'une zone en alerte ;
+//   capture : une unité qui capture, par zone à prendre ;
 //   defend  : une unité par zone à garder, qui s'y pose (un ennemi ne
 //             capture pas une zone occupée) ; à côté d'une zone qui
 //             recrute, qu'elle ne doit pas bloquer (la recrue de fin de
 //             tour l'occupera) ;
-//   support : chaque unité restante va vers l'objectif au meilleur rapport
-//             entre sa note et les tours qu'il lui faut pour s'en approcher.
-// Toute paire qui reprend l'objectif d'une unité au tour précédent (sa
-// mémoire, ai/memory.js) compte un peu plus (TUNING.memory.stick).
-// Alertes, captures et gardes se servent ENSEMBLE, de la meilleure paire
-// (unité, objectif) à la moindre : la note de l'objectif divisée par les
-// tours de l'unité (pour une alerte, les tours qu'il lui faut pour frapper
-// le capteur). Une unité qui capture garde à moindre prix (TUNING.guardByCapturer) :
-// on la préfère à capturer, mais un QG sur le point d'être pris passe avant
-// une zone lointaine.
-// Une unité qui n'arrive à rien reste sans rôle (idle). Plus tard : des
-// groupes taillés sur des modèles par objectif, au lieu d'unités seules.
+//   destroy : une unité qui peut frapper l'ennemi visé.
+// Puis les ESCORTES d'une formation qui n'a pas sa force : des unités
+// armées dont le groupe du tableau général (TUNING.recruit.groups) est
+// admis par le modèle de sa sorte ; une escorte d'alerte ou de destruction
+// doit pouvoir blesser la cible.
+// Têtes et escortes se servent ENSEMBLE, de la meilleure place (unité,
+// formation) à la moindre : la note de l'objectif divisée par les tours de
+// l'unité (pour frapper : les tours qu'il lui faut pour le pouvoir). Ainsi
+// une formation qui manque de force passe avant la tête d'un objectif moins
+// bien noté : on complète ce qu'on a commencé avant d'en commencer d'autres.
+// Une unité qui capture garde à moindre prix (TUNING.guardByCapturer) ; une
+// escorte d'un groupe moins préféré par le modèle aussi
+// (TUNING.formations.preference par rang).
+// Les unités restantes soutiennent l'objectif au meilleur rapport entre sa
+// note et leurs tours ; celle qui n'arrive à rien reste sans rôle (idle).
+// Toute place reprise du tour précédent (la mémoire, ai/memory.js : une
+// formation s'y retrouve par la clé de son objectif) compte un peu plus
+// (TUNING.memory.stick) : les formations durent d'un tour à l'autre.
 
 import { TUNING } from "./tuning.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
+import { unitValue, canDamage } from "./forces.js";
+import { groupOf } from "./recruit.js";
 import { distance } from "../core/combat.js";
 import { WEAPON_SLOTS } from "../core/content.js";
 import { objectiveKey } from "./memory.js";
 
-// Les affectations de la faction, d'après sa perception et ses objectifs
-// (triés, ai/objectives.js/objectivesOf).
-// -> [{ unit, role, objective, goals, turns }], dans l'ordre où jouer : les
-// alertes, captures et gardes (de la meilleure paire à la moindre), les
-// soutiens,
-// puis les unités sans rôle (role "idle", objective null, goals []).
-//   goals : les cases où l'unité veut aller (ai/move.js) : la zone à prendre
-//           ou à garder ; pour une alerte, les cases d'où ses armes
-//           atteignent le capteur ; pour un soutien, les cases autour de son objectif,
-//           sa case exclue (ne pas barrer la zone à un capteur) ;
-//   turns : les tours qu'il lui faut pour y arriver, estimés.
+const LEADS = ["alert", "capture", "defend", "destroy"];
+
+// Les affectations de la faction (planOf).
 export function assignmentsOf(content, view, objectives) {
+  return planOf(content, view, objectives).assignments;
+}
+
+// Le plan de la faction, d'après sa perception et ses objectifs (triés,
+// ai/objectives.js/objectivesOf). -> { formations, assignments } :
+//   formations  : [{ key, kind, objective, members, force, wanted }], de la
+//                 mieux notée à la moindre ; `members` [{ unit, role }], la
+//                 tête (role "lead") puis les escortes ("escort") ; `force`
+//                 la somme de leurs valeurs, `wanted` celle voulue ;
+//   assignments : [{ unit, role, objective, goals, turns, formation }], dans
+//                 l'ordre où jouer : les têtes (de la meilleure paire à la
+//                 moindre), les escortes, les soutiens, puis les unités sans
+//                 rôle (role "idle", objective null, goals []). `role` : la
+//                 sorte de l'objectif pour une tête, "escort", "support" ou
+//                 "idle" ; `goals` les cases où aller (ai/move.js) ; `turns`
+//                 ses tours pour y arriver, estimés ; `formation` la clé de
+//                 sa formation, ou null.
+export function planOf(content, view, objectives) {
   const field = (unit) => view.fields.get(unit.id);
-  // L'objectif d'une unité au tour précédent compte un peu plus
-  // (TUNING.memory.stick) : elle ne change pas d'avis au moindre écart.
   const previous = view.memory.assignments;
-  const stick = (unit, objective) => (previous[unit.id] === objectiveKey(objective) ? TUNING.memory.stick : 1);
+  const stuck = (unit, objective) => previous[unit.id] === objectiveKey(objective);
+  const stick = (unit, objective) => (stuck(unit, objective) ? TUNING.memory.stick : 1);
   const free = new Set(view.units);
   const assignments = [];
+  const formations = [];
 
-  // Toutes les paires (unité, objectif) possibles, la meilleure d'abord
-  // (puis l'objectif le mieux classé, puis l'id) ; une unité sert une fois,
-  // un objectif autant de fois qu'il appelle d'unités (une, sauf l'alerte).
+  // 1. Les têtes et les escortes. Les paires de tête (unité, objectif), la
+  // meilleure d'abord (puis l'objectif le mieux classé, puis l'id).
   const pairs = [];
-  const JOINT = ["alert", "capture", "defend"];
   objectives.forEach((objective, rank) => {
-    if (!JOINT.includes(objective.kind) || objective.score === 0) return;
+    if (!LEADS.includes(objective.kind) || objective.score === 0) return;
     for (const unit of view.units) {
       const capturer = content.units[unit.type].capture;
       if (objective.kind === "capture" && !capturer) continue;
-      const turns =
-        objective.kind === "alert"
-          ? strikeTurns(content, field(unit), objective.x, objective.y, objective.capturer.type, view.factionId)
-          : turnsAt(field(unit), objective.x, objective.y);
+      const turns = reachTurns(content, view, unit, objective);
       if (turns === Infinity) continue;
       const weight = objective.kind === "defend" && capturer ? TUNING.guardByCapturer : 1;
       pairs.push({ unit, objective, rank, turns, value: (objective.score * weight * stick(unit, objective)) / Math.max(1, turns) });
     }
   });
   pairs.sort((a, b) => b.value - a.value || a.rank - b.rank || a.unit.id - b.unit.id);
-  const taken = new Map();
-  for (const pair of pairs) {
-    const count = taken.get(pair.objective) ?? 0;
-    if (!free.has(pair.unit) || count >= (pair.objective.slots ?? 1)) continue;
-    free.delete(pair.unit);
-    taken.set(pair.objective, count + 1);
-    const goals = goalsOf(content, view, pair.unit, pair.objective);
-    assignments.push({ unit: pair.unit, role: pair.objective.kind, objective: pair.objective, goals, turns: pair.turns });
+  const led = new Map();
+
+  // Les places d'escorte d'une formation : (unité libre, valeur), calculées
+  // une fois par formation, relues tant qu'elle a besoin de force.
+  const escortPlaces = new Map();
+  const placesOf = (formation) => {
+    if (!escortPlaces.has(formation)) {
+      const template = TUNING.formations.templates[formation.kind];
+      const target = striking(formation.objective);
+      const places = [];
+      for (const unit of view.units) {
+        if (Object.keys(content.units[unit.type].weapons).length === 0) continue;
+        if (target !== null && !canDamage(content, unit.type, target.type)) continue;
+        const group = groupOf(unit.type);
+        const preference = group === null ? template.escorts.length : template.escorts.indexOf(group);
+        if (preference < 0) continue;
+        const turns = reachTurns(content, view, unit, formation.objective, true);
+        if (turns === Infinity) continue;
+        const value = (formation.objective.score * stick(unit, formation.objective)) / (1 + TUNING.formations.preference * preference) / Math.max(1, turns);
+        places.push({ unit, turns, value });
+      }
+      places.sort((a, b) => b.value - a.value || a.unit.id - b.unit.id);
+      escortPlaces.set(formation, places);
+    }
+    return escortPlaces.get(formation);
+  };
+  const needsEscort = (formation) => formation.force < formation.wanted && formation.members.length < TUNING.formations.templates[formation.kind].max;
+
+  // La meilleure place, tête ou escorte, jusqu'à ce qu'il n'y en ait plus.
+  for (;;) {
+    const lead = pairs.find((pair) => free.has(pair.unit) && !led.has(pair.objective)) ?? null;
+    let escort = null;
+    for (const formation of led.values()) {
+      if (!needsEscort(formation)) continue;
+      const place = placesOf(formation).find((candidate) => free.has(candidate.unit));
+      if (place && (escort === null || place.value > escort.value)) escort = { ...place, formation };
+    }
+    if (lead === null && escort === null) break;
+    if (escort !== null && (lead === null || escort.value > lead.value)) {
+      free.delete(escort.unit);
+      join(escort.formation, escort.unit, "escort", escort.turns);
+      continue;
+    }
+    free.delete(lead.unit);
+    const formation = { key: objectiveKey(lead.objective), kind: lead.objective.kind, objective: lead.objective, rank: lead.rank, members: [], force: 0, wanted: wantedForce(content, lead.objective) };
+    led.set(lead.objective, formation);
+    join(formation, lead.unit, "lead", lead.turns);
+  }
+  formations.push(...[...led.values()].sort((a, b) => a.rank - b.rank));
+
+  // Une unité rejoint une formation, à sa place.
+  function join(formation, unit, role, turns) {
+    formation.members.push({ unit, role });
+    formation.force += unitValue(content, unit);
+    const goals = goalsOf(content, view, unit, formation.objective, role);
+    assignments.push({ unit, role: role === "lead" ? formation.kind : "escort", objective: formation.objective, goals, turns, formation: formation.key });
   }
 
-  // Les soutiens, puis les unités qui n'arrivent à rien, dans l'ordre des ids.
-  const rest = [...free].sort((a, b) => a.id - b.id);
+  // 2. Les soutiens, puis les unités qui n'arrivent à rien, dans l'ordre des
+  // ids.
   const idle = [];
-  for (const unit of rest) {
+  for (const unit of [...free].sort((a, b) => a.id - b.id)) {
     let best = null;
     for (const objective of objectives) {
       if (objective.score === 0) continue;
@@ -90,25 +153,65 @@ export function assignmentsOf(content, view, objectives) {
       const value = (objective.score * stick(unit, objective)) / Math.max(1, turns);
       if (best === null || value > best.value) best = { objective, turns, value };
     }
-    if (best === null) idle.push({ unit, role: "idle", objective: null, goals: [], turns: null });
-    else assignments.push({ unit, role: "support", objective: best.objective, goals: around(view, best.objective), turns: best.turns });
+    if (best === null) idle.push({ unit, role: "idle", objective: null, goals: [], turns: null, formation: null });
+    else assignments.push({ unit, role: "support", objective: best.objective, goals: around(view, best.objective), turns: best.turns, formation: null });
   }
-  return [...assignments, ...idle];
+  return { formations, assignments: [...assignments, ...idle] };
 }
 
-// Les buts d'une alerte, d'une capture ou d'une garde : les cases d'où
-// frapper le capteur ; la zone à prendre ; la zone à garder, ou ses
-// voisines si elle recrute.
-function goalsOf(content, view, unit, objective) {
-  if (objective.kind === "alert") return strikeCells(content, view, unit, objective);
+// L'unité ennemie qu'un objectif demande de frapper (alerte : le capteur ;
+// destruction : la cible), ou null.
+function striking(objective) {
+  if (objective.kind === "alert") return objective.capturer;
+  if (objective.kind === "destroy") return objective.unit;
+  return null;
+}
+
+// Les tours qu'il faut à `unit` pour servir `objective` : le frapper s'il
+// y a une cible, sinon y arriver (`near` : sur la case ou à côté, pour une
+// escorte).
+function reachTurns(content, view, unit, objective, near = false) {
+  const field = view.fields.get(unit.id);
+  const target = striking(objective);
+  if (target !== null) return strikeTurns(content, field, target.x, target.y, target.type, view.factionId);
+  return near ? turnsNear(field, objective.x, objective.y) : turnsAt(field, objective.x, objective.y);
+}
+
+// La force voulue d'une formation, TUNING.formations.ratio fois ce qui
+// s'oppose à elle :
+//   capture : l'opposition au capteur (ai/objectives.js) ;
+//   defend  : les ennemis qui menacent la zone, chacun à sa valeur divisée
+//             par ses tours ;
+//   alert   : la force ennemie autour de la zone, le capteur compris ;
+//   destroy : de quoi l'abattre (TUNING.killStrike fois sa valeur) et sa
+//             couverture.
+// 0 : la tête suffit.
+export function wantedForce(content, objective) {
+  const { ratio } = TUNING.formations;
+  if (objective.kind === "capture") return ratio * (objective.opposition?.force ?? 0);
+  if (objective.kind === "defend") return ratio * objective.attackers.reduce((sum, { unit, turns }) => sum + unitValue(content, unit) / Math.max(1, turns), 0);
+  if (objective.kind === "alert") return ratio * objective.threat.force;
+  if (objective.kind === "destroy") return TUNING.killStrike * objective.worth + objective.cover.force;
+  return 0;
+}
+
+// Les buts d'une unité dans sa formation : les cases d'où frapper la cible
+// (alerte, destruction) ; pour la tête, la zone à prendre, ou la zone à
+// garder (ses voisines si elle recrute) ; pour une escorte, les voisines de
+// la zone (ne pas la barrer à la tête).
+function goalsOf(content, view, unit, objective, role) {
+  const target = striking(objective);
+  if (target !== null) return strikeCells(content, view, unit, target);
+  if (role === "escort") return around(view, objective);
   if (objective.kind === "defend" && content.zones[objective.zone.type].recruits.length > 0) return around(view, objective);
   return [{ x: objective.x, y: objective.y }];
 }
 
-// Les cases d'où les armes de `unit` qui blessent le capteur d'une alerte
-// l'atteignent (à la portée de chacune), sur la carte, la zone exclue.
-function strikeCells(content, view, unit, { x, y, capturer }) {
-  const victimClass = content.units[capturer.type].class;
+// Les cases d'où les armes de `unit` qui blessent `target` l'atteignent (à
+// la portée de chacune), sur la carte, sa case exclue.
+function strikeCells(content, view, unit, target) {
+  const { x, y } = target;
+  const victimClass = content.units[target.type].class;
   const seen = new Set();
   const cells = [];
   for (const slot of WEAPON_SLOTS) {
