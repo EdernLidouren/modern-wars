@@ -183,14 +183,14 @@ valeurs restent à éprouver en jeu.
     bombardier.
   - Port : corvette, chaland, patrouilleur, remorqueur, commando, croiseur, destroyer,
     sous-marin, cuirassé, porte-avions.
-  - L'hydravion existe, mais rien ne le recrute encore : il viendra avec la production
-    du porte-avions.
+  - L'hydravion n'est recruté par aucune zone : le porte-avions le déploie, contre un de
+    ses 4 matériaux.
   - Capturent : infanterie, grenadier, motard, commando. Transportent : génie,
     hélicoptère de transport et corvette (une infanterie ou un commando), chaland (deux
     unités terrestres), croiseur (un hélicoptère), porte-avions (deux avions ou
     hélicoptères), remorqueur (un navire ou un sous-marin). Réapprovisionnent : génie
     (toutes les classes), croiseur (les hélicoptères), porte-avions (les avions et
     hélicoptères), remorqueur (les navires et sous-marins).
-  - Pas encore en place, et dits par les descriptions : la plongée du sous-marin, les
-    fusées de l'éclaireur, la production, la réparation et le décollage du porte-avions,
-    la réparation du remorqueur, la vision de l'infanterie en montagne.
+  - En place depuis : la plongée du sous-marin, les fusées de l'éclaireur, le
+    déploiement, la réparation et le décollage du porte-avions, la réparation du
+    remorqueur. Pas encore : la vision de l'infanterie en montagne.
