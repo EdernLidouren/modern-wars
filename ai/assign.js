@@ -6,7 +6,9 @@
 //             frapper ;
 //   capture : une unité qui capture par zone à prendre ;
 //   defend  : une unité par zone à garder, qui s'y pose (un ennemi ne
-//             capture pas une zone occupée) ;
+//             capture pas une zone occupée) ; à côté d'une zone qui
+//             recrute, qu'elle ne doit pas bloquer (la recrue de fin de
+//             tour l'occupera) ;
 //   support : chaque unité restante va vers l'objectif au meilleur rapport
 //             entre sa note et les tours qu'il lui faut pour s'en approcher.
 // Toute paire qui reprend l'objectif d'une unité au tour précédent (sa
@@ -72,7 +74,7 @@ export function assignmentsOf(content, view, objectives) {
     if (!free.has(pair.unit) || count >= (pair.objective.slots ?? 1)) continue;
     free.delete(pair.unit);
     taken.set(pair.objective, count + 1);
-    const goals = pair.objective.kind === "alert" ? strikeCells(content, view, pair.unit, pair.objective) : [{ x: pair.objective.x, y: pair.objective.y }];
+    const goals = goalsOf(content, view, pair.unit, pair.objective);
     assignments.push({ unit: pair.unit, role: pair.objective.kind, objective: pair.objective, goals, turns: pair.turns });
   }
 
@@ -92,6 +94,15 @@ export function assignmentsOf(content, view, objectives) {
     else assignments.push({ unit, role: "support", objective: best.objective, goals: around(view, best.objective), turns: best.turns });
   }
   return [...assignments, ...idle];
+}
+
+// Les buts d'une alerte, d'une capture ou d'une garde : les cases d'où
+// frapper le capteur ; la zone à prendre ; la zone à garder, ou ses
+// voisines si elle recrute.
+function goalsOf(content, view, unit, objective) {
+  if (objective.kind === "alert") return strikeCells(content, view, unit, objective);
+  if (objective.kind === "defend" && content.zones[objective.zone.type].recruits.length > 0) return around(view, objective);
+  return [{ x: objective.x, y: objective.y }];
 }
 
 // Les cases d'où les armes de `unit` qui blessent le capteur d'une alerte

@@ -17,6 +17,7 @@ import { readMemory, objectiveKey } from "./memory.js";
 const RAW_NAMES = {
   faction: (id) => id,
   unit: (unit) => `${unit.type} ${unit.faction} ${unit.number}`,
+  type: (type) => type,
   zone: (zone) => `${zone.type} ${zone.faction ?? "neutre"}`,
   cell: (x, y) => `${x},${y}`,
 };
@@ -44,7 +45,7 @@ const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire"
 const ROLES = { alert: "alerte", capture: "capture", defend: "garde", support: "soutien" };
 
 // Le journal de ce que pense une faction (thinkOf), en lignes de texte.
-// `names` : { faction, unit, zone, cell }, des fonctions
+// `names` : { faction, unit, type, zone, cell }, des fonctions
 // qui rendent un nom ; celles qui manquent disent l'identifiant.
 export function journalLines(content, thought, names = {}) {
   const name = { ...RAW_NAMES, ...names };
@@ -109,7 +110,21 @@ export function actionLines(actions, names = {}) {
   const name = { ...RAW_NAMES, ...names };
   if (actions.length === 0) return ["Gestes : aucun."];
   const lines = ["Gestes :"];
+  const needsText = (needs) => needs.map(({ type, need }) => `${name.type(type)} ${decimal(need)}`).join(", ");
   for (const action of actions) {
+    const where = action.zone ? `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}` : "";
+    if (action.kind === "recruit") {
+      lines.push(`- ${where} recrute ${name.type(action.type)} pour ${number(action.cost)} (besoins : ${needsText(action.needs)}).`);
+      continue;
+    }
+    if (action.kind === "save") {
+      lines.push(`- ${where} épargne pour ${name.type(action.type)} : ${number(action.cost)}, fonds ${number(action.funds)}, revenu ${number(action.income)} (besoins : ${needsText(action.needs)}).`);
+      continue;
+    }
+    if (action.kind === "refused" && action.gesture === "recruit") {
+      lines.push(`- ${where} : recrutement de ${name.type(action.type)} refusé (${action.status}).`);
+      continue;
+    }
     const who = name.unit(action.unit);
     if (action.kind === "move") {
       const stop = action.stop === "arrived" ? "" : ` (${STOPS[action.stop] ?? action.stop})`;

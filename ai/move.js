@@ -16,7 +16,10 @@
 //      sur sa zone. Puis le chemin restant, le meilleur couvert (une case
 //      qui cache compte TUNING.shelter.hideBonus de plus), le coût, l'ordre
 //      de lecture.
-// Sans but, elle ne bouge que pour être moins exposée qu'où elle est.
+// Elle ne finit jamais sur une de ses zones qui recrutent, sauf si c'est
+// un but (une garde) : la zone ne pourrait plus recruter ; si elle y est,
+// elle en part. Sans but, elle ne bouge que pour être moins exposée qu'où
+// elle est.
 
 import { reachableCells } from "../core/movement.js";
 import { groundAt } from "../core/game.js";
@@ -49,14 +52,18 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
     }
   }
 
-  // 2. Avancer à l'abri.
+  // 2. Avancer à l'abri, hors de ses zones qui recrutent (sauf un but).
   if (field !== null && remaining(here) === 0) return null;
-  const open = cells.filter((cell) => remaining(cell) !== Infinity);
+  const recruiting = new Set(
+    view.zones.filter(({ zone, side }) => side === "mine" && content.zones[zone.type].recruits.length > 0).map(({ zone }) => zone.y * view.width + zone.x)
+  );
+  const blocks = (cell) => recruiting.has(cell.y * view.width + cell.x) && !(field !== null && remaining(cell) === 0);
+  const open = cells.filter((cell) => remaining(cell) !== Infinity && !blocks(cell));
   if (open.length === 0) return null;
   const least = Math.min(...open.map(remaining));
   const candidates = least === 0 ? open.filter((cell) => remaining(cell) === 0) : open.filter((cell) => remaining(cell) <= least + TUNING.shelter.slack);
   // Sans but, ou sans case qui la rapproche : rester est permis.
-  if (field === null || remaining(here) <= least + TUNING.shelter.slack) if (!candidates.includes(here)) candidates.push(here);
+  if ((field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here)) candidates.push(here);
   const options = candidates.map((cell) => ({ cell, left: remaining(cell), ...assess(cell) }));
   options.sort((a, b) => a.risk - b.risk || a.left - b.left || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
   const best = options[0];

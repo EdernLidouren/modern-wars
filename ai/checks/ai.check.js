@@ -5,7 +5,9 @@
 // en tours (ai/reach.js), la perception (ai/perception.js), les objectifs
 // (ai/objectives.js), l'affectation (ai/assign.js), le déplacement
 // (ai/move.js), l'attaque (ai/attack.js), la mémoire (ai/memory.js), le
-// tour joué (ai/turn.js) et le journal (ai/journal.js). Lancées par
+// recrutement (ai/recruit.js, sur le contenu du jeu : son tableau des
+// groupes en dépend), le tour joué (ai/turn.js) et le journal
+// (ai/journal.js). Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js ai`).
 // Domaine autonome, comme ceux du core : il construit son propre contenu.
 
@@ -28,6 +30,9 @@ import { unitById } from "../../core/game.js";
 import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
+import { CONTENT } from "../../data/content/index.js";
+import { needsOf, recruitTurn } from "../recruit.js";
+import { recruitUnit } from "../../core/turn.js";
 
 const content = validateContent({
   factions: { red: {}, blue: {}, yellow: {} },
@@ -404,5 +409,88 @@ export default function checkAi(run) {
     run.same("qui capture et atteint sa zone : elle capture", { x: 4, y: 0, reason: "advance" }, at(damaged(depots, 50), [{ x: 4, y: 0 }], "capture"));
     const foreign = field({ units: [{ type: "grunt", faction: 1, x: 3, y: 1 }], zones: [{ type: "depot", x: 5, y: 1, faction: 2 }] });
     run.same("un dépôt ennemi ne la répare pas", { x: 6, y: 1, reason: "advance" }, at(damaged(foreign, 50), [{ x: 9, y: 1 }]));
+  });
+
+  run.section("ne pas bloquer une zone qui recrute", () => {
+    const camp = field({ units: [{ type: "grunt", faction: 1, x: 4, y: 1 }], zones: [{ type: "camp", x: 4, y: 1, faction: 1 }] });
+    const away = destinationOf(camp, thinking, camp.units[0], [], perceive(camp, thinking, "red"), RULES);
+    run("sans but, sur une zone qui recrute : elle en part", true, away !== null && !(away.x === 4 && away.y === 1));
+    const crossing = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }], zones: [{ type: "camp", x: 4, y: 1, faction: 1 }] });
+    run("elle n'y finit pas sa route", true, (({ x, y }) => !(x === 4 && y === 1))(destinationOf(crossing, thinking, crossing.units[0], [{ x: 8, y: 1 }], perceive(crossing, thinking, "red"), RULES)));
+    // Un char rouge, un camp rouge menacé par un fantassin bleu (loin du
+    // fort rouge) : sa garde se tient à côté.
+    const guarded = field({ units: [{ type: "tank", faction: 1, x: 5, y: 0 }, { type: "grunt", faction: 2, x: 10, y: 0 }], zones: [{ type: "camp", x: 8, y: 1, faction: 1 }] });
+    const view = perceive(guarded, thinking, "red");
+    const guard = assignmentsOf(thinking, view, objectivesOf(thinking, view)).find((assignment) => assignment.role === "defend" && assignment.objective.x === 8);
+    run.same("la garde d'une zone qui recrute : à côté d'elle", [{ x: 8, y: 0 }, { x: 7, y: 1 }, { x: 9, y: 1 }, { x: 8, y: 2 }], guard?.goals);
+  });
+
+  // Le recrutement, sur le contenu du jeu : une plaine de 10 sur 3, le QG
+  // rouge en (0, 1), le bleu en (9, 1), une base rouge en (1, 1), une ville
+  // neutre en (5, 0) ; rouge joue, à l'ordinateur ; `funds` : ses fonds.
+  const warzone = ({ units = [], funds = 1000 } = {}) => {
+    const state = gameFromMap(
+      {
+        terrain: Array.from({ length: 3 }, () => Array(10).fill("plain")),
+        factions: [{}, {}],
+        units: [{ type: "infantry", faction: 2, x: 9, y: 0 }, ...units],
+        zones: [{ type: "headquarters", x: 0, y: 1, faction: 1 }, { type: "headquarters", x: 9, y: 1, faction: 2 }, { type: "base", x: 1, y: 1, faction: 1 }, { type: "city", x: 5, y: 0 }],
+      },
+      CONTENT,
+      { factions: [{ color: "red", controller: "computer", team: null }, { color: "blue", controller: "human", team: null }], fog: false, baseIncome: 100 }
+    );
+    return { ...state, factions: state.factions.map((faction) => (faction.id === "red" ? { ...faction, funds } : faction)) };
+  };
+  const ours = (type) => ({ type, faction: "red", integrity: 100 });
+
+  run.section("le recrutement : le tableau général", () => {
+    const { groups, notYet, doctrine } = TUNING.recruit;
+    run.same("chaque type du contenu, une fois, dans un groupe ou parmi ceux pas encore", Object.keys(CONTENT.units).sort(), [...Object.values(groups).flat(), ...notYet].sort());
+    run.same("chaque groupe a sa part dans la doctrine", Object.keys(groups).sort(), Object.keys(doctrine).sort());
+  });
+
+  run.section("le recrutement : les besoins", () => {
+    const state = warzone();
+    const view = perceive(state, CONTENT, "red");
+    const objectives = objectivesOf(CONTENT, view);
+    const types = ["infantry", "light_tank", "artillery"];
+    const empty = needsOf(CONTENT, view, objectives, [], types);
+    const doctrine = (needs, type) => needs.get(type).doctrine;
+    run("armée vide : la doctrine veut l'assaut, puis la capture, puis l'indirect", true, doctrine(empty, "light_tank") > doctrine(empty, "infantry") && doctrine(empty, "infantry") > doctrine(empty, "artillery"));
+    run("sans capteur, des zones à prendre : les unités qui capturent en ont besoin", true, empty.get("infantry").capture > 0 && empty.get("light_tank").capture === 0);
+    const full = needsOf(CONTENT, view, objectives, [1, 2, 3, 4].map(() => ours("infantry")), types);
+    run("assez de capteurs : plus de besoin", 0, full.get("infantry").capture);
+    run("un groupe déjà plein : sa doctrine baisse", true, doctrine(full, "infantry") < doctrine(empty, "infantry"));
+    run("un type déjà nombreux : il varie moins", true, full.get("infantry").variety > 0 && full.get("light_tank").variety === 0);
+    // Un char lourd bleu en vue : le chasseur de chars le menace
+    // critiquement, l'artillerie sérieusement, l'infanterie pas du tout.
+    const heavy = perceive(warzone({ units: [{ type: "heavy_tank", faction: 2, x: 8, y: 0 }] }), CONTENT, "red");
+    const counters = needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), [], ["tank_hunter", "artillery", "infantry"]);
+    const counter = (type) => counters.get(type).counter;
+    run("la riposte : d'abord ce qu'il craint critiquement, puis sérieusement", true, counter("tank_hunter") > counter("artillery") && counter("artillery") > 0);
+    run("la riposte : rien pour ce qui n'est pas dans ses listes", 0, counter("infantry"));
+    const answered = needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), [ours("tank_hunter")], ["tank_hunter"]);
+    run("déjà de quoi lui répondre : moins de riposte", true, answered.get("tank_hunter").counter < counter("tank_hunter"));
+  });
+
+  run.section("le recrutement : le tour", () => {
+    const state = warzone({ funds: 2000 });
+    const turn = playFactionTurn(state, CONTENT, RULES);
+    const recruit = turn.actions.find((action) => action.kind === "recruit");
+    const unit = turn.state.units.find((other) => other.id === recruit?.unitId);
+    run.same("en fin de tour, la base recrute", { x: 1, y: 1, status: "done" }, unit && { x: unit.x, y: unit.y, status: unit.status });
+    run("payée de ses fonds", 2000 - recruit?.cost, turn.state.factions.find((faction) => faction.id === "red").funds);
+    run("l'état reste valide", true, validateGameState(turn.state, CONTENT).success);
+    // Sans fonds : elle épargne pour une unité que son revenu lui paie en
+    // TUNING.recruit.saveTurns tours au plus, et ne recrute rien.
+    const broke = playFactionTurn(warzone({ funds: 0 }), CONTENT, RULES);
+    const saving = broke.actions.filter((action) => action.kind === "save" || action.kind === "recruit");
+    run.same("sans fonds : elle épargne, sans recruter", ["save"], saving.map((action) => action.kind));
+    run("pour une unité à sa portée", true, saving[0].cost <= saving[0].income * TUNING.recruit.saveTurns);
+    // Une base occupée ne recrute pas.
+    const busy = warzone({ units: [{ type: "infantry", faction: 1, x: 1, y: 1 }] });
+    const busyView = perceive(busy, CONTENT, "red");
+    const none = recruitTurn(busy, CONTENT, busyView, objectivesOf(CONTENT, busyView), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type));
+    run("une base occupée ne recrute pas", 0, none.actions.length);
   });
 }

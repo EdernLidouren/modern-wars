@@ -53,6 +53,7 @@ for (const id of wanted.length > 0 ? wanted.filter((id) => id in MAPS) : ["flatl
   const names = {
     faction: (faction) => t(`faction.${faction}.name`),
     unit: (unit) => t("game.unit_number", { unit: t(`faction.${unit.faction}.member`, { noun: nameRef(`unit.${unit.type}.name`) }), number: unit.number }),
+    type: (type) => t(`unit.${type}.name`),
     zone: (zone) => {
       const noun = nameRef(`zone.${zone.type}.name`);
       return zone.faction === null ? t("zone.neutral", { noun }) : t(`faction.${zone.faction}.member`, { noun });

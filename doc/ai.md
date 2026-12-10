@@ -62,13 +62,14 @@ tour à l'autre tient dans sa mémoire (ci-dessous).
    ce que craint chacune de ses unités.
 3. **Les objectifs** (`ai/objectives.js`), notés.
 4. **L'affectation** (`ai/assign.js`) : à chaque unité son objectif et ses buts.
-5. **Le tour joué** (`ai/turn.js`), par les gestes du core, en deux temps : les
+5. **Le tour joué** (`ai/turn.js`), par les gestes du core, en trois temps : les
    **attaques** (`ai/attack.js`), à chaque fois la meilleure de toutes ses unités, puis
    on recommence ; puis le **déplacement** (`ai/move.js`) et la capture des autres,
-   dans l'ordre des affectations. Elle pense une fois, au début de son tour : ses
+   dans l'ordre des affectations ; enfin le **recrutement** (`ai/recruit.js`), sur ses
+   zones libérées. Elle pense une fois, au début de son tour : ses
    affectations ne changent pas en cours de tour. Au bout de ses gestes, elle écrit sa
    mémoire dans son carnet.
-6. Plus tard : des groupes taillés sur des modèles par objectif, puis le recrutement.
+6. Plus tard : des groupes taillés sur des modèles par objectif.
 
 ## La mémoire
 
@@ -155,7 +156,8 @@ Quatre rôles. **Alerte** : les unités appelées au secours d'une zone qu'un en
 capture, parmi celles qui peuvent frapper le capteur ; elles vont vers les cases d'où
 leurs armes l'atteignent. **Capturer** : une unité qui capture par zone à prendre.
 **Garder** : une unité par zone menacée, qui s'y pose (un ennemi ne capture pas une
-zone occupée). Alertes, captures et gardes se servent ensemble, de la meilleure paire
+zone occupée) ; à côté d'une zone qui recrute, qu'elle ne doit pas bloquer : la recrue
+de fin de tour l'occupera. Alertes, captures et gardes se servent ensemble, de la meilleure paire
 (unité, objectif) à la moindre, la note de l'objectif divisée par les tours de l'unité
 (pour une alerte, les tours qu'il lui faut pour frapper le capteur) ; une unité qui capture
 ne garde qu'à moitié prix (`guardByCapturer`), mais un QG sur le point d'être pris
@@ -184,6 +186,10 @@ cherche à la fois à avancer et à se mettre **à l'abri** (`ai/tuning.js`/`she
    une autre qui l'atteint : une unité qui capture va sur sa zone, même sous le feu.
 3. À exposition égale : le moins de chemin, puis le **meilleur couvert** (une case où
    elle peut se cacher compte `hideBonus` de plus), puis la moins chère.
+
+Elle ne finit jamais sur une de ses zones qui recrutent, sauf si c'est un but, et en
+part si elle y est : la zone ne pourrait plus recruter. Pour la même raison, elle ne
+frappe pas depuis une telle zone, sauf sans bouger.
 
 Se cacher, pour l'IA : le brouillard, une unité de surface, un sol qui cache, aucun
 ennemi connu ni aucune zone ennemie sur la case ou à côté ; elle ne peut pas savoir ce
@@ -221,6 +227,51 @@ concentrer plusieurs unités sur une même cible exprès (elles s'y retrouvent q
 la meilleure attaque à chaque fois), ni préférer une case d'attaque qui couvre ou
 cache.
 
+## Le recrutement
+
+`ai/recruit.js`, à la fin de son tour, une fois ses unités parties, par le geste du
+core (`core/turn.js`/`recruitUnit`). Les réglages : `ai/tuning.js`/`recruit`.
+
+**Le tableau général** (`recruit.groups`) range chaque type d'unité dans un groupe, son
+rôle dans l'armée : capture, reconnaissance, assaut, tir indirect, antiaérien, aérien,
+naval. Les types dont l'IA ne sait pas encore se servir (`recruit.notYet` : le génie,
+les transports, le porte-avions) ne sont jamais recrutés. Une vérification veut que
+chaque type du contenu soit dans l'un ou dans l'autre : un type ajouté au contenu doit y
+trouver sa place.
+
+**Le besoin** de chaque type pèse ensemble :
+
+- **la doctrine** (`recruit.doctrine`) : la part de l'armée, en valeur, que vise son
+  groupe, ramenée aux groupes que la faction peut recruter, moins celle qu'il tient
+  déjà. Une armée moyenne, qui ne se laisse pas surprendre ;
+- **la riposte** : les ennemis connus (vus ou retenus) dont il figure dans les listes
+  de menaces (critique plus que sérieuse), chacun à sa part de l'armée ennemie et à ce
+  qu'il reste à contrer de lui (sa valeur face à celle de mes unités dans ses listes).
+  Une armée taillée contre l'ennemi ;
+- **`recruit.specialize`** tient la balance entre les deux : 0 une armée moyenne, 1
+  une armée spécialisée. C'est le cœur du recrutement ;
+- **le manque de capteurs** (`recruit.capture`), tant qu'elle en a moins que de zones
+  à prendre (au plus `recruit.capturers`) ;
+- moins **la part que le type tient déjà** (`recruit.variety`), pour varier dans un
+  même groupe.
+
+**Où et quoi** : chaque zone qui recrute, de la plus proche d'un ennemi connu à la plus
+lointaine, parcourt les types qu'elle propose du plus fort besoin au moindre, en
+laissant ceux qui n'atteindraient rien depuis elle (un navire dans un port fermé). Elle
+s'arrête au premier qu'elle peut payer, ou payer bientôt :
+
+- dans ses fonds, elle le recrute ;
+- hors de ses fonds, mais à `recruit.saveTurns` tours de revenu au plus, elle
+  **épargne** pour lui, et la faction ne recrute plus rien ce tour-ci ;
+- trop cher même ainsi, elle passe au suivant.
+
+Elle n'achète donc pas une infanterie faute de mieux quand un char est à deux tours.
+Le journal dit chaque recrue et chaque épargne, avec les trois plus forts besoins.
+
+Pas encore : une doctrine choisie à l'analyse de la carte (la part navale d'une carte
+d'îles, aérienne sans eau…), des groupes du tableau à revoir, des transports, le
+déploiement par une unité.
+
 ## Ce qu'il lui manque, vu en jouant
 
 Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --turns`) :
@@ -237,8 +288,12 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   ennemi, viendra avec les groupes.
 - **Elle ne revoit pas son plan** après chaque geste : une unité qui en découvre une
   autre en chemin n'en tient compte qu'au tour suivant.
-- **Aucun recrutement** encore : une fois ses unités de départ perdues, une faction
-  garde ses zones sans plus rien jouer, et la partie s'enlise.
+- **Le recrutement a relancé les parties** : la plaine rase se gagne vers le tour 40,
+  l'archipel au tour 33 (une armée de commandos amphibies), là où tout s'enlisait au
+  tour 40 faute de recrues. Les cartes plus grandes restent à l'équilibre au tour 60 :
+  ses unités se battent seules, sans se grouper. L'armée penche vers ce qui est bon
+  marché (beaucoup de capteurs et de grenadiers), et sur les cartes à aéroport, la
+  riposte entraîne une course aux avions.
 - **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
   tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une
   zone de feu, faute d'oser y entrer seule.
@@ -265,8 +320,8 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
 déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une zone, et se
-souvient d'un tour à l'autre ; son journal dit tout cela. Prochains pas : le
-recrutement, des groupes, et les comportements (dont l'alerte rouge, quand toutes les
+souvient d'un tour à l'autre, et recrute ; son journal dit tout cela. Prochains pas :
+des groupes, et les comportements (dont l'alerte rouge, quand toutes les
 unités convergent vers un QG menacé). Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

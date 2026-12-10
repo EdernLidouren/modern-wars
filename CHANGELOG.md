@@ -352,6 +352,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   plus. Elle se met à l'abri en se déplaçant (hors du feu ennemi si elle le peut, au
   couvert, cachée dans le brouillard) et va se faire réparer sur une zone libre qui ne
   recrute pas. La tour de communication et le radar valent plus à ses yeux.
+- L'IA recrute, en fin de tour : chaque type a un besoin, entre une doctrine (la part
+  de l'armée visée par groupe du tableau général) et la riposte aux ennemis connus
+  (leurs listes de menaces), plus le manque de capteurs ; elle épargne pour une unité
+  qu'elle pourra payer dans deux tours plutôt que d'acheter faute de mieux. Ses unités
+  ne bloquent plus ses zones qui recrutent.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

@@ -51,6 +51,42 @@ export const TUNING = {
   // `allied` : ce que pèse la zone d'un allié, rapportée à une des siennes
   // (aider ses alliés est bien, inutile si l'on perd ses propres zones).
   alert: { priority: 2, distance: 8, threat: 1, maxUnits: 3, strike: 1, allied: 0.5 },
+  // Le recrutement (ai/recruit.js).
+  //   groups      : le TABLEAU GÉNÉRAL, chaque type d'unité recrutable dans
+  //                 un groupe (son rôle dans l'armée). Un type absent de
+  //                 tous les groupes n'est jamais recruté : `notYet` liste
+  //                 ceux dont l'IA ne sait pas encore se servir (charger,
+  //                 ravitailler), une vérification veut que chaque type du
+  //                 contenu soit dans l'un ou dans l'autre ;
+  //   doctrine    : la part de l'armée (en valeur) visée pour chaque groupe,
+  //                 ramenée aux groupes que la faction peut recruter ;
+  //   specialize  : entre la doctrine (0, une armée moyenne) et la riposte
+  //                 aux menaces vues (1, une armée taillée contre l'ennemi) ;
+  //   variety     : ce que coûte à un type la part qu'il tient déjà dans
+  //                 l'armée (plusieurs types dans un même groupe) ;
+  //   capture     : ce qu'ajoute au groupe des unités qui capturent le
+  //                 manque de capteurs, jusqu'à `capturers` voulus (au plus
+  //                 un par zone à prendre) ;
+  //   saveTurns   : l'unité voulue hors de ses fonds, elle épargne si son
+  //                 revenu la lui paie en autant de tours au plus.
+  recruit: {
+    groups: {
+      capture: ["infantry", "grenadier", "biker", "commando"],
+      recon: ["scout"],
+      assault: ["light_tank", "heavy_tank", "war_machine"],
+      indirect: ["artillery", "tank_hunter", "rocket_launcher"],
+      antiAir: ["anti_air_tank", "missile_launcher"],
+      air: ["attack_helicopter", "interceptor", "fighter", "bomber", "seaplane"],
+      naval: ["corvette", "patrol_boat", "cruiser", "destroyer", "submarine", "battleship"],
+    },
+    notYet: ["engineer", "landing_craft", "transport_helicopter", "tugboat", "carrier"],
+    doctrine: { capture: 0.25, recon: 0.05, assault: 0.3, indirect: 0.15, antiAir: 0.05, air: 0.1, naval: 0.1 },
+    specialize: 0.5,
+    variety: 0.5,
+    capture: 0.5,
+    capturers: 4,
+    saveTurns: 2,
+  },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste
   // de son exposition sur une case où elle peut se cacher ; `hideBonus` : ce

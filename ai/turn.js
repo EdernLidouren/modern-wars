@@ -15,17 +15,19 @@
 //      vers ses buts à l'abri, ou va se faire réparer (ai/move.js), puis
 //      capture si elle est sur la zone
 //      qu'elle doit prendre.
+//   3. le recrutement, sur ses zones libérées (ai/recruit.js).
 // Enfin, elle note dans son carnet ce qu'elle voit au bout de ses gestes et
 // ses affectations (ai/memory.js), par le geste core/turn.js/writeNotes.
 
 import { unitById } from "../core/game.js";
-import { moveUnit, captureZone, attackUnit, writeNotes } from "../core/turn.js";
+import { moveUnit, captureZone, attackUnit, recruitUnit, writeNotes } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
 import { thinkOf } from "./journal.js";
 import { destinationOf } from "./move.js";
 import { bestAttack, alertBonus } from "./attack.js";
 import { updateMemory } from "./memory.js";
+import { recruitTurn } from "./recruit.js";
 
 // Les gestes de la faction qui joue (`state.currentFaction`), à partir de
 // `state`. `rules` : les valeurs des règles (config/rules.js).
@@ -41,8 +43,12 @@ import { updateMemory } from "./memory.js";
 //                                         telles qu'avant le tir, `attack` et
 //                                         `riposte` comme attackUnit les dit ;
 //   { kind: "capture", unit, zone, progress, threshold, complete } ;
+//   { kind: "recruit", zone, type, cost, need, needs, unitId } et
+//   { kind: "save", zone, type, cost, funds, income, needs } : ai/recruit.js ;
 //   { kind: "refused", unit, gesture, status } : un geste que le core a
-//                                         refusé, une décision à revoir.
+//                                         refusé, une décision à revoir (un
+//                                         recrutement refusé porte `zone` et
+//                                         `type` au lieu de `unit`).
 export function playFactionTurn(state, content, rules) {
   const factionId = state.currentFaction;
   const thought = thinkOf(state, content, factionId, rules);
@@ -80,7 +86,7 @@ export function playFactionTurn(state, content, rules) {
     for (const assignment of thought.assignments) {
       const unit = unitById(current, assignment.unit.id);
       if (!unit || unit.status === "done" || tried.has(unit.id)) continue;
-      const cells = attackCells(current, content, unit, assignment, rules);
+      const cells = attackCells(current, content, unit, assignment, rules, thought.view);
       if (cells.length === 0) continue;
       const option = bestAttack(current, content, unit, cells, thought.view, allowedBy(assignment), bonus);
       if (option !== null && (chosen === null || option.value > chosen.option.value)) chosen = { unit, option };
@@ -124,6 +130,13 @@ export function playFactionTurn(state, content, rules) {
       after(result);
     }
   }
+  // 3. Le recrutement.
+  if (!over) {
+    const recruiting = recruitTurn(current, content, thought.view, thought.objectives, rules, (state, zone, type) => recruitUnit(state, content, zone.x, zone.y, type));
+    current = recruiting.state;
+    actions.push(...recruiting.actions);
+  }
+
   // Le carnet : ce qu'elle a vu, ses affectations. Seulement si son tour
   // continue (une partie finie, ou une faction qui a perdu, n'écrit plus).
   if (!over && current.currentFaction === factionId) {
@@ -137,11 +150,20 @@ export function playFactionTurn(state, content, rules) {
 // Les cases d'où `unit` peut attaquer, toutes celles que le core lui ouvre
 // (la sienne comprise) ; [] si elle ne doit pas attaquer : une unité qui
 // peut capturer ce tour-ci capture.
-function attackCells(state, content, unit, { role, goals }, rules) {
-  const reachable = unit.status === "ready" ? reachableCells(state, content, unit.id, rules) : [{ x: unit.x, y: unit.y, cost: 0 }];
+function attackCells(state, content, unit, { role, goals }, rules, view) {
+  // Jamais frapper depuis une de ses zones qui recrutent, sauf sans bouger :
+  // elle y resterait, et la zone ne recruterait plus ce tour-ci.
+  const reachable = (unit.status === "ready" ? reachableCells(state, content, unit.id, rules) : [{ x: unit.x, y: unit.y, cost: 0 }]).filter(
+    (cell) => (cell.x === unit.x && cell.y === unit.y) || !recruitsHere(content, view, cell)
+  );
   const isGoal = (cell) => goals.some((goal) => goal.x === cell.x && goal.y === cell.y);
   if (role === "capture" && (captureForecast(state, content, unit.id) !== null || reachable.some(isGoal))) return [];
   return reachable;
+}
+
+// `cell` est-elle une zone à la faction de `view` qui recrute ?
+function recruitsHere(content, view, cell) {
+  return view.zones.some(({ zone, side }) => side === "mine" && zone.x === cell.x && zone.y === cell.y && content.zones[zone.type].recruits.length > 0);
 }
 
 // Les attaques que permet un rôle : toutes, sauf
