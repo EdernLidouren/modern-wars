@@ -123,9 +123,16 @@ cases ne dit pas la même chose sur une petite carte et sur une grande. Les tour
 rapportent une distance à la vitesse des unités ; la **profondeur**
 (`ai/perception.js`/`depthOf`) rapporte une case à l'étendue du front, entre ma base et
 celle de l'ennemi (sa base inconnue : à la taille de la carte) ; la garnison se compte
-en part de l'armée. Restent en cases : `alert.distance` (le pré carré à sauver d'abord),
-candidat à passer en profondeur, à juger en duel ; et les seuils de marche (`leash`,
-`straggler`), qui parlent des membres d'une formation entre eux.
+en part de l'armée ; le pré carré à sauver d'abord, en profondeur (`alert.depth`).
+Restent en cases les seuils de marche (`leash`, `straggler`), qui parlent des membres
+d'une formation entre eux, et `recruit.fillDistance` (un trou de formation loin de la
+zone qui recrute), candidat à passer en tours.
+
+Le pré carré mesuré en cases (8) changeait de sens d'une carte à l'autre : à peu près
+une profondeur de 0,6 sur la plaine rase, de 0,3 aux cols. En duel (48 parties),
+contre la même IA qui le mesure en cases : 4 contre 4 à une profondeur de 0,25, 5
+contre 5 à 0,4, 3 contre 4 à 0,6 ; neutre, on garde la mesure relative pour son
+principe, à 0,4.
 
 ## Les objectifs
 
@@ -159,7 +166,7 @@ voit loin).
   sans vainqueur ; à 3 tours d'horizon, 8 contre 7 et 16 contre 17 : neutre, on garde 2.
 - **Alerte** : une zone à moi ou à un allié sur laquelle se tient une unité ennemie vue
   qui capture. Une haute priorité (`alert.priority`), réduite par la distance de la
-  zone à ma base (de moitié à `alert.distance` pas : on sauve d'abord son pré carré),
+  zone à ma base (de moitié à la profondeur `alert.depth` : on sauve d'abord son pré carré),
   accrue par la jauge déjà remplie et par la force ennemie autour (au plus de
   `alert.threat`). Sa formation réunit assez de force pour abattre le capteur et ce qui
   l'entoure (`doc/ai.md`/"Les formations"). La zone d'un allié pèse moins (`alert.allied`) : aider ses alliés

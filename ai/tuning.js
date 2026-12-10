@@ -112,13 +112,13 @@ export const TUNING = {
   memory: { forget: 3, stick: 1.25 },
   // L'alerte (ai/objectives.js) : une zone à moi ou à un allié qu'un ennemi
   // capture. `priority` multiplie sa note (elle passe avant presque tout) ;
-  // `distance` : à tant de pas de ma base, la priorité est réduite de
-  // moitié ; `threat` : ce que la force ennemie autour y ajoute, au plus ;
+  // `depth` : à cette profondeur (ai/perception.js/depthOf, 0 sur ma base,
+  // 1 sur celle de l'ennemi), la priorité est réduite de moitié ; `threat` : ce que la force ennemie autour y ajoute, au plus ;
   // `strike` : la part de la valeur de la zone qu'ajoute à une
   // attaque chaque point de dégâts fait au capteur (ai/attack.js) ;
   // `allied` : ce que pèse la zone d'un allié, rapportée à une des siennes
   // (aider ses alliés est bien, inutile si l'on perd ses propres zones).
-  alert: { priority: 2, distance: 8, threat: 1, strike: 1, allied: 0.5 },
+  alert: { priority: 2, depth: 0.4, threat: 1, strike: 1, allied: 0.5 },
   // L'alerte rouge (ai/objectives.js, ai/assign.js) : un de mes QG peut
   // tomber dans `horizon` tours ennemis au plus. Toutes mes unités à
   // `reach` tours au plus (pour y venir ou frapper une menace) convergent ;

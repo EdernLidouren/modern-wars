@@ -15,7 +15,6 @@
 import { TUNING } from "./tuning.js";
 import { unitValue, canDamage, threatFactor } from "./forces.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
-import { distance } from "../core/combat.js";
 import { captureThreshold } from "../core/game.js";
 import { depthOf } from "./perception.js";
 
@@ -116,11 +115,13 @@ function redObjectives(content, view) {
 
 // Alerte : chaque zone à moi ou à un allié sur laquelle se tient une unité
 // ennemie VUE qui capture (la jauge monte, ou montera à son prochain
-// tour). Une haute priorité, réduite par la distance à ma base : on sauve
+// tour). Une haute priorité, réduite par la profondeur : on sauve
 // d'abord son pré carré.
 //   capturer  : l'unité ennemie qui capture ;
 //   progress  : la part de la jauge déjà remplie, de 0 à 1 ;
-//   proximity : 1 sur ma base, 1/2 à TUNING.alert.distance pas, et ainsi de
+//   proximity : 1 sur ma base, 1/2 à la profondeur TUNING.alert.depth
+//               (ai/perception.js/depthOf : une mesure relative, la même
+//               sur une petite carte et sur une grande), et ainsi de
 //               suite (1 sans base connue) ;
 //   threat    : la force ennemie connue qui peut venir sur la zone ou à
 //               côté, le capteur compris ;
@@ -139,8 +140,7 @@ function alertObjectives(content, view) {
     const worth = zoneWorth(content, zone);
     if (worth === 0) continue;
     const progress = Math.min(1, zone.capture / captureThreshold(zone));
-    const home = view.home.center;
-    const proximity = home === null ? 1 : 1 / (1 + distance(home, zone) / TUNING.alert.distance);
+    const proximity = 1 / (1 + depthOf(view, zone) / TUNING.alert.depth);
     const threat = forceAround(content, view.known, (enemy) => turnsNear(view.fields.get(enemy.id), zone.x, zone.y));
     const menace = TUNING.alert.threat * Math.min(1, threat.force / worth);
     const attackers = threat.units.map(({ unit, turns }) => ({ unit, turns, capturer: content.units[unit.type].capture }));

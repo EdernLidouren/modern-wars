@@ -404,6 +404,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Dans le brouillard, l'IA éclaire d'abord et frappe ensuite : ses patrouilles sans
   attaque en vue vont à leur poste avant les tirs, et ce qu'elles révèlent devient une
   cible pour toute l'armée.
+- L'alerte de l'IA mesure son pré carré en profondeur, entre sa base et celle de
+  l'ennemi, plutôt qu'en cases : la même urgence sur une petite carte et sur une grande.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement
