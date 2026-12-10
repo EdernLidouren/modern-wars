@@ -45,8 +45,7 @@
 
 import { TUNING } from "./tuning.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
-import { unitValue, canDamage } from "./forces.js";
-import { groupOf } from "./recruit.js";
+import { unitValue, canDamage, groupOf } from "./forces.js";
 import { distance } from "../core/combat.js";
 import { WEAPON_SLOTS } from "../core/content.js";
 import { objectiveKey } from "./memory.js";
@@ -107,14 +106,9 @@ export function planOf(content, view, objectives) {
   const escortPlaces = new Map();
   const placesOf = (formation) => {
     if (!escortPlaces.has(formation)) {
-      const template = TUNING.formations.templates[formation.kind];
-      const target = striking(formation.objective);
       const places = [];
       for (const unit of view.units) {
-        if (Object.keys(content.units[unit.type].weapons).length === 0) continue;
-        if (target !== null && !canDamage(content, unit.type, target.type)) continue;
-        const group = groupOf(unit.type);
-        const preference = group === null ? template.escorts.length : template.escorts.indexOf(group);
+        const preference = escortRank(content, formation.objective, unit.type);
         if (preference < 0) continue;
         const turns = reachTurns(content, view, unit, formation.objective, true);
         if (turns === Infinity) continue;
@@ -229,6 +223,21 @@ function inMarchOrder(formations, assignments) {
     ordered.push(...members);
   }
   return ordered;
+}
+
+// Le rang d'un type d'unité parmi les escortes d'une formation servant
+// `objective` : celui de son groupe dans le modèle de sa sorte (0 : le
+// préféré ; après les autres, sans groupe), ou -1 s'il n'est pas admis
+// (sans arme, d'un groupe que le modèle n'admet pas, ou incapable de
+// blesser la cible d'une alerte ou d'une destruction). Le recrutement s'en
+// sert pour combler les formations (ai/recruit.js).
+export function escortRank(content, objective, type) {
+  if (Object.keys(content.units[type].weapons).length === 0) return -1;
+  const target = striking(objective);
+  if (target !== null && !canDamage(content, type, target.type)) return -1;
+  const template = TUNING.formations.templates[objective.kind];
+  const group = groupOf(type);
+  return group === null ? template.escorts.length : template.escorts.indexOf(group);
 }
 
 // L'unité ennemie qu'un objectif demande de frapper (alerte : le capteur ;

@@ -8,6 +8,15 @@ import { TUNING } from "./tuning.js";
 import { WEAPON_SLOTS } from "../core/content.js";
 import { strikeTurns } from "./reach.js";
 
+// Le groupe de chaque type, d'après TUNING.recruit.groups (le tableau
+// général : le recrutement, les modèles de formation).
+const GROUP_OF = new Map(Object.entries(TUNING.recruit.groups).flatMap(([group, types]) => types.map((type) => [type, group])));
+
+// Le groupe d'un type d'unité, ou null s'il n'en a pas (jamais recruté).
+export function groupOf(type) {
+  return GROUP_OF.get(type) ?? null;
+}
+
 // La valeur de `unit` : son coût, à proportion de son intégrité ; 0 pour une
 // unité sans coût.
 export function unitValue(content, unit) {

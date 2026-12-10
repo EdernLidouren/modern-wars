@@ -10,6 +10,9 @@
 //     qu'il reste à contrer de lui : une armée taillée contre l'ennemi ;
 //   - TUNING.recruit.specialize tient la balance entre les deux ;
 //   - le manque de capteurs, s'il y a des zones à prendre ;
+//   - les trous des formations (ai/assign.js) : ce qui manque de force à
+//     chacune, pour les types que son modèle admet en escorte (le préféré
+//     d'abord), d'autant plus que la zone est près de sa tête ;
 //   - moins la part que le type tient déjà (TUNING.recruit.variety), pour
 //     varier dans un même groupe.
 // Chaque zone qui recrute, de la plus proche de l'ennemi à la plus
@@ -22,21 +25,14 @@
 // donc pas une infanterie faute de mieux quand un char est à deux tours.
 
 import { TUNING } from "./tuning.js";
-import { unitValue } from "./forces.js";
+import { unitValue, groupOf } from "./forces.js";
+import { escortRank } from "./assign.js";
 import { reachField, turnsNear } from "./reach.js";
 import { recruitOptions } from "../core/recruit.js";
 import { incomeOf } from "../core/game.js";
 import { distance } from "../core/combat.js";
 
 const LEVELS = ["critical", "serious"];
-
-// Le groupe de chaque type, d'après TUNING.recruit.groups.
-const GROUP_OF = new Map(Object.entries(TUNING.recruit.groups).flatMap(([group, types]) => types.map((type) => [type, group])));
-
-// Le groupe d'un type d'unité, ou null s'il n'en a pas (jamais recruté).
-export function groupOf(type) {
-  return GROUP_OF.get(type) ?? null;
-}
 
 // Les zones où `view.factionId` peut recruter, dans l'ordre où recruter :
 // la plus proche d'un ennemi connu (ou de la base ennemie, sans ennemi
@@ -50,10 +46,32 @@ export function recruitingZones(content, view) {
     .sort((a, b) => front(a) - front(b) || a.y - b.y || a.x - b.x);
 }
 
+// Les trous des formations (ai/assign.js/planOf) : celles qui n'ont ni la
+// force voulue ni toute leur taille. -> [{ objective, at, wanted, gap,
+// weight }] : `at` la case de sa tête, `gap` la part de force qui lui manque
+// (de 0 à 1), `weight` sa part des notes de ces formations.
+export function gapsOf(formations) {
+  const open = formations.filter(
+    (formation) => TUNING.recruit.fillKinds.includes(formation.kind) && formation.force < formation.wanted && formation.members.length < TUNING.formations.templates[formation.kind].max
+  );
+  const total = open.reduce((sum, formation) => sum + formation.objective.score, 0);
+  return open.map((formation) => ({
+    objective: formation.objective,
+    at: { x: formation.members[0].unit.x, y: formation.members[0].unit.y },
+    wanted: formation.wanted,
+    gap: (formation.wanted - formation.force) / formation.wanted,
+    weight: total === 0 ? 0 : formation.objective.score / total,
+  }));
+}
+
 // Le besoin de chaque type de `types`, d'après mes unités `mine` (celles de
-// la carte, recrues du tour comprises), la perception `view` et les
-// objectifs. -> Map type -> { need, doctrine, counter, capture, variety }.
-export function needsOf(content, view, objectives, mine, types) {
+// la carte, recrues du tour comprises), la perception `view`, les
+// objectifs, les trous des formations (gapsOf, ce qu'il en reste) et la
+// zone où recruter (`zone`, ou null : sans proximité).
+// -> Map type -> { need, doctrine, counter, capture, fill, fills, variety } :
+//    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
+//    plus (une entrée de `gaps`, ou null).
+export function needsOf(content, view, objectives, mine, types, gaps = [], zone = null) {
   const { recruit } = TUNING;
   const army = mine.filter((unit) => groupOf(unit.type) !== null);
   const total = army.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -87,15 +105,35 @@ export function needsOf(content, view, objectives, mine, types) {
   const capturers = mine.filter((unit) => content.units[unit.type].capture).length;
   const missing = wanted === 0 ? 0 : Math.max(0, wanted - capturers) / wanted;
 
+  // Les trous des formations : chacun à sa part des notes, à ce qui lui
+  // manque, à la proximité de la zone et au rang du type dans son modèle.
+  const fill = (type) => {
+    let sum = 0;
+    let best = null;
+    for (const hole of gaps) {
+      const rank = escortRank(content, hole.objective, type);
+      if (rank < 0 || hole.gap <= 0) continue;
+      const near = zone === null ? 1 : 1 / (1 + distance(zone, hole.at) / recruit.fillDistance);
+      const part = (hole.weight * hole.gap * near) / (1 + TUNING.formations.preference * rank);
+      sum += part;
+      if (best === null || part > best.part) best = { hole, part };
+    }
+    return { fill: recruit.fill * sum, fills: best?.hole ?? null };
+  };
+
   const needs = new Map();
   for (const type of types) {
     const entry = {
       doctrine: doctrine(groupOf(type)),
       counter: counter(type),
       capture: content.units[type].capture ? recruit.capture * missing : 0,
+      ...fill(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
-    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture - entry.variety;
+    // Un groupe qui tient déjà sa part de la doctrine ne comble plus rien :
+    // les formations choisissent dans l'armée voulue, sans la déformer.
+    if (entry.doctrine <= 0) entry.fill = 0;
+    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.fill - entry.variety;
     needs.set(type, entry);
   }
   return needs;
@@ -103,12 +141,17 @@ export function needsOf(content, view, objectives, mine, types) {
 
 // Ce que recrute la faction qui joue (`view.factionId`) dans `state`, sans
 // le faire : la suite des recrues, et l'épargne s'il y en a une.
+// `formations` : celles du tour (ai/assign.js/planOf), dont une recrue
+// comble le trou (il en reste d'autant moins pour la suivante).
 // `recruitAt(state, zone, type)` : le geste (core/turn.js/recruitUnit),
 // rendu par l'appelant -> { state, status, unitId }.
 // -> { state, actions } : actions [{ kind: "recruit", zone, type, cost,
-//    need, needs }] ou [{ kind: "save", zone, type, cost, funds, income }],
-//    `needs` les trois plus forts besoins de la zone, [{ type, need }].
-export function recruitTurn(state, content, view, objectives, rules, recruitAt) {
+//    need, needs, fills }] ou [{ kind: "save", zone, type, cost, funds,
+//    income, needs, fills }], `needs` les trois plus forts besoins de la
+//    zone, [{ type, need }], `fills` l'objectif de la formation qu'elle
+//    comble le plus, ou null.
+export function recruitTurn(state, content, view, objectives, rules, recruitAt, formations = []) {
+  const gaps = gapsOf(formations);
   let current = state;
   const actions = [];
   const income = incomeOf(state, content, view.factionId);
@@ -119,7 +162,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt) 
     const options = offer.options.filter(({ type }) => groupOf(type) !== null && reachesSomething(current, content, view, zone, type, rules, reaches));
     if (options.length === 0) continue;
     const mine = current.units.filter((unit) => unit.faction === view.factionId);
-    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type));
+    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, zone);
     // Le plus fort besoin, puis le moins cher, puis l'ordre du contenu.
     const ranked = options.map((option, rank) => ({ ...option, rank, need: needs.get(option.type).need })).sort((a, b) => b.need - a.need || a.cost - b.cost || a.rank - b.rank);
     const top = ranked.slice(0, 3).map(({ type, need }) => ({ type, need }));
@@ -127,8 +170,10 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt) 
     const soon = (option) => option.cost - funds <= income * TUNING.recruit.saveTurns;
     const chosen = ranked.find((option) => option.affordable || soon(option));
     if (chosen === undefined) continue;
+    const hole = needs.get(chosen.type).fills;
+    const fills = hole === null ? null : hole.objective;
     if (!chosen.affordable) {
-      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top });
+      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills });
       break;
     }
     const result = recruitAt(current, zone, chosen.type);
@@ -137,7 +182,8 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt) 
       continue;
     }
     current = result.state;
-    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, unitId: result.unitId });
+    if (hole !== null) hole.gap -= content.units[chosen.type].cost / hole.wanted;
+    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, unitId: result.unitId });
   }
   return { state: current, actions };
 }

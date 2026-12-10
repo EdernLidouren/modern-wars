@@ -145,7 +145,7 @@ export function playFactionTurn(state, content, rules) {
   }
   // 3. Le recrutement.
   if (!over) {
-    const recruiting = recruitTurn(current, content, thought.view, thought.objectives, rules, (state, zone, type) => recruitUnit(state, content, zone.x, zone.y, type));
+    const recruiting = recruitTurn(current, content, thought.view, thought.objectives, rules, (state, zone, type) => recruitUnit(state, content, zone.x, zone.y, type), thought.formations);
     current = recruiting.state;
     actions.push(...recruiting.actions);
   }

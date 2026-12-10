@@ -95,7 +95,15 @@ export const TUNING = {
   //                 manque de capteurs, jusqu'à `capturers` voulus (au plus
   //                 un par zone à prendre) ;
   //   saveTurns   : l'unité voulue hors de ses fonds, elle épargne si son
-  //                 revenu la lui paie en autant de tours au plus.
+  //                 revenu la lui paie en autant de tours au plus ;
+  //   fill        : ce que pèsent les trous des formations (toutes
+  //                 ensemble : 1 au plus, avant ce poids) ;
+  //   fillDistance : le trou d'une formation dont la tête est à autant de
+  //                 pas de la zone pèse moitié moins ;
+  //   fillKinds   : les sortes de formations que le recrutement comble. Pas
+  //                 la garde : toujours incomplète chez soi, elle aspirait les
+  //                 recrues vers une armée retranchée (essais en duel contre
+  //                 une IA qui ne comble rien, doc/ai.md).
   recruit: {
     groups: {
       capture: ["infantry", "grenadier", "biker", "commando"],
@@ -113,6 +121,9 @@ export const TUNING = {
     capture: 0.5,
     capturers: 4,
     saveTurns: 2,
+    fill: 1,
+    fillDistance: 8,
+    fillKinds: ["alert", "capture", "destroy"],
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

@@ -203,11 +203,11 @@ de quoi abattre une cible et sa couverture), et qu'elle a de la place.
 Le journal dit chaque formation : son état (ralliement depuis tel tour, en marche, sans
 attendre), sa tête, ses escortes, sa force et celle voulue.
 
-Prochaines étapes : le recrutement qui comble les trous des modèles ; la concentration
-du feu. À trancher : une capture seule face à une forte opposition marche encore au
-suicide (une infanterie vers un QG gardé) ; la faire attendre elle aussi, sauf si elle
-prend sa zone ce tour-ci, a donné moins de prises et plus de parties sans vainqueur.
-Le recrutement qui comble les modèles changera sans doute la donne. Plus tard, idées de l'utilisateur : des **listes d'unités
+Le recrutement comble les trous des formations d'alerte, de capture et de destruction
+(`doc/ai.md`/"Le recrutement"). Prochaine étape : la concentration du feu. À trancher :
+une capture seule face à une forte opposition marche encore au suicide (une infanterie
+vers un QG gardé) ; la faire attendre elle aussi, sauf si elle prend sa zone ce
+tour-ci, a donné moins de prises et plus de parties sans vainqueur. Plus tard, idées de l'utilisateur : des **listes d'unités
 choisies à la main** dans tel modèle (l'antichar est excellent pour garder) ; distinguer
 la **garde fixe** (antichar, artillerie, patrouilleur, lance-roquettes : aucun intérêt à
 bouger) de la **garde en patrouille** (chasseur, éclaireur, sous-marin : tourner autour
@@ -299,6 +299,13 @@ trouver sa place.
   une armée spécialisée. C'est le cœur du recrutement ;
 - **le manque de capteurs** (`recruit.capture`), tant qu'elle en a moins que de zones
   à prendre (au plus `recruit.capturers`) ;
+- **les trous des formations** (`recruit.fill`, `fillDistance`, `fillKinds`) : à chaque
+  alerte, capture ou destruction qui n'a ni sa force voulue ni toute sa taille, sa part
+  des notes de ces formations, la part de force qui lui manque, et la proximité de sa
+  tête à la zone qui recrute (moitié moins à `fillDistance` pas), pour les types que son
+  modèle admet en escorte (le préféré d'abord). Seulement pour un groupe qui ne tient pas
+  encore sa part de la doctrine : les formations choisissent dans l'armée voulue, sans
+  la déformer. Une recrue comble d'autant le trou de sa formation pour la suivante ;
 - moins **la part que le type tient déjà** (`recruit.variety`), pour varier dans un
   même groupe.
 
@@ -313,7 +320,28 @@ s'arrête au premier qu'elle peut payer, ou payer bientôt :
 - trop cher même ainsi, elle passe au suivant.
 
 Elle n'achète donc pas une infanterie faute de mieux quand un char est à deux tours.
-Le journal dit chaque recrue et chaque épargne, avec les trois plus forts besoins.
+Le journal dit chaque recrue et chaque épargne, avec les trois plus forts besoins et la
+formation qu'elle comble le plus.
+
+**Combler les formations, en duel.** Mesuré en faisant jouer une IA qui comble ses
+formations contre la même qui n'en comble aucune, sur les quatre cartes, avec et sans
+brouillard, chaque camp à tour de rôle (16 parties de 60 tours ; la même IA des deux
+côtés donne 4 victoires et 4 avances partout) :
+
+Chaque case donne la nouvelle contre l'ancienne :
+
+| Réglage | Victoires | Nulles où son armée est la plus grosse |
+|---|---|---|
+| poids 0,5, toutes les sortes, sans la doctrine | 4 contre 4 | 2 contre 6 |
+| poids 0,5, capture et destruction, sans la doctrine | 3 contre 3 | 4 contre 6 |
+| poids 1, toutes les sortes, dans la doctrine | 4 contre 4 | 5 contre 3 |
+| poids 2, toutes les sortes, dans la doctrine | 2 contre 4 | 6 contre 4 |
+| **poids 1, alerte, capture, destruction, dans la doctrine** | **5 contre 4** | **5 contre 2** |
+
+Sans la doctrine, la garde (qui préfère le tir indirect, et qui est toujours
+incomplète chez soi) faisait acheter artillerie et lance-roquettes, en épargnant un tour
+sur deux : une armée statique, avec deux tiers des recrues de l'autre. Le gain retenu
+reste modeste.
 
 Pas encore : une doctrine choisie à l'analyse de la carte (la part navale d'une carte
 d'îles, aérienne sans eau…), des groupes du tableau à revoir, des transports, le

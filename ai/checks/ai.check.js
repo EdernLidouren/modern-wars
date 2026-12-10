@@ -17,7 +17,7 @@ import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
 import { TUNING } from "../tuning.js";
-import { assignmentsOf, planOf } from "../assign.js";
+import { assignmentsOf, planOf, escortRank } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
 import { bestAttack, alertBonus } from "../attack.js";
@@ -31,7 +31,7 @@ import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
-import { needsOf, recruitTurn } from "../recruit.js";
+import { needsOf, recruitTurn, gapsOf } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
 
 const content = validateContent({
@@ -517,6 +517,34 @@ export default function checkAi(run) {
     run("la riposte : rien pour ce qui n'est pas dans ses listes", 0, counter("infantry"));
     const answered = needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), [ours("tank_hunter")], ["tank_hunter"]);
     run("déjà de quoi lui répondre : moins de riposte", true, answered.get("tank_hunter").counter < counter("tank_hunter"));
+  });
+
+  run.section("le recrutement : combler les formations", () => {
+    const state = warzone();
+    const view = perceive(state, CONTENT, "red");
+    const objectives = objectivesOf(CONTENT, view);
+    const capture = { kind: "capture", x: 9, y: 1, score: 300 };
+    run("le modèle de capture admet l'assaut d'abord", 0, escortRank(CONTENT, capture, "light_tank"));
+    run("mais pas l'indirect", -1, escortRank(CONTENT, capture, "artillery"));
+    // Une capture menée en (1, 1), à qui il manque les trois quarts de sa
+    // force ; une garde incomplète et une destruction complète, qu'on ne
+    // comble pas.
+    const lead = { unit: { x: 1, y: 1 }, role: "lead" };
+    const formations = [
+      { kind: "capture", objective: capture, members: [lead], force: 100, wanted: 400 },
+      { kind: "defend", objective: { kind: "defend", x: 0, y: 1, score: 500 }, members: [lead], force: 100, wanted: 400 },
+      { kind: "destroy", objective: { kind: "destroy", x: 5, y: 1, score: 200, unit: { type: "infantry" } }, members: [lead], force: 900, wanted: 400 },
+    ];
+    const gaps = gapsOf(formations);
+    run.same("seule la capture a un trou à combler", [{ kind: "capture", gap: 0.75, weight: 1 }], gaps.map(({ objective, gap, weight }) => ({ kind: objective.kind, gap, weight })));
+    const types = ["infantry", "light_tank", "artillery"];
+    const near = needsOf(CONTENT, view, objectives, [], types, gaps, { x: 1, y: 2 });
+    run("un tank léger la comble", true, near.get("light_tank").fill > 0 && near.get("light_tank").fills === gaps[0]);
+    run("pas l'artillerie, que son modèle n'admet pas", 0, near.get("artillery").fill);
+    const far = needsOf(CONTENT, view, objectives, [], types, gaps, { x: 11, y: 2 });
+    run("loin de sa tête, la recrue la comble moins", true, far.get("light_tank").fill < near.get("light_tank").fill);
+    const armored = needsOf(CONTENT, view, objectives, [1, 2, 3].map(() => ours("light_tank")), types, gaps, { x: 1, y: 2 });
+    run("l'assaut tient déjà sa part de la doctrine : il ne comble plus rien", 0, armored.get("light_tank").fill);
   });
 
   run.section("le recrutement : le tour", () => {

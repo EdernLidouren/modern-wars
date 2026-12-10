@@ -124,14 +124,16 @@ export function actionLines(actions, names = {}) {
   if (actions.length === 0) return ["Gestes : aucun."];
   const lines = ["Gestes :"];
   const needsText = (needs) => needs.map(({ type, need }) => `${name.type(type)} ${decimal(need)}`).join(", ");
+  const OF_KIND = { alert: "d'alerte", capture: "de capture", defend: "de garde", destroy: "de destruction" };
+  const fillsText = (fills) => (fills ? `, pour la formation ${OF_KIND[fills.kind]} en ${name.cell(fills.x, fills.y)}` : "");
   for (const action of actions) {
     const where = action.zone ? `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}` : "";
     if (action.kind === "recruit") {
-      lines.push(`- ${where} recrute ${name.type(action.type)} pour ${number(action.cost)} (besoins : ${needsText(action.needs)}).`);
+      lines.push(`- ${where} recrute ${name.type(action.type)} pour ${number(action.cost)}${fillsText(action.fills)} (besoins : ${needsText(action.needs)}).`);
       continue;
     }
     if (action.kind === "save") {
-      lines.push(`- ${where} épargne pour ${name.type(action.type)} : ${number(action.cost)}, fonds ${number(action.funds)}, revenu ${number(action.income)} (besoins : ${needsText(action.needs)}).`);
+      lines.push(`- ${where} épargne pour ${name.type(action.type)} : ${number(action.cost)}${fillsText(action.fills)}, fonds ${number(action.funds)}, revenu ${number(action.income)} (besoins : ${needsText(action.needs)}).`);
       continue;
     }
     if (action.kind === "refused" && action.gesture === "recruit") {
