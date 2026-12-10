@@ -18,9 +18,9 @@ import { TUNING } from "../tuning.js";
 import { assignmentsOf } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
-import { bestAttack } from "../attack.js";
+import { bestAttack, alertBonus } from "../attack.js";
 import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
-import { thinkOf } from "../journal.js";
+import { thinkOf, journalLines } from "../journal.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn, writeNotes } from "../../core/turn.js";
@@ -58,17 +58,25 @@ function game(controllers) {
 // Le contenu de la réflexion : un fantassin qui capture et craint le char
 // (critique), un char, un canon qui tire à distance sans bouger et craint
 // le char (sérieux), une épave sans arme ; des rochers que les chenilles ne
-// passent pas ; un fort (QG), une ville, un camp qui recrute.
+// passent pas, un bois qui couvre et cache, une haie qui couvre seulement ;
+// un fort (QG), une ville, un camp qui recrute et répare, un dépôt qui
+// répare.
 const thinking = validateContent({
   factions: { red: {}, blue: {} },
   teams: {},
   classes: { troop: {}, armor: {}, structure: { zone: true } },
   locomotions: { foot: { layer: "surface", family: "land" }, tread: { layer: "surface", family: "land" } },
-  terrains: { field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 }, rock: { moveCosts: { foot: 1 }, cover: 0 } },
+  terrains: {
+    field: { moveCosts: { foot: 1, tread: 1 }, cover: 0 },
+    rock: { moveCosts: { foot: 1 }, cover: 0 },
+    wood: { moveCosts: { foot: 1, tread: 1 }, cover: 30, conceals: true },
+    hedge: { moveCosts: { foot: 1, tread: 1 }, cover: 30 },
+  },
   zones: {
     town: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 50 },
     keep: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 100, headquarters: true, fallback: "town" },
-    camp: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"] },
+    camp: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, recruits: ["grunt"], repairs: ["troop", "armor"] },
+    depot: { class: "structure", moveCosts: { foot: 1, tread: 1 }, cover: 0, production: 50, repairs: ["troop", "armor"] },
   },
   weapons: {
     rifle: { minRange: 1, maxRange: 1, afterMove: true, damage: { troop: 50, armor: 10 } },
@@ -84,9 +92,12 @@ const thinking = validateContent({
 });
 
 // Une plaine de 12 sur 3 : le fort rouge en (0, 1), le bleu en (11, 1),
-// d'autres zones et unités au choix ; `rocks` : des cases de rochers.
-function field({ units = [], zones = [], rocks = [], fog = false, controllers = ["human", "computer"] } = {}) {
-  const terrain = Array.from({ length: 3 }, (_, y) => Array.from({ length: 12 }, (_, x) => (rocks.some((rock) => rock.x === x && rock.y === y) ? "rock" : "field")));
+// d'autres zones et unités au choix ; `rocks` : des cases de rochers ;
+// `ground` : d'autres sols, { "x,y": terrain }.
+function field({ units = [], zones = [], rocks = [], ground = {}, fog = false, controllers = ["human", "computer"] } = {}) {
+  const terrain = Array.from({ length: 3 }, (_, y) =>
+    Array.from({ length: 12 }, (_, x) => ground[`${x},${y}`] ?? (rocks.some((rock) => rock.x === x && rock.y === y) ? "rock" : "field"))
+  );
   return gameFromMap(
     { terrain, factions: [{}, {}], units, zones: [{ type: "keep", x: 0, y: 1, faction: 1 }, { type: "keep", x: 11, y: 1, faction: 2 }, ...zones] },
     thinking,
@@ -196,12 +207,12 @@ export default function checkAi(run) {
   run.section("le déplacement", () => {
     const state = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }] });
     const grunt = state.units[0];
-    run.same("vers son but, aussi loin que son mouvement le permet", { x: 4, y: 1 }, destinationOf(state, thinking, grunt, [{ x: 9, y: 1 }], RULES));
-    run.same("un but à portée : elle y va", { x: 2, y: 0 }, destinationOf(state, thinking, grunt, [{ x: 2, y: 0 }], RULES));
-    run("déjà sur son but : elle ne bouge pas", null, destinationOf(state, thinking, grunt, [{ x: 1, y: 1 }], RULES));
-    run("sans but : elle ne bouge pas", null, destinationOf(state, thinking, grunt, [], RULES));
+    run.same("vers son but, aussi loin que son mouvement le permet", { x: 4, y: 1, reason: "advance" }, destinationOf(state, thinking, grunt, [{ x: 9, y: 1 }], perceive(state, thinking, "red"), RULES));
+    run.same("un but à portée : elle y va", { x: 2, y: 0, reason: "advance" }, destinationOf(state, thinking, grunt, [{ x: 2, y: 0 }], perceive(state, thinking, "red"), RULES));
+    run("déjà sur son but : elle ne bouge pas", null, destinationOf(state, thinking, grunt, [{ x: 1, y: 1 }], perceive(state, thinking, "red"), RULES));
+    run("sans but : elle ne bouge pas", null, destinationOf(state, thinking, grunt, [], perceive(state, thinking, "red"), RULES));
     const walled = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }], rocks: [{ x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 }] });
-    run("un but hors d'atteinte : elle ne bouge pas", null, destinationOf(walled, thinking, walled.units[0], [{ x: 9, y: 1 }], RULES));
+    run("un but hors d'atteinte : elle ne bouge pas", null, destinationOf(walled, thinking, walled.units[0], [{ x: 9, y: 1 }], perceive(walled, thinking, "red"), RULES));
   });
 
   run.section("le tour de l'IA", () => {
@@ -326,5 +337,68 @@ export default function checkAi(run) {
     const objectives = objectivesOf(thinking, view(emptyMemory()));
     const otherKey = objectiveKey(objectives.find((objective) => objective.kind === "capture" && objective.x === other.x && objective.y === other.y));
     run.same("à notes égales, l'objectif de la veille est maintenu", other, target({ ...emptyMemory(), assignments: { 1: otherKey } }));
+  });
+
+  // Une zone rouge que capture un fantassin bleu, la jauge à moitié.
+  const besieged = ({ at = { x: 3, y: 1 }, units = [], controllers } = {}) => {
+    const state = field({ units: [{ type: "grunt", faction: 2, ...at }, ...units], zones: [{ type: "town", ...at, faction: 1 }], controllers });
+    const zones = state.zones.map((zone) => (zone.x === at.x && zone.y === at.y ? { ...zone, capture: 50 } : zone));
+    return { ...state, zones };
+  };
+
+  run.section("l'alerte", () => {
+    const state = besieged({ units: [{ type: "tank", faction: 1, x: 5, y: 0 }, { type: "grunt", faction: 1, x: 1, y: 1 }] });
+    const view = perceive(state, thinking, "red");
+    const objectives = objectivesOf(thinking, view);
+    const alert = objectives.find((objective) => objective.kind === "alert");
+    run.same("une zone à moi qu'un ennemi capture : l'alerte", { kind: "alert", x: 3, y: 1, capturer: 1 }, { kind: alert.kind, x: alert.x, y: alert.y, capturer: alert.capturer.id });
+    run("la jauge, comptée", true, alert.progress > 0);
+    run("plus d'objectif de garde pour elle", false, objectives.some((objective) => objective.kind === "defend" && objective.x === 3 && objective.y === 1));
+    const far = objectivesOf(thinking, perceive(besieged({ at: { x: 8, y: 1 }, units: [{ type: "tank", faction: 1, x: 5, y: 0 }] }), thinking, "red")).find((objective) => objective.kind === "alert");
+    run("plus loin de ma base, moins urgente", true, far.kind === "alert" && far.proximity < alert.proximity && far.score < alert.score);
+    run("elle appelle une unité de plus que d'ennemis autour", 2, alert.slots);
+    const called = assignmentsOf(thinking, view, objectives).filter((assignment) => assignment.role === "alert");
+    run.same("les unités appelées", [2, 3], called.map((assignment) => assignment.unit.id).sort());
+    run.same(
+      "elles vont là d'où frapper le capteur",
+      [{ x: 3, y: 0 }, { x: 2, y: 1 }, { x: 4, y: 1 }, { x: 3, y: 2 }],
+      called.find((assignment) => assignment.unit.type === "tank").goals
+    );
+    const bonus = alertBonus(objectives);
+    run("frapper le capteur vaut plus", true, bonus(alert.capturer, { damage: 50 }) > 0);
+    run("frapper une autre unité, rien de plus", 0, bonus({ id: 99 }, { damage: 50 }));
+    run("valeur d'une zone à part : réglée à la main", zoneWorth({ zones: { radar: { recruits: [], production: 50 } } }, { type: "radar" }), 50 * TUNING.worth.perProduction + TUNING.worth.special.radar);
+    run("le journal la dit", true, journalLines(thinking, thinkOf(state, thinking, "red")).some((line) => /^\d+\. Alerte : town red en 3,1, capturée par grunt blue 1/.test(line)));
+    // Son tour : le char frappe le capteur, plutôt que le canon, plus cher,
+    // qu'il pourrait frapper aussi.
+    const turn = playFactionTurn(besieged({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "gun", faction: 2, x: 7, y: 1 }], controllers: ["computer", "human"] }), thinking, RULES);
+    const strike = turn.actions.find((action) => action.kind === "attack");
+    run("à son tour, elle frappe le capteur", 1, strike?.target.id);
+  });
+
+  run.section("l'abri", () => {
+    const at = (state, goals, role = null, unit = state.units[0]) => destinationOf(state, thinking, unit, goals, perceive(state, thinking, unit.faction), RULES, role);
+    // Un canon bleu en (7, 1) tire de 2 à 3 cases sans bouger : (4, 1), où
+    // le fantassin avancerait le plus, est sous son feu.
+    const gunned = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "gun", faction: 2, x: 7, y: 1 }] });
+    run.same("elle renonce à un peu de chemin pour finir hors du feu", { x: 3, y: 1, reason: "shelter" }, at(gunned, [{ x: 9, y: 1 }]));
+    const goal = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "gun", faction: 2, x: 7, y: 1 }], zones: [{ type: "town", x: 4, y: 1 }] });
+    run.same("mais qui capture va sur sa zone, même sous le feu", { x: 4, y: 1, reason: "advance" }, at(goal, [{ x: 4, y: 1 }], "capture"));
+    const two = [{ x: 5, y: 0 }, { x: 5, y: 2 }];
+    const grunt = [{ type: "grunt", faction: 1, x: 3, y: 1 }];
+    run.same("à égalité, le meilleur couvert", { x: 5, y: 2, reason: "advance" }, at(field({ units: grunt, ground: { "5,2": "hedge" } }), two));
+    run.same("à couvert égal, la case qui la cache, dans le brouillard", { x: 5, y: 0, reason: "advance" }, at(field({ units: grunt, ground: { "5,0": "wood", "5,2": "hedge" }, fog: true }), two));
+    run.same("sans brouillard, se cacher ne compte pas : l'ordre de lecture", { x: 5, y: 0, reason: "advance" }, at(field({ units: grunt, ground: { "5,0": "hedge", "5,2": "wood" } }), two));
+  });
+
+  run.section("se faire réparer", () => {
+    const at = (state, goals, role = null) => destinationOf(state, thinking, state.units[0], goals, perceive(state, thinking, "red"), RULES, role);
+    const damaged = (state, integrity) => ({ ...state, units: state.units.map((unit, i) => (i === 0 ? { ...unit, integrity } : unit)) });
+    const depots = field({ units: [{ type: "grunt", faction: 1, x: 3, y: 1 }], zones: [{ type: "camp", x: 2, y: 1, faction: 1 }, { type: "depot", x: 5, y: 1, faction: 1 }, { type: "town", x: 4, y: 0 }] });
+    run.same("abîmée : au dépôt à sa portée, pas au camp qui recrute", { x: 5, y: 1, reason: "repair" }, at(damaged(depots, 50), [{ x: 9, y: 1 }]));
+    run.same("peu abîmée : elle avance", { x: 6, y: 1, reason: "advance" }, at(damaged(depots, 90), [{ x: 9, y: 1 }]));
+    run.same("qui capture et atteint sa zone : elle capture", { x: 4, y: 0, reason: "advance" }, at(damaged(depots, 50), [{ x: 4, y: 0 }], "capture"));
+    const foreign = field({ units: [{ type: "grunt", faction: 1, x: 3, y: 1 }], zones: [{ type: "depot", x: 5, y: 1, faction: 2 }] });
+    run.same("un dépôt ennemi ne la répare pas", { x: 6, y: 1, reason: "advance" }, at(damaged(foreign, 50), [{ x: 9, y: 1 }]));
   });
 }

@@ -1,25 +1,121 @@
 // LE DÉPLACEMENT — où va une unité ce tour-ci, vers ses buts (ai/assign.js),
-// parmi les cases que le core lui ouvre (core/movement.js/reachableCells) :
-// celle d'où il lui reste le moins de chemin jusqu'au plus proche de ses
-// buts (ai/reach.js/goalField). Aucune prudence encore : elle avance sans
-// regarder ce qui la menace (doc/ai.md/"Le déplacement").
+// parmi les cases que le core lui ouvre (core/movement.js/reachableCells),
+// en se mettant à l'abri autant qu'elle le peut (doc/ai.md/"Le
+// déplacement") :
+//   1. abîmée (TUNING.shelter.repairBelow), elle va se faire réparer sur une
+//      zone libre à sa portée, à elle ou à un allié, qui répare sa classe et
+//      ne recrute pas (une zone qui recrute ne se bloque pas) ; sauf une
+//      unité qui capture et peut atteindre sa zone ce tour-ci ;
+//   2. sinon, parmi les cases d'où il lui reste le moins de chemin jusqu'au
+//      plus proche de ses buts (ai/reach.js/goalField), à TUNING.shelter.
+//      slack points de mouvement près, elle prend la MOINS EXPOSÉE : ce que
+//      les ennemis connus pourront y frapper au prochain tour
+//      (ai/attack.js/exposureAt), réduit par le couvert du sol, et plus
+//      encore si elle peut s'y cacher. Une case qui ATTEINT un but ne se
+//      troque que contre une autre qui l'atteint : une unité qui capture va
+//      sur sa zone. Puis le chemin restant, le meilleur couvert (une case
+//      qui cache compte TUNING.shelter.hideBonus de plus), le coût, l'ordre
+//      de lecture.
+// Sans but, elle ne bouge que pour être moins exposée qu'où elle est.
 
 import { reachableCells } from "../core/movement.js";
+import { groundAt } from "../core/game.js";
+import { layerOf } from "../core/content.js";
+import { distance } from "../core/combat.js";
 import { goalField } from "./reach.js";
+import { exposureAt } from "./attack.js";
+import { TUNING } from "./tuning.js";
 
-// La case où `unit` (à la faction qui joue) devrait aller vers `goals`, ou
-// null : déjà au mieux, aucun but, ou aucune case qui la rapproche. À
-// égalité de chemin restant : la moins chère à atteindre (garder du
-// mouvement ne coûte rien), puis l'ordre de lecture.
-export function destinationOf(state, content, unit, goals, rules) {
-  if (goals.length === 0) return null;
-  const field = goalField(state, content, unit, goals, unit.faction, rules);
-  const remaining = (cell) => field.points[cell.y * field.width + cell.x];
-  let best = null;
-  for (const cell of reachableCells(state, content, unit.id, rules)) {
-    if (remaining(cell) === Infinity) continue;
-    if (best === null || remaining(cell) < remaining(best) || (remaining(cell) === remaining(best) && cell.cost < best.cost)) best = cell;
+// La case où `unit` (à la faction qui joue) devrait aller vers `goals`,
+// d'après la perception `view` (ai/perception.js), ou null : déjà au mieux.
+// `role` : son rôle (ai/assign.js). -> { x, y, reason } : `reason`
+// "repair" (elle va se faire réparer), "shelter" (elle a renoncé à la case
+// qui avançait le plus, plus exposée), ou "advance".
+export function destinationOf(state, content, unit, goals, view, rules, role = null) {
+  const cells = reachableCells(state, content, unit.id, rules);
+  const here = cells.find((cell) => cell.x === unit.x && cell.y === unit.y) ?? { x: unit.x, y: unit.y, cost: 0 };
+  const field = goals.length > 0 ? goalField(state, content, unit, goals, unit.faction, rules) : null;
+  const remaining = (cell) => (field === null ? 0 : field.points[cell.y * field.width + cell.x]);
+  const assess = (cell) => shelterOf(state, content, view, cell, unit.type);
+  const result = (cell, reason) => (cell.x === unit.x && cell.y === unit.y ? null : { x: cell.x, y: cell.y, reason });
+
+  // 1. Se faire réparer.
+  const capturing = role === "capture" && cells.some((cell) => remaining(cell) === 0);
+  if (!capturing) {
+    const repairs = repairCells(state, content, view, unit, cells, rules);
+    if (repairs.length > 0) {
+      const best = repairs.map((cell) => ({ cell, ...assess(cell) })).sort((a, b) => a.risk - b.risk || a.cell.cost - b.cell.cost || order(a.cell, b.cell))[0];
+      return result(best.cell, "repair");
+    }
   }
-  if (best === null || (best.x === unit.x && best.y === unit.y)) return null;
-  return { x: best.x, y: best.y };
+
+  // 2. Avancer à l'abri.
+  if (field !== null && remaining(here) === 0) return null;
+  const open = cells.filter((cell) => remaining(cell) !== Infinity);
+  if (open.length === 0) return null;
+  const least = Math.min(...open.map(remaining));
+  const candidates = least === 0 ? open.filter((cell) => remaining(cell) === 0) : open.filter((cell) => remaining(cell) <= least + TUNING.shelter.slack);
+  // Sans but, ou sans case qui la rapproche : rester est permis.
+  if (field === null || remaining(here) <= least + TUNING.shelter.slack) if (!candidates.includes(here)) candidates.push(here);
+  const options = candidates.map((cell) => ({ cell, left: remaining(cell), ...assess(cell) }));
+  options.sort((a, b) => a.risk - b.risk || a.left - b.left || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
+  const best = options[0];
+  // La case qui avançait le plus (le moins de chemin, puis le moins cher) :
+  // si on l'a quittée pour une plus sûre, le journal le dira.
+  const fastest = options.filter((option) => option.left === least).sort((a, b) => a.cell.cost - b.cell.cost || order(a.cell, b.cell))[0];
+  const reason = fastest !== undefined && fastest !== best && fastest.risk > best.risk ? "shelter" : "advance";
+  return result(best.cell, reason);
+}
+
+// L'abri qu'offre `cell` à une unité de type `unitType` :
+//   risk    : son exposition (ai/attack.js/exposureAt), réduite par le
+//             couvert du sol, et à TUNING.shelter.hidden si elle peut s'y
+//             cacher ;
+//   quality : le couvert du sol, plus TUNING.shelter.hideBonus si elle
+//             peut s'y cacher ;
+//   hides   : peut-elle s'y cacher ?
+export function shelterOf(state, content, view, cell, unitType) {
+  const cover = groundAt(state, content, cell.x, cell.y).cover ?? 0;
+  const hides = couldHide(state, content, view, cell, unitType);
+  const exposure = exposureAt(content, view, state, cell, unitType);
+  return {
+    risk: exposure * (1 - cover / 100) * (hides ? TUNING.shelter.hidden : 1),
+    quality: cover + (hides ? TUNING.shelter.hideBonus : 0),
+    hides,
+  };
+}
+
+// Une unité de type `unitType` pourrait-elle se cacher en `cell`, d'après
+// ce que sait sa faction (core/stealth.js/canConceal, sans ce qu'elle ne
+// peut pas savoir : ce que voit l'ennemi) ? Le brouillard, une unité de
+// surface qui ne plonge pas, un sol qui cache, et aucun ennemi connu ni
+// aucune zone ennemie sur la case ou à côté.
+function couldHide(state, content, view, cell, unitType) {
+  if (!state.fog || content.units[unitType].dives || layerOf(content, unitType) !== "surface") return false;
+  if (!groundAt(state, content, cell.x, cell.y).conceals) return false;
+  const near = (thing) => distance(thing, cell) <= 1;
+  if (view.known.some(near)) return false;
+  return !view.zones.some(({ zone, side }) => side === "enemy" && near(zone));
+}
+
+// Les cases de `cells` où `unit` irait se faire réparer : abîmée
+// (TUNING.shelter.repairBelow au plus), sa faction de quoi payer une
+// tranche, une zone à elle ou à un allié qui répare sa classe et ne recrute
+// pas. Les cases que le core lui ouvre sont libres (la sienne comprise).
+function repairCells(state, content, view, unit, cells, rules) {
+  if (unit.integrity > TUNING.shelter.repairBelow) return [];
+  const type = content.units[unit.type];
+  const price = Math.ceil(((type.cost ?? 0) * rules.repairStepCostPercent) / 100);
+  if (state.factions.find((faction) => faction.id === unit.faction).funds < price) return [];
+  const repairing = new Set(
+    view.zones
+      .filter(({ zone, side }) => (side === "mine" || side === "allied") && content.zones[zone.type].repairs.includes(type.class) && content.zones[zone.type].recruits.length === 0)
+      .map(({ zone }) => zone.y * view.width + zone.x)
+  );
+  return cells.filter((cell) => repairing.has(cell.y * view.width + cell.x));
+}
+
+// L'ordre de lecture.
+function order(a, b) {
+  return a.y - b.y || a.x - b.x;
 }

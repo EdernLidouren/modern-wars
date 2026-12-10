@@ -41,7 +41,7 @@ const percent = (value) => `${Math.round(value * 100)} %`;
 // prochain tour de jeu (ce tour-ci pour les miennes).
 const turnsText = (turns) => (turns === 0 ? "sur place" : turns === 1 ? "à 1 tour" : `à ${turns} tours`);
 const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire" };
-const ROLES = { capture: "capture", defend: "garde", support: "soutien" };
+const ROLES = { alert: "alerte", capture: "capture", defend: "garde", support: "soutien" };
 
 // Le journal de ce que pense une faction (thinkOf), en lignes de texte.
 // `names` : { faction, unit, zone, cell }, des fonctions
@@ -113,7 +113,8 @@ export function actionLines(actions, names = {}) {
     const who = name.unit(action.unit);
     if (action.kind === "move") {
       const stop = action.stop === "arrived" ? "" : ` (${STOPS[action.stop] ?? action.stop})`;
-      lines.push(`- ${who} : de ${name.cell(action.unit.x, action.unit.y)} à ${name.cell(action.to.x, action.to.y)}${stop}.`);
+      const why = REASONS[action.reason] ?? "";
+      lines.push(`- ${who} : de ${name.cell(action.unit.x, action.unit.y)} à ${name.cell(action.to.x, action.to.y)}${why}${stop}.`);
     } else if (action.kind === "attack") {
       const { attack, riposte } = action;
       const result = attack.after === 0 ? "détruite" : `${attack.after} restants`;
@@ -127,6 +128,7 @@ export function actionLines(actions, names = {}) {
   return lines;
 }
 
+const REASONS = { repair: ", pour s'y faire réparer", shelter: ", à l'abri" };
 const STOPS = { interrupted: "interrompu", ambushed: "embuscade", blocked: "bloqué" };
 
 // La cible d'un objectif, en quelques mots.
@@ -143,6 +145,11 @@ function objectiveText(objective, name, at, unitAt) {
     if (objective.capturer === null) return `${head} ; aucune de mes unités qui capturent n'y arrive.`;
     const { unit, turns } = objective.capturer;
     return `${head} ; ${name.unit(unit)} ${turnsText(turns)} ; opposition ${forces(objective.opposition)}, soutien ${forces(objective.support)}.`;
+  }
+  if (objective.kind === "alert") {
+    const list = objective.attackers.map(({ unit, turns }) => `${name.unit(unit)} ${turnsText(turns)}`);
+    const calls = `${objective.slots} ${objective.slots > 1 ? "unités appelées" : "unité appelée"}`;
+    return `Alerte : ${name.zone(objective.zone)} en ${at(objective)}, capturée par ${name.unit(objective.capturer)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, jauge ${percent(objective.progress)}, proximité de ma base ${percent(objective.proximity)}, menace ${forces(objective.threat)} : ${list.join(" ; ")} ; ${calls}.`;
   }
   if (objective.kind === "defend") {
     const list = objective.attackers.map(({ unit, turns, capturer }) => `${name.unit(unit)} ${turnsText(turns)}${capturer ? ", qui capture" : ""}`);

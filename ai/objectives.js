@@ -1,6 +1,7 @@
 // LES OBJECTIFS — ce que la faction pourrait viser ce tour-ci, chacun noté
 // (doc/ai.md/"Les objectifs"). Rien n'est encore joué : ces notes sont ce
-// que l'affectation des unités lira, et ce que dit le journal. Trois sortes :
+// que l'affectation des unités lira, et ce que dit le journal. Quatre sortes :
+//   alert   : sauver une zone à moi ou à un allié qu'un ennemi capture ;
 //   capture : prendre une zone neutre ou ennemie ;
 //   defend  : garder une de ses zones qu'un ennemi peut atteindre ;
 //   destroy : détruire une unité ennemie qu'elle voit et peut frapper.
@@ -13,13 +14,15 @@ import { TUNING } from "./tuning.js";
 import { unitValue, canDamage, threatFactor } from "./forces.js";
 import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
 import { distance } from "../core/combat.js";
+import { captureThreshold } from "../core/game.js";
 
 // Ce que vaut une zone : son quartier général, son recrutement, sa
-// production (TUNING.worth).
+// production, et ce qu'un type à part vaut en plus (TUNING.worth).
 export function zoneWorth(content, zone) {
   const type = content.zones[zone.type];
   const { worth } = TUNING;
-  return (type.headquarters ? worth.headquarters : 0) + (type.recruits.length > 0 ? worth.recruiting : 0) + type.production * worth.perProduction;
+  const special = worth.special[zone.type] ?? 0;
+  return (type.headquarters ? worth.headquarters : 0) + (type.recruits.length > 0 ? worth.recruiting : 0) + type.production * worth.perProduction + special;
 }
 
 // La part d'une force A face à une force B : 1 sans B, 0 sans A.
@@ -29,12 +32,16 @@ export function balance(mine, theirs) {
 
 // Les objectifs de la faction, d'après sa perception (ai/perception.js),
 // des mieux notés aux moins bien notés (à égalité : la sorte, dans l'ordre
-// capture, defend, destroy, puis l'ordre de lecture de la cible). Chacun :
+// alert, capture, defend, destroy, puis l'ordre de lecture de la cible).
+// Une zone en alerte n'a pas d'objectif de garde : il n'y a plus à la
+// garder, il faut la reprendre au capteur. Chacun :
 //   { kind, x, y, score, worth, ...ses détails }, ceux de chaque sorte
 //   ci-dessous. Une note de 0 reste dans la liste : le journal dit pourquoi.
 export function objectivesOf(content, view) {
-  const all = [...captureObjectives(content, view), ...defendObjectives(content, view), ...destroyObjectives(content, view)];
-  const kinds = ["capture", "defend", "destroy"];
+  const alerts = alertObjectives(content, view);
+  const alerted = new Set(alerts.map((alert) => alert.zone));
+  const all = [...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view)];
+  const kinds = ["alert", "capture", "defend", "destroy"];
   return all.sort((a, b) => b.score - a.score || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.y - b.y || a.x - b.x);
 }
 
@@ -53,6 +60,45 @@ function forceAround(content, units, turnsOf, weightOf = () => 1) {
     counted.push({ unit, turns });
   }
   return { force, units: counted };
+}
+
+// Alerte : chaque zone à moi ou à un allié sur laquelle se tient une unité
+// ennemie VUE qui capture (la jauge monte, ou montera à son prochain
+// tour). Une haute priorité, réduite par la distance à ma base : on sauve
+// d'abord son pré carré.
+//   capturer  : l'unité ennemie qui capture ;
+//   progress  : la part de la jauge déjà remplie, de 0 à 1 ;
+//   proximity : 1 sur ma base, 1/2 à TUNING.alert.distance pas, et ainsi de
+//               suite (1 sans base connue) ;
+//   threat    : la force ennemie connue qui peut venir sur la zone ou à
+//               côté, le capteur compris ;
+//   attackers : ces ennemis, que les unités appelées ont le droit de
+//               frapper (ai/turn.js) ;
+//   slots     : les unités qu'elle appelle, une de plus que d'ennemis
+//               autour (le capteur compris : deux au moins, une seule
+//               suffit rarement), au plus TUNING.alert.maxUnits ;
+//   score     : TUNING.alert.priority × valeur × proximité × (1 + jauge) ×
+//               (1 + la menace autour rapportée à la valeur, au plus
+//               TUNING.alert.threat).
+function alertObjectives(content, view) {
+  const objectives = [];
+  for (const { zone, side } of view.zones) {
+    if (side !== "mine" && side !== "allied") continue;
+    const capturer = view.enemies.find((enemy) => enemy.x === zone.x && enemy.y === zone.y && content.units[enemy.type].capture);
+    if (capturer === undefined) continue;
+    const worth = zoneWorth(content, zone);
+    if (worth === 0) continue;
+    const progress = Math.min(1, zone.capture / captureThreshold(zone));
+    const home = view.home.center;
+    const proximity = home === null ? 1 : 1 / (1 + distance(home, zone) / TUNING.alert.distance);
+    const threat = forceAround(content, view.known, (enemy) => turnsNear(view.fields.get(enemy.id), zone.x, zone.y));
+    const menace = TUNING.alert.threat * Math.min(1, threat.force / worth);
+    const attackers = threat.units.map(({ unit, turns }) => ({ unit, turns, capturer: content.units[unit.type].capture }));
+    const slots = Math.min(TUNING.alert.maxUnits, 1 + threat.units.length);
+    const score = TUNING.alert.priority * worth * proximity * (1 + progress) * (1 + menace);
+    objectives.push({ kind: "alert", x: zone.x, y: zone.y, zone, side, worth, capturer, progress, proximity, threat, attackers, slots, score });
+  }
+  return objectives;
 }
 
 // Capturer : chaque zone neutre ou ennemie qui vaut quelque chose.
@@ -111,16 +157,16 @@ function territoryOf(view, cell) {
 }
 
 // Défendre : chaque zone à moi qu'une unité ennemie peut atteindre, elle
-// ou une case voisine.
+// ou une case voisine, hors des zones en alerte (`alerted`).
 //   pressure : la somme, sur ces ennemis, de leur poids (TUNING.pressure :
 //              une unité qui capture pèse plus) divisé par le carré de
 //              leurs tours ;
 //   score    : la valeur de la zone, à proportion de la pression (au plus
 //              la valeur entière).
-function defendObjectives(content, view) {
+function defendObjectives(content, view, alerted) {
   const objectives = [];
   for (const { zone, side } of view.zones) {
-    if (side !== "mine") continue;
+    if (side !== "mine" || alerted.has(zone)) continue;
     const worth = zoneWorth(content, zone);
     let pressure = 0;
     const attackers = [];

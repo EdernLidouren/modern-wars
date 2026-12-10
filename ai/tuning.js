@@ -13,7 +13,10 @@ export const TUNING = {
   // partie), une zone qui recrute, et sa production (par point de
   // production, en plus : à 8, une ville qui rapporte 50 vaut 400, à peu
   // près ce qu'elle rapporte en huit tours).
-  worth: { headquarters: 1000, recruiting: 300, perProduction: 8 },
+  // `special` : ce que vaut en plus une zone d'un type à part, réglé à la
+  // main : la tour de communication renforce toutes les unités de sa
+  // faction, le radar voit loin.
+  worth: { headquarters: 1000, recruiting: 300, perProduction: 8, special: { communication_tower: 500, radar: 200 } },
   // La frappe qu'il faut pour viser une unité ennemie sans réserve, en fois
   // sa valeur : un coup ne détruit presque jamais, il en faut plusieurs.
   killStrike: 2,
@@ -38,6 +41,21 @@ export const TUNING = {
   // l'objectif qu'une unité avait au tour précédent (1.25 : un quart de
   // plus), pour qu'elle ne change pas d'avis au moindre écart de notes.
   memory: { forget: 3, stick: 1.25 },
+  // L'alerte (ai/objectives.js) : une zone à moi ou à un allié qu'un ennemi
+  // capture. `priority` multiplie sa note (elle passe avant presque tout) ;
+  // `distance` : à tant de pas de ma base, la priorité est réduite de
+  // moitié ; `threat` : ce que la force ennemie autour y ajoute, au plus ;
+  // `maxUnits` : les unités qu'elle appelle au plus (une de plus que
+  // d'ennemis autour) ; `strike` : la part de la valeur de la zone qu'ajoute à une
+  // attaque chaque point de dégâts fait au capteur (ai/attack.js).
+  alert: { priority: 2, distance: 8, threat: 1, maxUnits: 3, strike: 1 },
+  // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
+  // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste
+  // de son exposition sur une case où elle peut se cacher ; `hideBonus` : ce
+  // qu'une telle case ajoute à son couvert, pour choisir à égalité ;
+  // `repairBelow` : l'intégrité à partir de laquelle (au plus) une unité
+  // va se faire réparer sur une zone libre à sa portée.
+  shelter: { slack: 2, hidden: 0.25, hideBonus: 20, repairBelow: 60 },
   // Ce que coûte la route d'une capture : chaque tour de route au-delà du
   // premier divise la note par (1 + delay × tours de plus) ; à 0.1, une
   // zone à 9 tours garde un peu plus de la moitié de sa note.

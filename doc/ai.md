@@ -113,10 +113,19 @@ les gestes du core.
 
 Chacun part de ce que vaut sa cible, puis la pèse par les forces en présence, jamais
 au-delà de `ai/tuning.js`/`horizon` tours. Les poids vivent dans `ai/tuning.js`, à
-régler en lisant le journal.
+régler en lisant le journal. La valeur d'une zone (`worth`) : son QG, son recrutement,
+sa production, et ce qu'un type à part vaut en plus, réglé à la main (`worth.special` :
+la tour de communication, qui renforce toutes les unités de sa faction ; le radar, qui
+voit loin).
 
-- **Capturer** une zone neutre ou ennemie : sa valeur (QG, recrutement, production :
-  `worth`), moins ce qu'elle perd en territoire ennemi (`territory` : sa place entre
+- **Alerte** : une zone à moi ou à un allié sur laquelle se tient une unité ennemie vue
+  qui capture. Une haute priorité (`alert.priority`), réduite par la distance de la
+  zone à ma base (de moitié à `alert.distance` pas : on sauve d'abord son pré carré),
+  accrue par la jauge déjà remplie et par la force ennemie autour (au plus de
+  `alert.threat`). Elle appelle une unité de plus que d'ennemis autour, au plus
+  `alert.maxUnits`. Une zone en alerte n'a plus d'objectif de garde : il ne s'agit plus
+  de s'y poser, mais de la reprendre au capteur.
+- **Capturer** une zone neutre ou ennemie : sa valeur, moins ce qu'elle perd en territoire ennemi (`territory` : sa place entre
   les deux bases), divisée par la route de son unité qui capture la plus proche
   (`delay`), réduite selon le rapport entre l'opposition (les ennemis qui peuvent
   frapper ce capteur sur la zone, pesés par ses menaces) et le soutien (mes unités qui
@@ -136,15 +145,18 @@ où retomber quand les objectifs sont flous, qui module leurs poids et la forme 
 groupes ; une **doctrine de composition** choisie dès l'analyse de la carte (part
 d'unités terrestres, aériennes, navales, de capture, de ravitaillement, d'attaque
 directe ou indirecte), qui dictera recrutement et groupes, entre spécialisation contre
-une menace et moyenne globale ; la mémoire de ce qu'elle a vu sous le brouillard (sans
-elle, ce qu'elle ne voit plus ne s'oppose à rien).
+une menace et moyenne globale ; l'**alerte rouge**, quand un QG est directement menacé
+et que toutes les unités convergent vers lui.
 
 ## L'affectation
 
-Trois rôles. **Capturer** : une unité qui capture par zone à prendre. **Garder** : une
-unité par zone menacée, qui s'y pose (un ennemi ne capture pas une zone occupée).
-Captures et gardes se servent ensemble, de la meilleure paire (unité, objectif) à la
-moindre, la note de l'objectif divisée par les tours de l'unité ; une unité qui capture
+Quatre rôles. **Alerte** : les unités appelées au secours d'une zone qu'un ennemi
+capture, parmi celles qui peuvent frapper le capteur ; elles vont vers les cases d'où
+leurs armes l'atteignent. **Capturer** : une unité qui capture par zone à prendre.
+**Garder** : une unité par zone menacée, qui s'y pose (un ennemi ne capture pas une
+zone occupée). Alertes, captures et gardes se servent ensemble, de la meilleure paire
+(unité, objectif) à la moindre, la note de l'objectif divisée par les tours de l'unité
+(pour une alerte, les tours qu'il lui faut pour frapper le capteur) ; une unité qui capture
 ne garde qu'à moitié prix (`guardByCapturer`), mais un QG sur le point d'être pris
 passe avant une zone lointaine. **Soutenir** : chaque unité restante va vers l'objectif
 au meilleur rapport entre sa note et ses tours, sur les cases autour de lui (jamais sur
@@ -154,11 +166,31 @@ sans rôle.
 ## Le déplacement
 
 Parmi les cases que le core lui ouvre (`core/movement.js`/`reachableCells`), l'unité
-prend celle d'où il lui reste le moins de chemin jusqu'au plus proche de ses buts
-(`ai/reach.js`/`goalField`, un champ calculé depuis les buts) ; à égalité, la moins
-chère à atteindre. Sur la zone qu'elle doit prendre, elle capture. Un déplacement
-interrompu (une unité repérée en chemin) en reste là pour ce tour. Aucune prudence
-encore : elle avance sans regarder ce qui la menace.
+cherche à la fois à avancer et à se mettre **à l'abri** (`ai/tuning.js`/`shelter`) :
+
+1. **Abîmée** (`repairBelow` d'intégrité au plus), si une zone libre à sa portée la
+   répare (à elle ou à un allié, qui répare sa classe, et sa faction de quoi payer une
+   tranche), elle y va : la question ne se pose pas. Jamais sur une zone qui recrute,
+   qu'il ne faut pas bloquer. Seule exception : une unité qui capture et peut atteindre
+   sa zone ce tour-ci.
+2. Sinon, parmi les cases d'où il lui reste le moins de chemin jusqu'au plus proche de
+   ses buts (`ai/reach.js`/`goalField`, un champ calculé depuis les buts), à `slack`
+   points de mouvement près, elle prend la **moins exposée** : ce que les ennemis
+   connus (vus ou retenus) pourront y frapper au prochain tour, pesé par ce qu'elle
+   craint d'eux, réduit par le couvert du sol, et plus encore (`hidden`) si elle peut
+   s'y cacher. Elle préfère donc finir un peu moins loin que sous le feu, et peut rester
+   où elle est si avancer l'expose. Une case qui atteint un but ne se troque que contre
+   une autre qui l'atteint : une unité qui capture va sur sa zone, même sous le feu.
+3. À exposition égale : le moins de chemin, puis le **meilleur couvert** (une case où
+   elle peut se cacher compte `hideBonus` de plus), puis la moins chère.
+
+Se cacher, pour l'IA : le brouillard, une unité de surface, un sol qui cache, aucun
+ennemi connu ni aucune zone ennemie sur la case ou à côté ; elle ne peut pas savoir ce
+que voit l'ennemi, que le core regarde aussi (`core/stealth.js`/`canConceal`). Sans
+but, une unité ne bouge que pour être moins exposée. Sur la zone qu'elle doit prendre,
+elle capture. Un déplacement interrompu (une unité repérée en chemin) en reste là pour
+ce tour. Le journal dit les déplacements « à l'abri » (la case qui avançait le plus
+était plus exposée) et ceux « pour s'y faire réparer ».
 
 ## L'attaque
 
@@ -170,18 +202,23 @@ entend) : l'unité y est posée sur une copie de l'état qui ne sert qu'à prév
 au coût de la cible, plus un bonus si elle est détruite (`lethal`), moins la riposte
 rapportée au coût de l'attaquant (`riposte`). Écartée sous `minDamage` de dégâts ou à
 une valeur nulle : un fantassin ne frappe pas un char qui le lui rendrait au double.
+Frapper l'unité qui capture une zone en **alerte** vaut en plus une part de la zone
+(`alert.strike` × sa valeur × sa proximité de ma base, à proportion des dégâts) :
+chaque point de dégâts ôte un point à sa capture, la détruire vide la jauge.
 À valeur égale, la case la moins **exposée** (la somme des ennemis qui pourront la
 frapper au tour suivant, pesés par ses menaces), puis la moins chère.
 
 Les rôles décident qui frappe : une unité qui peut **capturer** ce tour-ci capture
 plutôt ; une **garde** ne frappe que depuis la zone qu'elle garde, ou l'un des ennemis
-qui la menacent, sans quitter son poste pour une proie sans rapport. Une unité dont le
+qui la menacent, sans quitter son poste pour une proie sans rapport ; une unité
+appelée par une **alerte** ne frappe que les ennemis autour de la zone. Une unité dont le
 déplacement tourne court (une unité cachée repérée en chemin) ne retente pas sa chance
 ce tour-ci.
 
 Pas encore : attaquer les zones, compter qu'une cible sur une zone alliée sera réparée,
 concentrer plusieurs unités sur une même cible exprès (elles s'y retrouvent quand c'est
-la meilleure attaque à chaque fois), ni la prudence d'un déplacement sans attaque.
+la meilleure attaque à chaque fois), ni préférer une case d'attaque qui couvre ou
+cache.
 
 ## Ce qu'il lui manque, vu en jouant
 
@@ -192,15 +229,18 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   Elle ne voit toujours rien de ce qui se passe hors de sa vue pendant les tours
   ennemis : plus tard, elle pourra relire le journal de sa faction (ce qu'elle a vu
   bouger), comme un joueur relit son historique.
-- **Un capteur sur sa zone** : quand une unité ennemie capture déjà une de ses zones,
-  la garde ne peut pas s'y poser ; elle frappe le capteur s'il est à sa portée, mais
-  l'objectif de le détruire ne vaut que la valeur de l'unité, pas celle de la zone.
+- **L'alerte sauve des QG** : au carrefour dans le brouillard, au tour 9, trois
+  factions sur quatre reprennent leur QG au capteur ennemi, à deux ou trois unités.
+  Celle qui le perd n'avait sous la main qu'un éclaireur, trop faible contre une
+  infanterie : appeler assez de force pour abattre le capteur, et non une unité par
+  ennemi, viendra avec les groupes.
 - **Elle ne revoit pas son plan** après chaque geste : une unité qui en découvre une
   autre en chemin n'en tient compte qu'au tour suivant.
 - **Aucun recrutement** encore : une fois ses unités de départ perdues, une faction
   garde ses zones sans plus rien jouer, et la partie s'enlise.
-- **Aucune prudence** hors des attaques : une unité qui avance ne regarde pas ce qui la
-  menace sur la case où elle s'arrête.
+- **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
+  tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une
+  zone de feu, faute d'oser y entrer seule.
 
 ## Le journal
 
@@ -211,7 +251,7 @@ tours), ses objectifs du mieux noté au moins bien noté, chacun avec le détail
 note, puis ses affectations, dans l'ordre où elles jouent. Après un tour joué
 (`ai/index.js`/`playComputerTurns`, ses `reports`), ses gestes : déplacements,
 attaques (dégâts, riposte, ce qui reste à chacun), captures, et tout geste que le core
-aurait refusé. Un instrument de développement, pas un texte du jeu : **en français
+aurait refusé ; un déplacement dit s'il s'est fait à l'abri, ou pour se faire réparer. Un instrument de développement, pas un texte du jeu : **en français
 seulement**, écrit dans `ai/journal.js`, hors de `data/i18n` ; les noms (unités, zones,
 cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 `aiJournal` (ce qu'elle penserait dans un état) et `reportLines` (un tour joué).
@@ -223,10 +263,9 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 ## Où en est-elle
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
-déplace et capture, et se souvient d'un tour à l'autre ; son journal dit tout cela.
-Prochains pas : se mettre à l'abri en se déplaçant (éviter de finir sous le feu, le
-couvert, se cacher, aller se faire réparer), puis le recrutement, des groupes, et les
-comportements (dont l'alerte rouge, quand toutes les unités convergent vers un QG
-menacé). Les cartes
+déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une zone, et se
+souvient d'un tour à l'autre ; son journal dit tout cela. Prochains pas : le
+recrutement, des groupes, et les comportements (dont l'alerte rouge, quand toutes les
+unités convergent vers un QG menacé). Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.
