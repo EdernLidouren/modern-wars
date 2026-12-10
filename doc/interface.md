@@ -523,7 +523,8 @@ avant ce qu'elle vaut, qu'un joueur qui la connaît passe d'une flèche.
 
 - **Unité** : faction, intégrité et classe, mouvement (restant, locomotion, état du
   tour), vision, munitions, niveau, chaque arme, bonus, ce qu'elle sait faire (capturer,
-  réapprovisionner, transporter), son chargement, sa furtivité. Une unité à bord dit son
+  plonger, réapprovisionner, transporter, faire décoller), son chargement, sa
+  furtivité. Une unité à bord dit son
   transport (« À bord de chaland rouge 1. ») et son mouvement sans ce qu'il en reste ; ses
   bonus sans couverture, qu'elle ne prend d'aucun sol.
 - **Zone** : faction, intégrité et classe, jauge de capture en cours, quartier général,

@@ -311,6 +311,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Décollage : le porte-avions fait décoller un de ses avions ou hélicoptères, qui part
   de sa case avec tout son mouvement et agit ensuite ; le porte-avions a fini son
   tour.
+- Plongée : le sous-marin se rend furtif de lui-même, brouillard ou non, sauf à côté
+  d'une unité ou d'une zone ennemie, en finissant son déplacement et à la fin du tour.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

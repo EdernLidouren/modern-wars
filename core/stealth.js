@@ -8,14 +8,16 @@
 // ni la viser ni lui riposter, et leurs déplacements l'ignorent.
 //
 // Deux règles ici :
-//   - la DISSIMULATION NATURELLE (canConceal) : une unité sur un sol qui
-//     cache, hors de la vue de toute faction ennemie et sans être exposée,
-//     devient furtive en finissant son déplacement, et à la fin du tour de
-//     sa faction, qu'elle ait bougé ou non (core/turn.js). D'autres sources
-//     viendront (capacités, effets) qui rendront furtive sans ces
-//     conditions : elles s'ajouteront à côté, jamais en affaiblissant
-//     celle-ci, et la validation de l'état n'interdit donc pas une unité
-//     furtive ailleurs ;
+//   - la DISSIMULATION (canConceal), aux mêmes moments pour toutes ses
+//     sources : en finissant son déplacement, et à la fin du tour de sa
+//     faction, qu'elle ait bougé ou non (core/turn.js). Deux sources :
+//       - la dissimulation NATURELLE : une unité sur un sol qui cache, hors
+//         de la vue de toute faction ennemie et sans être exposée ;
+//       - la PLONGÉE (`dives`, le sous-marin) : sans être exposée, c'est
+//         tout ; ni brouillard, ni sol, ni vue ennemie n'y font rien.
+//     D'autres viendront (capacités, effets) : elles s'ajouteront à côté,
+//     jamais en affaiblissant les autres, et la validation de l'état
+//     n'interdit donc pas une unité furtive ailleurs ;
 //   - l'EXPOSITION (isExposed, revealExposed) : une unité furtive est
 //     débusquée dès qu'une unité ennemie s'est ARRÊTÉE sur une case
 //     adjacente, ou qu'une zone ennemie est sur sa case ou à côté. Une unité
@@ -27,7 +29,9 @@ import { groundAt, areAllied } from "./game.js";
 import { visibleCells, cellIndex } from "./visibility.js";
 
 // L'unité `unit`, posée là où elle est dans `state`, se dissimule-t-elle
-// d'elle-même ? Il faut :
+// d'elle-même ? Une unité qui plonge, dès qu'aucune unité ennemie n'est à
+// côté d'elle, même interrompue, ni aucune zone ennemie sur sa case ou à
+// côté. Les autres, naturellement, il leur faut :
 //   - le brouillard : sans lui, chaque faction voit toute la carte ;
 //   - une unité de surface : un appareil en vol ne se cache pas ;
 //   - un sol qui cache (`conceals`, la zone de la case ou son terrain) ;
@@ -35,6 +39,7 @@ import { visibleCells, cellIndex } from "./visibility.js";
 //   - qu'aucune unité ennemie ne soit à côté d'elle, même interrompue, ni
 //     aucune zone ennemie sur sa case ou à côté.
 export function canConceal(state, content, unit) {
+  if (content.units[unit.type].dives) return !isExposed(state, unit, { haltedToo: true });
   if (!state.fog) return false;
   if (layerOf(content, unit.type) !== "surface") return false;
   if (!groundAt(state, content, unit.x, unit.y).conceals) return false;

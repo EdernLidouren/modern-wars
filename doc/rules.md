@@ -216,16 +216,22 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   Sans brouillard, elle voit tout, et tous les journaux racontent la même chose. Une
   faction éliminée ne tient plus de journal.
 - **Sans brouillard** : chaque faction voit toute la carte, et il n'y a pas de
-  furtivité par le biais normal.
+  furtivité par le biais normal ; seule la plongée en donne.
 - **Devenir furtive** (la dissimulation naturelle) : une unité de surface qui termine
   son déplacement sur un sol qui le permet (une forêt, par exemple : `conceals`,
   `doc/content.md`), hors du champ de vision de toute faction ennemie, sans unité
   ennemie adjacente ni zone ennemie sur sa case ou adjacente, devient furtive. Elle le
   devient aussi à la fin du tour de sa faction, qu'elle ait bougé ou non, si ces
   conditions sont remplies : une unité vue en arrivant, ou débusquée, se cache de
-  nouveau quand l'ennemi s'éloigne. Une unité aérienne ne se dissimule jamais. Plus tard, des capacités ou des effets
-  pourront rendre une unité furtive sans ces conditions : elles ne valent que pour la
-  dissimulation naturelle.
+  nouveau quand l'ennemi s'éloigne. Une unité aérienne ne se dissimule jamais
+  naturellement. D'autres sources rendent furtive sans ces conditions : ces conditions
+  ne valent que pour la dissimulation naturelle.
+- **Plonger** (le sous-marin : `dives`, `doc/content.md`) : aux mêmes moments, en
+  finissant son déplacement et à la fin du tour de sa faction, une unité qui plonge
+  devient furtive dès qu'aucune unité ennemie n'est adjacente, même interrompue, ni
+  aucune zone ennemie sur sa case ou adjacente. Ni le brouillard, ni le sol, ni la vue
+  de l'ennemi n'y font rien : c'est la seule furtivité d'une partie sans brouillard. Elle
+  prend fin comme toute furtivité (ci-dessous).
 - **Fin de la furtivité** : elle cesse si l'unité se déplace, et dès qu'une unité
   ennemie s'arrête sur une case adjacente, ou qu'une zone adjacente ou sous elle
   devient ennemie, quelle qu'en soit la cause (déplacement de l'une ou de l'autre,
@@ -636,10 +642,9 @@ Elles sont listées pour que l'architecture ne les empêche pas plus tard.
 
 - Officiers, avec leurs passifs et leurs capacités.
 - Capacités spéciales d'unité : fusée éclairante qui dissipe la furtivité dans une
-  zone, furtivité même sans brouillard, unités qui interdisent le passage à certaines
-  classes, etc.
+  zone, unités qui interdisent le passage à certaines classes, etc.
 - Sous-marin en plongée : une troisième couche, qui passerait sous les unités de
-  surface.
+  surface (aujourd'hui, la plongée n'est qu'une furtivité, voir « Visibilité »).
 - Règles additionnelles et météo.
 - Usage des points de matériaux.
 - Intelligence artificielle : elle viendra une fois le jeu jouable et solide. Le moteur

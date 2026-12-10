@@ -13,7 +13,8 @@ import { validateContent } from "../content.js";
 
 // Un contenu à part : un bois qui cache, un champ qui ne cache pas ; un
 // camp aveugle (vision 0) ; un éclaireur, un guetteur qui voit loin, un
-// mortier qui tire de 2 à 3 cases, un cerf-volant qui vole.
+// mortier qui tire de 2 à 3 cases, un cerf-volant qui vole, un plongeur
+// qui plonge.
 const content = validateContent({
   factions: { red: {}, blue: {}, green: {} },
   classes: { troop: {}, flyer: {}, structure: { zone: true } },
@@ -32,6 +33,7 @@ const content = validateContent({
     lookout: { class: "troop", locomotion: "foot", movement: 3, vision: 3, weapons: { secondary: "rifle" } },
     gunner: { class: "troop", locomotion: "foot", movement: 3, vision: 1, ammo: 5, weapons: { primary: "mortar" } },
     kite: { class: "flyer", locomotion: "wing", movement: 3, vision: 1 },
+    diver: { class: "troop", locomotion: "foot", movement: 3, vision: 1, dives: true, weapons: { secondary: "rifle" } },
   },
 });
 
@@ -172,5 +174,45 @@ export default function checkStealth(run) {
     run("isExposed : l'unité rouge, le bleu à côté", true, isExposed(state, unitById(state, 1)));
     run("isExposed : le vert, loin de tout", false, isExposed(state, unitById(state, 3)));
     run("revealExposed : rien à découvrir, le même objet", state, revealExposed(state).state);
+  });
+
+  run.section("plonger", () => {
+    // Le plongeur rouge 1 part de (0, 1) ; un éclaireur bleu plus loin, en
+    // (5, 1). Sans brouillard, sur un champ : il plonge quand même.
+    const far = { type: "scout", faction: "blue", x: 5, y: 1 };
+    const dived = moveUnit(scene({ mover: "diver", others: [far], fog: false }), content, 1, 2, 1);
+    run("sans brouillard, sur un champ : il plonge", true, dived.concealed);
+    run("le bleu ne le voit plus", false, ids(dived.state, "blue").includes(1));
+    run("ni ne peut le viser", false, attackTargets(dived.state, content, 2).some((unit) => unit.id === 1));
+    run("un état valide", true, validateGameState(dived.state, content).success);
+    // Sous le brouillard, sous les yeux du guetteur bleu en (5, 0), à 3
+    // pas de (2, 0) : il plonge aussi.
+    const watched = moveUnit(scene({ mover: "diver", others: [{ type: "lookout", faction: "blue", x: 5, y: 0 }] }), content, 1, 2, 0);
+    run("vu de l'ennemi : il plonge quand même", true, watched.concealed);
+    // Une unité ennemie à côté, ou une zone ennemie : non.
+    const beside = moveUnit(scene({ mover: "diver", others: [{ type: "scout", faction: "blue", x: 3, y: 1 }], fog: false }), content, 1, 2, 1);
+    run("une unité ennemie à côté : non", false, beside.concealed);
+    const nearCamp = moveUnit(scene({ mover: "diver", others: [far], zones: [{ type: "camp", x: 2, y: 2, faction: "blue" }], fog: false }), content, 1, 2, 1);
+    run("une zone ennemie à côté : non", false, nearCamp.concealed);
+
+    // À la fin de son tour, sans avoir bougé.
+    const ended = endTurn(scene({ mover: "diver", others: [far], fog: false }), content).state;
+    run("sans bouger : plongé à la fin du tour rouge", true, unitById(ended, 1).hidden);
+    run("un état ainsi obtenu est valide", true, validateGameState(ended, content).success);
+
+    // Débusqué par adjacence : l'éclaireur bleu, à son tour, vient en
+    // (3, 1), à côté du plongeur en (2, 1).
+    const blueTurn = endTurn(dived.state, content).state;
+    const flushed = moveUnit(blueTurn, content, 2, 3, 1);
+    run.same("débusqué par une unité ennemie arrêtée à côté", [1], flushed.revealed);
+    run("un état valide", true, validateGameState(flushed.state, content).success);
+
+    // Tirer à bout portant le découvre ; la cible encore à côté l'empêche
+    // de replonger à la fin du tour.
+    const close = scene({ mover: "diver", others: [{ type: "scout", faction: "blue", x: 1, y: 1 }], fog: false });
+    close.units[0].hidden = true;
+    const shot = attackUnit(close, content, 1, 2);
+    run("à bout portant : découvert", false, unitById(shot.state, 1).hidden);
+    run("la cible à côté : pas de nouvelle plongée à la fin du tour", false, unitById(endTurn(shot.state, content).state, 1).hidden);
   });
 }

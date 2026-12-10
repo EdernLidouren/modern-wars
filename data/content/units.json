@@ -403,6 +403,7 @@
     "ammo": 6,
     "class": "submarine",
     "cost": 1600,
+    "dives": true,
     "locomotion": "submarine",
     "movement": 6,
     "vision": 5,

@@ -45,9 +45,10 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { vision: 1, capture: false, resupplies: [], ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { vision: 1, capture: false, dives: false, resupplies: [], ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.transport = null;
     expected.units.gunner.capture = false;
+    expected.units.gunner.dives = false;
     expected.units.gunner.resupplies = [];
     expected.units.gunner.cost = null;
     // Chaque arme d'une unité est résolue depuis la table, son coût en
@@ -213,6 +214,7 @@ export default function checkContent(run) {
     refused("transport d'une locomotion inconnue", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["wheels"] }));
     refused("transport : une locomotion en double", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot", "foot"] }));
     refused("transport naval ni vrai ni faux", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], naval: "yes" }));
+    refused("plongée ni vraie ni fausse", (raw) => (raw.units.scout.dives = "yes"));
     refused("décollage ni vrai ni faux", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], launch: 1 }));
     refused("transport avec un champ inconnu", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], speed: 2 }));
     refused("transport qui n'est pas un objet", (raw) => (raw.units.scout.transport = 2));

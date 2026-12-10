@@ -93,6 +93,10 @@
 //                   défaut),
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
+//                   dives?: vrai si l'unité PLONGE (faux par défaut) : elle
+//                   se rend furtive d'elle-même, brouillard ou non, partout,
+//                   tant qu'aucune unité ou zone ennemie n'est à côté
+//                   (core/stealth.js/canConceal),
 //                   resupplies?: les classes d'unité qu'elle réapprovisionne,
 //                   en début de tour, adjacentes de sa faction et alliées
 //                   ou à son bord, sans doublon ([] par défaut : aucune),
@@ -280,7 +284,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "dives", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(unitClasses, entry.class)) fail(`${where} : classe d'unité « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -288,6 +292,8 @@ export function validateContent(raw) {
     if (!Number.isInteger(vision) || vision < 1) fail(`${where} : vision doit être un entier >= 1.`);
     const capture = entry.capture ?? false;
     if (typeof capture !== "boolean") fail(`${where} : capture doit être vrai ou faux.`);
+    const dives = entry.dives ?? false;
+    if (typeof dives !== "boolean") fail(`${where} : dives doit être vrai ou faux.`);
     const resupplies = entry.resupplies ?? [];
     if (!Array.isArray(resupplies)) fail(`${where} : resupplies doit être une liste de classes d'unité.`);
     for (const listed of resupplies) if (!Object.hasOwn(unitClasses, listed)) fail(`${where}.resupplies : classe d'unité « ${listed} » inconnue.`);
@@ -314,6 +320,7 @@ export function validateContent(raw) {
       movement: entry.movement,
       vision,
       capture,
+      dives,
       resupplies: [...resupplies],
       ammo,
       cost,

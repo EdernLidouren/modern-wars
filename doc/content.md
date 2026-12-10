@@ -61,6 +61,7 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 | `units` | `movement` | points de mouvement par tour, entier d'au moins 1 |
 | `units` | `vision` | facultatif, 1 par défaut : son champ de vision en cases, entier d'au moins 1 |
 | `units` | `capture` | facultatif, `false` par défaut : l'unité capture les zones, et peut donc traverser une zone ennemie et s'y arrêter (`doc/rules.md`/"Empilement et traversée") |
+| `units` | `dives` | facultatif, `false` par défaut : l'unité plonge, furtive d'elle-même, brouillard ou non, sauf à côté d'une unité ou d'une zone ennemie (`doc/rules.md`/"Visibilité") |
 | `units` | `resupplies` | facultatif, aucune par défaut : les classes d'unité qu'elle réapprovisionne, en début de tour, adjacentes de sa faction et alliées, et à son bord, sans doublon |
 | `units` | `transport` | facultatif, `null` par défaut : l'unité en transporte d'autres (`doc/rules.md`/"Transport d'unités"), `{ capacity, locomotions, naval?, launch? }` : au plus `capacity` (entier d'au moins 1), dont la locomotion est dans `locomotions` (au moins une, sans doublon) ; `naval` (faux par défaut) : n'embarque et ne débarque que sur un sol `landing` ; `launch` (faux par défaut) : fait décoller ses unités au lieu de les débarquer (le porte-avions, `doc/rules.md`/"Transport d'unités") (`{ "capacity": 2, "locomotions": ["infantry", "tank"], "naval": true }`) |
 | `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes ; au moins 1 pour une unité qui a une arme principale |
