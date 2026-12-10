@@ -45,7 +45,8 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 
 | Table | Champ | Valeur |
 |---|---|---|
-| `factions` | aucun | la palette des factions possibles, une couleur par entrée (`red`, `green`...) ; une carte y choisit les siennes. L'entrée est vide : elle n'existe que pour son identifiant et ses textes. |
+| `factions` | aucun | la palette des factions possibles, une couleur par entrée (`red`, `blue`...), dans l'ordre des couleurs par défaut d'une partie : la faction 1 prend la première, la faction 2 la deuxième (rouge, bleu, jaune, vert, la convention du genre, puis blanc, noir, violet, orange, turquoise, gris). L'entrée est vide : elle n'existe que pour son identifiant et ses textes (`faction.<id>.name`, `.member` et `.color`, la couleur seule). |
+| `teams` | aucun | facultative : la palette des noms d'équipe (`gold`, `silver`, `bronze`, `iron`), que la configuration d'une partie propose. Même forme que les factions ; texte `team.<id>.name`. |
 | `classes` | `zone` | les classes (`infantry`, `tank`, `light_structure`...), qui décident des dégâts reçus de chaque arme. `zone` (facultatif, faux par défaut) : vrai pour une classe de ZONE, faux pour une classe d'unité. Une unité est d'une classe d'unité, une zone d'une classe de zone ; une arme a une seule table de dégâts pour les deux. `all` est réservé (voir les bonus). |
 | `locomotions` | `layer` | `surface` ou `air` : la couche (traversée, embuscade) |
 | `locomotions` | `family` | `land`, `air` ou `sea` : la famille, terrestre, aérienne ou navale, ce que le joueur entend d'une unité (les sous-catégories du scanner, `doc/interface.md`/"Le scanner"). Sans effet sur les règles : un navire et un tank sont tous deux en surface. |

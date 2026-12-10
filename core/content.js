@@ -11,9 +11,13 @@
 // Format (détaillé dans doc/content.md) — sept tables, chacune un objet
 // { id: entrée } :
 //   factions    : {} — la PALETTE des factions possibles, une couleur par
-//                 entrée (rouge, vert...). Une carte y choisit ses factions.
+//                 entrée (rouge, bleu...), dans l'ordre des couleurs par
+//                 défaut d'une partie (la faction 1 prend la première).
 //                 Aucun champ pour l'instant : l'entrée n'existe que pour son
 //                 identifiant et ses textes.
+//   teams       : {} — facultative : la palette des noms d'équipe (or,
+//                 argent...), que la configuration d'une partie propose.
+//                 Même forme que les factions.
 //   classes     : { zone?: vrai pour une classe de zone (faux par défaut :
 //                   une classe d'unité) } — les classes (doc/rules.md/
 //                   "Vocabulaire"), qui décident des dégâts reçus de chaque
@@ -146,6 +150,10 @@ const ID_PATTERN = /^[a-z][a-z0-9_]*$/;
 // cite que des tables validées AVANT elle).
 const TABLES = ["factions", "classes", "locomotions", "terrains", "zones", "weapons", "units"];
 
+// Les tables facultatives : absentes, vides. Les équipes ne servent qu'à la
+// configuration d'une partie ; les contenus de test du core s'en passent.
+const OPTIONAL_TABLES = ["teams"];
+
 // Les emplacements d'arme d'une unité, dans l'ordre de préférence quand deux
 // armes font jeu égal (doc/rules.md/"Combat", choix de l'arme).
 export const WEAPON_SLOTS = ["primary", "secondary"];
@@ -170,8 +178,9 @@ export function validateContent(raw) {
     throw new Error(`Contenu : ${message}`);
   };
   if (!isPlainObject(raw)) fail("l'objet de contenu est absent ou n'est pas un objet.");
-  rejectUnknownFields(raw, TABLES, "racine", fail);
-  for (const table of TABLES) {
+  rejectUnknownFields(raw, [...TABLES, ...OPTIONAL_TABLES], "racine", fail);
+  raw = { teams: {}, ...raw };
+  for (const table of [...TABLES, ...OPTIONAL_TABLES]) {
     if (!isPlainObject(raw[table])) fail(`table « ${table} » absente ou n'est pas un objet.`);
     for (const id of Object.keys(raw[table])) {
       if (!ID_PATTERN.test(id)) fail(`${table} : identifiant « ${id} » invalide (minuscules, chiffres, soulignés, une lettre en tête).`);
@@ -183,6 +192,12 @@ export function validateContent(raw) {
   for (const [id, entry] of Object.entries(raw.factions)) {
     rejectUnknownFields(entry, [], `factions.${id}`, fail);
     factions[id] = {};
+  }
+
+  const teams = {};
+  for (const [id, entry] of Object.entries(raw.teams)) {
+    rejectUnknownFields(entry, [], `teams.${id}`, fail);
+    teams[id] = {};
   }
 
   const classes = {};
@@ -316,7 +331,7 @@ export function validateContent(raw) {
     if (new Set(zone.recruits).size !== zone.recruits.length) fail(`${where} : un type en double.`);
   }
 
-  return deepFreeze({ factions, classes, locomotions, terrains, zones, weapons, units });
+  return deepFreeze({ factions, teams, classes, locomotions, terrains, zones, weapons, units });
 }
 
 // Le SOL d'une case, terrain ou zone (voir l'en-tête) : ses coûts de

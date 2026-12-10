@@ -66,6 +66,8 @@ export default function checkContent(run) {
     expected.zones.town.recruits = [];
     expected.zones.town.prices = {};
     expected.zones.town.defenseBonus = {};
+    // Sans table d'équipes : une palette vide.
+    expected.teams = {};
     // Une classe est une classe d'unité, par défaut.
     expected.classes.troop.zone = false;
     expected.classes.rover.zone = false;
@@ -254,7 +256,7 @@ export default function checkContent(run) {
     run("chargé : au moins une unité", true, Object.keys(CONTENT.units).length > 0);
     // Chaque entrée a son nom dans chaque langue : `<préfixe>.<id>.name`
     // (doc/content.md/"Noms traduits").
-    const PREFIXES = { factions: "faction", classes: "class", locomotions: "locomotion", terrains: "terrain", zones: "zone", weapons: "weapon", units: "unit" };
+    const PREFIXES = { factions: "faction", teams: "team", classes: "class", locomotions: "locomotion", terrains: "terrain", zones: "zone", weapons: "weapon", units: "unit" };
     const missing = [];
     for (const [table, prefix] of Object.entries(PREFIXES)) {
       for (const id of Object.keys(CONTENT[table])) {
@@ -264,10 +266,11 @@ export default function checkContent(run) {
       }
     }
     // Une faction nomme aussi ce qui lui appartient (« infanterie verte ») :
-    // son gabarit `.member` en plus de son nom.
+    // son gabarit `.member` en plus de son nom ; et sa couleur seule, pour la
+    // configuration d'une partie (« couleur : rouge »).
     for (const id of Object.keys(CONTENT.factions)) {
       for (const [locale, texts] of Object.entries(LOCALE_TABLES)) {
-        if (texts[`faction.${id}.member`] === undefined) missing.push(`${locale} : faction.${id}.member`);
+        for (const key of ["member", "color"]) if (texts[`faction.${id}.${key}`] === undefined) missing.push(`${locale} : faction.${id}.${key}`);
       }
     }
     run.same("noms traduits : aucun manquant", [], missing);
