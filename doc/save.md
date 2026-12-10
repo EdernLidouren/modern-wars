@@ -59,9 +59,9 @@ son si elle ne doit pas se faire remarquer (`{ playSound: false }`).
 ### Reprendre
 
 Le menu principal relit la sauvegarde à chaque affichage : « Continuer » n'apparaît que
-si elle est CHARGEABLE (lue, désobscurcie, migrée et validée). « Nouvelle partie »
-demande confirmation dès qu'une sauvegarde est PRÉSENTE, même illisible, puisque la
-prochaine sauvegarde l'écrasera. Rien n'est effacé tant que la nouvelle partie n'est
+si elle est CHARGEABLE (lue, désobscurcie, migrée et validée). « Commencer la partie »
+(`doc/interface.md`/"Commencer une partie") demande confirmation dès qu'une sauvegarde
+est PRÉSENTE, même illisible, puisque la prochaine sauvegarde l'écrasera. Rien n'est effacé tant que la nouvelle partie n'est
 pas sauvegardée.
 
 ### Relecture

@@ -17,8 +17,9 @@ import { configureAssetManifest } from "./lib/assets.js";
 import { t } from "./data/i18n/index.js";
 import { getPref, setPref } from "./config/preferences.js";
 import { CONTENT } from "./data/content/index.js";
-import { MAPS } from "./data/maps/index.js";
+import { MAPS, CLASSIC_MAP_IDS } from "./data/maps/index.js";
 import { gameFromMap } from "./core/setup.js";
+import { playComputerTurns } from "./core/computer.js";
 import { GLOBAL_BINDINGS } from "./view/input.js";
 import { playMenuSound } from "./view/menu-sounds.js";
 import { applyVolumePreferences } from "./view/audio-volumes.js";
@@ -109,12 +110,15 @@ const app = {
   },
 };
 
-// Une nouvelle partie se joue pour l'instant sur la carte de test, toutes
-// factions au clavier ; le choix de la carte viendra avec un écran de
-// préparation.
-function startNewGame() {
-  enterGame(gameFromMap(MAPS.test, CONTENT));
+// Une nouvelle partie sur la carte `map` (son fichier), selon la
+// configuration `setup` (view/menus/classic-menu.js) : les menus se
+// referment jusqu'au menu principal, puis la partie s'ouvre. Si la première
+// faction est à l'ordinateur, elle passe d'abord son tour (core/computer.js).
+function startGame(map, setup) {
+  quitToMainMenu();
+  enterGame(playComputerTurns(gameFromMap(map, CONTENT, setup), CONTENT).state);
 }
+const classic = { maps: CLASSIC_MAP_IDS.map((id) => ({ id, map: MAPS[id] })), content: CONTENT, startGame };
 
 function continueGame() {
   if (loadableSave) enterGame(loadableSave.data);
@@ -122,7 +126,7 @@ function continueGame() {
 
 // --- Menu principal ----------------------------------------------------------
 
-const mainMenuDef = createMainMenu({ canContinue: false, continueGame, startNewGame, app });
+const mainMenuDef = createMainMenu({ canContinue: false, continueGame, classic, app });
 const mainMenuScreen = makeMenuScreen(mainMenuDef, t);
 // À chaque (ré)affichage : relit la sauvegarde, reconstruit les entrées
 // (« Continuer » ou non), curseur en tête, PUIS l'annonce de base. Pas
@@ -131,7 +135,7 @@ const baseMainMenuOnEnter = mainMenuScreen.onEnter;
 mainMenuScreen.onEnter = () => {
   const loaded = loadGame();
   loadableSave = loaded.success ? loaded : null;
-  const fresh = createMainMenu({ canContinue: loadableSave !== null, continueGame, startNewGame, app });
+  const fresh = createMainMenu({ canContinue: loadableSave !== null, continueGame, classic, app });
   mainMenuDef.entries.splice(0, mainMenuDef.entries.length, ...fresh.entries);
   mainMenuDef.cursor = 0;
   baseMainMenuOnEnter();

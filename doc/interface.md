@@ -10,6 +10,33 @@ des sons, de `doc/accessibility.md`. Les touches de chaque mode sont dans leurs 
 
 Premier jet, posé pour être ajusté à l'oreille.
 
+## Commencer une partie
+
+Depuis le menu principal, « Mode classique » liste ses cartes
+(`view/menus/classic-menu.js`), chacune avec son nombre de factions et ses dimensions :
+« Carte de test, 2 factions, 12 sur 8. » Entrée sur une carte ouvre la configuration de
+la partie (`doc/maps.md`/"La configuration"), titrée par son nom :
+
+- **une entrée par faction**, qui résume ses réglages : « Faction 1 : rouge, joueur,
+  seule. » Entrée ouvre son sous-menu, réglé avec gauche et droite :
+  - **couleur** : les couleurs de la palette, sans celles des autres factions (deux
+    factions n'en partagent jamais une, et changer la sienne ne touche jamais une
+    autre faction) ; une couleur imposée par la carte se lit sans se changer ;
+  - **statut** : joueur, au clavier, ou ordinateur, qui passe son tour en attendant
+    l'IA (`core/computer.js`) ;
+  - **équipe** : seule, ou un nom d'équipe (or, argent, bronze, fer) ; les factions
+    d'une même équipe sont alliées ;
+  - « Retour » : le résumé de la faction suit ses réglages ;
+- **« Brouillard de guerre »**, oui ou non, celui de la carte par défaut ;
+- **« Annuler »**, en avant-dernier ;
+- **« Commencer la partie »**, en dernier. Refusé, avec le son de refus et la raison,
+  sans faction au clavier ou avec une seule équipe ; sinon, si une sauvegarde existe, sa
+  confirmation d'abord (`doc/save.md`/"Reprendre").
+
+Chaque réglage se dit « libellé : valeur. », suivi de son explication
+(`doc/accessibility.md`/"Les menus"). La configuration n'est jamais gardée : elle repart
+des valeurs par défaut de la carte à chaque ouverture.
+
 ## Explorer la carte
 
 Le mode par défaut, table `map`.

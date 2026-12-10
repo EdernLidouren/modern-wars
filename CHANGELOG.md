@@ -289,6 +289,12 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   les passages et les îles ; chacun se situe et se rejoint par sa case la plus proche.
 - Option « Confirmer les choix en visant » (Options > Partie, désactivée par défaut) : une
   destination, une cible ou une case de débarquement demande d'abord confirmation.
+- Mode classique : « Nouvelle partie » devient « Mode classique », la liste des cartes
+  (`data/maps/classic/`), puis la configuration de la partie : pour chaque faction sa
+  couleur, son statut (joueur ou ordinateur, qui passe son tour en attendant l'IA) et
+  son équipe ; le brouillard. Palette de dix couleurs, noms d'équipe (or, argent,
+  bronze, fer). Les cartes numérotent leurs factions et ne proposent que des valeurs
+  par défaut. Les entrées à valeur des menus se disent « libellé : valeur. Explication. »
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

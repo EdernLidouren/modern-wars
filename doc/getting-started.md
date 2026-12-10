@@ -12,8 +12,9 @@ du jeu. Les principes sont dans `CLAUDE.md`, les règles d'accessibilité dans
    les `.js` en `text/plain`, ce qui casse les modules : `dev-server.py` force les bons
    types.
 2. Appuyer sur une touche : l'audio démarre au premier geste.
-3. Le parcours : menu principal, « Nouvelle partie », l'écran de passage (la carte
-   de test se joue sous le brouillard : Entrée sur « Commencer le tour »), la carte
+3. Le parcours : menu principal, « Mode classique », une carte, sa configuration
+   (« Commencer la partie », en dernier), l'écran de passage (la carte de test se joue
+   sous le brouillard : Entrée sur « Commencer le tour »), la carte
    (flèches, Entrée sur une de ses unités pour ses actions, Retour arrière pour « où
    suis-je », F1 pour l'aide), Échap pour la pause (finir le tour, sauvegarder,
    options, retour au menu principal). Le détail : `doc/interface.md`.

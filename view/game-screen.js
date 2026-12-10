@@ -82,6 +82,7 @@ import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 import { openConfirmation } from "./menus/confirmation.js";
+import { playComputerTurns } from "../core/computer.js";
 import { unitName, numbered, coordinateOf, unitAt, unitProgress, withIntegrity, zoneName, knownZoneAt, inSight, groundText, cellText, byReadingOrder, withSentence, pref } from "./game-texts.js";
 import { factionInfo, integrityInfo, ammoInfo, visionInfo, movementInfo, levelInfo, weaponsInfo, subjectBonuses, subjectName, againstName, signed, bonusInfo } from "./info-texts.js";
 import { journalOf, historyText, historyCell, hasHistoryEvents } from "./history-text.js";
@@ -1385,15 +1386,18 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       const promoted = unitById(result.state, result.promoted.unitId);
       report = joinSentences(report, t("game.attack.promoted", { unit: unitName(promoted), level: result.promoted.level }));
     }
-    report = withSentence(report, defeatsText(result.defeated));
-    if (result.winner !== null) {
-      openVictoryMenu(result.state, result.winner, report);
+    // La faction qui joue a pu perdre à ce geste : la main passe alors, et
+    // les factions de l'ordinateur passent leur tour jusqu'à un joueur.
+    const passed = result.turnEnded ? passToPlayer(result) : result;
+    report = withSentence(report, defeatsText(passed.defeated));
+    if (passed.winner !== null) {
+      openVictoryMenu(passed.state, passed.winner, report);
       return;
     }
     if (result.turnEnded) {
-      placeCursorForTurn(result.state);
+      placeCursorForTurn(passed.state);
       turnPending = true;
-      historyPending = pref("historyAtTurnStart") && hasHistoryEvents(result.state);
+      historyPending = pref("historyAtTurnStart") && hasHistoryEvents(passed.state);
     }
     notice = report;
     revealSelf();
@@ -1543,8 +1547,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // par-dessus les menus d'où la fin de tour a été demandée (revenir au menu
   // principal les referme tous), et l'écran n'a rien à redire.
   function endTurnNow() {
-    const result = endTurn(getSession(), content);
-    commit(result.state);
+    const result = passToPlayer(endTurn(getSession(), content));
     ui.target = null;
     const report = defeatsText(result.defeated);
     if (result.winner !== null) {
@@ -1556,6 +1559,21 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     historyPending = pref("historyAtTurnStart") && hasHistoryEvents(result.state);
     notice = report;
     return false;
+  }
+
+  // La main vient de passer (`result` : celui d'une transaction qui finit le
+  // tour, { state, defeated, winner }) : les factions de l'ordinateur passent
+  // à leur tour jusqu'à un joueur (core/computer.js), et le nouvel état est
+  // posé. -> le même résultat, mis à jour : ses éliminations comptent aussi
+  // celles des tours passés.
+  function passToPlayer(result) {
+    if (result.winner !== null) {
+      commit(result.state);
+      return result;
+    }
+    const computer = playComputerTurns(result.state, content);
+    commit(computer.state);
+    return { state: computer.state, defeated: [...result.defeated, ...computer.defeated], winner: computer.winner };
   }
 
   // L'écran de passage (voir needsHandover) : un menu qui ne se ferme pas,
