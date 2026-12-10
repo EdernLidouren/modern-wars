@@ -12,7 +12,7 @@
 // Domaine autonome, comme ceux du core : il construit son propre contenu.
 
 import { playComputerTurns, aiJournal } from "../index.js";
-import { unitValue, threatLevel, dangersOf } from "../forces.js";
+import { unitValue, threatLevel, dangersOf, groupOf } from "../forces.js";
 import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
@@ -493,6 +493,19 @@ export default function checkAi(run) {
     const { groups, notYet, doctrine } = TUNING.recruit;
     run.same("chaque type du contenu, une fois, dans un groupe ou parmi ceux pas encore", Object.keys(CONTENT.units).sort(), [...Object.values(groups).flat(), ...notYet].sort());
     run.same("chaque groupe a sa part dans la doctrine", Object.keys(groups).sort(), Object.keys(doctrine).sort());
+    run.same(
+      "chaque modèle de formation n'admet que des groupes du tableau",
+      [],
+      Object.values(TUNING.formations.templates).flatMap((template) => template.escorts).filter((group) => !(group in groups))
+    );
+    run("la base de l'armée : les tanks et l'antichar", true, ["light_tank", "heavy_tank", "war_machine", "tank_hunter"].every((type) => groupOf(type) === "basic"));
+    // Un autre tableau, posé le temps d'un essai (tools/ai-duel.js) : le
+    // groupe suit.
+    const saved = TUNING.recruit.groups;
+    TUNING.recruit.groups = { ...saved, basic: saved.basic.filter((type) => type !== "tank_hunter"), indirect: [...saved.indirect, "tank_hunter"] };
+    run("un autre tableau : le groupe le suit", "indirect", groupOf("tank_hunter"));
+    TUNING.recruit.groups = saved;
+    run("le tableau remis : le groupe aussi", "basic", groupOf("tank_hunter"));
   });
 
   run.section("le recrutement : les besoins", () => {
@@ -517,6 +530,13 @@ export default function checkAi(run) {
     run("la riposte : rien pour ce qui n'est pas dans ses listes", 0, counter("infantry"));
     const answered = needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), [ours("tank_hunter")], ["tank_hunter"]);
     run("déjà de quoi lui répondre : moins de riposte", true, answered.get("tank_hunter").counter < counter("tank_hunter"));
+    // La base : un besoin imposé en toute circonstance, qui croît les
+    // premiers tours.
+    const { need, turns } = TUNING.recruit.basic;
+    run("la base : un besoin dès le premier tour, croissant", true, Math.abs(empty.get("light_tank").basic - need / turns) < 1e-9);
+    const later = { ...view, turn: turns + 3 };
+    run("puis plafonné", need, needsOf(CONTENT, later, objectives, [], types).get("light_tank").basic);
+    run("rien hors de la base", 0, empty.get("infantry").basic);
   });
 
   run.section("le recrutement : combler les formations", () => {
@@ -527,12 +547,10 @@ export default function checkAi(run) {
     run("le modèle de capture admet l'assaut d'abord", 0, escortRank(CONTENT, capture, "light_tank"));
     run("mais pas l'indirect", -1, escortRank(CONTENT, capture, "artillery"));
     // Une capture menée en (1, 1), à qui il manque les trois quarts de sa
-    // force ; une garde incomplète et une destruction complète, qu'on ne
-    // comble pas.
+    // force ; une destruction complète, qu'on ne comble pas.
     const lead = { unit: { x: 1, y: 1 }, role: "lead" };
     const formations = [
       { kind: "capture", objective: capture, members: [lead], force: 100, wanted: 400 },
-      { kind: "defend", objective: { kind: "defend", x: 0, y: 1, score: 500 }, members: [lead], force: 100, wanted: 400 },
       { kind: "destroy", objective: { kind: "destroy", x: 5, y: 1, score: 200, unit: { type: "infantry" } }, members: [lead], force: 900, wanted: 400 },
     ];
     const gaps = gapsOf(formations);

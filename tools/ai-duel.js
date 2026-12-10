@@ -17,6 +17,11 @@
 //                                                     par défaut : chaque
 //                                                     carte avec et sans)
 //   --turns 60                                     -> la limite de tours
+//   --incomes 500,1000,1500                        -> rejouer chaque partie
+//                                                     avec ces revenus de
+//                                                     base (le jeu n'a pas
+//                                                     d'aléa : c'est ce qui
+//                                                     élargit le banc)
 //   --verbose                                      -> une ligne par partie
 //
 // Une valeur se lit en JSON (0.5, true, ["capture","destroy"]), sinon comme
@@ -80,6 +85,7 @@ const overrides = { new: [], old: [] };
 let maps = DEFAULT_MAPS;
 let fogs = [false, true];
 let turns = 60;
+let incomes = [RULES.baseIncome];
 let verbose = false;
 for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
@@ -97,6 +103,12 @@ for (let i = 0; i < args.length; i += 1) {
   } else if (arg === "--turns") {
     turns = Number(next());
     if (!(Number.isInteger(turns) && turns > 0)) fail("--turns attend un nombre de tours, entier, au moins 1.");
+  } else if (arg === "--incomes") {
+    incomes = next().split(",").map(Number);
+    const { min, max, step } = RULES.baseIncomeRange;
+    if (!incomes.every((income) => Number.isInteger(income) && income >= min && income <= max && (income - min) % step === 0)) {
+      fail(`--incomes attend des revenus de ${min} à ${max}, par pas de ${step}, séparés par des virgules.`);
+    }
   } else if (arg === "--verbose") verbose = true;
   else fail(`Argument inconnu : ${arg}.`);
 }
@@ -124,12 +136,13 @@ function withTuning(list, play) {
 
 // --- Une partie ---------------------------------------------------------------
 
-// Une partie de `id`, la nouvelle IA aux factions de rang `parity` (0 ou 1).
+// Une partie de `id`, au revenu de base `income`, la nouvelle IA aux
+// factions de rang `parity` (0 ou 1).
 // -> { verdict: "new" | "old" | "draw", ahead, turn, armies, zones }.
-function duel(id, fog, parity) {
+function duel(id, fog, income, parity) {
   const map = MAPS[id];
   const setup = defaultSetup(map, CONTENT);
-  let state = gameFromMap(map, CONTENT, { ...setup, fog, factions: setup.factions.map((faction) => ({ ...faction, controller: "computer" })) });
+  let state = gameFromMap(map, CONTENT, { ...setup, fog, baseIncome: income, factions: setup.factions.map((faction) => ({ ...faction, controller: "computer" })) });
   const ids = state.factions.map((faction) => faction.id);
   const sideOf = (factionId) => (ids.indexOf(factionId) % 2 === parity ? "new" : "old");
   let winner = null;
@@ -160,30 +173,28 @@ function duel(id, fog, parity) {
 
 const describe = (list) => (list.length === 0 ? "les réglages du fichier" : list.map(({ path, value }) => `${path.join(".")}=${JSON.stringify(value)}`).join(", "));
 console.log(`Nouvelle : ${describe(overrides.new)}. Ancienne : ${describe(overrides.old)}.`);
-console.log(`Cartes : ${maps.join(", ")} ; brouillard : ${fogs.map((fog) => (fog ? "avec" : "sans")).join(" et ")} ; ${turns} tours au plus.`);
+console.log(
+  `Cartes : ${maps.join(", ")} ; brouillard : ${fogs.map((fog) => (fog ? "avec" : "sans")).join(" et ")} ; revenu de base : ${incomes.join(", ")} ; ${turns} tours au plus.`
+);
 
 const tally = { new: 0, old: 0, aheadNew: 0, aheadOld: 0, even: 0 };
 const round = (value) => Math.round(value).toLocaleString("fr-FR");
-for (const id of maps) {
-  for (const fog of fogs) {
-    for (const parity of [0, 1]) {
-      const result = duel(id, fog, parity);
-      if (result.verdict !== "draw") tally[result.verdict] += 1;
-      else if (result.ahead === "new") tally.aheadNew += 1;
-      else if (result.ahead === "old") tally.aheadOld += 1;
-      else tally.even += 1;
-      if (!verbose) continue;
-      const seat = parity === 0 ? "nouvelle en premier" : "nouvelle en second";
-      const outcome =
-        result.verdict === "draw"
-          ? `sans vainqueur au tour ${result.turn}`
-          : `victoire de la ${result.verdict === "new" ? "nouvelle" : "ancienne"} au tour ${result.turn}`;
-      console.log(
-        `- ${id}${fog ? ", brouillard" : ""}, ${seat} : ${outcome} ; armées ${round(result.armies.new)} contre ${round(result.armies.old)}, zones ${result.zones.new} contre ${result.zones.old}.`
-      );
-    }
-  }
+// Les parties à jouer, une ligne par partie dans l'ordre du bilan.
+const games = maps.flatMap((id) => fogs.flatMap((fog) => incomes.flatMap((income) => [0, 1].map((parity) => ({ id, fog, income, parity })))));
+for (const { id, fog, income, parity } of games) {
+  const result = duel(id, fog, income, parity);
+  if (result.verdict !== "draw") tally[result.verdict] += 1;
+  else if (result.ahead === "new") tally.aheadNew += 1;
+  else if (result.ahead === "old") tally.aheadOld += 1;
+  else tally.even += 1;
+  if (!verbose) continue;
+  const seat = parity === 0 ? "nouvelle en premier" : "nouvelle en second";
+  const outcome =
+    result.verdict === "draw"
+      ? `sans vainqueur au tour ${result.turn}`
+      : `victoire de ${result.verdict === "new" ? "la nouvelle" : "l'ancienne"} au tour ${result.turn}`;
+  const variant = `${fog ? ", brouillard" : ""}${incomes.length > 1 ? `, revenu ${income}` : ""}`;
+  console.log(`- ${id}${variant}, ${seat} : ${outcome} ; armées ${round(result.armies.new)} contre ${round(result.armies.old)}, zones ${result.zones.new} contre ${result.zones.old}.`);
 }
-const games = maps.length * fogs.length * 2;
-console.log(`Victoires : nouvelle ${tally.new}, ancienne ${tally.old}, sur ${games} parties.`);
+console.log(`Victoires : nouvelle ${tally.new}, ancienne ${tally.old}, sur ${games.length} parties.`);
 console.log(`Sans vainqueur, la plus grosse armée : nouvelle ${tally.aheadNew}, ancienne ${tally.aheadOld}${tally.even > 0 ? `, à égalité ${tally.even}` : ""}.`);

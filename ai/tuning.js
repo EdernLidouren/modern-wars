@@ -72,10 +72,10 @@ export const TUNING = {
     leash: 1,
     straggler: 2,
     templates: {
-      alert: { escorts: ["assault", "indirect", "air", "antiAir", "recon", "capture"], max: 4 },
-      capture: { escorts: ["assault", "recon", "antiAir", "air"], max: 3 },
-      defend: { escorts: ["indirect", "assault", "antiAir"], max: 3 },
-      destroy: { escorts: ["assault", "air", "indirect", "antiAir"], max: 4 },
+      alert: { escorts: ["basic", "indirect", "air", "antiAir", "recon", "capture"], max: 4 },
+      capture: { escorts: ["basic", "recon", "antiAir", "air"], max: 3 },
+      defend: { escorts: ["basic", "indirect", "antiAir"], max: 3 },
+      destroy: { escorts: ["basic", "air", "indirect", "antiAir"], max: 4 },
     },
   },
   // Le recrutement (ai/recruit.js).
@@ -84,7 +84,16 @@ export const TUNING = {
   //                 tous les groupes n'est jamais recruté : `notYet` liste
   //                 ceux dont l'IA ne sait pas encore se servir (charger,
   //                 ravitailler), une vérification veut que chaque type du
-  //                 contenu soit dans l'un ou dans l'autre ;
+  //                 contenu soit dans l'un ou dans l'autre. Le groupe
+  //                 `basic`, la BASE de l'armée : des unités qui servent
+  //                 partout (les tanks, l'antichar), un contre absolu à la
+  //                 capture, jamais un mauvais achat ; elles ne peuvent rien
+  //                 contre les avions, presque rien contre les navires, ce
+  //                 n'est pas leur rôle ;
+  //   basic       : le besoin imposé en toute circonstance au groupe
+  //                 `basic`, quoi que disent la riposte et le reste ; il
+  //                 croît jusqu'au tour `turns` (les premiers tours vont aux
+  //                 capteurs) ;
   //   doctrine    : la part de l'armée (en valeur) visée pour chaque groupe,
   //                 ramenée aux groupes que la faction peut recruter ;
   //   specialize  : entre la doctrine (0, une armée moyenne) et la riposte
@@ -100,22 +109,23 @@ export const TUNING = {
   //                 ensemble : 1 au plus, avant ce poids) ;
   //   fillDistance : le trou d'une formation dont la tête est à autant de
   //                 pas de la zone pèse moitié moins ;
-  //   fillKinds   : les sortes de formations que le recrutement comble. Pas
-  //                 la garde : toujours incomplète chez soi, elle aspirait les
-  //                 recrues vers une armée retranchée (essais en duel contre
-  //                 une IA qui ne comble rien, doc/ai.md).
+  //   fillKinds   : les sortes de formations que le recrutement comble. La
+  //                 garde aussi, depuis qu'elle préfère la base au tir
+  //                 indirect : avant, elle aspirait les recrues vers une
+  //                 armée retranchée d'artillerie (duels, doc/ai.md).
   recruit: {
     groups: {
       capture: ["infantry", "grenadier", "biker", "commando"],
       recon: ["scout"],
-      assault: ["light_tank", "heavy_tank", "war_machine"],
-      indirect: ["artillery", "tank_hunter", "rocket_launcher"],
+      basic: ["light_tank", "heavy_tank", "war_machine", "tank_hunter"],
+      indirect: ["artillery", "rocket_launcher"],
       antiAir: ["anti_air_tank", "missile_launcher"],
       air: ["attack_helicopter", "interceptor", "fighter", "bomber", "seaplane"],
       naval: ["corvette", "patrol_boat", "cruiser", "destroyer", "submarine", "battleship"],
     },
     notYet: ["engineer", "landing_craft", "transport_helicopter", "tugboat", "carrier"],
-    doctrine: { capture: 0.25, recon: 0.05, assault: 0.3, indirect: 0.15, antiAir: 0.05, air: 0.1, naval: 0.1 },
+    basic: { need: 0.2, turns: 5 },
+    doctrine: { capture: 0.25, recon: 0.05, basic: 0.35, indirect: 0.1, antiAir: 0.05, air: 0.1, naval: 0.1 },
     specialize: 0.5,
     variety: 0.5,
     capture: 0.5,
@@ -123,7 +133,7 @@ export const TUNING = {
     saveTurns: 2,
     fill: 1,
     fillDistance: 8,
-    fillKinds: ["alert", "capture", "destroy"],
+    fillKinds: ["alert", "capture", "defend", "destroy"],
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

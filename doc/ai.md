@@ -203,7 +203,9 @@ de quoi abattre une cible et sa couverture), et qu'elle a de la place.
 Le journal dit chaque formation : son état (ralliement depuis tel tour, en marche, sans
 attendre), sa tête, ses escortes, sa force et celle voulue.
 
-Le recrutement comble les trous des formations d'alerte, de capture et de destruction
+Les modèles préfèrent partout la **base** de l'armée (`doc/ai.md`/"Le recrutement" :
+les tanks et l'antichar), la garde comprise, pour qu'une formation ne se remplisse pas
+que de spécialistes. Le recrutement comble les trous des formations
 (`doc/ai.md`/"Le recrutement"). Prochaine étape : la concentration du feu. À trancher :
 une capture seule face à une forte opposition marche encore au suicide (une infanterie
 vers un QG gardé) ; la faire attendre elle aussi, sauf si elle prend sa zone ce
@@ -280,8 +282,14 @@ cache.
 core (`core/turn.js`/`recruitUnit`). Les réglages : `ai/tuning.js`/`recruit`.
 
 **Le tableau général** (`recruit.groups`) range chaque type d'unité dans un groupe, son
-rôle dans l'armée : capture, reconnaissance, assaut, tir indirect, antiaérien, aérien,
-naval. Les types dont l'IA ne sait pas encore se servir (`recruit.notYet` : le génie,
+rôle dans l'armée : capture, reconnaissance, base, tir indirect, antiaérien, aérien,
+naval. La **base** (`basic`, d'après la catégorie « basic » de l'ancienne IA de
+l'utilisateur) : le tank léger, le tank lourd, la machine de guerre et l'antichar. Des
+unités qui servent partout, un contre absolu à la capture, jamais un mauvais achat ;
+elles ne peuvent rien contre les avions et presque rien contre les navires, mais ce
+n'est pas leur rôle. Les tanks lourds tiennent à peu près face à un hélicoptère, et
+l'antichar écrase les tanks. L'hélicoptère d'attaque, très polyvalent, n'y est pas :
+l'IA apprend d'elle-même à en déployer beaucoup. Les types dont l'IA ne sait pas encore se servir (`recruit.notYet` : le génie,
 les transports, le porte-avions) ne sont jamais recrutés. Une vérification veut que
 chaque type du contenu soit dans l'un ou dans l'autre : un type ajouté au contenu doit y
 trouver sa place.
@@ -297,10 +305,14 @@ trouver sa place.
   Une armée taillée contre l'ennemi ;
 - **`recruit.specialize`** tient la balance entre les deux : 0 une armée moyenne, 1
   une armée spécialisée. C'est le cœur du recrutement ;
+- **la base** (`recruit.basic`) : un besoin imposé en toute circonstance aux unités
+  de la base, quoi que disent la riposte et le reste, qui croît jusqu'au tour
+  `basic.turns` (les premiers tours vont aux capteurs), comme le bonus de l'ancienne
+  IA ;
 - **le manque de capteurs** (`recruit.capture`), tant qu'elle en a moins que de zones
   à prendre (au plus `recruit.capturers`) ;
 - **les trous des formations** (`recruit.fill`, `fillDistance`, `fillKinds`) : à chaque
-  alerte, capture ou destruction qui n'a ni sa force voulue ni toute sa taille, sa part
+  formation qui n'a ni sa force voulue ni toute sa taille, sa part
   des notes de ces formations, la part de force qui lui manque, et la proximité de sa
   tête à la zone qui recrute (moitié moins à `fillDistance` pas), pour les types que son
   modèle admet en escorte (le préféré d'abord). Seulement pour un groupe qui ne tient pas
@@ -339,15 +351,28 @@ Chaque case donne la nouvelle contre l'ancienne :
 | poids 2, toutes les sortes, dans la doctrine | 2 contre 4 | 6 contre 4 |
 | **poids 1, alerte, capture, destruction, dans la doctrine** | **5 contre 4** | **5 contre 2** |
 
-Sans la doctrine, la garde (qui préfère le tir indirect, et qui est toujours
+Sans la doctrine, la garde (qui préférait alors le tir indirect, et qui est toujours
 incomplète chez soi) faisait acheter artillerie et lance-roquettes, en épargnant un tour
-sur deux : une armée statique, avec deux tiers des recrues de l'autre. Le gain retenu
-reste modeste.
+sur deux : une armée statique, avec deux tiers des recrues de l'autre.
 
-Idée de l'utilisateur, à mesurer en duel : une **catégorie utilitaire imposée en toute
-circonstance**, les tanks en général. Son ancienne IA en recrutait toujours, quoi que
-disent la riposte ou le reste, et cela l'aidait énormément : des unités qui servent
-partout ne sont jamais un mauvais achat.
+**La base, en duel.** Seize parties ne départagent pas des réglages proches : d'un duel
+à l'autre, les chiffres se contredisaient. Le jeu n'ayant pas d'aléa, le banc est élargi
+en rejouant chaque partie à trois revenus de base (`--incomes 50,100,200`, 48 parties).
+Contre l'IA d'avant (assaut sans l'antichar, garde préférant le tir indirect, gardes non
+comblées) :
+
+| Variante | Victoires | Nulles où son armée est la plus grosse |
+|---|---|---|
+| le groupe de base et les modèles | 4 contre 9 | 23 contre 12 |
+| et le besoin de base | 7 contre 9 | 18 contre 14 |
+| et les gardes comblées, sans le besoin de base | 5 contre 9 | 16 contre 18 |
+| **et les gardes comblées, avec le besoin de base** | **8 contre 9** | **18 contre 13** |
+
+Retenue : la dernière, l'idée complète. La base rend l'armée plus solide (elle finit
+plus souvent la plus grosse) mais moins décisive : elle gagne un peu moins. Le besoin de
+base rapporte trois victoires dans les deux cas ; combler les gardes ne nuit plus,
+maintenant qu'elles préfèrent la base. Reste à comprendre pourquoi cette armée plus
+solide conclut moins (moins de capteurs ?).
 
 Pas encore : une doctrine choisie à l'analyse de la carte (la part navale d'une carte
 d'îles, aérienne sans eau…), des groupes du tableau à revoir, des transports, le

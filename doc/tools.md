@@ -65,7 +65,10 @@ IA « nouvelle » contre une IA « ancienne », qui ne diffèrent que par les r�
 - `--maps flatland,passes` : les cartes (par défaut la plaine, les cols, l'archipel et
   le carrefour) ; `--fog on`, `off` ou `both` (par défaut : chaque carte avec et sans) ;
   `--turns 60` : la limite de tours ; `--verbose` : une ligne par partie (vainqueur,
-  armées, zones).
+  armées, zones) ;
+- `--incomes 50,100,200` : rejouer chaque partie avec ces revenus de base (dans la plage
+  des règles). Le jeu n'a pas d'aléa : seize parties ne départagent pas des réglages
+  proches, ce qui élargit le banc (48 parties, cinq minutes environ).
 
 Chaque partie se joue deux fois, les camps échangés : la nouvelle IA prend les factions
 de rang pair, puis celles de rang impair. Sur le carrefour, à quatre factions sans

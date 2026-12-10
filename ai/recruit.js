@@ -10,6 +10,8 @@
 //     qu'il reste à contrer de lui : une armée taillée contre l'ennemi ;
 //   - TUNING.recruit.specialize tient la balance entre les deux ;
 //   - le manque de capteurs, s'il y a des zones à prendre ;
+//   - la base (TUNING.recruit.basic) : un besoin imposé en toute
+//     circonstance aux unités du groupe `basic`, qui servent partout ;
 //   - les trous des formations (ai/assign.js) : ce qui manque de force à
 //     chacune, pour les types que son modèle admet en escorte (le préféré
 //     d'abord), d'autant plus que la zone est près de sa tête ;
@@ -68,7 +70,8 @@ export function gapsOf(formations) {
 // la carte, recrues du tour comprises), la perception `view`, les
 // objectifs, les trous des formations (gapsOf, ce qu'il en reste) et la
 // zone où recruter (`zone`, ou null : sans proximité).
-// -> Map type -> { need, doctrine, counter, capture, fill, fills, variety } :
+// -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
+//    variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
 //    plus (une entrée de `gaps`, ou null).
 export function needsOf(content, view, objectives, mine, types, gaps = [], zone = null) {
@@ -127,13 +130,14 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], zone 
       doctrine: doctrine(groupOf(type)),
       counter: counter(type),
       capture: content.units[type].capture ? recruit.capture * missing : 0,
+      basic: groupOf(type) === "basic" ? recruit.basic.need * Math.min(1, view.turn / recruit.basic.turns) : 0,
       ...fill(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
     // Un groupe qui tient déjà sa part de la doctrine ne comble plus rien :
     // les formations choisissent dans l'armée voulue, sans la déformer.
     if (entry.doctrine <= 0) entry.fill = 0;
-    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.fill - entry.variety;
+    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill - entry.variety;
     needs.set(type, entry);
   }
   return needs;
