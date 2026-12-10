@@ -17,7 +17,8 @@ import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive, depthOf } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
 import { TUNING, withFactors } from "../tuning.js";
-import { postureOf, wantedPosture } from "../posture.js";
+import { postureOf, wantedPosture, sectorPostures } from "../posture.js";
+import { sectorsOf } from "../sectors.js";
 import { assignmentsOf, planOf, escortRank } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
@@ -124,6 +125,69 @@ export default function checkAi(run) {
     TUNING.posture.force = force;
   }
   checkPostures(run);
+  checkSectors(run);
+}
+
+// Les secteurs se lisent sur la locomotion `foot` du contenu de la
+// réflexion, ou `tread`, que les rochers arrêtent (`locomotion`).
+function withSectors(locomotion, play) {
+  const kept = TUNING.sectors.locomotion;
+  TUNING.sectors.locomotion = locomotion;
+  try {
+    return play();
+  } finally {
+    TUNING.sectors.locomotion = kept;
+  }
+}
+
+function checkSectors(run) {
+  run.section("les secteurs", () => {
+    const keys = (state) => sectorsOf(thinking, perceive(state, thinking, "red")).sectors.map((sector) => sector.key);
+    const plain = field({ zones: [{ type: "town", x: 6, y: 0 }] });
+    withSectors("foot", () => {
+      const { sectors, at } = sectorsOf(thinking, perceive(plain, thinking, "red"));
+      run.same("un secteur autour de chaque fort", ["0,1", "11,1"], sectors.map((sector) => sector.key));
+      run("une case va au fort le plus proche", "0,1", at(5, 1).key);
+      run("de l'autre côté, à l'autre", "11,1", at(6, 1).key);
+      run.same("une zone aussi", ["town", "keep"], sectors[1].zones.map((zone) => zone.type));
+      const near = field({ zones: [{ type: "keep", x: 2, y: 1, faction: 1 }] });
+      run.same("deux forts proches ancrent un même secteur", ["0,1", "11,1"], keys(near));
+      run("ses deux ancres", 2, sectorsOf(thinking, perceive(near, thinking, "red")).sectors[0].anchors.length);
+    });
+    const walls = [0, 1, 2].flatMap((y) => [{ x: 4, y }, { x: 7, y }]);
+    const island = field({ zones: [{ type: "town", x: 5, y: 1 }], rocks: walls });
+    run.same("pour les chenilles, la ville entre deux murs de rochers fait son propre secteur", ["0,1", "5,1", "11,1"], withSectors("tread", () => keys(island)));
+    run.same("pas pour l'infanterie, qui les franchit", ["0,1", "11,1"], withSectors("foot", () => keys(island)));
+
+    // Les postures des secteurs.
+    withSectors("foot", () => {
+      const postures = (state, memory = emptyMemory(), turn = 5) => {
+        const view = { ...perceive(state, thinking, "red"), turn, memory };
+        return sectorPostures(thinking, view, postureOf(thinking, view));
+      };
+      const front = field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }] });
+      const [home, away] = postures(front);
+      run("fort chez moi, agressive", "aggressive", home.name);
+      run.same("ses signaux : les forces qui peuvent y venir", true, home.signals.mine > home.signals.theirs && home.signals.theirs > 0);
+      run("chez l'ennemi aussi, si j'y viens en force", false, away.inherited);
+      const lone = field({ units: [{ type: "grunt", faction: 2, x: 9, y: 1 }], zones: [{ type: "keep", x: 11, y: 2, faction: 2 }] });
+      run("un secteur où je n'ai rien : la posture d'ensemble", true, postures(lone)[1].inherited);
+      const outnumbered = field({
+        units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, ...[0, 1, 2].flatMap((y) => [{ type: "tank", faction: 2, x: 10, y }, { type: "tank", faction: 2, x: 9, y }])],
+      });
+      const [besieged, far] = postures(outnumbered, emptyMemory(), 10);
+      run("bien plus faible chez moi : acculée", "cornered", besieged.name);
+      run("ailleurs, défensive seulement : acculée, c'est la survie de la faction", "defensive", far.name);
+      const remembered = postures(front, { ...emptyMemory(), sectors: { "0,1": { name: "expansion", since: 4 } } });
+      run("la posture d'un secteur tient, comme celle d'ensemble", "expansion", remembered[0].name);
+
+      const played = playFactionTurn(field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] }), thinking, RULES);
+      const noted = readMemory(played.state, thinking, "red");
+      run.same("le carnet retient celle de chaque secteur où elle joue", played.thought.sectors.filter((entry) => !entry.inherited).map((entry) => entry.sector.key), Object.keys(noted.sectors));
+      run.same("un carnet à la clé de secteur abîmée : oublié", emptyMemory(), readMemory(writeNotes(played.state, { ...noted, sectors: { nord: { name: "balanced", since: 1 } } }).state, thinking, "red"));
+      run("le journal les dit", true, journalLines(thinking, played.thought).includes("Secteurs :"));
+    });
+  });
 }
 
 function checkPostures(run) {

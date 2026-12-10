@@ -18,11 +18,14 @@
 //              que mes unités peuvent atteindre ;
 //   ratio    : la force ennemie connue (d'une faction moyenne) rapportée à
 //              la mienne.
+// Et une posture par SECTEUR (ai/sectors.js, sectorPostures), d'après les
+// forces qui peuvent y venir : se défendre ici, attaquer là.
 
 import { TUNING } from "./tuning.js";
 import { unitValue } from "./forces.js";
 import { zoneWorth, balance } from "./objectives.js";
 import { turnsNear } from "./reach.js";
+import { sectorsOf } from "./sectors.js";
 
 // Les postures, de la plus pressée à la moins pressée : se mettre en
 // défense n'attend pas la fin de la posture du moment.
@@ -68,15 +71,80 @@ export function wantedPosture(signals, current, turn) {
 // TUNING.posture.hold tours et que la nouvelle n'est pas une défense ;
 // TUNING.posture.force, s'il est posé, l'emporte sur tout.
 export function postureOf(content, view) {
-  const signals = postureSignals(content, view);
-  const previous = view.memory.posture;
-  const keep = (name) => (previous !== null && previous.name === name ? previous.since : view.turn);
+  return settled(postureSignals(content, view), view.memory.posture, view.turn);
+}
+
+// La posture que demandent `signals`, sachant celle d'avant (`previous`,
+// { name, since } ou null) : elle ne change pas avant TUNING.posture.hold
+// tours, sauf pour une défense ; TUNING.posture.force l'emporte sur tout.
+function settled(signals, previous, turn) {
+  const keep = (name) => (previous !== null && previous.name === name ? previous.since : turn);
   const forced = TUNING.posture.force;
   if (forced !== null) return { name: forced, since: keep(forced), signals, forced: true };
-  const wanted = wantedPosture(signals, previous?.name ?? null, view.turn);
-  const young = previous !== null && view.turn - previous.since < TUNING.posture.hold;
+  const wanted = wantedPosture(signals, previous?.name ?? null, turn);
+  const young = previous !== null && turn - previous.since < TUNING.posture.hold;
   const name = wanted !== previous?.name && young && !URGENT.has(wanted) ? previous.name : wanted;
   return { name, since: keep(name), signals, forced: false };
+}
+
+// Les postures des secteurs de la carte (ai/sectors.js), sachant la posture
+// d'ensemble `global` (postureOf). Dans un secteur, les signaux sont ceux
+// des forces qui peuvent y venir, chacune à sa valeur divisée par ses tours
+// jusqu'à la plus proche de ses zones (TUNING.horizon tours au plus) :
+//   mine, theirs : ma force et la force ennemie connue (vue ou retenue) ;
+//   forces       : ma part des deux ;
+//   standing     : cette part, si un ennemi connu peut y venir ; sinon la
+//                  situation d'ensemble (sous le brouillard, ne rien voir
+//                  n'est pas gagner). Pas la part des zones : celles d'un
+//                  secteur sont presque toutes au même camp (le pays
+//                  ennemi est à l'ennemi), elle dirait d'avance qui mène ;
+//   neutral      : la part de la valeur de ses zones qui est neutre et que
+//                  mes unités peuvent atteindre ;
+//   ratio        : la force ennemie rapportée à la mienne.
+// Un secteur où je n'ai ni zone ni force qui puisse y venir SUIT la posture
+// d'ensemble (`inherited`) : je n'y joue rien. Les autres suivent les
+// règles de la posture d'ensemble (wantedPosture, la tenue, `force`), avec
+// la posture d'avant de chacun (le carnet, `sectors`), sauf qu'un secteur
+// n'est ACCULÉ que s'il porte un de mes QG : ailleurs, être bien plus
+// faible n'y est qu'une défense (acculée, c'est la survie de la faction).
+// -> [{ sector, name, since, signals, forced, inherited }], dans l'ordre
+//    des secteurs.
+export function sectorPostures(content, view, global) {
+  const { sectors } = sectorsOf(content, view);
+  const forceNear = (units, zones) =>
+    units.reduce((sum, unit) => {
+      const field = view.fields.get(unit.id);
+      const turns = Math.min(...zones.map((zone) => turnsNear(field, zone.x, zone.y)));
+      return turns > TUNING.horizon ? sum : sum + unitValue(content, unit) / Math.max(1, turns);
+    }, 0);
+  const sides = new Map(view.zones.map(({ zone, side }) => [zone, side]));
+  return sectors.map((sector) => {
+    const mine = forceNear(view.units, sector.zones);
+    const theirs = forceNear(view.known, sector.zones);
+    const total = sector.zones.reduce((sum, zone) => sum + zoneWorth(content, zone), 0);
+    const reachable = sector.zones
+      .filter((zone) => sides.get(zone) === "neutral" && view.units.some((unit) => turnsNear(view.fields.get(unit.id), zone.x, zone.y) !== Infinity))
+      .reduce((sum, zone) => sum + zoneWorth(content, zone), 0);
+    const forces = balance(mine, theirs);
+    const signals = {
+      mine,
+      theirs,
+      forces,
+      standing: theirs > 0 ? forces : global.signals.standing,
+      neutral: total === 0 ? 0 : reachable / total,
+      ratio: mine === 0 ? (theirs === 0 ? 0 : Infinity) : theirs / mine,
+    };
+    const engaged = mine > 0 || sector.zones.some((zone) => sides.get(zone) === "mine");
+    if (!engaged) return { sector, name: global.name, since: global.since, signals, forced: global.forced, inherited: true };
+    const home = sector.zones.some((zone) => sides.get(zone) === "mine" && content.zones[zone.type].headquarters);
+    const previous = view.memory.sectors[sector.key] ?? null;
+    const posture = settled(signals, previous, view.turn);
+    if (posture.name === "cornered" && !home && !posture.forced) {
+      const since = previous !== null && previous.name === "defensive" ? previous.since : view.turn;
+      return { sector, ...posture, name: "defensive", since, inherited: false };
+    }
+    return { sector, ...posture, inherited: false };
+  });
 }
 
 // Les facteurs d'une posture (ai/tuning.js/posture.effects) : aucun pour

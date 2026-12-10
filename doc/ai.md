@@ -102,6 +102,8 @@ Ce qu'elle retient :
   carnet de version 1 est oublié.
 - **Sa posture**, et depuis quel tour elle la tient (`doc/ai.md`/"Les postures").
   Ajoutée en version 3.
+- **La posture de chaque secteur** où elle joue, de même (`doc/ai.md`/"Les
+  secteurs"). Ajoutée en version 4.
 
 Une faction au clavier n'a pas de carnet : le journal du mode debug la montre sans
 mémoire.
@@ -319,8 +321,56 @@ Duels (48 parties) contre la même IA tenue en posture équilibrée :
 Aucune posture ne gagne seule (l'expansion un peu, qui prend plus de zones) : c'est d'en
 changer selon la situation qui conclut plus de parties. La défensive tenue toute la
 partie en conclut peu, de part et d'autre, comme on s'y attend.
-Plus tard : une posture par front (défensive chez soi, agressive sur une île conquise),
-avec les régions de la carte ; des traits de caractère, facteurs fixes posés par-dessus.
+Plus tard : des traits de caractère, facteurs fixes posés par-dessus.
+
+## Les secteurs
+
+`ai/sectors.js`, réglages `ai/tuning.js`/`sectors`. Pour une posture par **front** :
+se défendre chez soi pendant qu'on attaque l'aéroport d'en face. La carte est découpée
+en secteurs autour de ses bases, sans rien annoter dans les cartes :
+
+- **Les ancres** : les QG et les zones qui recrutent, quel qu'en soit le
+  propriétaire. Deux ancres d'une même région d'accès, à `merge` pas au plus (3), de
+  proche en proche, ancrent un même secteur : un QG et sa base.
+- **Une île sans base** (une région d'accès, pour `locomotion`, l'infanterie, qui a des
+  zones mais aucune ancre) fait son propre secteur.
+- **Chaque case** va au secteur de l'ancre la plus proche dans sa région d'accès ; la
+  mer, à l'ancre la plus proche tout court.
+
+La géographie seule, comme les régions d'accès : ni propriétaires ni unités, les mêmes
+secteurs pour toutes les factions. Sur les cartes classiques : les deux moitiés de la
+plaine rase ; aux cols, les deux pays et les deux aéroports neutres, chacun avec ses
+villes ; au carrefour, les quatre pays et les quatre aéroports entre eux ; à
+l'archipel, une île par secteur. Les cartes de ce genre sont presque toujours
+symétriques : les secteurs aussi, et les postures des deux camps se lisent en miroir.
+
+**La posture d'un secteur** (`ai/posture.js`/`sectorPostures`) suit les règles de celle
+d'ensemble (seuils, tenue, `force`), avec ses propres signaux :
+
+- les forces qui **peuvent y venir**, les miennes et celles des ennemis connus, chaque
+  unité à sa valeur divisée par ses tours jusqu'à la plus proche de ses zones
+  (`horizon` tours au plus) ; `standing` est ma part des deux, ou la situation
+  d'ensemble si aucun ennemi connu n'y vient. Pas la part des zones : celles d'un
+  secteur sont presque toutes au même camp, elle dirait d'avance qui mène ;
+- `neutral` : la part de ses zones qui est neutre et à portée.
+
+Un secteur où je n'ai ni zone ni force qui puisse y venir suit la posture d'ensemble :
+je n'y joue rien. Un secteur n'est **acculé** que s'il porte un de mes QG ; ailleurs,
+être bien plus faible n'y est qu'une défense, l'état acculé étant la survie de la
+faction. Le carnet retient la posture de chaque secteur où elle joue.
+
+Le journal les dit après la posture d'ensemble, quand la carte en a plusieurs :
+
+```
+Secteurs :
+- Secteur en A - 6 (quartier général rouge, 5 zones) : agressive, depuis le tour 9. Ma part des forces 66 % (6 433 contre 3 283) ; zones neutres à portée 0 %.
+- Secteur en W - 8 (base bleue, 5 zones) : défensive, depuis le tour 9. Ma part des forces 16 % (1 233 contre 6 533) ; zones neutres à portée 0 %.
+```
+
+Pour l'instant, elles ne jouent pas : seule la posture d'ensemble pèse sur le tour.
+Prochain pas : chaque objectif sous la posture de son secteur (sa note, sa formation,
+le déplacement de ses membres), jugé en duel ; le recrutement garde la posture
+d'ensemble, l'armée servant partout.
 
 ## Les formations
 
@@ -692,8 +742,9 @@ journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
 formations de destruction entrent ensemble à portée de leur cible, toutes ses unités
 accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture
 (expansion, agressive, défensive, acculée) d'après la situation. Elle tient ses zones
-en garnison, de la base vers le front, et patrouille autour dans le brouillard.
-Prochains pas : des traits de caractère.
+en garnison, de la base vers le front, et patrouille autour dans le brouillard. Elle
+découpe la carte en secteurs et y prend une posture, que son journal dit.
+Prochains pas : faire jouer la posture de chaque secteur, puis des traits de caractère.
 Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

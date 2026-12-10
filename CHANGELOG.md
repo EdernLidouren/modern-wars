@@ -406,6 +406,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   cible pour toute l'armée.
 - L'alerte de l'IA mesure son pré carré en profondeur, entre sa base et celle de
   l'ennemi, plutôt qu'en cases : la même urgence sur une petite carte et sur une grande.
+- L'IA découpe la carte en secteurs autour des bases (QG et zones qui recrutent, une
+  île sans base à part) et prend une posture par secteur, d'après les forces qui
+  peuvent y venir. Son journal les dit ; elles ne jouent pas encore.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

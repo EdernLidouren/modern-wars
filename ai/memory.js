@@ -4,7 +4,7 @@
 // l'intérieur : son format n'appartient qu'à l'IA, versionné ICI
 // (MEMORY_VERSION), sans migration. Un carnet d'une autre version, ou
 // abîmé, est oublié : l'IA repart de rien, naïve un tour, sans que rien ne
-// casse. Quatre choses retenues :
+// casse. Ce qu'il retient :
 //   enemies     : les unités ennemies vues, telles qu'au dernier regard,
 //                 { <id>: { type, faction, number, x, y, integrity, seen } },
 //                 `seen` le tour où elle les a vues ;
@@ -13,7 +13,9 @@
 //   formations  : depuis quand chacune de ses formations se rallie,
 //                 { <clé d'objectif>: tour } (ai/assign.js : sa patience) ;
 //   posture     : sa posture au tour précédent et depuis quand elle la
-//                 tient, { name, since }, ou null (ai/posture.js).
+//                 tient, { name, since }, ou null (ai/posture.js) ;
+//   sectors     : la posture de chaque secteur où elle joue, de même,
+//                 { <clé de secteur>: { name, since } } (ai/sectors.js).
 // Rien que ce que la faction a vu : la mémoire ne lit jamais une unité
 // qu'elle ne voit pas.
 
@@ -25,12 +27,13 @@ import { areAllied, isPlainObject } from "../core/game.js";
 // La version du format du carnet : à monter à chaque changement de forme.
 //   1 : ennemis vus, affectations ;
 //   2 : le ralliement des formations ;
-//   3 : la posture.
-export const MEMORY_VERSION = 3;
+//   3 : la posture ;
+//   4 : la posture de chaque secteur.
+export const MEMORY_VERSION = 4;
 
 // Une mémoire vide.
 export function emptyMemory() {
-  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {}, posture: null };
+  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {}, posture: null, sectors: {} };
 }
 
 // La mémoire de `factionId` dans `state`, relue de son carnet : vide s'il
@@ -43,7 +46,7 @@ export function readMemory(state, content, factionId) {
 
 function isValidMemory(state, content, notes) {
   if (!isPlainObject(notes) || notes.version !== MEMORY_VERSION) return false;
-  if (!isPlainObject(notes.enemies) || !isPlainObject(notes.assignments) || !isPlainObject(notes.formations)) return false;
+  if (!isPlainObject(notes.enemies) || !isPlainObject(notes.assignments) || !isPlainObject(notes.formations) || !isPlainObject(notes.sectors)) return false;
   const width = state.terrain[0].length;
   const height = state.terrain.length;
   const factions = new Set(state.factions.map((faction) => faction.id));
@@ -55,7 +58,9 @@ function isValidMemory(state, content, notes) {
     if (!integer(enemy.integrity, 1, 100) || !integer(enemy.seen, 1, state.turn)) return false;
   }
   if (!Object.values(notes.formations).every((since) => integer(since, 1, state.turn))) return false;
-  if (notes.posture !== null && !(isPlainObject(notes.posture) && POSTURES.includes(notes.posture.name) && integer(notes.posture.since, 1, state.turn))) return false;
+  const isStance = (stance) => isPlainObject(stance) && POSTURES.includes(stance.name) && integer(stance.since, 1, state.turn);
+  if (notes.posture !== null && !isStance(notes.posture)) return false;
+  if (!Object.entries(notes.sectors).every(([key, stance]) => /^\d+,\d+$/.test(key) && isStance(stance))) return false;
   return Object.entries(notes.assignments).every(([id, key]) => /^\d+$/.test(id) && typeof key === "string");
 }
 
@@ -67,8 +72,11 @@ function isValidMemory(state, content, notes) {
 // tel qu'au dernier regard. `assignments` : les affectations à retenir
 // ([{ unit, objective }], ai/assign.js), null pour garder celles notées ;
 // `formations` : celles du tour (ai/assign.js/planOf), dont on retient le
-// début du ralliement, null pour garder ce qui est noté.
-export function updateMemory(state, content, factionId, memory, assignments = null, formations = null, posture = null) {
+// début du ralliement, null pour garder ce qui est noté ; `posture` celle
+// du tour (ai/posture.js/postureOf), null pour garder celle notée ;
+// `sectors` les postures des secteurs (sectorPostures), dont on retient
+// celles où elle joue, null pour garder celles notées.
+export function updateMemory(state, content, factionId, memory, assignments = null, formations = null, posture = null, sectors = null) {
   const enemies = {};
   const seen = visibleUnits(state, content, factionId).filter((unit) => !areAllied(state, unit.faction, factionId));
   const seenIds = new Set(seen.map((unit) => String(unit.id)));
@@ -89,7 +97,11 @@ export function updateMemory(state, content, factionId, memory, assignments = nu
   const rallies =
     formations === null ? memory.formations : Object.fromEntries(formations.filter((formation) => formation.state === "gather").map((formation) => [formation.key, formation.since]));
   const stance = posture === null ? memory.posture : { name: posture.name, since: posture.since };
-  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance };
+  const fronts =
+    sectors === null
+      ? memory.sectors
+      : Object.fromEntries(sectors.filter((entry) => !entry.inherited).map((entry) => [entry.sector.key, { name: entry.name, since: entry.since }]));
+  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance, sectors: fronts };
 }
 
 // Les ennemis retenus sans être vus : des unités FANTÔMES, telles qu'au

@@ -228,7 +228,7 @@ function playThought(state, content, rules, thought) {
   // Le carnet : ce qu'elle a vu, ses affectations. Seulement si son tour
   // continue (une partie finie, ou une faction qui a perdu, n'écrit plus).
   if (!over && current.currentFaction === factionId) {
-    const memory = updateMemory(current, content, factionId, thought.view.memory, thought.assignments, thought.formations, thought.posture);
+    const memory = updateMemory(current, content, factionId, thought.view.memory, thought.assignments, thought.formations, thought.posture, thought.sectors);
     const result = writeNotes(current, memory);
     if (result.status === "ok") current = result.state;
   }

@@ -7,7 +7,7 @@
 // mêmes textes ; l'IA ne connaît ni la vue ni les langues.
 
 import { TUNING, withFactors } from "./tuning.js";
-import { postureOf, effectsOf } from "./posture.js";
+import { postureOf, effectsOf, sectorPostures } from "./posture.js";
 import { perceive } from "./perception.js";
 import { objectivesOf } from "./objectives.js";
 import { dangersOf, forceSummary } from "./forces.js";
@@ -29,17 +29,21 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 
 // Ce que pense `factionId` de `state` : sa perception (avec sa mémoire, lue
 // dans son carnet), ses craintes, ses objectifs, ses formations et ses
-// affectations (ai/assign.js/planOf).
-// -> { view, dangers, objectives, formations, assignments }.
+// affectations (ai/assign.js/planOf), sa posture et celle de chaque secteur
+// (ai/posture.js).
+// -> { view, posture, sectors, dangers, objectives, formations, assignments }.
 export function thinkOf(state, content, factionId, rules) {
   const view = perceive(state, content, factionId, rules, readMemory(state, content, factionId));
   // La posture pèse sur tout ce qui suit (ai/posture.js) ; le tour joué la
   // repose pour ses gestes (ai/turn.js).
   const posture = postureOf(content, view);
+  // Celle de chaque secteur : dite au journal, retenue au carnet, sans effet
+  // encore sur le jeu (doc/ai.md/"Les secteurs").
+  const sectors = sectorPostures(content, view, posture);
   return withFactors(effectsOf(posture), () => {
     const objectives = objectivesOf(content, view);
     const { formations, assignments } = planOf(content, view, objectives);
-    return { view, posture, dangers: dangersOf(content, view), objectives, formations, assignments };
+    return { view, posture, sectors, dangers: dangersOf(content, view), objectives, formations, assignments };
   });
 }
 
@@ -85,6 +89,10 @@ export function journalLines(content, thought, names = {}) {
     lines.push(`Ennemis en mémoire, plus en vue : ${ghosts.join(" ; ")}.`);
   }
   if (thought.posture !== undefined) lines.push(postureText(thought.posture, view.turn));
+  if (thought.sectors !== undefined && thought.sectors.length > 1) {
+    lines.push("Secteurs :");
+    for (const entry of thought.sectors) lines.push(sectorText(entry, view.turn, name));
+  }
 
   if (dangers.length === 0) lines.push(`Craintes : aucune de mes unités n'est à portée ennemie d'ici ${TUNING.horizon} tours.`);
   else {
@@ -193,6 +201,17 @@ function postureText({ name, since, signals, forced }, turn) {
   const age = forced ? "forcée" : since === turn ? "depuis ce tour" : `depuis le tour ${since}`;
   const ratio = signals.ratio === Infinity ? "aucune force à moi" : `force ennemie connue ${decimal(signals.ratio)} fois la mienne`;
   return `Posture : ${POSTURE_NAMES[name]}, ${age}. Ma part : forces ${percent(signals.forces)}, zones ${percent(signals.zones)}, ensemble ${percent(signals.standing)} ; zones neutres à portée ${percent(signals.neutral)} ; ${ratio}.`;
+}
+
+// La ligne d'un secteur : sa première ancre, sa posture et ses signaux
+// (ai/posture.js/sectorPostures).
+function sectorText({ sector, name: posture, since, signals, forced, inherited }, turn, name) {
+  const anchor = sector.anchors[0];
+  const head = `- Secteur en ${name.cell(anchor.x, anchor.y)} (${name.zone(anchor)}, ${sector.zones.length} ${sector.zones.length > 1 ? "zones" : "zone"})`;
+  if (inherited) return `${head} : je n'y joue rien, posture d'ensemble.`;
+  const age = forced ? "forcée" : since === turn ? "depuis ce tour" : `depuis le tour ${since}`;
+  const forces = signals.theirs === 0 ? `aucun ennemi connu n'y vient (ma force ${number(signals.mine)})` : `ma part des forces ${percent(signals.forces)} (${number(signals.mine)} contre ${number(signals.theirs)})`;
+  return `${head} : ${POSTURE_NAMES[posture]}, ${age}. ${forces[0].toUpperCase()}${forces.slice(1)} ; zones neutres à portée ${percent(signals.neutral)}.`;
 }
 
 // Une ligne d'objectif : sa sorte, sa cible, sa note, puis le détail de la
