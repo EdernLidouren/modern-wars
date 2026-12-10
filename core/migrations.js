@@ -129,5 +129,14 @@ export function stateMigrations(content) {
     },
     // Avant les fusées éclairantes, aucune n'était allumée.
     17: (data) => (isPlainObject(data) ? { ...data, flares: [] } : data),
+    // Avant les matériaux, aucun n'avait été dépensé : chaque unité, à bord
+    // comme sur la carte, a sa réserve pleine.
+    18: (data) => {
+      const stocked = (unit) => ({ ...unit, materials: isContentId(content.units, unit.type) ? content.units[unit.type].materials : 0 });
+      return mapUnits(data, (unit) => {
+        const full = stocked(unit);
+        return Array.isArray(unit.cargo) ? { ...full, cargo: unit.cargo.map((carried) => (isPlainObject(carried) ? stocked(carried) : carried)) } : full;
+      });
+    },
   };
 }

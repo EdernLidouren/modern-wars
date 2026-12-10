@@ -130,7 +130,8 @@ reprise) ; 15, le chargement des transports (`cargo`, vide pour une partie repri
 de la case du transport ou du débarquement, telle qu'elle est à la reprise) ; 17, le
 sol de chaque case citée par une entrée de journal (`grounds`, qui remplace `ground` :
 la zone gardée quand l'entrée en avait une, sinon celle de la reprise) ; 18, les fusées
-éclairantes allumées (`flares`, aucune pour une partie reprise).
+éclairantes allumées (`flares`, aucune pour une partie reprise) ; 19, les matériaux des
+unités (`materials`, réserve pleine pour une partie reprise, à bord comme sur la carte).
 
 Jamais une étape sautée : une sauvegarde de la version 2 passe par 3 puis 4. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.

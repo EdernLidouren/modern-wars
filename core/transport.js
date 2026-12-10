@@ -64,34 +64,39 @@ export function embarkTargets(state, content, unitId) {
     .map((other) => other.id);
 }
 
+// Les cases voisines de `origin` (nord, est, sud, ouest) où une unité de
+// type `unitType` de la faction `factionId` peut être posée : celles où elle
+// pourrait finir un déplacement, d'après ce que voit sa faction — un sol
+// praticable pour sa locomotion, sans unité qu'elle voie, et pas une zone
+// qu'elle sait ennemie, sauf pour une unité qui capture
+// (doc/rules.md/"Empilement et traversée"). Partagé par le débarquement et
+// le déploiement (core/deploy.js).
+export function placementCells(state, content, origin, unitType, factionId) {
+  const seen = visibleUnits(state, content, factionId);
+  const free = (cell) => !seen.some((other) => other.x === cell.x && other.y === cell.y);
+  const stops = (cell) => {
+    if (moveCost(content, unitType, groundAt(state, content, cell.x, cell.y)) === null) return false;
+    const zone = zoneAt(state, cell.x, cell.y);
+    const owner = zone ? knownFaction(zone, factionId) : null;
+    const enemyZone = owner !== null && !areAllied(state, owner, factionId);
+    return !enemyZone || content.units[unitType].capture;
+  };
+  return neighbors(state, origin).filter((cell) => free(cell) && stops(cell));
+}
+
 // Où le transport `transportId` peut débarquer chaque unité à son bord.
 // -> [{ unitId, cells: [{ x, y }] }], une entrée par unité à bord qui a au
 // moins une case, dans l'ordre du chargement ; [] si le transport ne peut
 // pas débarquer (partie gagnée, unité inconnue, d'une autre faction que
 // celle qui joue, au tour fini, ou naval hors d'un sol de débarquement
-// maritime). Les cases, dans l'ordre nord, est, sud, ouest : celles où
-// l'unité pourrait finir un déplacement, d'après ce que voit sa faction —
-// un sol praticable pour sa locomotion, sans unité qu'elle voie, et pas une
-// zone qu'elle sait ennemie, sauf pour une unité qui capture
-// (doc/rules.md/"Empilement et traversée").
+// maritime). Les cases : placementCells, autour du transport.
 // Un transport qui fait décoller ses unités ne les débarque pas : décoller
 // fait tout ce que ferait un débarquement, et plus (launchOptions).
 export function unloadOptions(state, content, transportId) {
   const transport = unitById(state, transportId);
   if (winningTeam(state) !== null || !transport || transport.faction !== state.currentFaction || transport.status === "done") return [];
   if (transport.cargo.length === 0 || content.units[transport.type].transport.launch || !canLoadHere(state, content, transport)) return [];
-  const seen = visibleUnits(state, content, transport.faction);
-  const free = (cell) => !seen.some((other) => other.x === cell.x && other.y === cell.y);
-  const options = transport.cargo.map((carried) => {
-    const stops = (cell) => {
-      if (moveCost(content, carried.type, groundAt(state, content, cell.x, cell.y)) === null) return false;
-      const zone = zoneAt(state, cell.x, cell.y);
-      const owner = zone ? knownFaction(zone, transport.faction) : null;
-      const enemyZone = owner !== null && !areAllied(state, owner, transport.faction);
-      return !enemyZone || content.units[carried.type].capture;
-    };
-    return { unitId: carried.id, cells: neighbors(state, transport).filter((cell) => free(cell) && stops(cell)) };
-  });
+  const options = transport.cargo.map((carried) => ({ unitId: carried.id, cells: placementCells(state, content, transport, carried.type, transport.faction) }));
   return options.filter((option) => option.cells.length > 0);
 }
 

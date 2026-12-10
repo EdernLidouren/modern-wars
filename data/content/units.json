@@ -95,7 +95,11 @@
       "tank": 30,
       "vehicle": 30
     },
+    "deploys": [
+      "seaplane"
+    ],
     "locomotion": "ship",
+    "materials": 4,
     "movement": 5,
     "resupplies": [
       "helicopter",

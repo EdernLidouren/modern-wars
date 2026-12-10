@@ -16,7 +16,7 @@
 // Trois sortes de domaines, par le même point d'entrée (une seule commande, un
 // seul récapitulatif) : ceux du core du jeu, à côté de ce fichier
 // (./<domaine>.check.js — le contenu du jeu, "content", l'état de partie et les cartes, "game", les
-// déplacements et la vue de faction, "movement", la vision et le brouillard, "visibility", la furtivité, "stealth", les fusées éclairantes, "flares", le déplacement case par case, "interruption", le transport, "transport", les bonus, "bonuses", le calcul du combat,
+// déplacements et la vue de faction, "movement", la vision et le brouillard, "visibility", la furtivité, "stealth", les fusées éclairantes, "flares", les matériaux et le déploiement, "deploy", le déplacement case par case, "interruption", le transport, "transport", les bonus, "bonuses", le calcul du combat,
 // "combat", l'attaque des zones, "siege", le relevé de la carte, "survey", les menaces, "threats", les régions d'accès, "regions", les itinéraires, "routes", les groupes d'unités, "groups", les passages, "passages", la configuration d'une partie, "setup", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history", le début de tour, "upkeep") ;
 // le contenu des textes ("i18n-content") ; les mécanismes portables de lib/
 // (lib/checks/).
@@ -36,6 +36,7 @@ import checkMovement from "./movement.check.js";
 import checkVisibility from "./visibility.check.js";
 import checkStealth from "./stealth.check.js";
 import checkFlares from "./flares.check.js";
+import checkDeploy from "./deploy.check.js";
 import checkInterruption from "./interruption.check.js";
 import checkTransport from "./transport.check.js";
 import checkBonuses from "./bonuses.check.js";
@@ -72,6 +73,7 @@ const SUITES = [
   { name: "visibility", check: checkVisibility },
   { name: "stealth", check: checkStealth },
   { name: "flares", check: checkFlares },
+  { name: "deploy", check: checkDeploy },
   { name: "interruption", check: checkInterruption },
   { name: "transport", check: checkTransport },
   { name: "bonuses", check: checkBonuses },

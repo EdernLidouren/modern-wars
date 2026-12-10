@@ -82,7 +82,7 @@ export default function checkTransport(run) {
     run("valide", "valide", validity(state));
     run.same("sur la carte : les ids 1, 2, 4, 5", [1, 2, 4, 5], state.units.map((unit) => unit.id));
     const carried = unitById(state, 2).cargo[0];
-    run.same("à bord : l'id 3, le soldat rouge 2, indemne et armé", { id: 3, type: "soldier", faction: "red", number: 2, integrity: 100, ammo: 2, level: 0, experience: 0 }, carried);
+    run.same("à bord : l'id 3, le soldat rouge 2, indemne et armé", { id: 3, type: "soldier", faction: "red", number: 2, integrity: 100, ammo: 2, materials: 0, level: 0, experience: 0 }, carried);
     run("le soldat suivant prend le numéro 3", 3, unitById(state, 4).number);
     run("le prochain id passe après le chargement", 6, state.nextUnitId);
     run("une unité à bord n'est pas sur la carte", null, unitById(state, 3));
@@ -227,7 +227,7 @@ export default function checkTransport(run) {
     const result = embarkUnit(start, content, 1, 2);
     run("accepté", "ok", result.status);
     run("il quitte la carte", null, unitById(result.state, 1));
-    run.same("à bord, ce qui dure", [{ id: 1, type: "soldier", faction: "red", number: 1, integrity: 100, ammo: 2, level: 0, experience: 0 }], unitById(result.state, 2).cargo);
+    run.same("à bord, ce qui dure", [{ id: 1, type: "soldier", faction: "red", number: 1, integrity: 100, ammo: 2, materials: 0, level: 0, experience: 0 }], unitById(result.state, 2).cargo);
     run("le camion a fini son tour", "done", unitById(result.state, 2).status);
     run.same("raconté", { kind: "embark", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 0, y: 0 }, transport: { faction: "red", type: "truck", number: 1 }, transportAt: { x: 1, y: 0 }, grounds: { at: null, transportAt: null } }, result.state.journals.red.at(-1));
     run("un état valide", "valide", validity(result.state));

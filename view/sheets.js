@@ -36,6 +36,7 @@ export function unitSheet(state, content, unit, carrier = null) {
     movement,
     visionInfo(state, content, unit, null),
     ammoInfo(content, unit),
+    ...(type.materials > 0 ? [t("game.sheet.materials_left", { materials: unit.materials, max: type.materials })] : []),
     levelInfo(unit),
     ...weaponLines(content, unit.type),
     bonusInfo(state, content, { unit, aboard: carrier !== null }),
@@ -49,16 +50,18 @@ export function unitSheet(state, content, unit, carrier = null) {
   return { title: withIntegrity(unitName(unit), unit), lines };
 }
 
-// Le type d'unité `unitType`, tel que la zone de type `zoneType` le recrute.
-export function typeSheet(content, zoneType, unitType) {
+// Le type d'unité `unitType`, tel qu'on le recrute ou le déploie au prix
+// `cost`.
+export function typeSheet(content, unitType, cost) {
   const type = content.units[unitType];
   const lines = [
     t(`unit.${unitType}.description`),
-    t("game.sheet.price", { cost: recruitPrice(content, zoneType, unitType) }),
+    t("game.sheet.price", { cost }),
     t("game.sheet.class", { class: nameRef(`class.${type.class}.name`) }),
     t("game.sheet.movement", { movement: type.movement, locomotion: nameRef(`locomotion.${type.locomotion}.name`) }),
     t("game.info.vision", { vision: type.vision }),
     type.ammo === 0 ? t("game.info.no_ammo") : t("game.sheet.ammo", { ammo: type.ammo }),
+    ...(type.materials > 0 ? [t("game.sheet.materials", { materials: type.materials })] : []),
     ...weaponLines(content, unitType),
     ...abilityLines(content, unitType),
   ];
@@ -113,14 +116,17 @@ function groundLines(content, ground) {
 }
 
 // Ce que sait faire un type d'unité au-delà du combat : capturer, éclairer,
-// plonger, réapprovisionner, transporter (et faire décoller, réparer son
-// chargement).
+// plonger, déployer, réapprovisionner, transporter (et faire décoller,
+// réparer son chargement).
 function abilityLines(content, unitType) {
   const type = content.units[unitType];
   const lines = [];
   if (type.capture) lines.push(t("game.sheet.captures"));
   if (type.flare) lines.push(t("game.sheet.flare", { range: type.flare.range, radius: type.flare.radius }));
   if (type.dives) lines.push(t("game.sheet.dives"));
+  if (type.deploys.length > 0) {
+    lines.push(t("game.sheet.deploys", { units: type.deploys.map((id) => t("game.sheet.recruit_item", { unit: nameRef(`unit.${id}.name`), cost: content.units[id].cost })) }));
+  }
   if (type.resupplies.length > 0) lines.push(t("game.sheet.resupply", { classes: type.resupplies.map((id) => t(`class.${id}.name`)) }));
   if (type.transport) {
     const { capacity, locomotions, naval, launch, repairs } = type.transport;

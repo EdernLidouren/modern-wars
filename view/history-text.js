@@ -146,6 +146,12 @@ export function historyText(state, event) {
         ? say("history.unload_unseen", params)
         : say("history.unload", { ...params, unit: unitName(event.unit), at: at(event.at), atGround: ground("at") });
     }
+    case "deploy": {
+      const params = { recruit: unitName(event.recruit), to: at(event.to), toGround: ground("to") };
+      return event.unit === null
+        ? say("history.deploy_unseen", params)
+        : say("history.deploy", { ...params, unit: unitName(event.unit), at: at(event.at), atGround: ground("at") });
+    }
     case "flare": {
       const params = { to: at(event.to), toGround: ground("to") };
       return event.unit === null
@@ -197,8 +203,9 @@ export function historyCell(event) {
     // Le transport d'où elle part.
     case "launch":
       return event.at;
-    // La case éclairée.
+    // La case éclairée, ou celle où la nouvelle unité est apparue.
     case "flare":
+    case "deploy":
       return event.to;
     default:
       return null;

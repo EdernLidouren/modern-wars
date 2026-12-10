@@ -459,7 +459,8 @@ core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
 « Déplacer » si une case autre que la sienne lui est accessible, « Capturer » si elle
 capture et se tient sur une zone neutre ou ennemie, « Attaquer » si un ennemi est à
 portée d'une de ses armes utilisables, « Fusée éclairante » si elle en tire et qu'il
-lui reste une munition, « Faire décoller » si c'est un transport qui
+lui reste une munition, « Déployer » si elle déploie une unité qu'elle peut payer, avec
+un matériau et une case où la poser, « Faire décoller » si c'est un transport qui
 fait décoller (le porte-avions) une des unités à son bord, « Débarquer » si c'est un
 transport qui peut poser une des unités à son bord, « Embarquer » si un transport adjacent peut la prendre,
 puis « Passer le tour », avant comme après le déplacement. Choisir une action la joue, et le menu se
@@ -487,6 +488,11 @@ d'actions.
 
 « Faire décoller » fait de même : une seule unité qui peut partir, et l'écran passe à
 « Où décoller » ; plusieurs, et un menu « Faire décoller » les liste.
+
+« Déployer » ouvre toujours un menu « Déployer, fonds de guerre 3000 », comme celui
+d'une zone (voir « Recruter ») : chaque type avec son coût, « fonds insuffisants » s'il
+ne peut pas le payer, et Espace pour sa fiche. Entrée sur un type passe à « Où
+déployer » ; sur un type trop cher, « Fonds insuffisants. » et le son de refus.
 
 Une unité qui a passé son tour ne compte plus parmi celles qui peuvent agir, mais
 Entrée sur elle rouvre son menu, sans « Passer le tour » : le joueur peut changer
@@ -524,8 +530,8 @@ avant ce qu'elle vaut, qu'un joueur qui la connaît passe d'une flèche.
 
 - **Unité** : faction, intégrité et classe, mouvement (restant, locomotion, état du
   tour), vision, munitions, niveau, chaque arme, bonus, ce qu'elle sait faire (capturer,
-  tirer des fusées éclairantes, plonger, réapprovisionner, transporter, faire décoller,
-  réparer son chargement), son chargement, sa furtivité. Une unité à bord dit son
+  tirer des fusées éclairantes, plonger, déployer, réapprovisionner, transporter, faire
+  décoller, réparer son chargement), ses matériaux, son chargement, sa furtivité. Une unité à bord dit son
   transport (« À bord de chaland rouge 1. ») et son mouvement sans ce qu'il en reste ; ses
   bonus sans couverture, qu'elle ne prend d'aucun sol.
 - **Zone** : faction, intégrité et classe, jauge de capture en cours, quartier général,
@@ -541,8 +547,8 @@ Les mêmes règles que les touches d'information : une zone dans le brouillard d
 ## Viser une case
 
 Table `target` pour la destination d'un déplacement ou d'un décollage et la case d'une
-fusée éclairante, `attack` pour la cible d'une attaque, `unload` pour la case d'un
-débarquement.
+fusée éclairante ou d'un déploiement, `attack` pour la cible d'une attaque, `unload`
+pour la case d'un débarquement.
 
 ### Une destination
 
@@ -642,6 +648,22 @@ débarquement.
 - **Entrée ailleurs** : « Impossible de débarquer ici. », son de refus.
 - **Échap** : « Débarquement annulé. », le curseur revient sur le transport, en
   exploration.
+
+### Où déployer
+
+- Le curseur reste sur l'unité, sur « Choisissez où déployer : hydravion. », et
+  parcourt toute la carte. Une case possible (`core/deploy.js`/`deployOptions` :
+  adjacente, où la nouvelle unité pourrait finir un déplacement) se dit comme en
+  explorant ; toute autre ajoute « déploiement impossible », avec le son de refus. Pas
+  de Tab : quatre cases au plus.
+- **Entrée** sur une case possible : la nouvelle unité y apparaît, au tour fini, et
+  l'unité qui déploie a fini son tour. Le compte rendu, puis la case de la nouvelle
+  unité, où le curseur est parti : « Déploiement : hydravion rouge 1 en J - 2. Fonds de
+  guerre : 1000. », suivi des unités furtives débusquées. Si la case cachait une unité
+  ennemie : son débusquage, puis « Déploiement impossible. », le son de refus, rien de
+  payé, et le curseur reste sur l'unité.
+- **Entrée ailleurs** : « Impossible de déployer ici. », son de refus.
+- **Échap** : « Déploiement annulé. », le curseur revient sur l'unité, en exploration.
 
 ### Où tirer une fusée éclairante
 

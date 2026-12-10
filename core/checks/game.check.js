@@ -56,9 +56,9 @@ export default function checkGame(run) {
           { id: "blue", team: "blue", controller: "human", defeated: false, funds: 0 },
         ],
         units: [
-          { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false, spent: 0, halted: false, cargo: [] },
-          { id: 2, type: "boat", faction: "red", number: 1, x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3, level: 0, experience: 0, hidden: false, spent: 0, halted: false, cargo: [] },
-          { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, level: 0, experience: 0, hidden: false, spent: 0, halted: false, cargo: [] },
+          { id: 1, type: "scout", faction: "red", number: 1, x: 0, y: 0, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, materials: 0, level: 0, experience: 0, hidden: false, spent: 0, halted: false, cargo: [] },
+          { id: 2, type: "boat", faction: "red", number: 1, x: 2, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 3, materials: 0, level: 0, experience: 0, hidden: false, spent: 0, halted: false, cargo: [] },
+          { id: 3, type: "scout", faction: "blue", number: 1, x: 1, y: 1, status: "ready", passed: false, captured: false, integrity: 100, ammo: 0, materials: 0, level: 0, experience: 0, hidden: false, spent: 0, halted: false, cargo: [] },
         ],
         zones: [],
         journals: {
@@ -316,8 +316,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 17 : sans fusées éclairantes.
-    const v17 = structuredClone(fresh);
+    // Un état de la version 18 : sans matériaux.
+    const v18 = structuredClone(fresh);
+    for (const unit of v18.units) delete unit.materials;
+    // Un état de la version 17 : sans fusées éclairantes non plus.
+    const v17 = structuredClone(v18);
     delete v17.flares;
     // Un état de la version 14 : sans transport non plus.
     const v14 = structuredClone(v17);
@@ -445,24 +448,35 @@ export default function checkGame(run) {
     run.same("13 -> 14 : aucun point dépensé, aucune interruption", v14, to14);
     const to15 = migrations[14](v14);
     run.same("14 -> 15 : personne ne transporte rien", v17, to15);
-    run("14 -> 15 : valide, une fois les fusées ajoutées", true, validateGameState(migrations[17](to15), content).success);
+    run("14 -> 15 : valide, une fois les fusées et les matériaux ajoutés", true, validateGameState(migrations[18](migrations[17](to15)), content).success);
     run("14 -> 15 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v14.units[0], "cargo"));
     run("14 -> 15 : une donnée incomprise est rendue telle quelle", "x", migrations[14]("x"));
     run.same("15 -> 16 : sans embarquement ni débarquement, rien ne change", to15, migrations[15](to15));
     run("15 -> 16 : une donnée incomprise est rendue telle quelle", "x", migrations[15]("x"));
     run.same("16 -> 17 : un journal sans entrée à sol, rien ne change", to15, migrations[16](to15));
     run("16 -> 17 : une donnée incomprise est rendue telle quelle", "x", migrations[16]("x"));
-    run.same("17 -> 18 : aucune fusée allumée", fresh, migrations[17](v17));
+    run.same("17 -> 18 : aucune fusée allumée", v18, migrations[17](v17));
     run("17 -> 18 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v17, "flares"));
     run("17 -> 18 : une donnée incomprise est rendue telle quelle", "x", migrations[17]("x"));
+    run.same("18 -> 19 : chaque unité, sa réserve de matériaux pleine", fresh, migrations[18](v18));
+    run("18 -> 19 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v18.units[0], "materials"));
+    run.same(
+      "18 -> 19 : à bord aussi",
+      [0, 0],
+      (() => {
+        const unit = migrations[18]({ units: [{ type: "boat", cargo: [{ type: "scout" }] }] }).units[0];
+        return [unit.materials, unit.cargo[0].materials];
+      })()
+    );
+    run("18 -> 19 : une donnée incomprise est rendue telle quelle", "x", migrations[18]("x"));
     run("13 -> 14 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v13.units[0], "spent"));
     run("13 -> 14 : une donnée incomprise est rendue telle quelle", "x", migrations[13]("x"));
     run("12 -> 13 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v12.units[0], "hidden"));
     run("12 -> 13 : une donnée incomprise est rendue telle quelle", "x", migrations[12]("x"));
     // De bout en bout, l'historique vide de la version 9 devient des journaux
     // vides.
-    const all = migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))))))))))));
-    run.same("2 -> ... -> 18 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
+    const all = migrations[18](migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))))))))))));
+    run.same("2 -> ... -> 19 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

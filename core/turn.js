@@ -59,7 +59,7 @@
 // plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
 // geste qui déplace ou retire une unité passe par dropAbandonedCaptures.
 
-import { unitById, zoneAt, groundAt, winningTeam, collectIncome, areAllied, freeUnitNumber, MAX_INTEGRITY } from "./game.js";
+import { unitById, zoneAt, groundAt, winningTeam, collectIncome, areAllied, freeUnitNumber, lastingPart, MAX_INTEGRITY } from "./game.js";
 import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
 import { forecast, attackTargets, zoneForecast, attackableZones } from "./combat.js";
@@ -68,8 +68,9 @@ import { recruitOptions } from "./recruit.js";
 import { record, pruneHistory, unitRef, zoneRef, cellOf } from "./history.js";
 import { startTurnUpkeep } from "./upkeep.js";
 import { refreshKnowledge, visibleUnits, knownFaction } from "./visibility.js";
-import { layerOf, moveCost, FLARE_AMMO_COST } from "./content.js";
+import { layerOf, moveCost, FLARE_AMMO_COST, DEPLOY_MATERIAL_COST } from "./content.js";
 import { flareTargets, inFlare } from "./flares.js";
+import { deployOptions } from "./deploy.js";
 import { canConceal, revealExposed } from "./stealth.js";
 import { embarkTargets, unloadOptions, launchOptions, takeOff } from "./transport.js";
 
@@ -527,6 +528,7 @@ export function recruitUnit(state, content, x, y, unitType) {
     captured: false,
     integrity: MAX_INTEGRITY,
     ammo: content.units[unitType].ammo,
+    materials: content.units[unitType].materials,
     level: 0,
     experience: 0,
     hidden: false,
@@ -559,8 +561,7 @@ export function embarkUnit(state, content, unitId, transportId) {
   // Raconté sur l'état d'avant : qui voyait la case de l'unité l'a vue
   // embarquer.
   let next = record(state, content, { kind: "embark", unit: unitRef(unit), at: cellOf(unit), transport: unitRef(transport), transportAt: cellOf(transport) });
-  const { id, type, faction, number, integrity, ammo, level, experience } = unit;
-  const carried = { id, type, faction, number, integrity, ammo, level, experience };
+  const carried = lastingPart(unit);
   next = {
     ...next,
     units: next.units
@@ -615,6 +616,74 @@ export function unloadUnit(state, content, transportId, unitId, x, y) {
   const settled = settleDefeats(found.state, content);
   next = refreshKnowledge(settled.state, content);
   return { state: next, status: "ok", unloaded: true, revealed, defeated: settled.defeated, winner: winningTeam(next) };
+}
+
+// L'unité `unitId` déploie une unité de type `unitType` en (x, y)
+// (doc/rules.md/"Matériaux et déploiement") : une action, avant ou après son
+// déplacement, qui finit son tour. Déployer met fin à son déplacement : c'est
+// un arrêt, qui débusque d'abord les unités furtives à côté d'elle. Si la
+// case en cachait une, le déploiement n'a pas lieu, rien n'est payé, et
+// l'unité a quand même fini son tour. Sinon la faction paie le coût de la
+// nouvelle unité, l'unité dépense DEPLOY_MATERIAL_COST matériau, et la
+// nouvelle unité apparaît comme une recrue (recruitUnit) : indemne, pleine,
+// au tour fini ; elle débusque à son tour ses voisines furtives.
+// -> { state, status: "ok", deployed, unitId, revealed } | { state, status:
+// <refus> }.
+//   deployed : la nouvelle unité a été posée ;
+//   unitId   : son id, ou null ;
+//   revealed : les ids des unités ennemies furtives débusquées, par l'arrêt
+//              puis par la nouvelle unité.
+export function deployUnit(state, content, unitId, unitType, x, y) {
+  const { unit, refused } = actingUnit(state, unitId);
+  if (refused) return refused;
+  const option = deployOptions(state, content, unitId).find((entry) => entry.type === unitType);
+  if (!option || !option.cells.some((cell) => cell.x === x && cell.y === y)) return { state, status: "cannot_deploy" };
+  if (!option.affordable) return { state, status: "insufficient_funds" };
+
+  // L'arrêt de l'unité, qui finit son tour.
+  const done = { status: "done", passed: false, halted: false };
+  const stopped = discover(updateUnit(state, unitId, { halted: false }), content);
+  let next = stopped.state;
+  const revealed = [...stopped.revealed];
+  if (next.units.some((other) => other.x === x && other.y === y)) {
+    next = refreshKnowledge(updateUnit(next, unitId, done), content);
+    return { state: next, status: "ok", deployed: false, unitId: null, revealed };
+  }
+  const newId = next.nextUnitId;
+  const recruit = {
+    id: newId,
+    type: unitType,
+    faction: unit.faction,
+    number: freeUnitNumber(next, unit.faction, unitType),
+    x,
+    y,
+    status: "done",
+    passed: false,
+    captured: false,
+    integrity: MAX_INTEGRITY,
+    ammo: content.units[unitType].ammo,
+    materials: content.units[unitType].materials,
+    level: 0,
+    experience: 0,
+    hidden: false,
+    spent: 0,
+    halted: false,
+    cargo: [],
+  };
+  // Raconté avant que la recrue soit posée : qui voyait la case l'a vue
+  // apparaître.
+  next = record(next, content, { kind: "deploy", unit: unitRef(unit), at: cellOf(unit), recruit: unitRef(recruit), to: { x, y } });
+  next = updateUnit(next, unitId, { ...done, materials: unit.materials - DEPLOY_MATERIAL_COST });
+  next = {
+    ...next,
+    // Le plus grand id : la liste reste triée.
+    units: [...next.units, recruit],
+    nextUnitId: newId + 1,
+    factions: next.factions.map((faction) => (faction.id === unit.faction ? { ...faction, funds: faction.funds - option.cost } : faction)),
+  };
+  const found = discover(next, content);
+  revealed.push(...found.revealed);
+  return { state: refreshKnowledge(found.state, content), status: "ok", deployed: true, unitId: newId, revealed };
 }
 
 // L'unité `unitId` tire une fusée éclairante sur la case (x, y)
@@ -691,12 +760,12 @@ export function launchUnit(state, content, transportId, unitId, x, y, rules = RU
   if (moved.path.length > 0) return { ...moved, launched: true, revealed };
   // Restée sur la case du transport : elle remonte à bord, avec ce qui dure
   // d'un tour à l'autre (voir embarkUnit).
-  const { id, type, faction, number, integrity, ammo, level, experience } = unitById(moved.state, unitId);
+  const back = lastingPart(unitById(moved.state, unitId));
   const aboard = {
     ...moved.state,
     units: moved.state.units
       .filter((other) => other.id !== unitId)
-      .map((other) => (other.id === transportId ? { ...other, cargo: [...other.cargo, { id, type, faction, number, integrity, ammo, level, experience }].sort((a, b) => a.id - b.id) } : other)),
+      .map((other) => (other.id === transportId ? { ...other, cargo: [...other.cargo, back].sort((a, b) => a.id - b.id) } : other)),
   };
   return { ...moved, state: refreshKnowledge(aboard, content), launched: false, revealed };
 }
@@ -782,7 +851,7 @@ function passTurn(state, content, rules) {
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
-// proposer : -> ["move", "capture", "attack", "flare", "launch", "unload", "embark", "pass"], ou une
+// proposer : -> ["move", "capture", "attack", "flare", "deploy", "launch", "unload", "embark", "pass"], ou une
 // partie de cette liste, ou
 // [] (partie gagnée, unité inconnue, d'une autre faction que celle qui joue,
 // ou qui a fini son tour).
@@ -796,6 +865,9 @@ function passTurn(state, content, rules) {
 //            sa case (core/combat.js/attackTargets, attackableZones) ;
 //   flare  : tirer une fusée éclairante, si l'unité en tire et qu'il lui
 //            reste de quoi (core/flares.js/flareTargets) ;
+//   deploy : déployer, si l'unité peut payer au moins un type qu'elle
+//            déploie, avec une case où le poser (core/deploy.js/
+//            deployOptions) ;
 //   launch : faire décoller, si c'est un transport qui fait décoller au
 //            moins une des unités à son bord (core/transport.js/
 //            launchOptions) ;
@@ -820,6 +892,7 @@ export function availableActions(state, content, unitId) {
   if (captureForecast(state, content, unitId) !== null) actions.push("capture");
   if (attackTargets(state, content, unitId).length > 0 || attackableZones(state, content, unitId).length > 0) actions.push("attack");
   if (flareTargets(state, content, unitId).length > 0) actions.push("flare");
+  if (deployOptions(state, content, unitId).some((option) => option.affordable)) actions.push("deploy");
   if (launchOptions(state, content, unitId).length > 0) actions.push("launch");
   if (unloadOptions(state, content, unitId).length > 0) actions.push("unload");
   if (embarkTargets(state, content, unitId).length > 0) actions.push("embark");

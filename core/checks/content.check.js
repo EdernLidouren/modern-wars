@@ -45,11 +45,13 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { vision: 1, capture: false, flare: null, dives: false, resupplies: [], ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { vision: 1, capture: false, flare: null, materials: 0, deploys: [], dives: false, resupplies: [], ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.transport = null;
     expected.units.gunner.capture = false;
     expected.units.gunner.dives = false;
     expected.units.gunner.flare = null;
+    expected.units.gunner.materials = 0;
+    expected.units.gunner.deploys = [];
     expected.units.gunner.resupplies = [];
     expected.units.gunner.cost = null;
     // Chaque arme d'une unité est résolue depuis la table, son coût en
@@ -220,6 +222,12 @@ export default function checkContent(run) {
     refused("fusées : un rayon négatif", (raw) => (raw.units.gunner.flare = { range: 6, radius: -1 }));
     refused("fusées : un champ inconnu", (raw) => (raw.units.gunner.flare = { range: 6, radius: 2, color: "red" }));
     refused("fusées sans munition pour les tirer", (raw) => (raw.units.scout.flare = { range: 6, radius: 2 }));
+    run.same("déploiement : accepté", [2, ["scout"]], (() => { const raw = minimal(); raw.units.gunner.materials = 2; raw.units.gunner.deploys = ["scout"]; raw.units.scout.cost = 10; const unit = validateContent(raw).units.gunner; return [unit.materials, unit.deploys]; })());
+    refused("des matériaux négatifs", (raw) => (raw.units.gunner.materials = -1));
+    refused("déploiement sans matériau pour le payer", (raw) => { raw.units.scout.cost = 10; raw.units.gunner.deploys = ["scout"]; });
+    refused("déploiement d'un type inconnu", (raw) => { raw.units.gunner.materials = 1; raw.units.gunner.deploys = ["ghost"]; });
+    refused("déploiement d'un type sans coût", (raw) => { raw.units.gunner.materials = 1; raw.units.gunner.deploys = ["scout"]; });
+    refused("déploiement d'un type en double", (raw) => { raw.units.scout.cost = 10; raw.units.gunner.materials = 1; raw.units.gunner.deploys = ["scout", "scout"]; });
     refused("plongée ni vraie ni fausse", (raw) => (raw.units.scout.dives = "yes"));
     run("transport qui répare son chargement : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], repairs: true }).repairs);
     refused("réparation du chargement ni vraie ni fausse", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], repairs: "yes" }));

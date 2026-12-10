@@ -68,9 +68,10 @@ import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, attackableZones, zoneForecast, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
-import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, fireFlare, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, fireFlare, deployUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { embarkTargets, unloadOptions, launchOptions } from "../core/transport.js";
 import { flareTargets } from "../core/flares.js";
+import { deployOptions } from "../core/deploy.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
 import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS, THREAT_BINDINGS } from "./input.js";
@@ -217,9 +218,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   //            débarquer et ses cases, core/transport.js/unloadOptions), ou
   //            { kind: "launch", unitId, cargoId, cells } (le transport,
   //            l'unité qui décolle et ses destinations, core/transport.js/
-  //            launchOptions), ou { kind: "flare", unitId, cells } (l'unité
+  //            launchOptions), { kind: "flare", unitId, cells } (l'unité
   //            qui tire une fusée éclairante, et où, core/flares.js/
-  //            flareTargets).
+  //            flareTargets), ou { kind: "deploy", unitId, unitType, cells }
+  //            (l'unité qui déploie, le type déployé et ses cases,
+  //            core/deploy.js/deployOptions).
   // `cursors` : la case où chaque faction a laissé le curseur à la fin de son
   // tour, et `cursorOwner` celle à qui est le curseur actuel. Chacune
   // retrouve le sien : sous le brouillard, le curseur laissé par l'une
@@ -379,6 +382,15 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       aimable: (state, x, y) => targetCell(x, y) !== null,
       confirm: (state) => confirmLaunch(state),
       cancelled: "game.launch.cancelled",
+    },
+    // Où déployer : une case possible se dit comme en explorant.
+    deploy: {
+      bindings: TARGET_BINDINGS,
+      help: "target",
+      line: (state, x, y, base) => (targetCell(x, y) ? base : t("game.deploy.invalid", { cell: base })),
+      aimable: (state, x, y) => targetCell(x, y) !== null,
+      confirm: (state) => confirmDeploy(state),
+      cancelled: "game.deploy.cancelled",
     },
     // Où tirer une fusée éclairante : une case à portée se dit comme en
     // explorant, toute autre ajoute « hors de portée ».
@@ -585,6 +597,39 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
             },
           };
         }),
+      };
+      pushScreen(makeMenuScreen(menu, t));
+      return OPENED_SCREEN;
+    },
+    // Le menu des types qu'elle déploie, avec leur coût et les fonds, comme
+    // celui d'une zone (Espace : la fiche du type) ; puis le mode « viser »
+    // sur les cases du type choisi. Toujours un menu, même pour un seul
+    // type : le joueur entend le prix avant de payer.
+    deploy(unitId) {
+      const state = getSession();
+      const { funds } = state.factions.find((faction) => faction.id === state.currentFaction);
+      const options = deployOptions(state, content, unitId);
+      const menu = {
+        title: "game.deploy.title",
+        titleParams: { funds },
+        closable: true,
+        keys: { id: "recruit", onAction: (action, index) => openSheet(typeSheet(content, options[index].type, options[index].cost)) },
+        entries: options.map((option) => ({
+          label: "game.recruit.entry",
+          labelParams: { unit: nameRef(`unit.${option.type}.name`), cost: option.cost, affordable: option.affordable ? "yes" : "no" },
+          onActivate: () => {
+            if (!option.affordable) {
+              playMenuSound("refusal");
+              announce(t("game.recruit.insufficient_funds"), { assertive: true });
+              return;
+            }
+            ui.target = { kind: "deploy", unitId, unitType: option.type, cells: option.cells };
+            const unit = unitById(getSession(), unitId);
+            ui.cursor = { x: unit.x, y: unit.y };
+            notice = t("game.deploy.prompt", { unit: nameRef(`unit.${option.type}.name`) });
+            revealSelf();
+          },
+        })),
       };
       pushScreen(makeMenuScreen(menu, t));
       return OPENED_SCREEN;
@@ -1037,7 +1082,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // curseur y saute après l'avoir annoncée (Maj+Origine le ramène) ; ailleurs,
   // on la dit seulement, sa distance et sa direction.
   function onSafeCell(state) {
-    const choosing = ui.target && ["move", "unload", "launch"].includes(ui.target.kind);
+    const choosing = ui.target && ["move", "unload", "launch", "deploy"].includes(ui.target.kind);
     const { found, text, intro } = threatView.safeOf(state, ui.cursor, choosing ? ui.target.cells : null);
     if (found === null) playMenuSound("refusal");
     if (!choosing || found === null) {
@@ -1128,7 +1173,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       closable: true,
       // Espace : la fiche du type sélectionné (RECRUIT_BINDINGS), au lieu
       // de le recruter.
-      keys: { id: "recruit", onAction: (action, index) => openSheet(typeSheet(content, zoneType, options[index].type)) },
+      keys: { id: "recruit", onAction: (action, index) => openSheet(typeSheet(content, options[index].type, options[index].cost)) },
       entries: options.map((option) => ({
         label: "game.recruit.entry",
         labelParams: { unit: nameRef(`unit.${option.type}.name`), cost: option.cost, affordable: option.affordable ? "yes" : "no" },
@@ -1373,6 +1418,49 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     announce(joinSentences(report, currentLine(result.state)), { assertive: true });
+  }
+
+  // Entrée sur une case, en visant où déployer : la confirmation si l'option
+  // la demande, puis le déploiement.
+  function confirmDeploy(state) {
+    const cell = targetCell(ui.cursor.x, ui.cursor.y);
+    if (!cell) {
+      playMenuSound("refusal");
+      announce(t("game.deploy.refused"), { assertive: true });
+      return;
+    }
+    const question = t("game.confirm.deploy", { unit: nameRef(`unit.${ui.target.unitType}.name`), coordinate: coordinateOf(state, cell.x, cell.y) });
+    confirmChoice(question, () => performDeploy(getSession(), cell));
+  }
+
+  // Le déploiement est joué sur `cell` : le compte rendu nomme la nouvelle
+  // unité et les fonds qui restent, puis les unités furtives débusquées.
+  // Le curseur part sur la nouvelle unité. Si la case cachait une unité
+  // ennemie (l'unité qui déploie était interrompue) : le débusquage, puis
+  // l'échec, rien de payé, et le curseur reste sur l'unité.
+  function performDeploy(state, cell) {
+    const { unitId, unitType } = ui.target;
+    const result = deployUnit(state, content, unitId, unitType, cell.x, cell.y);
+    if (result.status !== "ok") {
+      refuseUnexpected(result.status);
+      return;
+    }
+    ui.target = null;
+    const source = unitById(result.state, unitId);
+    ui.cursor = result.deployed ? { x: cell.x, y: cell.y } : { x: source.x, y: source.y };
+    commit(result.state);
+    const unitHere = (id) => {
+      const unit = unitById(result.state, id);
+      return t("game.unit_at", { unit: unitName(unit), coordinate: coordinateOf(result.state, unit.x, unit.y) });
+    };
+    const flushed = result.revealed.map((id) => t("game.revealed", { unit: unitHere(id) }));
+    playMenuSound(result.deployed ? "select" : "refusal");
+    const { funds } = result.state.factions.find((faction) => faction.id === source.faction);
+    const parts = result.deployed
+      ? [t("game.deploy.done", { unit: unitHere(result.unitId), funds }), ...flushed]
+      : [...flushed, t("game.deploy.failed")];
+    notice = parts.reduce(joinSentences);
+    revealSelf();
   }
 
   // Entrée sur une case, en visant où tirer une fusée éclairante : la

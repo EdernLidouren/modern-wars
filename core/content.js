@@ -99,6 +99,14 @@
 //                   moins, qui éclaire les cases à `radius` pas ou moins de
 //                   celle-ci, pour FLARE_AMMO_COST munition. null par
 //                   défaut : une unité qui n'en tire pas,
+//                   materials?: réserve de matériaux, entier >= 0 (0 par
+//                   défaut) : une jauge pleine à la création, qui ne se
+//                   regagne jamais (doc/rules.md/"Matériaux et
+//                   déploiement"),
+//                   deploys?: les types d'unité qu'elle DÉPLOIE, sans
+//                   doublon ([] par défaut) : chacun a un coût, et chaque
+//                   déploiement coûte DEPLOY_MATERIAL_COST matériau, que la
+//                   réserve doit pouvoir payer,
 //                   dives?: vrai si l'unité PLONGE (faux par défaut) : elle
 //                   se rend furtive d'elle-même, brouillard ou non, partout,
 //                   tant qu'aucune unité ou zone ennemie n'est à côté
@@ -187,6 +195,9 @@ const SLOT_AMMO_COSTS = { primary: 1, secondary: 0 };
 // Ce que coûte une fusée éclairante, en munitions : un invariant, comme le
 // coût d'un emplacement d'arme.
 export const FLARE_AMMO_COST = 1;
+
+// Ce que coûte un déploiement, en matériaux : un invariant.
+export const DEPLOY_MATERIAL_COST = 1;
 
 // La clé d'un bonus qui vaut contre toute classe : jamais un identifiant de
 // classe, pour qu'aucune clé ne soit ambiguë.
@@ -297,7 +308,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "flare", "dives", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "flare", "materials", "deploys", "dives", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(unitClasses, entry.class)) fail(`${where} : classe d'unité « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -305,6 +316,12 @@ export function validateContent(raw) {
     if (!Number.isInteger(vision) || vision < 1) fail(`${where} : vision doit être un entier >= 1.`);
     const capture = entry.capture ?? false;
     if (typeof capture !== "boolean") fail(`${where} : capture doit être vrai ou faux.`);
+    const materials = entry.materials ?? 0;
+    if (!Number.isInteger(materials) || materials < 0) fail(`${where} : materials doit être un entier >= 0.`);
+    const deploys = entry.deploys ?? [];
+    if (!Array.isArray(deploys)) fail(`${where} : deploys doit être une liste de types d'unité.`);
+    if (new Set(deploys).size !== deploys.length) fail(`${where}.deploys : un type en double.`);
+    if (deploys.length > 0 && materials < DEPLOY_MATERIAL_COST) fail(`${where}.deploys : un déploiement coûte ${DEPLOY_MATERIAL_COST} matériau, au-delà de la réserve de l'unité (${materials}) : elle ne déploierait jamais.`);
     const dives = entry.dives ?? false;
     if (typeof dives !== "boolean") fail(`${where} : dives doit être vrai ou faux.`);
     const resupplies = entry.resupplies ?? [];
@@ -336,6 +353,8 @@ export function validateContent(raw) {
       vision,
       capture,
       flare,
+      materials,
+      deploys: [...deploys],
       dives,
       resupplies: [...resupplies],
       ammo,
@@ -363,6 +382,15 @@ export function validateContent(raw) {
       if (!Object.hasOwn(zone.moveCosts, units[type].locomotion)) fail(`${where} : « ${type} » ne peut pas se tenir sur la zone.`);
     }
     if (new Set(zone.recruits).size !== zone.recruits.length) fail(`${where} : un type en double.`);
+  }
+
+  // Ce que chaque unité déploie : des unités connues, qui ont un coût (pas
+  // de prix de zone ici : le leur).
+  for (const [id, unit] of Object.entries(units)) {
+    for (const type of unit.deploys) {
+      if (typeof type !== "string" || !Object.hasOwn(units, type)) fail(`units.${id}.deploys : « ${type} » n'est pas un type d'unité.`);
+      if (units[type].cost === null) fail(`units.${id}.deploys : « ${type} » n'a pas de coût.`);
+    }
   }
 
   return deepFreeze({ factions, teams, classes, locomotions, terrains, zones, weapons, units });

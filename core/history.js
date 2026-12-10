@@ -63,6 +63,10 @@
 //   unload  : { unit, at, cargo, to } un transport, en sa case, qui débarque
 //             une unité en `to` ; un transport non vu, à rien (`unit`,
 //             `at` : null) ;
+//   deploy  : { unit, at, recruit, to } une unité, en sa case, qui déploie
+//             une nouvelle unité en `to` (core/turn.js/deployUnit) ; vue
+//             comme un débarquement : de qui voit `to`, l'unité qui déploie
+//             seulement si on la voit (`unit`, `at` : null) ;
 //   flare   : { unit, at, to } une unité, en sa case, qui tire une fusée
 //             éclairante sur la case `to`. Publique : tout le monde voit la
 //             fusée ; le tireur et sa case, seulement qui le voit (`unit`,
@@ -116,6 +120,7 @@ export const GROUND_FIELDS = {
   unload: ["at", "to"],
   launch: ["at"],
   flare: ["at", "to"],
+  deploy: ["at", "to"],
 };
 
 export function zoneRef(zone) {
@@ -219,6 +224,12 @@ function witness(event, { sees, seesUnit, ownSide }) {
       return ownSide(event.unit.faction) || seesUnit(event.at) ? event : null;
     case "flare":
       return ownSide(event.unit.faction) || seesUnit(event.at) ? event : { ...event, unit: null, at: null };
+    case "deploy": {
+      if (ownSide(event.recruit.faction)) return event;
+      if (!sees(event.to)) return null;
+      const source = seesUnit(event.at);
+      return { ...event, unit: source ? event.unit : null, at: source ? event.at : null };
+    }
     case "ambush":
     case "block":
       return ownSide(event.unit.faction) || ownSide(event.enemy.faction) || sees(event.at) || sees(event.enemyAt) ? event : null;
@@ -313,6 +324,7 @@ const SHAPES = {
   unload: { unit: "unitOrNull", at: "cellOrNull", cargo: "unit", to: "cell" },
   launch: { unit: "unit", at: "cell", cargo: "unit" },
   flare: { unit: "unitOrNull", at: "cellOrNull", to: "cell" },
+  deploy: { unit: "unitOrNull", at: "cellOrNull", recruit: "unit", to: "cell" },
 };
 
 // Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue
@@ -343,6 +355,7 @@ const COHERENCE = {
   embark: (event) => ((event.transport === null) !== (event.transportAt === null) ? "transport et case vus ensemble" : null),
   unload: (event) => ((event.unit === null) !== (event.at === null) ? "transport et case vus ensemble" : null),
   flare: (event) => ((event.unit === null) !== (event.at === null) ? "tireur et case vus ensemble" : null),
+  deploy: (event) => ((event.unit === null) !== (event.at === null) ? "unité et case vues ensemble" : null),
 };
 
 // La première faute des journaux relus, ou null. `context` :

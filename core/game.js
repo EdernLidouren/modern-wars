@@ -48,7 +48,8 @@
 //                    capacité de son type ([] pour une unité qui ne
 //                    transporte rien). Une unité à bord n'a que ce qui dure
 //                    d'un tour à l'autre : { id, type, faction, number,
-//                    integrity, ammo, level, experience } (CARGO_FIELDS) —
+//                    integrity, ammo, materials, level, experience }
+//                    (CARGO_FIELDS) —
 //                    ni case, ni statut de tour, ni chargement à elle :
 //                    elle n'existe qu'à un seul endroit de l'état, et rien
 //                    ne s'imbrique. Elle est de la faction de son
@@ -140,10 +141,16 @@ const MAP_FACTION_FIELDS = ["id", "team"];
 // change pas la forme de l'état : les sauvegardes déjà écrites restent
 // valides.
 const CONTROLLERS = ["human", "computer"];
-const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "level", "experience", "hidden", "spent", "halted", "cargo"];
+const UNIT_FIELDS = ["id", "type", "faction", "number", "x", "y", "status", "passed", "captured", "integrity", "ammo", "materials", "level", "experience", "hidden", "spent", "halted", "cargo"];
 // Une unité à bord d'un transport : ce qui dure d'un tour à l'autre, rien de
 // ce qui tient à une case ou au tour en cours (voir l'en-tête).
-const CARGO_FIELDS = ["id", "type", "faction", "number", "integrity", "ammo", "level", "experience"];
+const CARGO_FIELDS = ["id", "type", "faction", "number", "integrity", "ammo", "materials", "level", "experience"];
+
+// Ce qui dure d'une unité d'un tour à l'autre (CARGO_FIELDS), dans cet
+// ordre : ce qu'elle garde en montant à bord d'un transport.
+export function lastingPart(unit) {
+  return Object.fromEntries(CARGO_FIELDS.map((field) => [field, unit[field]]));
+}
 
 // L'intégrité d'une unité indemne (doc/rules.md/"Les unités") : un invariant
 // des règles, sur lequel la formule des dégâts est bâtie (un pourcentage).
@@ -211,9 +218,10 @@ export function hasMoved(unit) {
 //  16 : les entrées « embark » et « unload » des journaux portent `ground` ;
 //  17 : les entrées des journaux gardent le sol de chaque case citée
 //       (`grounds`, core/history.js/GROUND_FIELDS) au lieu de `ground` ;
-//  18 : les fusées éclairantes allumées (`flares`).
+//  18 : les fusées éclairantes allumées (`flares`) ;
+//  19 : chaque unité porte `materials`, à bord comme sur la carte.
 // Les migrations d'une version à la suivante : core/migrations.js.
-export const STATE_VERSION = 18;
+export const STATE_VERSION = 19;
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
@@ -328,16 +336,17 @@ function mapUnitsOf(units, content) {
     number: unit.number,
     integrity: MAX_INTEGRITY,
     ammo: isContentId(content.units, unit.type) ? content.units[unit.type].ammo : 0,
+    materials: isContentId(content.units, unit.type) ? content.units[unit.type].materials : 0,
     level: 0,
     experience: 0,
   }));
   let next = 0;
   return units.map((unit) => {
-    const { id, type, faction, number, integrity, ammo, level, experience } = lasting[next];
+    const { id, type, faction, number, integrity, ammo, materials, level, experience } = lasting[next];
     const cargo = lasting.slice(next + 1, next + 1 + (unit.cargo?.length ?? 0));
     next += 1 + cargo.length;
     // Dans l'ordre de UNIT_FIELDS : une seule écriture.
-    return { id, type, faction, number, x: unit.x, y: unit.y, status: "ready", passed: false, captured: false, integrity, ammo, level, experience, hidden: false, spent: 0, halted: false, cargo };
+    return { id, type, faction, number, x: unit.x, y: unit.y, status: "ready", passed: false, captured: false, integrity, ammo, materials, level, experience, hidden: false, spent: 0, halted: false, cargo };
   });
 }
 
@@ -537,6 +546,8 @@ function findStateProblem(state, content) {
     }
     const maxAmmo = content.units[unit.type].ammo;
     if (!Number.isInteger(unit.ammo) || unit.ammo < 0 || unit.ammo > maxAmmo) return `${where} : munitions ${unit.ammo} hors de 0 à ${maxAmmo}.`;
+    const maxMaterials = content.units[unit.type].materials;
+    if (!Number.isInteger(unit.materials) || unit.materials < 0 || unit.materials > maxMaterials) return `${where} : matériaux ${unit.materials} hors de 0 à ${maxMaterials}.`;
     const maxLevel = RULES.levels.length - 1;
     if (!Number.isInteger(unit.level) || unit.level < 0 || unit.level > maxLevel) return `${where} : niveau ${unit.level} hors de 0 à ${maxLevel}.`;
     const maxExperience = unit.level === maxLevel ? 0 : unit.level;

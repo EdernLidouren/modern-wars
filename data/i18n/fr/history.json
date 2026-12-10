@@ -5,6 +5,8 @@
   "history.attack_unseen": "{attacker} invisible attaque {target} en {to}{grounds, select, all {, {toGround}} other {}} : {before} % à {after} %{destroyed, select, yes {, hors de combat} other {}}.",
   "history.block": "Blocage : {unit}{grounds, select, all {,} other {}} ne peut pas s'arrêter sur {enemy}.",
   "history.capture": "{unit} en {coordinate} capture {zone} : {progress} sur {threshold}.",
+  "history.deploy": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} déploie {recruit} en {to}, {toGround}.",
+  "history.deploy_unseen": "Nouvelle unité en {to}, {toGround} : {recruit}, déployée hors de vue.",
   "history.embark": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} embarque dans {transport} en {transportAt}, {transportGround}.",
   "history.embark_unseen": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} embarque dans un transport hors de vue.",
   "history.empty": "Historique vide.",

@@ -353,9 +353,8 @@ l'événement.
   lire de plus, ce qu'une arme principale consomme. Une unité qui a une arme principale
   a donc au moins une munition. Sans munitions, l'unité se rabat sur une autre arme
   utilisable, s'il y en a une.
-- **Matériaux** : certaines unités ont des points de matériaux. Dans le jeu de base,
-  c'est une simple valeur stockée, sans usage ; elle servira aux capacités spéciales des
-  extensions. Sauf mention contraire, elle ne se restaure pas.
+- **Matériaux** : certaines unités ont une réserve de matériaux, qui ne se restaure
+  jamais ; elle paie le déploiement (voir « Matériaux et déploiement »).
 - **Armes** : une unité peut avoir une arme principale, une arme secondaire, les deux ou
   aucune. Son armement ne change jamais.
 - **Coût de recrutement** : les fonds de guerre à débourser pour la recruter.
@@ -481,6 +480,32 @@ l'événement.
   fonds de guerre. Il faut que la faction ait les fonds, et qu'aucune unité ne se trouve
   sur la zone.
 - L'unité recrutée apparaît sur la zone. Elle ne peut ni se déplacer ni agir ce tour.
+
+
+## Matériaux et déploiement
+
+- **Matériaux** : une jauge, comme les munitions. Une unité qui en a (le porte-avions :
+  4, `materials`, `doc/content.md`) commence avec sa jauge pleine. Rien ne les rend : une
+  fois dépensés, ils le sont pour toute la partie. Pour en avoir plus, il faut une autre
+  unité.
+- **Déployer** : le recrutement par une unité. Une unité qui en a l'aptitude
+  (`deploys` : l'hydravion pour le porte-avions) pose une nouvelle unité sur une case
+  adjacente, avant ou après son déplacement. Il en coûte le prix de la nouvelle unité en
+  fonds de guerre (le sien : aucune zone n'y met de prix), un matériau, et l'action de
+  l'unité qui déploie, qui a fini son tour.
+- **La case** : adjacente, là où la nouvelle unité pourrait finir un déplacement,
+  comme pour un débarquement (voir « Transport d'unités »).
+- **La nouvelle unité** : comme une recrue, indemne, jauges pleines, et elle ne peut ni
+  se déplacer ni agir ce tour. Elle débusque les unités furtives à côté d'elle.
+- **Un arrêt** : déployer met fin au déplacement de l'unité, qui débusque d'abord les
+  unités furtives à côté d'elle. Si la case choisie en cachait une, ce qui n'arrive
+  qu'à une unité interrompue, le déploiement n'a pas lieu : rien n'est payé, et l'unité
+  a fini son tour.
+- **Ce qu'en voit l'ennemi** : comme un débarquement, la nouvelle unité de qui voit sa
+  case, et l'unité qui déploie seulement si on la voit.
+- **Valeurs** : la réserve et les types déployés sont dans les données de l'unité ; le
+  coût d'un déploiement, un matériau, est fixe. Plus tard, les matériaux serviront aussi
+  au génie, pour construire.
 
 
 ## Niveaux et expérience
@@ -672,7 +697,6 @@ Elles sont listées pour que l'architecture ne les empêche pas plus tard.
 - Sous-marin en plongée : une troisième couche, qui passerait sous les unités de
   surface (aujourd'hui, la plongée n'est qu'une furtivité, voir « Visibilité »).
 - Règles additionnelles et météo.
-- Usage des points de matériaux.
 - Intelligence artificielle : elle viendra une fois le jeu jouable et solide. Le moteur
   expose une interface à laquelle une IA peut se brancher, et que l'agent de code peut
   utiliser pour ses tests.

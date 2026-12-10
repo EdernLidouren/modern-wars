@@ -5,6 +5,8 @@
   "history.attack_unseen": "Unseen {attacker} attacks {target} at {to}{grounds, select, all {, {toGround}} other {}}: {before}% to {after}%{destroyed, select, yes {, destroyed} other {}}.",
   "history.block": "Blocked: {unit}{grounds, select, all {,} other {}} cannot stop on {enemy}.",
   "history.capture": "{unit} at {coordinate} captures {zone}: {progress} of {threshold}.",
+  "history.deploy": "{unit} at {at}{grounds, select, all {, {atGround},} other {}} deploys {recruit} at {to}, {toGround}.",
+  "history.deploy_unseen": "New unit at {to}, {toGround}: {recruit}, deployed out of sight.",
   "history.embark": "{unit} at {at}{grounds, select, all {, {atGround},} other {}} boards {transport} at {transportAt}, {transportGround}.",
   "history.embark_unseen": "{unit} at {at}{grounds, select, all {, {atGround},} other {}} boards a transport out of sight.",
   "history.empty": "History is empty.",
