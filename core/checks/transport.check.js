@@ -12,6 +12,7 @@ import { stateMigrations } from "../migrations.js";
 import { attackUnit, endTurn, embarkUnit, unloadUnit, launchUnit, availableActions } from "../turn.js";
 import { embarkTargets, unloadOptions, launchOptions } from "../transport.js";
 import { validateContent } from "../content.js";
+import { RULES } from "../../config/rules.js";
 import { MAPS } from "../../data/maps/index.js";
 import { gameFromMap } from "../setup.js";
 import { CONTENT } from "../../data/content/index.js";
@@ -20,7 +21,7 @@ import { CONTENT } from "../../data/content/index.js";
 // munition ; un camion qui porte un soldat ; une barge navale qui en porte
 // deux, soldats ou camions ; un ravitailleur qui porte un soldat et
 // réapprovisionne ; une canonnière qui coule une barge d'un tir ; une rampe
-// qui fait décoller deux soldats.
+// qui fait décoller deux soldats ; un bac qui répare le soldat à son bord.
 const content = validateContent({
   factions: { red: {}, blue: {} },
   classes: { troop: {}, wheel: {}, boat: {}, structure: { zone: true } },
@@ -47,6 +48,7 @@ const content = validateContent({
     supplier: { class: "wheel", locomotion: "wheels", movement: 5, resupplies: ["troop", "wheel", "boat"], transport: { capacity: 1, locomotions: ["foot"] } },
     gunboat: { class: "boat", locomotion: "hull", movement: 5, ammo: 3, weapons: { primary: "cannon" } },
     ramp: { class: "wheel", locomotion: "wheels", movement: 5, transport: { capacity: 2, locomotions: ["foot"], launch: true } },
+    ferry: { class: "wheel", locomotion: "wheels", movement: 5, transport: { capacity: 1, locomotions: ["foot"], repairs: true } },
   },
 });
 
@@ -167,13 +169,36 @@ export default function checkTransport(run) {
     const alone = nextRedTurn([truck(1)]);
     run("seul sur un champ : non", 0, aboard(alone, 1));
 
-    // La réparation ne passe pas au chargement.
+    // La réparation d'une zone ne passe pas au chargement.
     const damaged = scene([truck(1)], [{ type: "depot", x: 1, y: 0, faction: "red" }]);
     damaged.units[0].integrity = 50;
     damaged.units[0].cargo[0].integrity = 50;
     const repaired = endTurn(endTurn(damaged, content).state, content).state;
     run("le transport est réparé", 70, unitById(repaired, 1).integrity);
     run("son chargement non", 50, unitById(repaired, 1).cargo[0].integrity);
+  });
+
+  run.section("réparation du chargement", () => {
+    // Au début du tour rouge suivant, avec `funds`, sans revenu : un soldat
+    // à 50 à bord, 10 la tranche (10 % de ses 100).
+    const rules = { ...RULES, baseIncome: 0 };
+    const nextRedTurn = (type, funds) => {
+      const state = scene([{ type, faction: "red", x: 1, y: 0, cargo: [{ type: "soldier" }] }]);
+      state.units[0].cargo[0].integrity = 50;
+      state.factions[0].funds = funds;
+      return endTurn(endTurn(state, content, rules).state, content, rules).state;
+    };
+    const repaired = nextRedTurn("ferry", 100);
+    run("à bord d'un bac : +20", 70, unitById(repaired, 1).cargo[0].integrity);
+    run("deux tranches, payées par sa faction", 80, repaired.factions[0].funds);
+    run.same(
+      "raconté à la case du bac",
+      { kind: "repair", unit: { faction: "red", type: "soldier", number: 1 }, at: { x: 1, y: 0 }, before: 50, after: 70, cost: 20, grounds: { at: null } },
+      repaired.journals.red.find((event) => event.kind === "repair")
+    );
+    run("un état valide", "valide", validity(repaired));
+    run("de quoi payer une tranche : +10", 60, unitById(nextRedTurn("ferry", 15), 1).cargo[0].integrity);
+    run("à bord d'un camion : non", 50, unitById(nextRedTurn("truck", 100), 1).cargo[0].integrity);
   });
 
   run.section("où embarquer", () => {

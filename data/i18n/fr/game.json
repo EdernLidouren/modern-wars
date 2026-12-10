@@ -118,6 +118,7 @@
   "game.sheet.ammo": "{ammo} munitions.",
   "game.sheet.captures": "Capture les zones.",
   "game.sheet.cargo": "Transporte {units, list}.",
+  "game.sheet.cargo_repairs": "Répare les unités à son bord en début de tour.",
   "game.sheet.choice": "Consulter",
   "game.sheet.class": "Classe {class}.",
   "game.sheet.conceals": "Permet la furtivité.",

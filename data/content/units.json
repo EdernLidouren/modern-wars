@@ -107,7 +107,8 @@
       "locomotions": [
         "helicopter",
         "plane"
-      ]
+      ],
+      "repairs": true
     },
     "vision": 4,
     "weapons": {
@@ -465,7 +466,8 @@
       "locomotions": [
         "ship",
         "submarine"
-      ]
+      ],
+      "repairs": true
     },
     "vision": 1
   },

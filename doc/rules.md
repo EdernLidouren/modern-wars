@@ -463,9 +463,12 @@ l'événement.
   réapprovisionnement l'applique aux unités compatibles adjacentes (jamais en
   diagonale) et à celles qu'elle transporte (voir « Transport d'unités »). La compatibilité englobe les
   unités de sa faction et alliées, des classes que l'unité réapprovisionne : toutes
-  pour le génie, les navires et sous-marins pour le remorqueur. Une
-  aptitude de réparation portée par une unité suivra le même modèle, le jour où une
-  unité en aura besoin.
+  pour le génie, les navires et sous-marins pour le remorqueur.
+- **Réparation par un transport** : un transport qui répare son chargement (le
+  porte-avions, le remorqueur : `repairs`, `doc/content.md`) répare les unités à son
+  bord en début de tour, juste après lui-même, dans l'ordre des ids, comme une zone :
+  même montant, même prix, payé par sa faction. Il ne répare pas les unités
+  adjacentes.
 - **Valeurs** : `config/rules.js` (`repairAmount`, `repairStep`,
   `repairStepCostPercent`) ; le coût de réparation d'une zone et ses classes sont
   dans les données (`doc/content.md`). Vérifications : le domaine `upkeep`
@@ -643,8 +646,9 @@ l'événement.
 - **Réparation et réapprovisionnement** : quand un transport est réapprovisionné, les
   unités qu'il transporte le sont aussi si elles sont compatibles : une zone qui
   réapprovisionne la classe du transport ET celle de l'unité à bord, ou une unité qui
-  réapprovisionne, à côté du transport ou le transport lui-même. Sauf mention
-  contraire, elles ne profitent pas de sa réparation.
+  réapprovisionne, à côté du transport ou le transport lui-même. Elles ne profitent pas
+  de la réparation de leur transport par une zone ; un transport qui répare son
+  chargement les répare lui-même (voir « Réparation et réapprovisionnement »).
 
 
 ## Règles réglables

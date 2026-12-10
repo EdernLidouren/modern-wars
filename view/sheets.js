@@ -113,7 +113,8 @@ function groundLines(content, ground) {
 }
 
 // Ce que sait faire un type d'unité au-delà du combat : capturer, éclairer,
-// plonger, réapprovisionner, transporter (et faire décoller).
+// plonger, réapprovisionner, transporter (et faire décoller, réparer son
+// chargement).
 function abilityLines(content, unitType) {
   const type = content.units[unitType];
   const lines = [];
@@ -122,9 +123,10 @@ function abilityLines(content, unitType) {
   if (type.dives) lines.push(t("game.sheet.dives"));
   if (type.resupplies.length > 0) lines.push(t("game.sheet.resupply", { classes: type.resupplies.map((id) => t(`class.${id}.name`)) }));
   if (type.transport) {
-    const { capacity, locomotions, naval, launch } = type.transport;
+    const { capacity, locomotions, naval, launch, repairs } = type.transport;
     lines.push(t("game.sheet.transport", { capacity, locomotions: locomotions.map((id) => t(`locomotion.${id}.name`)) }));
     if (launch) lines.push(t("game.sheet.launch"));
+    if (repairs) lines.push(t("game.sheet.cargo_repairs"));
     if (naval) {
       const named = (table, prefix) => Object.entries(table).filter(([, ground]) => ground.landing).map(([id]) => t(`${prefix}.${id}.name`));
       const landing = [...named(content.terrains, "terrain"), ...named(content.zones, "zone")];

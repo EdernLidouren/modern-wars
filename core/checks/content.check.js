@@ -207,7 +207,7 @@ export default function checkContent(run) {
     refused("réapprovisionnement d'une classe de zone", (raw) => (raw.units.scout.resupplies = ["structure"]));
     refused("réapprovisionnement d'une classe en double", (raw) => (raw.units.scout.resupplies = ["troop", "troop"]));
     const carrier = (transport) => validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, transport } } }).units.scout.transport;
-    run.same("transport : accepté, naval et décollage faux par défaut", { capacity: 2, locomotions: ["foot", "rotor"], naval: false, launch: false }, carrier({ capacity: 2, locomotions: ["foot", "rotor"] }));
+    run.same("transport : accepté, naval, décollage et réparation faux par défaut", { capacity: 2, locomotions: ["foot", "rotor"], naval: false, launch: false, repairs: false }, carrier({ capacity: 2, locomotions: ["foot", "rotor"] }));
     run("transport naval : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], naval: true }).naval);
     run("transport qui fait décoller : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], launch: true }).launch);
     refused("transport sans place", (raw) => (raw.units.scout.transport = { capacity: 0, locomotions: ["foot"] }));
@@ -221,6 +221,8 @@ export default function checkContent(run) {
     refused("fusées : un champ inconnu", (raw) => (raw.units.gunner.flare = { range: 6, radius: 2, color: "red" }));
     refused("fusées sans munition pour les tirer", (raw) => (raw.units.scout.flare = { range: 6, radius: 2 }));
     refused("plongée ni vraie ni fausse", (raw) => (raw.units.scout.dives = "yes"));
+    run("transport qui répare son chargement : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], repairs: true }).repairs);
+    refused("réparation du chargement ni vraie ni fausse", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], repairs: "yes" }));
     refused("décollage ni vrai ni faux", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], launch: 1 }));
     refused("transport avec un champ inconnu", (raw) => (raw.units.scout.transport = { capacity: 1, locomotions: ["foot"], speed: 2 }));
     refused("transport qui n'est pas un objet", (raw) => (raw.units.scout.transport = 2));

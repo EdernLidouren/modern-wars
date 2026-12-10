@@ -113,7 +113,7 @@
 //                   weapons?: { primary?: <id d'arme>, secondary?: <id d'arme> },
 //                   transport?: { capacity: entier >= 1, locomotions: [<id
 //                   de locomotion>], naval?: vrai ou faux, launch?: vrai ou
-//                   faux } — l'unité en
+//                   faux, repairs?: vrai ou faux } — l'unité en
 //                   transporte d'autres (doc/rules.md/"Transport
 //                   d'unités") : au plus `capacity`, dont la locomotion est
 //                   dans `locomotions` (au moins une, sans doublon) ; un
@@ -121,7 +121,10 @@
 //                   débarque que sur un sol `landing` ; un transport
 //                   `launch` (faux par défaut) fait DÉCOLLER ses unités au
 //                   lieu de les débarquer : elles partent de sa case et
-//                   jouent leur tour (core/turn.js/launchUnit). null par
+//                   jouent leur tour (core/turn.js/launchUnit) ; un
+//                   transport `repairs` (faux par défaut) répare ses unités à
+//                   bord en début de tour, comme une zone (core/upkeep.js).
+//                   null par
 //                   défaut : une unité qui ne transporte rien.
 //                   attackBonus?: <bonus>, defenseBonus?: <bonus> }
 //                 Dans le registre, chaque emplacement porte l'arme RÉSOLUE,
@@ -397,7 +400,7 @@ function validateFlare(raw, where, fail) {
 // recopiée.
 function validateTransport(raw, where, locomotions, fail) {
   if (!isPlainObject(raw)) fail(`${where} : ce n'est pas un objet.`);
-  rejectUnknownFields(raw, ["capacity", "locomotions", "naval", "launch"], where, fail);
+  rejectUnknownFields(raw, ["capacity", "locomotions", "naval", "launch", "repairs"], where, fail);
   if (!Number.isInteger(raw.capacity) || raw.capacity < 1) fail(`${where} : capacity doit être un entier >= 1.`);
   if (!Array.isArray(raw.locomotions) || raw.locomotions.length === 0) fail(`${where} : locomotions doit être une liste non vide de locomotions.`);
   for (const id of raw.locomotions) if (typeof id !== "string" || !Object.hasOwn(locomotions, id)) fail(`${where}.locomotions : « ${id} » n'est pas une locomotion.`);
@@ -406,7 +409,9 @@ function validateTransport(raw, where, locomotions, fail) {
   if (typeof naval !== "boolean") fail(`${where} : naval doit être vrai ou faux.`);
   const launch = raw.launch ?? false;
   if (typeof launch !== "boolean") fail(`${where} : launch doit être vrai ou faux.`);
-  return { capacity: raw.capacity, locomotions: [...raw.locomotions], naval, launch };
+  const repairs = raw.repairs ?? false;
+  if (typeof repairs !== "boolean") fail(`${where} : repairs doit être vrai ou faux.`);
+  return { capacity: raw.capacity, locomotions: [...raw.locomotions], naval, launch, repairs };
 }
 
 // Une arme de la table `weapons` (voir l'en-tête), validée et recopiée.

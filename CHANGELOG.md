@@ -316,6 +316,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Fusées éclairantes : l'éclaireur (trois munitions) tire une fusée à 6 cases au plus,
   qui éclaire 2 cases autour jusqu'à son tour suivant, débusque les unités furtives et
   les empêche de s'y cacher. Sauvegarde en version 18, avec sa migration.
+- Le porte-avions et le remorqueur réparent les unités à leur bord en début de tour,
+  comme une zone.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

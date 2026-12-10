@@ -8,6 +8,9 @@
 // paie :
 //   1. ses unités, dans l'ordre de lecture, posées sur une zone de sa
 //      faction ou alliée qui répare leur classe, regagnent de l'intégrité ;
+//      juste après chaque transport qui répare son chargement (`repairs`,
+//      le porte-avions, le remorqueur), les unités à son bord, dans l'ordre
+//      des ids, au même prix que sur une zone ;
 //   2. ses zones abîmées, dans l'ordre de lecture, se réparent ;
 //   3. ses unités sont réapprovisionnées (munitions au maximum), gratuitement,
 //      sur une zone de sa faction ou alliée qui réapprovisionne leur classe,
@@ -17,8 +20,8 @@
 //      source qui réapprovisionne SA classe (une zone sous son transport,
 //      qui réapprovisionne aussi la classe du transport, ou une unité
 //      adjacente au transport), et par son transport s'il réapprovisionne
-//      sa classe. La réparation, elle, ne passe
-//      pas au chargement (doc/rules.md/"Transport d'unités").
+//      sa classe. La réparation d'une zone, elle, ne passe pas au
+//      chargement (doc/rules.md/"Transport d'unités").
 // Une unité alliée posée sur l'une de ses zones attend le début du tour de
 // sa propre faction. Chaque réparation et chaque réapprovisionnement fait
 // s'inscrit dans l'historique (core/history.js), juste après l'en-tête du
@@ -71,17 +74,31 @@ const withFunds = (state, factionId, funds) => ({
 
 function repairUnits(state, content, factionId, rules) {
   let next = state;
+  // Répare `thing` (l'unité `unitId` de la carte, ou l'unité `cargoId` à son
+  // bord), si les fonds le permettent, et le raconte à la case `at`.
+  const repairOne = (thing, unitId, cargoId, at) => {
+    const price = Math.ceil(((content.units[thing.type].cost ?? 0) * rules.repairStepCostPercent) / 100);
+    const funds = fundsOf(next, factionId);
+    const repair = repairOf(thing.integrity, price, funds, rules);
+    if (!repair) return;
+    const mended = (other) => ({ ...other, integrity: repair.after });
+    next = withFunds(next, factionId, funds - repair.cost);
+    next = {
+      ...next,
+      units: next.units.map((other) => {
+        if (other.id !== unitId) return other;
+        if (cargoId === null) return mended(other);
+        return { ...other, cargo: other.cargo.map((carried) => (carried.id === cargoId ? mended(carried) : carried)) };
+      }),
+    };
+    next = record(next, content, { kind: "repair", unit: unitRef(thing), at, before: thing.integrity, after: repair.after, cost: repair.cost });
+  };
   for (const unit of byReadingOrder(state.units.filter((other) => other.faction === factionId))) {
     const zone = friendlyZoneUnder(state, unit);
     const type = content.units[unit.type];
-    if (!zone || !content.zones[zone.type].repairs.includes(type.class)) continue;
-    const price = Math.ceil(((type.cost ?? 0) * rules.repairStepCostPercent) / 100);
-    const funds = fundsOf(next, factionId);
-    const repair = repairOf(unit.integrity, price, funds, rules);
-    if (!repair) continue;
-    next = withFunds(next, factionId, funds - repair.cost);
-    next = { ...next, units: next.units.map((other) => (other.id === unit.id ? { ...other, integrity: repair.after } : other)) };
-    next = record(next, content, { kind: "repair", unit: unitRef(unit), at: cellOf(unit), before: unit.integrity, after: repair.after, cost: repair.cost });
+    if (zone && content.zones[zone.type].repairs.includes(type.class)) repairOne(unit, unit.id, null, cellOf(unit));
+    // Le chargement d'un transport qui le répare, raconté à sa case.
+    if (type.transport?.repairs) for (const carried of unit.cargo) repairOne(carried, unit.id, carried.id, cellOf(unit));
   }
   return next;
 }

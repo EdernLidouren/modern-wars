@@ -117,6 +117,7 @@
   "game.sheet.ammo": "{ammo} ammunition.",
   "game.sheet.captures": "Captures zones.",
   "game.sheet.cargo": "Carries {units, list}.",
+  "game.sheet.cargo_repairs": "Repairs the units aboard at the start of each turn.",
   "game.sheet.choice": "View",
   "game.sheet.class": "Class {class}.",
   "game.sheet.conceals": "Allows stealth.",
