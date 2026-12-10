@@ -52,6 +52,11 @@ export const TUNING = {
   // `allied` : ce que pèse la zone d'un allié, rapportée à une des siennes
   // (aider ses alliés est bien, inutile si l'on perd ses propres zones).
   alert: { priority: 2, distance: 8, threat: 1, strike: 1, allied: 0.5 },
+  // L'alerte rouge (ai/objectives.js, ai/assign.js) : un de mes QG peut
+  // tomber dans `horizon` tours ennemis au plus. Toutes mes unités à
+  // `reach` tours au plus (pour y venir ou frapper une menace) convergent ;
+  // `priority` multiplie la valeur du QG, pour qu'elle passe avant tout.
+  red: { horizon: 2, reach: 3, priority: 10 },
   // Les formations (ai/assign.js) : autour de la tête de chaque objectif
   // servi, des escortes, tant que la formation n'a pas la force voulue
   // (`ratio` fois l'opposition) et qu'elle a de la place ; `preference` :

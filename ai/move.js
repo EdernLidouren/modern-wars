@@ -49,7 +49,9 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
 
   // 1. Se faire réparer.
   const capturing = role === "capture" && cells.some((cell) => remaining(cell) === 0);
-  if (!capturing) {
+  // En alerte rouge, elle fonce : ni réparation, ni abri.
+  const rushing = role === "red";
+  if (!capturing && !rushing) {
     const repairs = repairCells(state, content, view, unit, cells, rules);
     if (repairs.length > 0) {
       const best = repairs.map((cell) => ({ cell, ...assess(cell) })).sort((a, b) => a.risk - b.risk || a.cell.cost - b.cell.cost || order(a.cell, b.cell))[0];
@@ -72,7 +74,7 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
   // Sans but, ou sans case qui la rapproche : rester est permis.
   if ((field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here)) candidates.push(here);
   const options = candidates.map((cell) => ({ cell, left: remaining(cell), ...assess(cell) }));
-  options.sort((a, b) => a.risk - b.risk || a.left - b.left || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
+  options.sort((a, b) => (rushing ? a.left - b.left : 0) || a.risk - b.risk || a.left - b.left || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
   const best = options[0];
   // La case qui avançait le plus (le moins de chemin, puis le moins cher) :
   // si on l'a quittée pour une plus sûre, le journal le dira.

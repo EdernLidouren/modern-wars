@@ -34,6 +34,7 @@ import { moveUnit, captureZone, attackUnit, recruitUnit, writeNotes } from "../c
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
 import { strikeTurns } from "./reach.js";
+import { unitValue } from "./forces.js";
 import { thinkOf } from "./journal.js";
 import { destinationOf } from "./move.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus } from "./attack.js";
@@ -91,10 +92,15 @@ export function playFactionTurn(state, content, rules) {
     return moved !== null && moved.x === to.x && moved.y === to.y;
   };
 
-  // 0. Les formations qui attendent de frapper ensemble.
+  // 0. Qui bloque un QG en alerte rouge, et les formations qui attendent au
+  // bord de la portée de leur cible.
+  const blockers = blockersOf(current, content, thought, rules);
+  const plan = thought.assignments.map((assignment) =>
+    blockers.has(assignment.unit.id) ? { ...assignment, block: true, goals: [blockers.get(assignment.unit.id)] } : assignment
+  );
   const holds = holdsOf(current, content, thought);
   for (const hold of holds.values()) actions.push({ kind: "hold", objective: hold.objective, waiting: hold.waiting });
-  const heldBy = new Map(thought.assignments.filter(({ formation }) => holds.has(formation)).map(({ unit, formation }) => [unit.id, holds.get(formation)]));
+  const heldBy = new Map(plan.filter(({ formation }) => holds.has(formation)).map(({ unit, formation }) => [unit.id, holds.get(formation)]));
 
   // 1. Les attaques. Une unité dont le déplacement a tourné court ne
   // retente pas sa chance ce tour-ci.
@@ -104,7 +110,7 @@ export function playFactionTurn(state, content, rules) {
     // Qui peut encore frapper, d'où, et quels dégâts sur chaque cible : de
     // quoi savoir quelles cibles s'achèvent à plusieurs (focusBonus).
     const strikers = [];
-    for (const assignment of thought.assignments) {
+    for (const assignment of plan) {
       const unit = unitById(current, assignment.unit.id);
       if (!unit || unit.status === "done" || tried.has(unit.id)) continue;
       const cells = attackCells(current, content, unit, assignment, rules, thought.view);
@@ -145,7 +151,7 @@ export function playFactionTurn(state, content, rules) {
     const tail = unitById(current, pace.tail);
     return tail === null ? null : { to: pace.to, min: distance(tail, pace.to) - TUNING.formations.leash };
   };
-  for (const { unit: planned, role, goals, formation } of thought.assignments) {
+  for (const { unit: planned, role, goals, formation } of plan) {
     if (over) break;
     const unit = unitById(current, planned.id);
     if (!unit || unit.status === "done") continue;
@@ -188,6 +194,32 @@ export function playFactionTurn(state, content, rules) {
   return { state: current, thought, actions, defeated };
 }
 
+// Celles qui bloquent un QG en alerte rouge : pour chacun, parmi les
+// unités de sa formation, celle déjà dessus, sinon une qui peut s'y poser
+// ce tour-ci, d'après les cases exactes du core (un ennemi ne capture pas
+// une zone occupée) ; d'abord une qui ne peut frapper aucune menace (son
+// coup serait perdu de toute façon), puis la plus solide (sa valeur), puis
+// l'id. Personne si un ennemi s'y tient. Map id d'unité -> la case du QG.
+function blockersOf(state, content, thought, rules) {
+  const blockers = new Map();
+  for (const formation of thought.formations) {
+    if (formation.kind !== "red") continue;
+    const { x, y } = formation.objective;
+    const standing = state.units.find((unit) => unit.x === x && unit.y === y);
+    const members = thought.assignments.filter((assignment) => assignment.formation === formation.key);
+    if (standing !== undefined) {
+      if (members.some((assignment) => assignment.unit.id === standing.id)) blockers.set(standing.id, { x, y });
+      continue;
+    }
+    const able = members
+      .map((assignment) => ({ assignment, unit: unitById(state, assignment.unit.id) }))
+      .filter(({ unit }) => unit !== null && unit.status === "ready" && reachableCells(state, content, unit.id, rules).some((cell) => cell.x === x && cell.y === y))
+      .sort((a, b) => a.assignment.striking - b.assignment.striking || unitValue(content, b.unit) - unitValue(content, a.unit) || a.unit.id - b.unit.id);
+    if (able.length > 0) blockers.set(able[0].unit.id, { x, y });
+  }
+  return blockers;
+}
+
 // Les formations de destruction en marche qui attendent au bord de la
 // portée de leur cible ce tour-ci. Map clé de formation -> { objective,
 // waiting, field } : `waiting` ses membres à plus d'un tour de pouvoir la
@@ -214,13 +246,15 @@ function holdsOf(state, content, thought) {
 // Les cases d'où `unit` peut attaquer, toutes celles que le core lui ouvre
 // (la sienne comprise) ; [] si elle ne doit pas attaquer : une unité qui
 // peut capturer ce tour-ci capture.
-function attackCells(state, content, unit, { role, goals }, rules, view) {
+function attackCells(state, content, unit, { role, goals, block }, rules, view) {
   // Jamais frapper depuis une de ses zones qui recrutent, sauf sans bouger :
   // elle y resterait, et la zone ne recruterait plus ce tour-ci.
   const reachable = (unit.status === "ready" ? reachableCells(state, content, unit.id, rules) : [{ x: unit.x, y: unit.y, cost: 0 }]).filter(
     (cell) => (cell.x === unit.x && cell.y === unit.y) || !recruitsHere(content, view, cell)
   );
   const isGoal = (cell) => goals.some((goal) => goal.x === cell.x && goal.y === cell.y);
+  // Celle qui bloque un QG en alerte rouge ne frappe que depuis le QG.
+  if (block) return reachable.filter(isGoal);
   if (role === "capture" && (captureForecast(state, content, unit.id) !== null || reachable.some(isGoal))) return [];
   return reachable;
 }
@@ -237,7 +271,7 @@ function recruitsHere(content, view, cell) {
 //   - à une unité de la formation d'une alerte (sa tête ou ses escortes),
 //     qui ne frappe que les ennemis autour de la zone : elle vient pour eux.
 function allowedBy({ role, goals, objective }) {
-  if (objective?.kind === "alert" && role !== "support") {
+  if ((objective?.kind === "alert" || objective?.kind === "red") && role !== "support") {
     const threats = new Set(objective.attackers.map(({ unit }) => unit.id));
     return (target) => threats.has(target.id);
   }

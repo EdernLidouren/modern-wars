@@ -123,6 +123,27 @@ sa production, et ce qu'un type à part vaut en plus, réglé à la main (`worth
 la tour de communication, qui renforce toutes les unités de sa faction ; le radar, qui
 voit loin).
 
+- **Alerte rouge** (`red`) : un de mes QG qu'une unité ennemie connue qui capture peut
+  prendre en `red.horizon` de ses tours au plus (2). Sa chute se compte en tours
+  ennemis : ses tours pour y arriver (elle capture le tour de son arrivée), plus ceux de
+  la jauge qu'il lui reste à remplir à son intégrité, moins un ; une de mes unités sur
+  le QG la retarde d'un tour, le temps de la déloger. Sa note, `red.priority` fois la
+  valeur du QG, passe avant tout : perdre le QG, c'est perdre la partie. Elle remplace
+  l'alerte et la garde de ce QG. Sa formation n'en est pas une comme les autres
+  (`ai/assign.js`/`rally`) : servie avant toutes, elle prend **toutes** les unités
+  libres qui peuvent, en `red.reach` tours au plus (3), venir près du QG ou frapper une
+  de ses menaces, sauf celle qui achève une capture ce tour-ci. Chacune va là d'où
+  frapper la menace la plus pressée qu'elle peut blesser, sinon autour du QG ; au tour,
+  l'une **bloque** (`ai/turn.js`/`blockersOf`) : celle déjà sur le QG, sinon une qui
+  peut s'y poser ce tour-ci, d'après les cases exactes du core (un ennemi ne capture pas
+  une zone occupée), d'abord une qui ne frappe aucune menace, puis la plus solide. Elle
+  ne frappe que depuis le QG. Toutes foncent : ni réparation ni abri en chemin. Le
+  journal l'écrit en tête (« ALERTE ROUGE »), avec ses menaces et ce qui l'entoure.
+
+  Une idée de l'ancienne IA, qu'elle faisait mal : rare dans les parties entre IA (deux
+  fois en quatre parties de 60 tours), elle compte contre un joueur qui fonce sur le
+  QG. Duel contre la même IA sans elle (48 parties) : 8 victoires contre 6, 18 contre 16
+  sans vainqueur ; à 3 tours d'horizon, 8 contre 7 et 16 contre 17 : neutre, on garde 2.
 - **Alerte** : une zone à moi ou à un allié sur laquelle se tient une unité ennemie vue
   qui capture. Une haute priorité (`alert.priority`), réduite par la distance de la
   zone à ma base (de moitié à `alert.distance` pas : on sauve d'abord son pré carré),
@@ -151,8 +172,7 @@ où retomber quand les objectifs sont flous, qui module leurs poids et la forme 
 groupes ; une **doctrine de composition** choisie dès l'analyse de la carte (part
 d'unités terrestres, aériennes, navales, de capture, de ravitaillement, d'attaque
 directe ou indirecte), qui dictera recrutement et groupes, entre spécialisation contre
-une menace et moyenne globale ; l'**alerte rouge**, quand un QG est directement menacé
-et que toutes les unités convergent vers lui.
+une menace et moyenne globale.
 
 ## Les formations
 
@@ -255,6 +275,8 @@ cherche à la fois à avancer et à se mettre **à l'abri** (`ai/tuning.js`/`she
    une autre qui l'atteint : une unité qui capture va sur sa zone, même sous le feu.
 3. À exposition égale : le moins de chemin, puis le **meilleur couvert** (une case où
    elle peut se cacher compte `hideBonus` de plus), puis la moins chère.
+
+En alerte rouge, elle **fonce** : ni réparation, ni abri, le moins de chemin d'abord.
 
 Elle ne finit jamais sur une de ses zones qui recrutent, sauf si c'est un but, et en
 part si elle y est : la zone ne pourrait plus recruter. Pour la même raison, elle ne
@@ -486,8 +508,9 @@ déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une 
 souvient d'un tour à l'autre, recrute (en comblant ses formations), forme des
 formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
-formations de destruction entrent ensemble à portée de leur cible. Prochains pas : les
-comportements (dont
-l'alerte rouge, quand toutes les unités convergent vers un QG menacé). Les cartes
+formations de destruction entrent ensemble à portée de leur cible, et toutes ses unités
+accourent quand son QG peut tomber (l'alerte rouge). Prochains pas : les autres
+comportements (posture défensive, d'expansion, agressive ; garde fixe ou qui patrouille).
+Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

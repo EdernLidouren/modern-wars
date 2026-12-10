@@ -44,8 +44,8 @@ const percent = (value) => `${Math.round(value * 100)} %`;
 // prochain tour de jeu (ce tour-ci pour les miennes).
 const turnsText = (turns) => (turns === 0 ? "sur place" : turns === 1 ? "à 1 tour" : `à ${turns} tours`);
 const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire" };
-const ROLES = { alert: "alerte", capture: "capture", defend: "garde", destroy: "destruction", escort: "escorte", support: "soutien" };
-const KINDS = { alert: "Alerte", capture: "Capture", defend: "Garde", destroy: "Destruction" };
+const ROLES = { red: "alerte rouge", alert: "alerte", capture: "capture", defend: "garde", destroy: "destruction", escort: "escorte", support: "soutien" };
+const KINDS = { red: "Alerte rouge", alert: "Alerte", capture: "Capture", defend: "Garde", destroy: "Destruction" };
 
 // Le journal de ce que pense une faction (thinkOf), en lignes de texte.
 // `names` : { faction, unit, type, zone, cell }, des fonctions
@@ -182,6 +182,11 @@ function objectiveText(objective, name, at, unitAt) {
     if (objective.capturer === null) return `${head} ; aucune de mes unités qui capturent n'y arrive.`;
     const { unit, turns } = objective.capturer;
     return `${head} ; ${name.unit(unit)} ${turnsText(turns)} ; opposition ${forces(objective.opposition)}, soutien ${forces(objective.support)}.`;
+  }
+  if (objective.kind === "red") {
+    const threats = objective.threats.map(({ unit, fall }) => `${name.unit(unit)}, qui peut le prendre ${fall > 1 ? `en ${fall} tours` : "à son prochain tour"}`);
+    const around = objective.attackers.map(({ unit, turns }) => `${name.unit(unit)} ${turnsText(turns)}`);
+    return `ALERTE ROUGE : ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Menaces : ${threats.join(" ; ")}. Autour : ${around.join(" ; ")}.`;
   }
   if (objective.kind === "alert") {
     const list = objective.attackers.map(({ unit, turns }) => `${name.unit(unit)} ${turnsText(turns)}`);

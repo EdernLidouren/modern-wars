@@ -1,6 +1,7 @@
 // LES OBJECTIFS — ce que la faction pourrait viser ce tour-ci, chacun noté
 // (doc/ai.md/"Les objectifs"). Rien n'est encore joué : ces notes sont ce
-// que l'affectation des unités lira, et ce que dit le journal. Quatre sortes :
+// que l'affectation des unités lira, et ce que dit le journal. Cinq sortes :
+//   red     : l'alerte rouge, un de mes QG qui peut tomber sous peu ;
 //   alert   : sauver une zone à moi ou à un allié qu'un ennemi capture ;
 //   capture : prendre une zone neutre ou ennemie ;
 //   defend  : garder une de ses zones qu'un ennemi peut atteindre ;
@@ -32,16 +33,19 @@ export function balance(mine, theirs) {
 
 // Les objectifs de la faction, d'après sa perception (ai/perception.js),
 // des mieux notés aux moins bien notés (à égalité : la sorte, dans l'ordre
-// alert, capture, defend, destroy, puis l'ordre de lecture de la cible).
-// Une zone en alerte n'a pas d'objectif de garde : il n'y a plus à la
-// garder, il faut la reprendre au capteur. Chacun :
+// red, alert, capture, defend, destroy, puis l'ordre de lecture de la
+// cible). Une zone en alerte n'a pas d'objectif de garde : il n'y a plus à
+// la garder, il faut la reprendre au capteur ; un QG en alerte rouge n'a
+// ni alerte ni garde, l'alerte rouge les remplace. Chacun :
 //   { kind, x, y, score, worth, ...ses détails }, ceux de chaque sorte
 //   ci-dessous. Une note de 0 reste dans la liste : le journal dit pourquoi.
 export function objectivesOf(content, view) {
-  const alerts = alertObjectives(content, view);
-  const alerted = new Set(alerts.map((alert) => alert.zone));
-  const all = [...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view)];
-  const kinds = ["alert", "capture", "defend", "destroy"];
+  const reds = redObjectives(content, view);
+  const red = new Set(reds.map((objective) => objective.zone));
+  const alerts = alertObjectives(content, view).filter((alert) => !red.has(alert.zone));
+  const alerted = new Set([...red, ...alerts.map((alert) => alert.zone)]);
+  const all = [...reds, ...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view)];
+  const kinds = ["red", "alert", "capture", "defend", "destroy"];
   return all.sort((a, b) => b.score - a.score || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.y - b.y || a.x - b.x);
 }
 
@@ -60,6 +64,50 @@ function forceAround(content, units, turnsOf, weightOf = () => 1) {
     counted.push({ unit, turns });
   }
   return { force, units: counted };
+}
+
+// Alerte rouge : chacun de mes QG qu'une unité ennemie connue qui capture
+// peut prendre dans TUNING.red.horizon de ses tours au plus. Sa chute, en
+// tours ennemis : sur le QG, ce qu'il lui reste de jauge à remplir à son
+// intégrité par tour ; ailleurs, ses tours pour y arriver (elle capture le
+// tour de son arrivée), plus ceux de toute la jauge, moins un. Une de mes
+// unités sur le QG la retarde d'un tour (il faut d'abord la déloger : les
+// champs de portée ignorent les unités, ai/reach.js).
+//   threats   : les capteurs qui le menacent, [{ unit, fall }], le plus
+//               pressé d'abord ;
+//   fall      : la chute la plus proche ;
+//   attackers : les ennemis connus qui peuvent y venir ou à côté en
+//               TUNING.red.horizon tours, { unit, turns } : ceux que ses
+//               défenseurs frappent ;
+//   score     : TUNING.red.priority × sa valeur : avant tout le reste.
+function redObjectives(content, view) {
+  const objectives = [];
+  const { horizon, priority } = TUNING.red;
+  for (const { zone, side } of view.zones) {
+    if (side !== "mine" || !content.zones[zone.type].headquarters) continue;
+    const threshold = captureThreshold(zone);
+    const guarded = view.units.some((unit) => unit.x === zone.x && unit.y === zone.y);
+    const threats = [];
+    for (const enemy of view.known) {
+      if (!content.units[enemy.type].capture || enemy.integrity <= 0) continue;
+      const on = enemy.x === zone.x && enemy.y === zone.y;
+      const turns = on ? 0 : turnsAt(view.fields.get(enemy.id), zone.x, zone.y);
+      if (turns === Infinity) continue;
+      const left = on ? threshold - zone.capture : threshold;
+      const fall = Math.max(1, turns) + Math.ceil(left / enemy.integrity) - 1 + (guarded && !on ? 1 : 0);
+      if (fall <= horizon) threats.push({ unit: enemy, fall });
+    }
+    if (threats.length === 0) continue;
+    threats.sort((a, b) => a.fall - b.fall || a.unit.id - b.unit.id);
+    const attackers = [];
+    for (const enemy of view.known) {
+      const turns = turnsNear(view.fields.get(enemy.id), zone.x, zone.y);
+      if (turns <= horizon) attackers.push({ unit: enemy, turns });
+    }
+    const worth = zoneWorth(content, zone);
+    objectives.push({ kind: "red", x: zone.x, y: zone.y, zone, side, worth, threats, fall: threats[0].fall, attackers, score: priority * worth });
+  }
+  return objectives;
 }
 
 // Alerte : chaque zone à moi ou à un allié sur laquelle se tient une unité

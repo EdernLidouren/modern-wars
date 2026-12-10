@@ -174,8 +174,15 @@ export default function checkAi(run) {
     run.same("sans unité qui capture : note 0, et personne", { score: 0, capturer: null }, { score: noCapturer.score, capturer: noCapturer.capturer });
     const raid = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 2, x: 1, y: 1 }] });
     const raided = objectivesOf(thinking, perceive(raid, thinking, "red"));
-    const defend = raided.find((objective) => objective.kind === "defend");
-    run.same("un capteur ennemi à côté de mon QG : le défendre, en entier", { x: 0, score: zoneWorth(thinking, { type: "keep" }) }, { x: defend.x, score: defend.score });
+    run.same(
+      "un capteur ennemi à côté de mon QG : l'alerte rouge, avant tout",
+      { kind: "red", x: 0, fall: 2, first: true },
+      { kind: raided[0].kind, x: raided[0].x, fall: raided[0].fall, first: raided[0].score > raided[1].score }
+    );
+    run("ni garde ni alerte pour ce QG", false, raided.some((objective) => (objective.kind === "defend" || objective.kind === "alert") && objective.x === 0 && objective.y === 1));
+    const farther = objectivesOf(thinking, perceive(field({ units: [{ type: "tank", faction: 1, x: 7, y: 1 }, { type: "grunt", faction: 2, x: 4, y: 0 }] }), thinking, "red"));
+    const defend = farther.find((objective) => objective.kind === "defend");
+    run.same("un capteur ennemi à deux tours du QG : le défendre, sans alerte rouge", { x: 0, red: false }, { x: defend.x, red: farther.some((objective) => objective.kind === "red") });
     const destroy = raided.find((objective) => objective.kind === "destroy");
     run("un fantassin isolé, à portée de mon char qu'il craint : une proie", true, destroy !== undefined && destroy.cover.units.length === 0 && destroy.score > 0);
     const dangers = dangersOf(thinking, perceive(raid, thinking, "blue"));
@@ -199,10 +206,10 @@ export default function checkAi(run) {
     run.same("chaque fantassin prend la ville la plus proche", [{ x: 3, y: 0 }, { x: 3, y: 2 }], [roleOf(1), roleOf(2)].map((assignment) => assignment.role === "capture" && assignment.goals[0]));
     run("le char, qui ne capture pas, soutient", "support", roleOf(3).role);
     const threatened = field({ units: [{ type: "grunt", faction: 1, x: 9, y: 0 }, { type: "grunt", faction: 2, x: 10, y: 0 }], zones: [{ type: "town", x: 8, y: 2 }] });
-    run("un QG sur le point d'être pris passe avant une capture lointaine", "defend", thinkOf(threatened, thinking, "blue", RULES).assignments[0].role);
+    run("un QG sur le point d'être pris passe avant une capture lointaine", "red", thinkOf(threatened, thinking, "blue", RULES).assignments[0].role);
     run("un soutien vise les cases autour de son objectif, pas l'objectif lui-même", false, roleOf(3).goals.some((goal) => goal.x === roleOf(3).objective.x && goal.y === roleOf(3).objective.y));
     run("les captures jouent d'abord", "capture", plan[0].role);
-    const raid = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 1, x: 6, y: 1 }, { type: "grunt", faction: 2, x: 1, y: 1 }] });
+    const raid = field({ units: [{ type: "tank", faction: 1, x: 6, y: 1 }, { type: "grunt", faction: 1, x: 7, y: 1 }, { type: "grunt", faction: 2, x: 4, y: 0 }] });
     const guarded = thinkOf(raid, thinking, "red", RULES).assignments.find((assignment) => assignment.role === "defend");
     run.same("un capteur ennemi près du QG : le char le garde, plutôt que le fantassin", { unit: 1, goal: { x: 0, y: 1 } }, { unit: guarded.unit.id, goal: guarded.goals[0] });
     const lonely = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }], rocks: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }] });
@@ -269,6 +276,40 @@ export default function checkAi(run) {
     finished.units[1].integrity = 30;
     const kill = option(finished, 1);
     run.same("achever : sans riposte, avec le bonus de la cible détruite", { lethal: true, riposte: null, value: 30 + TUNING.attack.lethal * 30 }, { lethal: kill.forecast.lethal, riposte: kill.forecast.riposte, value: kill.value });
+  });
+
+  run.section("l'alerte rouge", () => {
+    // Un fantassin bleu à côté du QG rouge ; deux unités rouges tout près,
+    // deux plus loin, et un char bleu au loin pour que la partie continue.
+    const state = field({
+      units: [
+        { type: "grunt", faction: 2, x: 1, y: 1 },
+        { type: "tank", faction: 1, x: 4, y: 1 },
+        { type: "grunt", faction: 1, x: 2, y: 0 },
+        { type: "tank", faction: 1, x: 8, y: 0 },
+        { type: "grunt", faction: 1, x: 10, y: 2 },
+        { type: "tank", faction: 2, x: 11, y: 0 },
+      ],
+      controllers: ["computer", "human"],
+    });
+    const thought = thinkOf(state, thinking, "red", RULES);
+    const red = thought.objectives[0];
+    run.same("le QG menacé : l'alerte rouge, avant tout", { kind: "red", x: 0, y: 1, threat: 1 }, { kind: red.kind, x: red.x, y: red.y, threat: red.threats[0].unit.id });
+    run.same("tout ce qui peut venir à 3 tours converge", [2, 3, 4, 5], thought.formations.find((formation) => formation.kind === "red").members.map(({ unit }) => unit.id));
+    const turn = playFactionTurn(state, thinking, RULES);
+    run("le capteur est détruit", null, unitById(turn.state, 1));
+    run("une unité rouge se tient sur le QG", "red", turn.state.units.find((unit) => unit.x === 0 && unit.y === 1)?.faction);
+    run("le journal le dit", true, journalLines(thinking, thought).some((line) => line.includes("ALERTE ROUGE")));
+
+    // Rien pour frapper le capteur : une épave, qui ne frappe pas, se pose
+    // sur le QG pour qu'il ne puisse pas le prendre.
+    const wrecked = field({ units: [{ type: "grunt", faction: 2, x: 3, y: 1 }, { type: "wreck", faction: 1, x: 0, y: 0 }], controllers: ["computer", "human"] });
+    const blocked = playFactionTurn(wrecked, thinking, RULES);
+    run.same("sans frappe possible, une unité bloque le QG", { x: 0, y: 1 }, (({ x, y }) => ({ x, y }))(unitById(blocked.state, 2)));
+
+    // Un capteur à trois tours ou plus : pas d'alerte rouge, la garde suffit.
+    const far = objectivesOf(thinking, perceive(field({ units: [{ type: "grunt", faction: 2, x: 7, y: 1 }, { type: "tank", faction: 1, x: 9, y: 0 }] }), thinking, "red"));
+    run("un capteur loin du QG : pas d'alerte rouge", false, far.some((objective) => objective.kind === "red"));
   });
 
   run.section("entrer ensemble à portée", () => {
@@ -391,7 +432,9 @@ export default function checkAi(run) {
   };
 
   run.section("l'alerte", () => {
-    const state = besieged({ units: [{ type: "tank", faction: 1, x: 5, y: 0 }, { type: "grunt", faction: 1, x: 1, y: 1 }] });
+    // Le fantassin rouge sur son fort : le capteur, à un tour du fort, ne le
+    // menace pas assez pour une alerte rouge.
+    const state = besieged({ units: [{ type: "tank", faction: 1, x: 5, y: 0 }, { type: "grunt", faction: 1, x: 0, y: 1 }] });
     const view = perceive(state, thinking, "red");
     const objectives = objectivesOf(thinking, view);
     const alert = objectives.find((objective) => objective.kind === "alert");

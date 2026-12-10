@@ -48,6 +48,7 @@ import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
 import { unitValue, canDamage, groupsOf } from "./forces.js";
 import { distance } from "../core/combat.js";
 import { WEAPON_SLOTS } from "../core/content.js";
+import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 
 const LEADS = ["alert", "capture", "defend", "destroy"];
@@ -83,6 +84,11 @@ export function planOf(content, view, objectives) {
   const free = new Set(view.units);
   const assignments = [];
   const formations = [];
+
+  // 0. L'alerte rouge : tout ce qui peut venir converge sur le QG menacé.
+  objectives.forEach((objective, rank) => {
+    if (objective.kind === "red") formations.push(rally(content, view, objective, rank, free, assignments));
+  });
 
   // 1. Les têtes et les escortes. Les paires de tête (unité, objectif), la
   // meilleure d'abord (puis l'objectif le mieux classé, puis l'id).
@@ -143,7 +149,8 @@ export function planOf(content, view, objectives) {
     join(formation, lead.unit, "lead", lead.turns);
   }
   formations.push(...[...led.values()].sort((a, b) => a.rank - b.rank));
-  for (const formation of formations) settle(content, view, formation, assignments);
+  formations.sort((a, b) => a.rank - b.rank);
+  for (const formation of formations) if (formation.kind !== "red") settle(content, view, formation, assignments);
 
   // Une unité rejoint une formation, à sa place.
   function join(formation, unit, role, turns) {
@@ -169,6 +176,49 @@ export function planOf(content, view, objectives) {
     else assignments.push({ unit, role: "support", objective: best.objective, goals: around(view, best.objective), turns: best.turns, formation: null });
   }
   return { formations, assignments: [...inMarchOrder(formations, assignments), ...idle] };
+}
+
+// La formation de l'alerte rouge sur `objective` : toutes les unités
+// libres qui peuvent, en TUNING.red.reach tours au plus, venir près du QG
+// ou frapper une de ses menaces, sauf celle qui achève une capture ce
+// tour-ci (prendre une zone, peut-être un QG ennemi, n'attend pas). Chacune
+// va là d'où frapper la menace la plus pressée qu'elle peut blesser, sinon
+// autour du QG ; celle qui s'y posera pour le BLOQUER se choisit au tour,
+// sur les cases exactes (ai/turn.js/blockersOf). Elles sortent de `free`
+// et entrent dans `assignments` (role "red"). -> la formation, toujours
+// "rush".
+function rally(content, view, objective, rank, free, assignments) {
+  const { reach } = TUNING.red;
+  const field = (unit) => view.fields.get(unit.id);
+  const finishing = (unit) => {
+    if (!content.units[unit.type].capture) return false;
+    const entry = view.zones.find(({ zone }) => zone.x === unit.x && zone.y === unit.y);
+    return entry !== undefined && entry.side !== "mine" && entry.side !== "allied" && entry.zone.capture + unit.integrity >= captureThreshold(entry.zone);
+  };
+  const strikes = (unit) =>
+    objective.threats
+      .map(({ unit: threat }) => ({ threat, turns: canDamage(content, unit.type, threat.type) ? strikeTurns(content, field(unit), threat.x, threat.y, threat.type, view.factionId) : Infinity }))
+      .filter(({ turns }) => turns !== Infinity);
+  const members = [];
+  for (const unit of [...free].sort((a, b) => a.id - b.id)) {
+    if (finishing(unit)) continue;
+    const near = turnsNear(field(unit), objective.x, objective.y);
+    const best = strikes(unit).sort((a, b) => a.turns - b.turns)[0] ?? null;
+    const turns = Math.min(near, best?.turns ?? Infinity);
+    if (turns > reach) continue;
+    members.push({ unit, near, best, turns });
+  }
+  const formation = { key: objectiveKey(objective), kind: "red", objective, rank, members: [], force: 0, wanted: 0, state: "rush", since: null, pace: null };
+  formation.wanted = TUNING.formations.ratio * objective.attackers.reduce((sum, { unit, turns }) => sum + unitValue(content, unit) / Math.max(1, turns), 0);
+  for (const member of members) {
+    free.delete(member.unit);
+    formation.members.push({ unit: member.unit, role: "escort" });
+    formation.force += unitValue(content, member.unit);
+    const striking = member.best !== null;
+    const goals = striking ? strikeCells(content, view, member.unit, member.best.threat) : around(view, objective);
+    assignments.push({ unit: member.unit, role: "red", objective, goals, turns: striking ? member.best.turns : member.near, formation: formation.key, striking });
+  }
+  return formation;
 }
 
 // L'état d'une formation (voir l'en-tête), et ce qu'il change à ses
