@@ -1,8 +1,21 @@
 {
+  "zone.airport.description": "An aviation complex where air units can be recruited.",
   "zone.airport.name": "airport",
+  "zone.base.description": "A training site where ground units can be recruited.",
   "zone.base.name": "base",
+  "zone.city.description": "An urban area that provides supplies and repairs to whoever holds it.",
   "zone.city.name": "city",
+  "zone.communication_tower.description": "A structure that improves radio communications, ideal for coordinating movements and operations.",
+  "zone.communication_tower.name": "communication tower",
+  "zone.headquarters.description": "A faction's seat, from which all operations are run. If it is captured, its faction is eliminated.",
   "zone.headquarters.name": "headquarters",
   "zone.neutral": "neutral {noun}",
-  "zone.port.name": "port"
+  "zone.port.description": "A harbor shipyard where naval units can be recruited.",
+  "zone.port.name": "port",
+  "zone.radar.description": "The precise instruments housed in this structure keep the whole region under watch.",
+  "zone.radar.name": "radar",
+  "zone.temporary_airport.description": "A makeshift airport for repairing and resupplying air units.",
+  "zone.temporary_airport.name": "temporary airport",
+  "zone.temporary_port.description": "A makeshift naval camp for repairing and resupplying ships and submarines.",
+  "zone.temporary_port.name": "temporary port"
 }

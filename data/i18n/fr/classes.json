@@ -3,7 +3,9 @@
   "class.helicopter.name": "hélicoptère",
   "class.infantry.name": "infanterie",
   "class.light_structure.name": "structure légère",
+  "class.plane.name": "avion",
   "class.ship.name": "navire",
+  "class.submarine.name": "sous-marin",
   "class.tank.name": "tank",
   "class.vehicle.name": "véhicule"
 }

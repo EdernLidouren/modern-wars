@@ -103,8 +103,9 @@ chercher. Une table nouvelle (zones...) amène son fichier de textes dans chaque
 langue, et son nom dans `DOMAINS` (`data/i18n/index.js`).
 
 Chaque entrée a son nom sous `<préfixe>.<id>.name`, le préfixe étant le nom de la
-table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `zone.`, `weapon.`, `unit.`. Ses autres textes (une
-description...) viendront sous le même `<préfixe>.<id>.`. Un nom s'écrit en minuscules
+table au singulier : `faction.`, `class.`, `locomotion.`, `terrain.`, `zone.`, `weapon.`, `unit.`. Ses autres textes
+viennent sous le même `<préfixe>.<id>.` : les terrains et les zones ont leur
+`.description`, une phrase, que l'interface ne dit pas encore. Un nom s'écrit en minuscules
 (`doc/i18n.md`/"Casse : noms en minuscules, phrases normales") ; ses formes (`def`,
 genre...) s'ajoutent quand un gabarit en a besoin. Les noms d'unités ont leur
 `plural` dans chaque langue, pour compter les unités d'un groupe (« 2 tanks légers ») :
@@ -143,17 +144,27 @@ le signale.
 3. `node tools/verify.js` : la validation et les noms sont vérifiés par le domaine
    `content` (`core/checks/content.check.js`).
 
-## Le contenu de test
+## Le contenu définitif et le contenu de test
 
-En attendant les fiches définitives, un petit jeu d'entités sert aux premiers tests :
-plaine, forêt, route, montagne, mer, plage ; ville, base, port, aéroport, quartier
-général ; infanterie (qui capture), tank léger, hélicoptère, corvette, génie (un
-véhicule sans arme qui réapprovisionne ses voisines et transporte une infanterie),
-chaland (un transport naval sans arme, deux places pour l'infanterie, les véhicules
-et les tanks). Ville, base et quartier général réparent et réapprovisionnent
-l'infanterie, les tanks et les véhicules ; le port, les navires ; l'aéroport, les
-hélicoptères. Le port et la plage permettent le débarquement maritime.
-Ses valeurs sont provisoires, armes comprises : de quoi vérifier que le combat
-fonctionne (un fusil pour l'infanterie, deux armes pour le tank et l'hélicoptère, un
-canon à distance pour la corvette, qui ne tire pas après un déplacement), sans rien
-d'équilibré.
+Le contenu définitif remplace le contenu de test table par table. Sa source : les
+fiches de l'ancien portage, revues par l'utilisateur (protection × 10 pour la
+couverture, coûts de recrutement ÷ 10, sans carburant ni trains).
+
+- **Terrains et zones : définitifs.** 17 terrains : plaine, forêt, route, montagne,
+  falaise, rivière, pont de rivière, marécage, lande, terre brûlée, ruines, plage, mer,
+  pont de mer, houle, récif, brume. Forêt, ruines, marécage, récif et brume
+  dissimulent. Neuf zones : ville, base, port, aéroport, quartier général, tour de
+  communication, radar, aéroport et port temporaires (sans production ni recrutement,
+  ils réparent et réapprovisionnent). Les fonctions propres à la tour (un bonus à sa
+  faction) et au radar (sa vision qui débusque) viendront avec leurs règles ; d'ici là,
+  la tour produit, et le radar voit à 5 cases.
+- **Locomotions** : infanterie, véhicule (à roues, gêné hors des routes), tank (à
+  chenilles), hélicoptère et avion (aériens, partout), navire, sous-marin, amphibie.
+  L'amphibie va à terre comme l'infanterie, et sur l'eau comme un sous-marin, la houle
+  exceptée.
+- **Unités et armes : encore de test**, en attendant leur tour : infanterie (qui
+  capture), tank léger, hélicoptère, corvette, génie (un véhicule sans arme qui
+  réapprovisionne ses voisines et transporte une infanterie), chaland (un transport
+  naval sans arme, deux places pour l'infanterie, les véhicules et les tanks). Les
+  zones ne recrutent qu'elles. Ses valeurs sont provisoires, armes comprises : de quoi
+  vérifier que le combat fonctionne, sans rien d'équilibré.

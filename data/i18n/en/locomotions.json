@@ -1,7 +1,10 @@
 {
+  "locomotion.amphibious.name": "amphibious",
   "locomotion.helicopter.name": "helicopter",
   "locomotion.infantry.name": "infantry",
+  "locomotion.plane.name": "plane",
   "locomotion.ship.name": "ship",
+  "locomotion.submarine.name": "submarine",
   "locomotion.tank.name": "tank",
   "locomotion.vehicle.name": "vehicle"
 }

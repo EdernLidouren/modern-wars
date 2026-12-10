@@ -295,6 +295,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   son équipe ; le brouillard. Palette de dix couleurs, noms d'équipe (or, argent,
   bronze, fer). Les cartes numérotent leurs factions et ne proposent que des valeurs
   par défaut. Les entrées à valeur des menus se disent « libellé : valeur. Explication. »
+- Terrains et zones définitifs : 17 terrains (falaise, rivière, marécage, lande, terre
+  brûlée, ruines, houle, récif, brume, ponts...) et neuf zones (tour de communication,
+  radar, aéroport et port temporaires en plus), avec leur description ; locomotions
+  avion, sous-marin et amphibie.
 - Victoire par élimination : une faction sans unité est éliminée, et sautée dans
   l'ordre de jeu ; quand une seule équipe reste, un menu annonce la victoire et ramène
   au menu principal. Sauvegarde en version 4 (intégrité, munitions, défaite), avec sa

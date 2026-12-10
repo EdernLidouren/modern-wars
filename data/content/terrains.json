@@ -1,55 +1,184 @@
 {
   "beach": {
+    "cover": 0,
+    "landing": true,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "ship": 1,
+      "submarine": 1,
       "tank": 1,
-      "vehicle": 1
-    },
+      "vehicle": 2
+    }
+  },
+  "cliff": {
     "cover": 0,
-    "landing": true
+    "moveCosts": {
+      "helicopter": 1,
+      "plane": 1
+    }
   },
   "forest": {
+    "conceals": true,
+    "cover": 30,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "tank": 2,
-      "vehicle": 2
-    },
-    "cover": 30,
-    "conceals": true
+      "vehicle": 3
+    }
+  },
+  "mist": {
+    "conceals": true,
+    "cover": 20,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "plane": 1,
+      "ship": 1,
+      "submarine": 1
+    }
   },
   "mountain": {
+    "cover": 40,
     "moveCosts": {
+      "amphibious": 2,
       "helicopter": 1,
-      "infantry": 2
-    },
-    "cover": 40
+      "infantry": 2,
+      "plane": 1
+    }
   },
   "plain": {
+    "cover": 10,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
+      "tank": 1,
+      "vehicle": 2
+    }
+  },
+  "reef": {
+    "conceals": true,
+    "cover": 20,
+    "moveCosts": {
+      "amphibious": 2,
+      "helicopter": 1,
+      "plane": 1,
+      "ship": 2,
+      "submarine": 2
+    }
+  },
+  "river": {
+    "cover": 0,
+    "moveCosts": {
+      "amphibious": 2,
+      "helicopter": 1,
+      "infantry": 2,
+      "plane": 1
+    }
+  },
+  "river_bridge": {
+    "cover": 0,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
       "tank": 1,
       "vehicle": 1
-    },
-    "cover": 10
+    }
   },
   "road": {
+    "cover": 0,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "tank": 1,
       "vehicle": 1
-    },
-    "cover": 0
+    }
   },
-  "sea": {
+  "rough_sea": {
+    "cover": 20,
     "moveCosts": {
       "helicopter": 1,
-      "ship": 1
-    },
-    "cover": 0
+      "plane": 1,
+      "ship": 2,
+      "submarine": 2
+    }
+  },
+  "ruins": {
+    "conceals": true,
+    "cover": 20,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "tank": 1,
+      "vehicle": 2
+    }
+  },
+  "scorched_earth": {
+    "cover": 20,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "tank": 2,
+      "vehicle": 3
+    }
+  },
+  "sea": {
+    "cover": 0,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "plane": 1,
+      "ship": 1,
+      "submarine": 1
+    }
+  },
+  "sea_bridge": {
+    "cover": 0,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "ship": 1,
+      "submarine": 1,
+      "tank": 1,
+      "vehicle": 1
+    }
+  },
+  "swamp": {
+    "conceals": true,
+    "cover": 20,
+    "moveCosts": {
+      "amphibious": 2,
+      "helicopter": 1,
+      "infantry": 2,
+      "plane": 1
+    }
+  },
+  "wasteland": {
+    "cover": 20,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "tank": 2,
+      "vehicle": 3
+    }
   }
 }

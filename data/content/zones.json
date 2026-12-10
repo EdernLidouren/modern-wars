@@ -1,34 +1,46 @@
 {
   "airport": {
     "class": "fortified_structure",
+    "cover": 30,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "tank": 1,
       "vehicle": 1
     },
-    "cover": 20,
     "production": 50,
     "recruits": [
       "helicopter"
     ],
     "repairCost": 30,
     "repairs": [
-      "helicopter"
+      "infantry",
+      "tank",
+      "vehicle",
+      "helicopter",
+      "plane"
     ],
     "resupplies": [
-      "helicopter"
+      "infantry",
+      "tank",
+      "vehicle",
+      "helicopter",
+      "plane"
     ]
   },
   "base": {
     "class": "fortified_structure",
+    "cover": 30,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "tank": 1,
       "vehicle": 1
     },
-    "cover": 30,
     "production": 50,
     "recruits": [
       "infantry",
@@ -49,13 +61,39 @@
   },
   "city": {
     "class": "light_structure",
+    "cover": 30,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "tank": 1,
       "vehicle": 1
     },
-    "cover": 20,
+    "production": 50,
+    "repairCost": 20,
+    "repairs": [
+      "infantry",
+      "tank",
+      "vehicle"
+    ],
+    "resupplies": [
+      "infantry",
+      "tank",
+      "vehicle"
+    ]
+  },
+  "communication_tower": {
+    "class": "light_structure",
+    "cover": 30,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "tank": 1,
+      "vehicle": 1
+    },
     "production": 50,
     "repairCost": 20,
     "repairs": [
@@ -71,41 +109,51 @@
   },
   "headquarters": {
     "class": "fortified_structure",
+    "cover": 40,
+    "defenseBonus": {
+      "all": 20
+    },
+    "fallback": "city",
+    "headquarters": true,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "tank": 1,
       "vehicle": 1
     },
-    "cover": 40,
     "production": 100,
-    "headquarters": true,
-    "fallback": "city",
     "repairCost": 40,
     "repairs": [
       "infantry",
       "tank",
-      "vehicle"
+      "vehicle",
+      "helicopter",
+      "plane"
     ],
     "resupplies": [
       "infantry",
       "tank",
-      "vehicle"
-    ],
-    "defenseBonus": {
-      "all": 20
-    }
+      "vehicle",
+      "helicopter",
+      "plane"
+    ]
   },
   "port": {
     "class": "fortified_structure",
+    "cover": 30,
+    "landing": true,
     "moveCosts": {
+      "amphibious": 1,
       "helicopter": 1,
       "infantry": 1,
+      "plane": 1,
       "ship": 1,
+      "submarine": 1,
       "tank": 1,
       "vehicle": 1
     },
-    "cover": 20,
     "production": 50,
     "recruits": [
       "corvette",
@@ -113,11 +161,90 @@
     ],
     "repairCost": 30,
     "repairs": [
-      "ship"
+      "infantry",
+      "tank",
+      "vehicle",
+      "ship",
+      "submarine"
     ],
     "resupplies": [
-      "ship"
+      "infantry",
+      "tank",
+      "vehicle",
+      "ship",
+      "submarine"
+    ]
+  },
+  "radar": {
+    "class": "light_structure",
+    "cover": 30,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "tank": 1,
+      "vehicle": 1
+    },
+    "production": 50,
+    "repairCost": 20,
+    "vision": 5
+  },
+  "temporary_airport": {
+    "class": "light_structure",
+    "cover": 10,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "tank": 1,
+      "vehicle": 1
+    },
+    "repairCost": 20,
+    "repairs": [
+      "infantry",
+      "tank",
+      "vehicle",
+      "helicopter",
+      "plane"
     ],
-    "landing": true
+    "resupplies": [
+      "infantry",
+      "tank",
+      "vehicle",
+      "helicopter",
+      "plane"
+    ]
+  },
+  "temporary_port": {
+    "class": "light_structure",
+    "cover": 10,
+    "landing": true,
+    "moveCosts": {
+      "amphibious": 1,
+      "helicopter": 1,
+      "infantry": 1,
+      "plane": 1,
+      "ship": 1,
+      "submarine": 1,
+      "tank": 1,
+      "vehicle": 1
+    },
+    "repairCost": 20,
+    "repairs": [
+      "infantry",
+      "tank",
+      "vehicle",
+      "ship",
+      "submarine"
+    ],
+    "resupplies": [
+      "infantry",
+      "tank",
+      "vehicle",
+      "ship",
+      "submarine"
+    ]
   }
 }

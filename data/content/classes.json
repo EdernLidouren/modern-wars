@@ -1,13 +1,15 @@
 {
+  "fortified_structure": {
+    "zone": true
+  },
   "helicopter": {},
   "infantry": {},
-  "ship": {},
-  "tank": {},
-  "vehicle": {},
   "light_structure": {
     "zone": true
   },
-  "fortified_structure": {
-    "zone": true
-  }
+  "plane": {},
+  "ship": {},
+  "submarine": {},
+  "tank": {},
+  "vehicle": {}
 }
