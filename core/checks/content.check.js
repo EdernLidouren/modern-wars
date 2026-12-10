@@ -45,10 +45,10 @@ export default function checkContent(run) {
     const content = validateContent(minimal());
     const expected = minimal();
     // Les champs facultatifs absents reçoivent leur valeur par défaut.
-    Object.assign(expected.units.scout, { vision: 1, capture: false, resupply: false, ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
+    Object.assign(expected.units.scout, { vision: 1, capture: false, resupplies: [], ammo: 0, cost: null, weapons: {}, transport: null, attackBonus: {}, defenseBonus: {} });
     expected.units.gunner.transport = null;
     expected.units.gunner.capture = false;
-    expected.units.gunner.resupply = false;
+    expected.units.gunner.resupplies = [];
     expected.units.gunner.cost = null;
     // Chaque arme d'une unité est résolue depuis la table, son coût en
     // munitions décidé par l'emplacement.
@@ -199,8 +199,11 @@ export default function checkContent(run) {
     refused("répare une classe inconnue", (raw) => (raw.zones.town.repairs = ["dragon"]));
     refused("réapprovisionne deux fois la même classe", (raw) => (raw.zones.town.resupplies = ["troop", "troop"]));
     refused("réparations : pas une liste", (raw) => (raw.zones.town.repairs = "troop"));
-    run("unité qui réapprovisionne : acceptée", true, validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, resupply: true } } }).units.scout.resupply);
-    refused("aptitude de réapprovisionnement non booléenne", (raw) => (raw.units.scout.resupply = 1));
+    run.same("unité qui réapprovisionne : acceptée", ["troop"], validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, resupplies: ["troop"] } } }).units.scout.resupplies);
+    refused("réapprovisionnement qui n'est pas une liste", (raw) => (raw.units.scout.resupplies = true));
+    refused("réapprovisionnement d'une classe inconnue", (raw) => (raw.units.scout.resupplies = ["ghost"]));
+    refused("réapprovisionnement d'une classe de zone", (raw) => (raw.units.scout.resupplies = ["structure"]));
+    refused("réapprovisionnement d'une classe en double", (raw) => (raw.units.scout.resupplies = ["troop", "troop"]));
     const carrier = (transport) => validateContent({ ...minimal(), units: { scout: { class: "troop", locomotion: "foot", movement: 3, transport } } }).units.scout.transport;
     run.same("transport : accepté, naval faux par défaut", { capacity: 2, locomotions: ["foot", "rotor"], naval: false }, carrier({ capacity: 2, locomotions: ["foot", "rotor"] }));
     run("transport naval : accepté", true, carrier({ capacity: 1, locomotions: ["foot"], naval: true }).naval);

@@ -93,9 +93,9 @@
 //                   défaut),
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
-//                   resupply?: vrai si l'unité réapprovisionne, en début de
-//                   tour, les unités adjacentes de sa faction et alliées
-//                   (faux par défaut),
+//                   resupplies?: les classes d'unité qu'elle réapprovisionne,
+//                   en début de tour, adjacentes de sa faction et alliées
+//                   ou à son bord, sans doublon ([] par défaut : aucune),
 //                   ammo?: réserve de munitions, entier >= 0 (0 par défaut),
 //                   cost?: coût de recrutement en fonds de guerre, entier
 //                   >= 0 (null par défaut : une unité qu'aucune zone ne
@@ -276,7 +276,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "resupply", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(unitClasses, entry.class)) fail(`${where} : classe d'unité « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -284,8 +284,10 @@ export function validateContent(raw) {
     if (!Number.isInteger(vision) || vision < 1) fail(`${where} : vision doit être un entier >= 1.`);
     const capture = entry.capture ?? false;
     if (typeof capture !== "boolean") fail(`${where} : capture doit être vrai ou faux.`);
-    const resupply = entry.resupply ?? false;
-    if (typeof resupply !== "boolean") fail(`${where} : resupply doit être vrai ou faux.`);
+    const resupplies = entry.resupplies ?? [];
+    if (!Array.isArray(resupplies)) fail(`${where} : resupplies doit être une liste de classes d'unité.`);
+    for (const listed of resupplies) if (!Object.hasOwn(unitClasses, listed)) fail(`${where}.resupplies : classe d'unité « ${listed} » inconnue.`);
+    if (new Set(resupplies).size !== resupplies.length) fail(`${where}.resupplies : une classe en double.`);
     const ammo = entry.ammo ?? 0;
     if (!Number.isInteger(ammo) || ammo < 0) fail(`${where} : ammo doit être un entier >= 0.`);
     const cost = entry.cost ?? null;
@@ -308,7 +310,7 @@ export function validateContent(raw) {
       movement: entry.movement,
       vision,
       capture,
-      resupply,
+      resupplies: [...resupplies],
       ammo,
       cost,
       weapons: armament,

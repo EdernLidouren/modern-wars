@@ -12,7 +12,11 @@
     },
     "production": 50,
     "recruits": [
-      "helicopter"
+      "transport_helicopter",
+      "attack_helicopter",
+      "interceptor",
+      "fighter",
+      "bomber"
     ],
     "repairCost": 30,
     "repairs": [
@@ -44,8 +48,18 @@
     "production": 50,
     "recruits": [
       "infantry",
+      "grenadier",
+      "biker",
+      "scout",
+      "engineer",
+      "artillery",
+      "anti_air_tank",
       "light_tank",
-      "engineer"
+      "tank_hunter",
+      "heavy_tank",
+      "missile_launcher",
+      "rocket_launcher",
+      "war_machine"
     ],
     "repairCost": 30,
     "repairs": [
@@ -159,7 +173,15 @@
     "production": 50,
     "recruits": [
       "corvette",
-      "landing_craft"
+      "landing_craft",
+      "patrol_boat",
+      "tugboat",
+      "commando",
+      "cruiser",
+      "destroyer",
+      "submarine",
+      "battleship",
+      "carrier"
     ],
     "repairCost": 30,
     "repairs": [

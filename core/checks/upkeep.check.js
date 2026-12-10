@@ -29,7 +29,8 @@ const content = validateContent({
   units: {
     grunt: { class: "troop", locomotion: "foot", movement: 3, capture: true, cost: 100 },
     tank: { class: "armor", locomotion: "tread", movement: 3, ammo: 4, cost: 300, weapons: { primary: "cannon" } },
-    truck: { class: "armor", locomotion: "tread", movement: 3, cost: 50, resupply: true },
+    truck: { class: "armor", locomotion: "tread", movement: 3, cost: 50, resupplies: ["troop", "armor"] },
+    medic: { class: "troop", locomotion: "foot", movement: 3, cost: 50, resupplies: ["troop"] },
   },
 });
 
@@ -158,6 +159,7 @@ export default function checkUpkeep(run) {
     run("à côté d'un camion allié : oui", 4, unit(upkeep(scene([["tank", "red", 5, 1, { ammo: 1 }], ["truck", "blue", 4, 1]])), 4).ammo);
     run("à côté d'un camion ennemi : non", 1, unit(upkeep(scene([["tank", "red", 5, 1, { ammo: 1 }], ["truck", "green", 4, 1]])), 4).ammo);
     run("en diagonale d'un camion : non", 1, unit(upkeep(scene([["tank", "red", 5, 1, { ammo: 1 }], ["truck", "red", 4, 0]])), 4).ammo);
+    run("à côté d'une source qui ne réapprovisionne pas sa classe : non", 1, unit(upkeep(scene([["tank", "red", 5, 1, { ammo: 1 }], ["medic", "red", 4, 1]])), 4).ammo);
     run("une unité alliée à côté de son camion : pas à son tour", 1, unit(upkeep(scene([["tank", "blue", 5, 1, { ammo: 1 }], ["truck", "red", 4, 1]])), 4).ammo);
     run.same("munitions déjà pleines : rien dans l'historique", [], added(scene([["tank", "red", 0, 0]]), upkeep(scene([["tank", "red", 0, 0]]))));
     // Le même tick répare et réapprovisionne : réparation d'abord.

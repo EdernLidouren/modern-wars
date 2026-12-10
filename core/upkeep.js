@@ -11,12 +11,13 @@
 //   2. ses zones abîmées, dans l'ordre de lecture, se réparent ;
 //   3. ses unités sont réapprovisionnées (munitions au maximum), gratuitement,
 //      sur une zone de sa faction ou alliée qui réapprovisionne leur classe,
-//      ou à côté d'une unité de sa faction ou alliée qui a l'aptitude
-//      `resupply`. Juste après chaque transport, son chargement : une unité
-//      à bord est réapprovisionnée quand son transport l'est, si la source
-//      la réapprovisionne aussi (une zone qui réapprovisionne sa classe, une
-//      unité qui réapprovisionne, toujours compatible), et par son
-//      transport s'il a lui-même l'aptitude. La réparation, elle, ne passe
+//      ou à côté d'une unité de sa faction ou alliée qui réapprovisionne
+//      leur classe (`resupplies`). Juste après chaque transport, son
+//      chargement : une unité à bord est réapprovisionnée à côté d'une
+//      source qui réapprovisionne SA classe (une zone sous son transport,
+//      qui réapprovisionne aussi la classe du transport, ou une unité
+//      adjacente au transport), et par son transport s'il réapprovisionne
+//      sa classe. La réparation, elle, ne passe
 //      pas au chargement (doc/rules.md/"Transport d'unités").
 // Une unité alliée posée sur l'une de ses zones attend le début du tour de
 // sa propre faction. Chaque réparation et chaque réapprovisionnement fait
@@ -101,9 +102,12 @@ function repairZones(state, content, factionId, rules) {
 function resupplyUnits(state, content, factionId) {
   // Les unités qui réapprovisionnent leurs voisines : de sa faction ou
   // alliées.
-  const suppliers = state.units.filter((unit) => content.units[unit.type].resupply && areAllied(state, unit.faction, factionId));
-  const besideSupplier = (unit) => suppliers.some((other) => other.id !== unit.id && Math.abs(other.x - unit.x) + Math.abs(other.y - unit.y) === 1);
+  const suppliers = state.units.filter((unit) => content.units[unit.type].resupplies.length > 0 && areAllied(state, unit.faction, factionId));
   const classOf = (unit) => content.units[unit.type].class;
+  // Une source adjacente à `unit` qui réapprovisionne la classe de `thing`
+  // (l'unité elle-même, ou une unité à son bord).
+  const besideSupplier = (unit, thing) =>
+    suppliers.some((other) => other.id !== unit.id && Math.abs(other.x - unit.x) + Math.abs(other.y - unit.y) === 1 && content.units[other.type].resupplies.includes(classOf(thing)));
   const needs = (unit) => unit.ammo < content.units[unit.type].ammo;
   let next = state;
   // L'unité `unitId` de la carte, ou l'unité `cargoId` à son bord, avec ses
@@ -122,17 +126,16 @@ function resupplyUnits(state, content, factionId) {
   for (const unit of byReadingOrder(state.units.filter((other) => other.faction === factionId))) {
     const zone = friendlyZoneUnder(state, unit);
     const zoneResupplies = (thing) => zone !== null && content.zones[zone.type].resupplies.includes(classOf(thing));
-    const beside = besideSupplier(unit);
-    if (needs(unit) && (zoneResupplies(unit) || beside)) {
+    if (needs(unit) && (zoneResupplies(unit) || besideSupplier(unit, unit))) {
       refill(unit.id);
       next = record(next, content, { kind: "resupply", unit: unitRef(unit), at: cellOf(unit) });
     }
     // Le chargement, raconté à la case de son transport.
-    const selfSupplied = content.units[unit.type].resupply;
     for (const carried of unit.cargo) {
       if (!needs(carried)) continue;
       const byZone = zoneResupplies(unit) && zoneResupplies(carried);
-      if (!byZone && !beside && !selfSupplied) continue;
+      const selfSupplied = content.units[unit.type].resupplies.includes(classOf(carried));
+      if (!byZone && !besideSupplier(unit, carried) && !selfSupplied) continue;
       refill(unit.id, carried.id);
       next = record(next, content, { kind: "resupply", unit: unitRef(carried), at: cellOf(unit) });
     }

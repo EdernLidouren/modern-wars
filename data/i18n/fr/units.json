@@ -1,32 +1,176 @@
 {
+  "unit.anti_air_tank.description": "Un tank très mobile conçu pour neutraliser les cibles aériennes. Il n'est malgré tout pas sans défense face aux menaces terrestres.",
+  "unit.anti_air_tank.name": {
+    "base": "tank antiaérien",
+    "gender": "m",
+    "plural": "tanks antiaériens"
+  },
+  "unit.artillery.description": "Un véhicule fragile capable de faire feu à bonne distance. Il est en revanche sans défense face aux autres unités.",
+  "unit.artillery.name": {
+    "base": "artillerie",
+    "gender": "f",
+    "plural": "artilleries"
+  },
+  "unit.attack_helicopter.description": "Cet hélicoptère embarque des missiles air-sol qui lui permettent de s'attaquer aux unités terrestres et navales.",
+  "unit.attack_helicopter.name": {
+    "base": "hélicoptère d'attaque",
+    "gender": "m",
+    "plural": "hélicoptères d'attaque"
+  },
+  "unit.battleship.description": "Ce navire lourdement armé peut tirer à longue distance et atteindre des cibles navales comme terrestres. Il est en revanche sans défense face aux unités aériennes, et particulièrement sensible aux torpilles des sous-marins.",
+  "unit.battleship.name": {
+    "base": "cuirassé",
+    "gender": "m",
+    "plural": "cuirassés"
+  },
+  "unit.biker.description": "Rapides et légers, les motards peuvent facilement capturer des zones.",
+  "unit.biker.name": {
+    "base": "motard",
+    "gender": "m",
+    "plural": "motards"
+  },
+  "unit.bomber.description": "Un avion capable de larguer des bombes particulièrement puissantes sur les unités terrestres et navales. Il est néanmoins sans défense face aux autres avions.",
+  "unit.bomber.name": {
+    "base": "bombardier",
+    "gender": "m",
+    "plural": "bombardiers"
+  },
+  "unit.carrier.description": "Une plateforme navale mobile, presque une ville, capable d'accueillir, de réapprovisionner et de réparer les unités aériennes, qu'elle peut déployer en un éclair. Elle peut également produire des hydravions.",
+  "unit.carrier.name": {
+    "base": "porte-avions",
+    "gender": "m",
+    "plural": "porte-avions"
+  },
+  "unit.commando.description": "Une troupe d'infanterie légère, capable d'évoluer aussi bien sur terre que dans l'eau, et de capturer des zones.",
+  "unit.commando.name": {
+    "base": "commando",
+    "gender": "m",
+    "plural": "commandos"
+  },
+  "unit.corvette.description": "Un navire léger, fragile mais rapide, qui peut transporter une unité d'infanterie.",
   "unit.corvette.name": {
     "base": "corvette",
     "gender": "f",
     "plural": "corvettes"
   },
+  "unit.cruiser.description": "Un navire polyvalent, capable de se mesurer aux unités aériennes comme navales. Il s'avère particulièrement bien armé contre les sous-marins, et peut accueillir et réapprovisionner un hélicoptère.",
+  "unit.cruiser.name": {
+    "base": "croiseur",
+    "gender": "m",
+    "plural": "croiseurs"
+  },
+  "unit.destroyer.description": "Spécialisé dans l'élimination des autres navires, ce bâtiment ne craint que les sous-marins et les unités aériennes.",
+  "unit.destroyer.name": {
+    "base": "destroyer",
+    "gender": "m",
+    "plural": "destroyers"
+  },
+  "unit.engineer.description": "Un véhicule rapide capable de transporter une unité d'infanterie et de réapprovisionner les unités alliées proches. Il n'a en revanche aucune arme.",
   "unit.engineer.name": {
     "base": "génie",
     "gender": "m",
     "plural": "génies"
   },
-  "unit.helicopter.name": {
-    "base": "hélicoptère",
+  "unit.fighter.description": "La plus rapide des unités aériennes. Le chasseur se spécialise dans l'élimination des avions et des hélicoptères.",
+  "unit.fighter.name": {
+    "base": "chasseur",
     "gender": "m",
-    "plural": "hélicoptères"
+    "plural": "chasseurs"
   },
+  "unit.grenadier.description": "Une troupe d'infanterie plus lourdement armée contre les véhicules. Plus lente que l'infanterie régulière, elle peut également capturer des points stratégiques.",
+  "unit.grenadier.name": {
+    "base": "grenadier",
+    "gender": "m",
+    "plural": "grenadiers"
+  },
+  "unit.heavy_tank.description": "Un char d'assaut lourdement blindé et équipé.",
+  "unit.heavy_tank.name": {
+    "base": "tank lourd",
+    "gender": "m",
+    "plural": "tanks lourds"
+  },
+  "unit.infantry.description": "Une troupe légère et mobile, capable de capturer les points stratégiques.",
   "unit.infantry.name": {
     "base": "infanterie",
     "gender": "f",
     "plural": "infanteries"
   },
+  "unit.interceptor.description": "Un avion léger et polyvalent, capable de harceler les unités terrestres et navales. Peu puissant en général, il s'avère relativement efficace contre les hélicoptères.",
+  "unit.interceptor.name": {
+    "base": "intercepteur",
+    "gender": "m",
+    "plural": "intercepteurs"
+  },
+  "unit.landing_craft.description": "Un navire de fort tonnage, capable de transporter deux unités terrestres. Il n'embarque aucun armement.",
   "unit.landing_craft.name": {
     "base": "chaland",
     "gender": "m",
     "plural": "chalands"
   },
+  "unit.light_tank.description": "Un char d'assaut au blindage léger, qui lui permet une bonne mobilité.",
   "unit.light_tank.name": {
     "base": "tank léger",
     "gender": "m",
     "plural": "tanks légers"
+  },
+  "unit.missile_launcher.description": "Un véhicule spécialisé dans le lancement de missiles antiaériens particulièrement puissants. Il est sans défense face aux autres unités et nécessite une portée minimale.",
+  "unit.missile_launcher.name": {
+    "base": "lance-missiles",
+    "gender": "m",
+    "plural": "lance-missiles"
+  },
+  "unit.patrol_boat.description": "Un navire léger, fait pour harceler les unités terrestres proches des côtes. Il ne peut pas se déplacer et attaquer dans le même tour, mais riposte au contact et atteint aussi les cibles navales.",
+  "unit.patrol_boat.name": {
+    "base": "patrouilleur",
+    "gender": "m",
+    "plural": "patrouilleurs"
+  },
+  "unit.rocket_launcher.description": "Assez fragile et peu mobile hors des routes, ce véhicule est toutefois capable de tirer des projectiles particulièrement puissants contre les unités aussi bien terrestres que navales.",
+  "unit.rocket_launcher.name": {
+    "base": "lance-roquettes",
+    "gender": "m",
+    "plural": "lance-roquettes"
+  },
+  "unit.scout.description": "Une unité véhiculée alliant rapidité et excellente vision. Ses fusées éclairantes dévoilent les cases hors de vue ainsi que les unités cachées.",
+  "unit.scout.name": {
+    "base": "éclaireur",
+    "gender": "m",
+    "plural": "éclaireurs"
+  },
+  "unit.seaplane.description": "Un avion produit par un porte-avions. Fragile, mais à l'armement aussi puissant que polyvalent.",
+  "unit.seaplane.name": {
+    "base": "hydravion",
+    "gender": "m",
+    "plural": "hydravions"
+  },
+  "unit.submarine.description": "Caché sous l'eau ou affleurant à la surface, ce sous-marin inflige de lourds dégâts aux navires et aux autres sous-marins avec ses torpilles.",
+  "unit.submarine.name": {
+    "base": "sous-marin",
+    "gender": "m",
+    "plural": "sous-marins"
+  },
+  "unit.tank_hunter.description": "Un véhicule à l'armement antichar, qui tire de près comme de loin. Il ne peut pas se déplacer et attaquer dans le même tour, mais riposte au contact.",
+  "unit.tank_hunter.name": {
+    "base": "antichar",
+    "gender": "m",
+    "plural": "antichars"
+  },
+  "unit.transport_helicopter.description": "Un hélicoptère spécialisé dans le transport de troupes d'infanterie. Il ne possède aucune arme.",
+  "unit.transport_helicopter.name": {
+    "base": "hélicoptère de transport",
+    "gender": "m",
+    "plural": "hélicoptères de transport"
+  },
+  "unit.tugboat.description": "Ce navire peut transporter et réparer un autre navire, et réapprovisionne les navires adjacents. Il n'embarque aucun armement.",
+  "unit.tugboat.name": {
+    "base": "remorqueur",
+    "gender": "m",
+    "plural": "remorqueurs"
+  },
+  "unit.war_machine.description": "Une monstruosité au blindage épais et aux canons démesurés.",
+  "unit.war_machine.name": {
+    "base": "machine de guerre",
+    "gender": "f",
+    "plural": "machines de guerre"
   }
 }

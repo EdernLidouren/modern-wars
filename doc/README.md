@@ -8,7 +8,7 @@ code vit dans les en-têtes de fichiers ; la doc y renvoie plutôt que de le rec
 | Document | Domaine |
 |---|---|
 | [`rules.md`](rules.md) | Les règles du jeu de base : tour, victoire, déplacements, traversée, visibilité et furtivité, événements, unités, zones, réparation, capture, combat, transport, règles réglables, extensions prévues. La référence de ce que le core doit faire. |
-| [`content.md`](content.md) | Le contenu du jeu (terrains, locomotions, unités) : fichiers de données, chargement, validation au chargement, champs de chaque table, noms traduits, ajout d'une entrée, contenu de test. |
+| [`content.md`](content.md) | Le contenu du jeu (terrains, locomotions, unités) : fichiers de données, chargement, validation au chargement, champs de chaque table, noms traduits, ajout d'une entrée, contenu définitif. |
 | [`maps.md`](maps.md) | Les cartes et l'état de partie : format d'une carte, validation au chargement, champs de l'état, ids d'unité, invariants, relecture. |
 | [`getting-started.md`](getting-started.md) | Les recettes : lancer le jeu, partir du kit pour un projet, où mettre les règles du jeu, ajouter un menu, un écran, une table de touches, un texte, une préférence, un son, rajouter un mode debug. Par là qu'on commence. |
 | [`map-analysis.md`](map-analysis.md) | L'analyse de la carte, commune au joueur et à l'IA : les outils de grille, les régions d'accès par locomotion ; plus tard les régions de terrain, les groupes d'unités, les passages. |

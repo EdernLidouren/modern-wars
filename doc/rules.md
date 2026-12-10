@@ -434,7 +434,8 @@ l'événement.
 - **Sources, unités** : en début de tour, chaque unité qui a l'aptitude de
   réapprovisionnement l'applique aux unités compatibles adjacentes (jamais en
   diagonale) et à celles qu'elle transporte (voir « Transport d'unités »). La compatibilité englobe les
-  unités de sa faction et alliées ; elle pourra porter sur certaines classes. Une
+  unités de sa faction et alliées, des classes que l'unité réapprovisionne : toutes
+  pour le génie, les navires et sous-marins pour le remorqueur. Une
   aptitude de réparation portée par une unité suivra le même modèle, le jour où une
   unité en aura besoin.
 - **Valeurs** : `config/rules.js` (`repairAmount`, `repairStep`,

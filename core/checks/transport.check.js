@@ -43,7 +43,7 @@ const content = validateContent({
     soldier: { class: "troop", locomotion: "foot", movement: 3, ammo: 2, weapons: { primary: "rifle" }, cost: 100 },
     truck: { class: "wheel", locomotion: "wheels", movement: 5, transport: { capacity: 1, locomotions: ["foot"] }, cost: 200 },
     barge: { class: "boat", locomotion: "hull", movement: 5, transport: { capacity: 2, locomotions: ["foot", "wheels"], naval: true } },
-    supplier: { class: "wheel", locomotion: "wheels", movement: 5, resupply: true, transport: { capacity: 1, locomotions: ["foot"] } },
+    supplier: { class: "wheel", locomotion: "wheels", movement: 5, resupplies: ["troop", "wheel", "boat"], transport: { capacity: 1, locomotions: ["foot"] } },
     gunboat: { class: "boat", locomotion: "hull", movement: 5, ammo: 3, weapons: { primary: "cannon" } },
   },
 });

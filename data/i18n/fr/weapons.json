@@ -1,8 +1,4 @@
 {
-  "weapon.air_missiles.name": {
-    "base": "missiles air-sol",
-    "gender": "m"
-  },
   "weapon.air_to_air_missiles.name": {
     "base": "missiles air-air",
     "gender": "m"
@@ -71,14 +67,6 @@
     "base": "mitrailleuse d'intercepteur",
     "gender": "f"
   },
-  "weapon.light_cannon.name": {
-    "base": "canon léger",
-    "gender": "m"
-  },
-  "weapon.light_machine_gun.name": {
-    "base": "mitrailleuse légère",
-    "gender": "f"
-  },
   "weapon.light_naval_gun.name": {
     "base": "canon naval léger",
     "gender": "m"
@@ -93,10 +81,6 @@
   },
   "weapon.oversized_gun.name": {
     "base": "canon démesuré",
-    "gender": "m"
-  },
-  "weapon.rifle.name": {
-    "base": "fusil",
     "gender": "m"
   },
   "weapon.rockets.name": {

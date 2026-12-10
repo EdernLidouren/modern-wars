@@ -112,7 +112,7 @@ function abilityLines(content, unitType) {
   const type = content.units[unitType];
   const lines = [];
   if (type.capture) lines.push(t("game.sheet.captures"));
-  if (type.resupply) lines.push(t("game.sheet.resupply"));
+  if (type.resupplies.length > 0) lines.push(t("game.sheet.resupply", { classes: type.resupplies.map((id) => t(`class.${id}.name`)) }));
   if (type.transport) {
     const { capacity, locomotions, naval } = type.transport;
     lines.push(t("game.sheet.transport", { capacity, locomotions: locomotions.map((id) => t(`locomotion.${id}.name`)) }));

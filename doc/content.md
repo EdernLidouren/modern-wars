@@ -61,7 +61,7 @@ valeur par défaut à la validation : le registre a toujours tous ses champs.
 | `units` | `movement` | points de mouvement par tour, entier d'au moins 1 |
 | `units` | `vision` | facultatif, 1 par défaut : son champ de vision en cases, entier d'au moins 1 |
 | `units` | `capture` | facultatif, `false` par défaut : l'unité capture les zones, et peut donc traverser une zone ennemie et s'y arrêter (`doc/rules.md`/"Empilement et traversée") |
-| `units` | `resupply` | facultatif, `false` par défaut : l'unité réapprovisionne, en début de tour, les unités adjacentes de sa faction et alliées, et celles qu'elle transporte |
+| `units` | `resupplies` | facultatif, aucune par défaut : les classes d'unité qu'elle réapprovisionne, en début de tour, adjacentes de sa faction et alliées, et à son bord, sans doublon |
 | `units` | `transport` | facultatif, `null` par défaut : l'unité en transporte d'autres (`doc/rules.md`/"Transport d'unités"), `{ capacity, locomotions, naval? }` : au plus `capacity` (entier d'au moins 1), dont la locomotion est dans `locomotions` (au moins une, sans doublon) ; `naval` (faux par défaut) : n'embarque et ne débarque que sur un sol `landing` (`{ "capacity": 2, "locomotions": ["infantry", "tank"], "naval": true }`) |
 | `units` | `ammo` | facultatif, 0 par défaut : la réserve de munitions, une seule jauge pour toutes les armes ; au moins 1 pour une unité qui a une arme principale |
 | `units` | `cost` | facultatif, `null` par défaut : le coût de recrutement en fonds de guerre, entier d'au moins 0. Sans coût, seule une zone qui lui donne un prix (`prices`) peut recruter l'unité. |
@@ -144,11 +144,11 @@ le signale.
 3. `node tools/verify.js` : la validation et les noms sont vérifiés par le domaine
    `content` (`core/checks/content.check.js`).
 
-## Le contenu définitif et le contenu de test
+## Le contenu définitif
 
-Le contenu définitif remplace le contenu de test table par table. Sa source : les
-fiches de l'ancien portage, revues par l'utilisateur (protection × 10 pour la
-couverture, coûts de recrutement ÷ 10, sans carburant ni trains).
+Sa source : les fiches de l'ancien portage, revues par l'utilisateur (protection × 10
+pour la couverture, coûts de recrutement ÷ 10, sans carburant ni trains). Toutes les
+valeurs restent à éprouver en jeu.
 
 - **Terrains et zones : définitifs.** 17 terrains : plaine, forêt, route, montagne,
   falaise, rivière, pont de rivière, marécage, lande, terre brûlée, ruines, plage, mer,
@@ -170,11 +170,22 @@ couverture, coûts de recrutement ÷ 10, sans carburant ni trains).
   dégâts contre les zones sont nouveaux, l'ancien jeu n'attaquait pas les zones :
   bombes, canons navals, roquettes et obus en tête, les canons de char ensuite, rien
   pour les armes légères ni les armes antiaériennes ou antinavires.
-- **Unités : encore de test**, en attendant leur tour : infanterie (qui
-  capture), tank léger, hélicoptère, corvette, génie (un véhicule sans arme qui
-  réapprovisionne ses voisines et transporte une infanterie), chaland (un transport
-  naval sans arme, deux places pour l'infanterie, les véhicules et les tanks). Les
-  zones ne recrutent qu'elles. Leurs valeurs sont provisoires, comme les quatre armes
-  de test qu'elles sont seules à porter (fusil, canon léger, mitrailleuse légère,
-  missiles de l'hélicoptère) : de quoi vérifier que le combat fonctionne, sans rien
-  d'équilibré.
+- **Unités** : 29 unités.
+  - Base : infanterie, grenadier, motard, éclaireur, génie, artillerie, tank
+    antiaérien, tank léger, antichar, tank lourd, lance-missiles, lance-roquettes,
+    machine de guerre.
+  - Aéroport : hélicoptères de transport et d'attaque, intercepteur, chasseur,
+    bombardier.
+  - Port : corvette, chaland, patrouilleur, remorqueur, commando, croiseur, destroyer,
+    sous-marin, cuirassé, porte-avions.
+  - L'hydravion existe, mais rien ne le recrute encore : il viendra avec la production
+    du porte-avions.
+  - Capturent : infanterie, grenadier, motard, commando. Transportent : génie,
+    hélicoptère de transport et corvette (une infanterie ou un commando), chaland (deux
+    unités terrestres), croiseur (un hélicoptère), porte-avions (deux avions ou
+    hélicoptères), remorqueur (un navire ou un sous-marin). Réapprovisionnent : génie
+    (toutes les classes), croiseur (les hélicoptères), porte-avions (les avions et
+    hélicoptères), remorqueur (les navires et sous-marins).
+  - Pas encore en place, et dits par les descriptions : la plongée du sous-marin, les
+    fusées de l'éclaireur, la production, la réparation et le décollage du porte-avions,
+    la réparation du remorqueur, la vision de l'infanterie en montagne.

@@ -1,26 +1,147 @@
 {
+  "unit.anti_air_tank.description": "A highly mobile tank built to take down air targets. It is still not defenseless against ground threats.",
+  "unit.anti_air_tank.name": {
+    "base": "anti-air tank",
+    "plural": "anti-air tanks"
+  },
+  "unit.artillery.description": "A fragile vehicle able to fire from a good distance. It is, however, defenseless against other units.",
+  "unit.artillery.name": {
+    "base": "artillery",
+    "plural": "artillery"
+  },
+  "unit.attack_helicopter.description": "This helicopter carries air-to-ground missiles that let it strike ground and naval units.",
+  "unit.attack_helicopter.name": {
+    "base": "attack helicopter",
+    "plural": "attack helicopters"
+  },
+  "unit.battleship.description": "This heavily armed ship fires at long range and can hit naval and ground targets alike. It is, however, defenseless against air units, and especially vulnerable to submarine torpedoes.",
+  "unit.battleship.name": {
+    "base": "battleship",
+    "plural": "battleships"
+  },
+  "unit.biker.description": "Fast and light, bikers can easily capture zones.",
+  "unit.biker.name": {
+    "base": "biker",
+    "plural": "bikers"
+  },
+  "unit.bomber.description": "A plane able to drop particularly powerful bombs on ground and naval units. It is, however, defenseless against other aircraft.",
+  "unit.bomber.name": {
+    "base": "bomber",
+    "plural": "bombers"
+  },
+  "unit.carrier.description": "A mobile naval platform, almost a city, able to host, resupply and repair air units, which it can deploy in a flash. It can also produce seaplanes.",
+  "unit.carrier.name": {
+    "base": "aircraft carrier",
+    "plural": "aircraft carriers"
+  },
+  "unit.commando.description": "A light infantry troop, able to move on land and through water alike, and to capture zones.",
+  "unit.commando.name": {
+    "base": "commando",
+    "plural": "commandos"
+  },
+  "unit.corvette.description": "A light ship, fragile but fast, that can carry one infantry unit.",
   "unit.corvette.name": {
     "base": "corvette",
     "plural": "corvettes"
   },
+  "unit.cruiser.description": "A versatile ship, able to take on air and naval units alike. It is especially well armed against submarines, and can host and resupply a helicopter.",
+  "unit.cruiser.name": {
+    "base": "cruiser",
+    "plural": "cruisers"
+  },
+  "unit.destroyer.description": "Specialized in destroying other ships, this vessel fears only submarines and air units.",
+  "unit.destroyer.name": {
+    "base": "destroyer",
+    "plural": "destroyers"
+  },
+  "unit.engineer.description": "A fast vehicle able to carry an infantry unit and resupply nearby allied units. It has no weapons, however.",
   "unit.engineer.name": {
     "base": "engineer",
     "plural": "engineers"
   },
-  "unit.helicopter.name": {
-    "base": "helicopter",
-    "plural": "helicopters"
+  "unit.fighter.description": "The fastest of the air units. The fighter specializes in taking down planes and helicopters.",
+  "unit.fighter.name": {
+    "base": "fighter",
+    "plural": "fighters"
   },
+  "unit.grenadier.description": "An infantry troop more heavily armed against vehicles. Slower than regular infantry, it can also capture strategic points.",
+  "unit.grenadier.name": {
+    "base": "grenadier",
+    "plural": "grenadiers"
+  },
+  "unit.heavy_tank.description": "A heavily armored and equipped battle tank.",
+  "unit.heavy_tank.name": {
+    "base": "heavy tank",
+    "plural": "heavy tanks"
+  },
+  "unit.infantry.description": "A light, mobile troop able to capture strategic points.",
   "unit.infantry.name": {
     "base": "infantry",
     "plural": "infantry"
   },
+  "unit.interceptor.description": "A light, versatile plane able to harass ground and naval units. Not very powerful overall, it proves fairly effective against helicopters.",
+  "unit.interceptor.name": {
+    "base": "interceptor",
+    "plural": "interceptors"
+  },
+  "unit.landing_craft.description": "A heavy-tonnage ship able to carry two ground units. It carries no weapons.",
   "unit.landing_craft.name": {
     "base": "landing craft",
     "plural": "landing craft"
   },
+  "unit.light_tank.description": "A battle tank with light armor that gives it good mobility.",
   "unit.light_tank.name": {
     "base": "light tank",
     "plural": "light tanks"
+  },
+  "unit.missile_launcher.description": "A vehicle specialized in launching particularly powerful anti-air missiles. It is defenseless against other units and needs a minimum range.",
+  "unit.missile_launcher.name": {
+    "base": "missile launcher",
+    "plural": "missile launchers"
+  },
+  "unit.patrol_boat.description": "A light ship built to harass ground units near the coast. It cannot move and attack in the same turn, but fights back at close range and can also hit naval targets.",
+  "unit.patrol_boat.name": {
+    "base": "patrol boat",
+    "plural": "patrol boats"
+  },
+  "unit.rocket_launcher.description": "Rather fragile and slow off-road, this vehicle can nonetheless fire particularly powerful projectiles at ground and naval units alike.",
+  "unit.rocket_launcher.name": {
+    "base": "rocket launcher",
+    "plural": "rocket launchers"
+  },
+  "unit.scout.description": "A motorized unit combining speed and excellent vision. Its flares reveal cells out of sight as well as hidden units.",
+  "unit.scout.name": {
+    "base": "scout",
+    "plural": "scouts"
+  },
+  "unit.seaplane.description": "A plane produced by an aircraft carrier. Fragile, but with weaponry as powerful as it is versatile.",
+  "unit.seaplane.name": {
+    "base": "seaplane",
+    "plural": "seaplanes"
+  },
+  "unit.submarine.description": "Hidden underwater or skimming the surface, this submarine deals heavy damage to ships and other submarines with its torpedoes.",
+  "unit.submarine.name": {
+    "base": "submarine",
+    "plural": "submarines"
+  },
+  "unit.tank_hunter.description": "A vehicle with anti-tank weaponry, firing at close and long range. It cannot move and attack in the same turn, but fights back at close range.",
+  "unit.tank_hunter.name": {
+    "base": "tank hunter",
+    "plural": "tank hunters"
+  },
+  "unit.transport_helicopter.description": "A helicopter specialized in carrying infantry troops. It has no weapons.",
+  "unit.transport_helicopter.name": {
+    "base": "transport helicopter",
+    "plural": "transport helicopters"
+  },
+  "unit.tugboat.description": "This ship can carry and repair another ship, and resupplies adjacent ships. It carries no weapons.",
+  "unit.tugboat.name": {
+    "base": "tugboat",
+    "plural": "tugboats"
+  },
+  "unit.war_machine.description": "A monstrosity with thick armor and oversized guns.",
+  "unit.war_machine.name": {
+    "base": "war machine",
+    "plural": "war machines"
   }
 }

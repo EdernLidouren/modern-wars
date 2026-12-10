@@ -127,7 +127,7 @@
   "game.sheet.repair_cost": "Se répare pour {cost} par tranche.",
   "game.sheet.repairs": "Répare {classes, list}.",
   "game.sheet.resupplies": "Réapprovisionne {classes, list}.",
-  "game.sheet.resupply": "Réapprovisionne les unités adjacentes.",
+  "game.sheet.resupply": "Réapprovisionne : {classes, list}.",
   "game.sheet.transport": "Transporte jusqu'à {capacity, plural, one {# unité} other {# unités}} : {locomotions, list, or}.",
   "game.spotted": "Repérage : {units, list}.",
   "game.stayed": "Sur place.",

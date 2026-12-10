@@ -1,78 +1,485 @@
 {
-  "corvette": {
+  "anti_air_tank": {
+    "ammo": 6,
+    "class": "tank",
+    "cost": 700,
+    "defenseBonus": {
+      "helicopter": 85,
+      "infantry": 25,
+      "plane": 15,
+      "ship": 5
+    },
+    "locomotion": "tank",
+    "movement": 6,
+    "vision": 3,
+    "weapons": {
+      "primary": "anti_air_gun"
+    }
+  },
+  "artillery": {
+    "ammo": 6,
+    "class": "vehicle",
+    "cost": 600,
+    "defenseBonus": {
+      "infantry": 40,
+      "ship": 30
+    },
+    "locomotion": "tank",
+    "movement": 5,
+    "vision": 3,
+    "weapons": {
+      "primary": "shells"
+    }
+  },
+  "attack_helicopter": {
+    "ammo": 6,
+    "class": "helicopter",
+    "cost": 900,
+    "defenseBonus": {
+      "infantry": 50
+    },
+    "locomotion": "helicopter",
+    "movement": 6,
+    "vision": 2,
+    "weapons": {
+      "primary": "air_to_ground_missiles",
+      "secondary": "helicopter_machine_gun"
+    }
+  },
+  "battleship": {
+    "ammo": 6,
     "class": "ship",
+    "cost": 2000,
+    "defenseBonus": {
+      "ship": 65,
+      "tank": 40,
+      "vehicle": 40
+    },
     "locomotion": "ship",
     "movement": 5,
-    "vision": 4,
-    "ammo": 6,
+    "vision": 3,
     "weapons": {
       "primary": "naval_cannon"
-    },
-    "cost": 1000
+    }
   },
-  "engineer": {
-    "class": "vehicle",
+  "biker": {
+    "capture": true,
+    "class": "infantry",
+    "cost": 250,
+    "defenseBonus": {
+      "infantry": 15
+    },
     "locomotion": "vehicle",
+    "movement": 5,
+    "vision": 2,
+    "weapons": {
+      "secondary": "machine_gun"
+    }
+  },
+  "bomber": {
+    "ammo": 6,
+    "class": "plane",
+    "cost": 2000,
+    "locomotion": "plane",
     "movement": 7,
-    "vision": 1,
-    "resupply": true,
-    "cost": 500,
+    "vision": 3,
+    "weapons": {
+      "primary": "bombs"
+    }
+  },
+  "carrier": {
+    "class": "ship",
+    "cost": 2500,
+    "defenseBonus": {
+      "ship": 20,
+      "tank": 30,
+      "vehicle": 30
+    },
+    "locomotion": "ship",
+    "movement": 5,
+    "resupplies": [
+      "helicopter",
+      "plane"
+    ],
+    "transport": {
+      "capacity": 2,
+      "locomotions": [
+        "helicopter",
+        "plane"
+      ]
+    },
+    "vision": 4,
+    "weapons": {
+      "secondary": "anti_air_machine_gun"
+    }
+  },
+  "commando": {
+    "capture": true,
+    "class": "infantry",
+    "cost": 300,
+    "defenseBonus": {
+      "infantry": 15
+    },
+    "locomotion": "amphibious",
+    "movement": 2,
+    "vision": 2,
+    "weapons": {
+      "secondary": "machine_gun"
+    }
+  },
+  "corvette": {
+    "ammo": 1,
+    "class": "ship",
+    "cost": 400,
+    "locomotion": "ship",
+    "movement": 7,
     "transport": {
       "capacity": 1,
       "locomotions": [
-        "infantry"
-      ]
+        "infantry",
+        "amphibious"
+      ],
+      "naval": true
+    },
+    "vision": 2,
+    "weapons": {
+      "primary": "anti_ship_missiles"
     }
   },
-  "helicopter": {
-    "class": "helicopter",
-    "locomotion": "helicopter",
-    "movement": 6,
-    "vision": 3,
-    "ammo": 6,
-    "weapons": {
-      "primary": "air_missiles",
-      "secondary": "heavy_machine_gun"
+  "cruiser": {
+    "ammo": 9,
+    "class": "ship",
+    "cost": 1400,
+    "defenseBonus": {
+      "helicopter": 60,
+      "plane": 60,
+      "submarine": 70,
+      "tank": 40,
+      "vehicle": 30
     },
-    "cost": 800
+    "locomotion": "ship",
+    "movement": 6,
+    "resupplies": [
+      "helicopter"
+    ],
+    "transport": {
+      "capacity": 1,
+      "locomotions": [
+        "helicopter"
+      ]
+    },
+    "vision": 5,
+    "weapons": {
+      "primary": "anti_ship_missiles",
+      "secondary": "heavy_anti_air_machine_gun"
+    }
+  },
+  "destroyer": {
+    "ammo": 9,
+    "class": "ship",
+    "cost": 1400,
+    "defenseBonus": {
+      "helicopter": 10,
+      "plane": 10,
+      "ship": 70,
+      "tank": 50,
+      "vehicle": 30
+    },
+    "locomotion": "ship",
+    "movement": 7,
+    "vision": 2,
+    "weapons": {
+      "primary": "cruise_missile"
+    }
+  },
+  "engineer": {
+    "class": "vehicle",
+    "cost": 500,
+    "defenseBonus": {
+      "helicopter": 10,
+      "infantry": 20,
+      "plane": 5,
+      "tank": 5,
+      "vehicle": 10
+    },
+    "locomotion": "tank",
+    "movement": 6,
+    "resupplies": [
+      "infantry",
+      "vehicle",
+      "tank",
+      "plane",
+      "helicopter",
+      "ship",
+      "submarine"
+    ],
+    "transport": {
+      "capacity": 1,
+      "locomotions": [
+        "infantry",
+        "amphibious"
+      ]
+    },
+    "vision": 1
+  },
+  "fighter": {
+    "ammo": 6,
+    "class": "plane",
+    "cost": 1700,
+    "locomotion": "plane",
+    "movement": 9,
+    "vision": 5,
+    "weapons": {
+      "primary": "air_to_air_missiles"
+    }
+  },
+  "grenadier": {
+    "ammo": 3,
+    "attackBonus": {
+      "tank": 5
+    },
+    "capture": true,
+    "class": "infantry",
+    "cost": 250,
+    "defenseBonus": {
+      "infantry": 15
+    },
+    "locomotion": "infantry",
+    "movement": 2,
+    "vision": 2,
+    "weapons": {
+      "primary": "bazooka",
+      "secondary": "machine_gun"
+    }
+  },
+  "heavy_tank": {
+    "ammo": 5,
+    "class": "tank",
+    "cost": 1200,
+    "defenseBonus": {
+      "helicopter": 15,
+      "infantry": 70,
+      "plane": 15,
+      "ship": 25,
+      "tank": 45,
+      "vehicle": 15
+    },
+    "locomotion": "tank",
+    "movement": 5,
+    "vision": 2,
+    "weapons": {
+      "primary": "heavy_tank_gun",
+      "secondary": "heavy_machine_gun"
+    }
   },
   "infantry": {
+    "capture": true,
     "class": "infantry",
+    "cost": 150,
     "locomotion": "infantry",
     "movement": 3,
     "vision": 2,
-    "capture": true,
     "weapons": {
-      "secondary": "rifle"
-    },
-    "cost": 150
+      "secondary": "assault_rifle"
+    }
+  },
+  "interceptor": {
+    "ammo": 9,
+    "class": "plane",
+    "cost": 1300,
+    "locomotion": "plane",
+    "movement": 8,
+    "vision": 4,
+    "weapons": {
+      "primary": "interceptor_machine_gun"
+    }
   },
   "landing_craft": {
     "class": "ship",
+    "cost": 700,
     "locomotion": "ship",
     "movement": 6,
-    "vision": 1,
     "transport": {
       "capacity": 2,
       "locomotions": [
         "infantry",
+        "amphibious",
         "vehicle",
         "tank"
       ],
       "naval": true
     },
-    "cost": 800
+    "vision": 1
   },
   "light_tank": {
+    "ammo": 6,
     "class": "tank",
+    "cost": 700,
+    "defenseBonus": {
+      "helicopter": 10,
+      "infantry": 30,
+      "plane": 10,
+      "ship": 10,
+      "tank": 30,
+      "vehicle": 10
+    },
     "locomotion": "tank",
     "movement": 6,
     "vision": 3,
-    "ammo": 6,
     "weapons": {
-      "primary": "light_cannon",
-      "secondary": "light_machine_gun"
+      "primary": "tank_gun",
+      "secondary": "machine_gun"
+    }
+  },
+  "missile_launcher": {
+    "ammo": 5,
+    "class": "vehicle",
+    "cost": 1200,
+    "defenseBonus": {
+      "helicopter": 25,
+      "infantry": 30,
+      "plane": 20,
+      "ship": 15
     },
-    "cost": 600
+    "locomotion": "vehicle",
+    "movement": 5,
+    "vision": 5,
+    "weapons": {
+      "primary": "anti_air_missiles"
+    }
+  },
+  "patrol_boat": {
+    "ammo": 5,
+    "class": "ship",
+    "cost": 1100,
+    "locomotion": "ship",
+    "movement": 5,
+    "vision": 3,
+    "weapons": {
+      "primary": "light_naval_gun"
+    }
+  },
+  "rocket_launcher": {
+    "ammo": 5,
+    "class": "vehicle",
+    "cost": 1500,
+    "defenseBonus": {
+      "infantry": 15,
+      "ship": 15
+    },
+    "locomotion": "vehicle",
+    "movement": 5,
+    "vision": 3,
+    "weapons": {
+      "primary": "rockets"
+    }
+  },
+  "scout": {
+    "class": "vehicle",
+    "cost": 400,
+    "defenseBonus": {
+      "infantry": 60
+    },
+    "locomotion": "vehicle",
+    "movement": 8,
+    "vision": 5,
+    "weapons": {
+      "secondary": "machine_gun"
+    }
+  },
+  "seaplane": {
+    "ammo": 3,
+    "class": "plane",
+    "cost": 1500,
+    "locomotion": "plane",
+    "movement": 7,
+    "vision": 4,
+    "weapons": {
+      "primary": "homing_missiles"
+    }
+  },
+  "submarine": {
+    "ammo": 6,
+    "class": "submarine",
+    "cost": 1600,
+    "locomotion": "submarine",
+    "movement": 6,
+    "vision": 5,
+    "weapons": {
+      "primary": "torpedoes"
+    }
+  },
+  "tank_hunter": {
+    "ammo": 6,
+    "class": "vehicle",
+    "cost": 1100,
+    "defenseBonus": {
+      "helicopter": 70,
+      "plane": 35,
+      "ship": 50,
+      "tank": 65,
+      "vehicle": 15
+    },
+    "locomotion": "vehicle",
+    "movement": 4,
+    "vision": 2,
+    "weapons": {
+      "primary": "anti_tank_gun"
+    }
+  },
+  "transport_helicopter": {
+    "class": "helicopter",
+    "cost": 500,
+    "defenseBonus": {
+      "infantry": 20
+    },
+    "locomotion": "helicopter",
+    "movement": 6,
+    "transport": {
+      "capacity": 1,
+      "locomotions": [
+        "infantry",
+        "amphibious"
+      ]
+    },
+    "vision": 1
+  },
+  "tugboat": {
+    "class": "ship",
+    "cost": 900,
+    "locomotion": "ship",
+    "movement": 5,
+    "resupplies": [
+      "ship",
+      "submarine"
+    ],
+    "transport": {
+      "capacity": 1,
+      "locomotions": [
+        "ship",
+        "submarine"
+      ]
+    },
+    "vision": 1
+  },
+  "war_machine": {
+    "ammo": 5,
+    "class": "tank",
+    "cost": 1600,
+    "defenseBonus": {
+      "helicopter": 20,
+      "infantry": 80,
+      "plane": 20,
+      "ship": 40,
+      "tank": 60,
+      "vehicle": 20
+    },
+    "locomotion": "tank",
+    "movement": 4,
+    "vision": 2,
+    "weapons": {
+      "primary": "oversized_gun",
+      "secondary": "rotary_machine_gun"
+    }
   }
 }

@@ -126,7 +126,7 @@
   "game.sheet.repair_cost": "Repairs itself for {cost} per step.",
   "game.sheet.repairs": "Repairs {classes, list}.",
   "game.sheet.resupplies": "Resupplies {classes, list}.",
-  "game.sheet.resupply": "Resupplies adjacent units.",
+  "game.sheet.resupply": "Resupplies: {classes, list}.",
   "game.sheet.transport": "Carries up to {capacity, plural, one {# unit} other {# units}}: {locomotions, list, or}.",
   "game.spotted": "Spotted: {units, list}.",
   "game.stayed": "Staying in place.",
