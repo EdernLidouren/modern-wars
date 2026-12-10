@@ -11,6 +11,7 @@ import { perceive } from "./perception.js";
 import { objectivesOf } from "./objectives.js";
 import { dangersOf, forceSummary } from "./forces.js";
 import { assignmentsOf } from "./assign.js";
+import { readMemory, objectiveKey } from "./memory.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
 const RAW_NAMES = {
@@ -24,10 +25,11 @@ const RAW_NAMES = {
 // français seulement).
 const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 
-// Ce que pense `factionId` de `state` : sa perception, ses craintes, ses
-// objectifs, ses affectations. -> { view, dangers, objectives, assignments }.
+// Ce que pense `factionId` de `state` : sa perception (avec sa mémoire, lue
+// dans son carnet), ses craintes, ses objectifs, ses affectations.
+// -> { view, dangers, objectives, assignments }.
 export function thinkOf(state, content, factionId, rules) {
-  const view = perceive(state, content, factionId, rules);
+  const view = perceive(state, content, factionId, rules, readMemory(state, content, factionId));
   const objectives = objectivesOf(content, view);
   return { view, dangers: dangersOf(content, view), objectives, assignments: assignmentsOf(content, view, objectives) };
 }
@@ -68,6 +70,10 @@ export function journalLines(content, thought, names = {}) {
   lines.push(`Mes forces : ${summary(view.units)}.`);
   if (view.allies.length > 0) lines.push(`Alliés vus : ${summary(view.allies)}.`);
   lines.push(`Ennemis vus : ${summary(view.enemies)}.`);
+  if (view.remembered.length > 0) {
+    const ghosts = view.remembered.map((ghost) => `${unitAt(ghost)}, vu au tour ${ghost.seen}`);
+    lines.push(`Ennemis en mémoire, plus en vue : ${ghosts.join(" ; ")}.`);
+  }
 
   if (dangers.length === 0) lines.push(`Craintes : aucune de mes unités n'est à portée ennemie d'ici ${TUNING.horizon} tours.`);
   else {
@@ -88,7 +94,10 @@ export function journalLines(content, thought, names = {}) {
     lines.push("Affectations, dans l'ordre où elles jouent :");
     for (const { unit, role, objective, turns } of assignments) {
       if (role === "idle") lines.push(`- ${unitAt(unit)} : aucun objectif à sa portée.`);
-      else lines.push(`- ${unitAt(unit)} : ${ROLES[role]}, objectif ${objectives.indexOf(objective) + 1} (${targetText(objective, name, at)}), ${turnsText(turns)}.`);
+      else {
+        const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
+        lines.push(`- ${unitAt(unit)} : ${ROLES[role]}, objectif ${objectives.indexOf(objective) + 1} (${targetText(objective, name, at)}), ${turnsText(turns)}${kept}.`);
+      }
     }
   }
   return lines;

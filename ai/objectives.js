@@ -85,7 +85,7 @@ function captureObjectives(content, view) {
     const objective = { kind: "capture", x: zone.x, y: zone.y, zone, side, worth, territory, capturer, opposition: null, support: null, score: 0 };
     if (capturer !== null) {
       const subject = capturer.unit.type;
-      const opposition = forceAround(content, view.enemies, (enemy) => strikeTurns(content, view.fields.get(enemy.id), zone.x, zone.y, subject, view.factionId), (enemy) => threatFactor(content, enemy.type, subject));
+      const opposition = forceAround(content, view.known, (enemy) => strikeTurns(content, view.fields.get(enemy.id), zone.x, zone.y, subject, view.factionId), (enemy) => threatFactor(content, enemy.type, subject));
       const support = forceAround(content, view.units.filter((unit) => unit !== capturer.unit), (unit) => turnsNear(view.fields.get(unit.id), zone.x, zone.y));
       objective.opposition = opposition;
       objective.support = support;
@@ -124,7 +124,7 @@ function defendObjectives(content, view) {
     const worth = zoneWorth(content, zone);
     let pressure = 0;
     const attackers = [];
-    for (const enemy of view.enemies) {
+    for (const enemy of view.known) {
       const turns = turnsNear(view.fields.get(enemy.id), zone.x, zone.y);
       if (turns > TUNING.horizon) continue;
       const capturer = content.units[enemy.type].capture;
@@ -137,7 +137,8 @@ function defendObjectives(content, view) {
   return objectives;
 }
 
-// Détruire : chaque unité ennemie vue que mes unités peuvent frapper.
+// Détruire : chaque unité ennemie VUE que mes unités peuvent frapper (un
+// fantôme de la mémoire ne se vise pas ; il compte dans la couverture).
 //   strike : ma force qui peut la frapper, pesée par ce qu'elle craint de
 //            chacune (ses menaces) ;
 //   cover  : la force ennemie qui peut venir à son aide ;
@@ -155,7 +156,7 @@ function destroyObjectives(content, view) {
       (unit) => threatFactor(content, unit.type, enemy.type)
     );
     if (strike.units.length === 0) continue;
-    const cover = forceAround(content, view.enemies.filter((other) => other !== enemy), (other) => turnsAt(view.fields.get(other.id), enemy.x, enemy.y));
+    const cover = forceAround(content, view.known.filter((other) => other !== enemy), (other) => turnsAt(view.fields.get(other.id), enemy.x, enemy.y));
     const worth = unitValue(content, enemy);
     const score = worth === 0 ? 0 : worth * Math.min(1, strike.force / (TUNING.killStrike * worth)) * balance(strike.force, cover.force);
     objectives.push({ kind: "destroy", x: enemy.x, y: enemy.y, unit: enemy, worth, strike, cover, score });

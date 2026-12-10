@@ -5,7 +5,7 @@
 // (`node tools/run-checks.js turn`).
 
 import { RULES } from "../../config/rules.js";
-import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct } from "../turn.js";
+import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct, writeNotes } from "../turn.js";
 import { createGame, validateGameState, unitById, winningTeam } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -130,6 +130,18 @@ export default function checkTurn(run) {
     const moved = moveUnit(start, content, 2, 2, 0).state;
     run("refusé : déjà déplacée", "cannot_move", moveUnit(moved, content, 2, 1, 0).status);
     run("refusé : tour fini", "cannot_move", moveUnit(finished(start, 2), content, 2, 2, 0).status);
+  });
+
+  run.section("écrire son carnet", () => {
+    const state = fresh();
+    const written = writeNotes(state, { seen: [3] });
+    run.same("la faction qui joue écrit le sien", { status: "ok", notes: { red: { seen: [3] } } }, { status: written.status, notes: written.state.notes });
+    run.same("il remplace l'ancien", { other: 1 }, writeNotes(written.state, { other: 1 }).state.notes.red);
+    run("rien d'autre ne change", true, JSON.stringify({ ...written.state, notes: {} }) === JSON.stringify(state));
+    run("l'état reste valide", true, validateGameState(written.state, content).success);
+    const refusedWith = (notes) => (({ state: after, status }) => (after === state ? status : "changé"))(writeNotes(state, notes));
+    run("refusé : pas un objet", "invalid_notes", refusedWith([1]));
+    run("refusé : pas du JSON", "invalid_notes", refusedWith({ when: NaN }));
   });
 
   run.section("passer son tour", () => {

@@ -66,12 +66,14 @@ function better(a, b) {
 }
 
 // Ce qui pourra frapper une unité de type `unitType` posée en `cell` au
-// prochain tour ennemi : la somme des valeurs des ennemis encore en vie qui
-// le peuvent, pesées par ce qu'elle craint d'eux (ai/forces.js).
+// prochain tour ennemi : la somme des valeurs des ennemis connus qui le
+// peuvent, pesées par ce qu'elle craint d'eux (ai/forces.js). Un ennemi vu,
+// tel qu'il est maintenant (encore en vie, peut-être abîmé ce tour) ; un
+// fantôme, tel qu'au dernier regard.
 export function exposureAt(content, view, state, cell, unitType) {
   let exposure = 0;
-  for (const enemy of view.enemies) {
-    const alive = unitById(state, enemy.id);
+  for (const enemy of view.known) {
+    const alive = enemy.remembered ? enemy : unitById(state, enemy.id);
     if (alive === null) continue;
     if (strikeTurns(content, view.fields.get(enemy.id), cell.x, cell.y, unitType, view.factionId) > 1) continue;
     exposure += ((content.units[alive.type].cost ?? 0) * alive.integrity * threatFactor(content, alive.type, unitType)) / 100;

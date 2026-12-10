@@ -72,6 +72,7 @@ export default function checkGame(run) {
             { kind: "turn", faction: "red" },
           ],
         },
+        notes: {},
         nextUnitId: 4,
         turn: 1,
         currentFaction: "red",
@@ -177,6 +178,11 @@ export default function checkGame(run) {
     invalid("munitions absentes", (state) => delete state.units[1].ammo);
     invalid("munitions négatives", (state) => (state.units[1].ammo = -1));
     invalid("munitions au-delà de la réserve du type", (state) => (state.units[1].ammo = 4));
+    invalid("carnets absents", (state) => delete state.notes);
+    invalid("le carnet d'une faction inconnue", (state) => (state.notes.ghost = {}));
+    invalid("un carnet qui n'est pas un objet", (state) => (state.notes.red = [1, 2]));
+    invalid("un carnet qui n'est pas du JSON", (state) => (state.notes.red = { seen: Infinity }));
+    run("valide : un carnet JSON quelconque", true, validateGameState({ ...structuredClone(fresh), notes: { blue: { seen: [1, "a", null, { deep: true }] } } }, content).success);
     invalid("munitions sur un type qui n'en porte pas", (state) => (state.units[0].ammo = 1));
     invalid("niveau absent", (state) => delete state.units[0].level);
     invalid("niveau négatif", (state) => (state.units[0].level = -1));
@@ -317,8 +323,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 19 : sans revenu de base.
-    const v19 = structuredClone(fresh);
+    // Un état de la version 20 : sans carnets.
+    const v20 = structuredClone(fresh);
+    delete v20.notes;
+    // Un état de la version 19 : sans revenu de base non plus.
+    const v19 = structuredClone(v20);
     delete v19.baseIncome;
     // Un état de la version 18 : sans matériaux non plus.
     const v18 = structuredClone(v19);
@@ -452,7 +461,7 @@ export default function checkGame(run) {
     run.same("13 -> 14 : aucun point dépensé, aucune interruption", v14, to14);
     const to15 = migrations[14](v14);
     run.same("14 -> 15 : personne ne transporte rien", v17, to15);
-    run("14 -> 15 : valide, une fois les fusées, les matériaux et le revenu ajoutés", true, validateGameState(migrations[19](migrations[18](migrations[17](to15))), content).success);
+    run("14 -> 15 : valide, une fois les fusées, les matériaux et le revenu ajoutés", true, validateGameState(migrations[20](migrations[19](migrations[18](migrations[17](to15)))), content).success);
     run("14 -> 15 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v14.units[0], "cargo"));
     run("14 -> 15 : une donnée incomprise est rendue telle quelle", "x", migrations[14]("x"));
     run.same("15 -> 16 : sans embarquement ni débarquement, rien ne change", to15, migrations[15](to15));
@@ -473,16 +482,19 @@ export default function checkGame(run) {
       })()
     );
     run("18 -> 19 : une donnée incomprise est rendue telle quelle", "x", migrations[18]("x"));
-    run.same("19 -> 20 : le revenu de base d'alors, 100", fresh, migrations[19](v19));
+    run.same("19 -> 20 : le revenu de base d'alors, 100", v20, migrations[19](v19));
     run("19 -> 20 : une donnée incomprise est rendue telle quelle", "x", migrations[19]("x"));
+    run.same("20 -> 21 : aucun carnet", fresh, migrations[20](v20));
+    run("20 -> 21 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v20, "notes"));
+    run("20 -> 21 : une donnée incomprise est rendue telle quelle", "x", migrations[20]("x"));
     run("13 -> 14 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v13.units[0], "spent"));
     run("13 -> 14 : une donnée incomprise est rendue telle quelle", "x", migrations[13]("x"));
     run("12 -> 13 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v12.units[0], "hidden"));
     run("12 -> 13 : une donnée incomprise est rendue telle quelle", "x", migrations[12]("x"));
     // De bout en bout, l'historique vide de la version 9 devient des journaux
     // vides.
-    const all = migrations[19](migrations[18](migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))))))))))))));
-    run.same("2 -> ... -> 20 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
+    const all = migrations[20](migrations[19](migrations[18](migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))))))))))))));
+    run.same("2 -> ... -> 21 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

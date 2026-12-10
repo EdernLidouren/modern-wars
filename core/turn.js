@@ -35,7 +35,8 @@
 //                   embarquer (core/transport.js/embarkTargets) ;
 //   not_aboard    : l'unité n'est pas à bord du transport ;
 //   cannot_unload : la case n'est pas parmi celles où le transport peut
-//                   débarquer l'unité (core/transport.js/unloadOptions).
+//                   débarquer l'unité (core/transport.js/unloadOptions) ;
+//   invalid_notes : un carnet qui n'est pas un objet JSON (writeNotes).
 //
 // Chaque geste accepté raconte ce qu'il a fait dans les journaux de l'état
 // (core/history.js) : déplacement, attaque et riposte, capture, recrutement,
@@ -59,7 +60,7 @@
 // plus sur la case, partie ou neutralisée (doc/rules.md/"Capture") : chaque
 // geste qui déplace ou retire une unité passe par dropAbandonedCaptures.
 
-import { unitById, zoneAt, groundAt, winningTeam, collectIncome, areAllied, freeUnitNumber, lastingPart, MAX_INTEGRITY } from "./game.js";
+import { unitById, zoneAt, groundAt, winningTeam, collectIncome, areAllied, freeUnitNumber, lastingPart, isPlainObject, isJsonValue, MAX_INTEGRITY } from "./game.js";
 import { RULES } from "../config/rules.js";
 import { reachableCells } from "./movement.js";
 import { forecast, attackTargets, zoneForecast, attackableZones } from "./combat.js";
@@ -495,6 +496,18 @@ export function captureZone(state, content, unitId) {
   const defeated = inPlayOrder(state, [...taken, ...settled.defeated]);
   const seen = refreshKnowledge(settled.state, content);
   return { state: seen, status: "ok", zone, progress, threshold, complete, defeated, winner: winningTeam(seen) };
+}
+
+// La faction qui joue écrit son carnet (`notes` de l'état, core/game.js) :
+// `notes`, un objet JSON, remplace celui qu'elle avait. Ce n'est pas un geste
+// de jeu : rien ne bouge, rien ne se raconte dans les journaux, aucune autre
+// faction n'en apprend rien. L'IA y garde sa mémoire (doc/ai.md/"La
+// mémoire"). Seulement la faction qui joue, et pour elle-même.
+// -> { state, status }.
+export function writeNotes(state, notes) {
+  if (winningTeam(state) !== null) return { state, status: "game_over" };
+  if (!isPlainObject(notes) || !isJsonValue(notes)) return { state, status: "invalid_notes" };
+  return { state: { ...state, notes: { ...state.notes, [state.currentFaction]: structuredClone(notes) } }, status: "ok" };
 }
 
 // La faction qui joue recrute une unité de type `unitType` sur sa zone en

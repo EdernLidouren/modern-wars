@@ -5,6 +5,8 @@
 //             capture pas une zone occupée) ;
 //   support : chaque unité restante va vers l'objectif au meilleur rapport
 //             entre sa note et les tours qu'il lui faut pour s'en approcher.
+// Toute paire qui reprend l'objectif d'une unité au tour précédent (sa
+// mémoire, ai/memory.js) compte un peu plus (TUNING.memory.stick).
 // Captures et gardes se servent ENSEMBLE, de la meilleure paire (unité,
 // objectif) à la moindre : la note de l'objectif divisée par les tours de
 // l'unité. Une unité qui capture garde à moindre prix (TUNING.guardByCapturer) :
@@ -15,6 +17,7 @@
 
 import { TUNING } from "./tuning.js";
 import { turnsAt, turnsNear } from "./reach.js";
+import { objectiveKey } from "./memory.js";
 
 // Les affectations de la faction, d'après sa perception et ses objectifs
 // (triés, ai/objectives.js/objectivesOf).
@@ -27,6 +30,10 @@ import { turnsAt, turnsNear } from "./reach.js";
 //   turns : les tours qu'il lui faut pour y arriver, estimés.
 export function assignmentsOf(content, view, objectives) {
   const field = (unit) => view.fields.get(unit.id);
+  // L'objectif d'une unité au tour précédent compte un peu plus
+  // (TUNING.memory.stick) : elle ne change pas d'avis au moindre écart.
+  const previous = view.memory.assignments;
+  const stick = (unit, objective) => (previous[unit.id] === objectiveKey(objective) ? TUNING.memory.stick : 1);
   const free = new Set(view.units);
   const assignments = [];
 
@@ -42,7 +49,7 @@ export function assignmentsOf(content, view, objectives) {
       const turns = turnsAt(field(unit), objective.x, objective.y);
       if (turns === Infinity) continue;
       const weight = objective.kind === "defend" && capturer ? TUNING.guardByCapturer : 1;
-      pairs.push({ unit, objective, rank, turns, value: (objective.score * weight) / Math.max(1, turns) });
+      pairs.push({ unit, objective, rank, turns, value: (objective.score * weight * stick(unit, objective)) / Math.max(1, turns) });
     }
   });
   pairs.sort((a, b) => b.value - a.value || a.rank - b.rank || a.unit.id - b.unit.id);
@@ -63,7 +70,7 @@ export function assignmentsOf(content, view, objectives) {
       if (objective.score === 0) continue;
       const turns = turnsNear(field(unit), objective.x, objective.y);
       if (turns === Infinity) continue;
-      const value = objective.score / Math.max(1, turns);
+      const value = (objective.score * stick(unit, objective)) / Math.max(1, turns);
       if (best === null || value > best.value) best = { objective, turns, value };
     }
     if (best === null) idle.push({ unit, role: "idle", objective: null, goals: [], turns: null });

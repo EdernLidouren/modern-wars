@@ -142,5 +142,7 @@ export function stateMigrations(content) {
     // en dur, et non lu dans config/rules.js : c'est la valeur qui valait
     // alors, quelle que soit celle des règles aujourd'hui.
     19: (data) => (isPlainObject(data) ? { ...data, baseIncome: 100 } : data),
+    // Aucun carnet : rien n'était noté.
+    20: (data) => (isPlainObject(data) ? { ...data, notes: {} } : data),
   };
 }

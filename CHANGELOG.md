@@ -343,6 +343,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   elle écarte les coups trop faibles ou trop chers, préfère la case la moins exposée,
   capture plutôt quand elle le peut, et une garde ne frappe que depuis sa zone ou l'un
   des ennemis qui la menacent.
+- L'IA se souvient : chaque faction a un carnet dans l'état (`notes`), écrit par un
+  geste du core et dont l'IA seule connaît le format. Elle y retient les ennemis vus,
+  qui comptent encore hors de vue sans jamais être visés, et ses affectations, qu'elle
+  maintient d'un tour à l'autre. Sauvegarde en version 21, avec sa migration.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

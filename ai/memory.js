@@ -1,0 +1,99 @@
+// LA MÉMOIRE DE L'IA — ce qu'une faction de l'ordinateur retient d'un tour à
+// l'autre (doc/ai.md/"La mémoire"), dans son carnet (`notes` de l'état,
+// écrit par le geste core/turn.js/writeNotes). Le core n'en lit jamais
+// l'intérieur : son format n'appartient qu'à l'IA, versionné ICI
+// (MEMORY_VERSION), sans migration. Un carnet d'une autre version, ou
+// abîmé, est oublié : l'IA repart de rien, naïve un tour, sans que rien ne
+// casse. Deux choses retenues :
+//   enemies     : les unités ennemies vues, telles qu'au dernier regard,
+//                 { <id>: { type, faction, number, x, y, integrity, seen } },
+//                 `seen` le tour où elle les a vues ;
+//   assignments : l'objectif de chacune de ses unités au tour précédent,
+//                 { <id d'unité>: clé d'objectif (objectiveKey) }.
+// Rien que ce que la faction a vu : la mémoire ne lit jamais une unité
+// qu'elle ne voit pas.
+
+import { TUNING } from "./tuning.js";
+import { visibleUnits, canSee } from "../core/visibility.js";
+import { areAllied, isPlainObject } from "../core/game.js";
+
+// La version du format du carnet : à monter à chaque changement de forme.
+export const MEMORY_VERSION = 1;
+
+// Une mémoire vide.
+export function emptyMemory() {
+  return { version: MEMORY_VERSION, enemies: {}, assignments: {} };
+}
+
+// La mémoire de `factionId` dans `state`, relue de son carnet : vide s'il
+// n'y en a pas, s'il est d'une autre version, ou s'il ne tient pas debout
+// (toute donnée relue est suspecte).
+export function readMemory(state, content, factionId) {
+  const notes = state.notes?.[factionId];
+  return isValidMemory(state, content, notes) ? structuredClone(notes) : emptyMemory();
+}
+
+function isValidMemory(state, content, notes) {
+  if (!isPlainObject(notes) || notes.version !== MEMORY_VERSION) return false;
+  if (!isPlainObject(notes.enemies) || !isPlainObject(notes.assignments)) return false;
+  const width = state.terrain[0].length;
+  const height = state.terrain.length;
+  const factions = new Set(state.factions.map((faction) => faction.id));
+  const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+  for (const [id, enemy] of Object.entries(notes.enemies)) {
+    if (!/^\d+$/.test(id) || !isPlainObject(enemy)) return false;
+    if (!Object.hasOwn(content.units, enemy.type) || !factions.has(enemy.faction)) return false;
+    if (!integer(enemy.number, 1, Infinity) || !integer(enemy.x, 0, width - 1) || !integer(enemy.y, 0, height - 1)) return false;
+    if (!integer(enemy.integrity, 1, 100) || !integer(enemy.seen, 1, state.turn)) return false;
+  }
+  return Object.entries(notes.assignments).every(([id, key]) => /^\d+$/.test(id) && typeof key === "string");
+}
+
+// La mémoire mise à jour d'après ce que voit `factionId` dans `state` :
+// chaque ennemi vu est noté tel qu'il est ; un ennemi noté mais plus vu est
+// oublié si sa case est en vue (il n'y est plus, ou s'y cache : elle ne
+// peut pas le savoir), si elle a été vue trop longtemps avant
+// (TUNING.memory.forget tours), ou si sa faction a perdu ; il reste sinon,
+// tel qu'au dernier regard. `assignments` : les affectations à retenir
+// ([{ unit, objective }], ai/assign.js), null pour garder celles notées.
+export function updateMemory(state, content, factionId, memory, assignments = null) {
+  const enemies = {};
+  const seen = visibleUnits(state, content, factionId).filter((unit) => !areAllied(state, unit.faction, factionId));
+  const seenIds = new Set(seen.map((unit) => String(unit.id)));
+  const defeated = new Set(state.factions.filter((faction) => faction.defeated).map((faction) => faction.id));
+  for (const [id, enemy] of Object.entries(memory.enemies)) {
+    if (seenIds.has(id) || defeated.has(enemy.faction)) continue;
+    if (state.turn - enemy.seen > TUNING.memory.forget) continue;
+    if (canSee(state, content, factionId, enemy.x, enemy.y)) continue;
+    enemies[id] = enemy;
+  }
+  for (const unit of seen) {
+    enemies[unit.id] = { type: unit.type, faction: unit.faction, number: unit.number, x: unit.x, y: unit.y, integrity: unit.integrity, seen: state.turn };
+  }
+  const kept =
+    assignments === null
+      ? memory.assignments
+      : Object.fromEntries(assignments.filter(({ objective }) => objective !== null).map(({ unit, objective }) => [unit.id, objectiveKey(objective)]));
+  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept };
+}
+
+// Les ennemis retenus sans être vus : des unités FANTÔMES, telles qu'au
+// dernier regard, pour la perception (ai/perception.js) ; dans l'ordre des
+// ids. Chacune porte `remembered: true` et `seen`. Leurs munitions sont
+// inconnues : on les suppose armées.
+export function ghostsOf(memory, visibleIds) {
+  return Object.entries(memory.enemies)
+    .filter(([id]) => !visibleIds.has(Number(id)))
+    .map(([id, enemy]) => ({ id: Number(id), ...enemy, status: "ready", spent: 0, hidden: false, cargo: [], remembered: true }))
+    .sort((a, b) => a.id - b.id);
+}
+
+// La clé d'un objectif, stable d'un tour à l'autre : sa sorte et sa case,
+// ou l'unité visée.
+export function objectiveKey(objective) {
+  return objective.kind === "destroy" ? `destroy:${objective.unit.id}` : `${objective.kind}:${objective.x},${objective.y}`;
+}
+
+function sortedById(table) {
+  return Object.fromEntries(Object.entries(table).sort(([a], [b]) => Number(a) - Number(b)));
+}

@@ -93,6 +93,14 @@
 //                    faction>: [évènements] }, une entrée par faction, vide
 //                    pour une faction vaincue (core/history.js, qui en
 //                    décrit la forme).
+//   notes          : le CARNET de chaque faction, { <id de faction>: objet
+//                    JSON }, une entrée au plus par faction de la partie,
+//                    aucune à la création : ce qu'elle a choisi de noter
+//                    pour plus tard (core/turn.js/writeNotes). Le core n'en
+//                    lit jamais l'intérieur, il vérifie seulement que c'est
+//                    un objet JSON (isJsonValue) : l'IA y garde sa mémoire,
+//                    dans un format qui n'appartient qu'à elle (doc/ai.md/
+//                    "La mémoire") ;
 //   nextUnitId     : le prochain id d'unité, jamais réutilisé, même après la
 //                    disparition d'une unité : un id désigne toujours la même.
 //   turn           : le tour global, à partir de 1.
@@ -128,7 +136,7 @@ export function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "fog", "baseIncome", "flares", "factions", "units", "zones", "journals", "nextUnitId", "turn", "currentFaction"];
+const STATE_FIELDS = ["terrain", "fog", "baseIncome", "flares", "factions", "units", "zones", "journals", "notes", "nextUnitId", "turn", "currentFaction"];
 const FLARE_FIELDS = ["faction", "x", "y", "radius"];
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture", "known"];
 // Une zone de carte : neutre si `faction` est absent.
@@ -223,9 +231,10 @@ export function hasMoved(unit) {
 //       (`grounds`, core/history.js/GROUND_FIELDS) au lieu de `ground` ;
 //  18 : les fusées éclairantes allumées (`flares`) ;
 //  19 : chaque unité porte `materials`, à bord comme sur la carte ;
-//  20 : le revenu de base de la partie (`baseIncome`).
+//  20 : le revenu de base de la partie (`baseIncome`) ;
+//  21 : le carnet de chaque faction (`notes`).
 // Les migrations d'une version à la suivante : core/migrations.js.
-export const STATE_VERSION = 20;
+export const STATE_VERSION = 21;
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
@@ -317,6 +326,8 @@ export function createGame(map, content, rules = RULES) {
         ],
       ])
     ),
+    // Aucune note : rien n'a encore été vu.
+    notes: {},
     nextUnitId: map.units.reduce((count, unit) => count + 1 + (unit.cargo?.length ?? 0), 0) + 1,
     turn: 1,
     currentFaction: map.factions[0]?.id,
@@ -697,6 +708,13 @@ function findStateProblem(state, content) {
   const journalsProblem = findJournalsProblem(state.journals, { content, factions, width, height });
   if (journalsProblem) return journalsProblem;
 
+  // --- Carnets : un objet JSON par faction qui en a un, jamais lu ici.
+  if (!isPlainObject(state.notes)) return "notes : ce doit être un objet { <faction>: objet }.";
+  for (const [factionId, notes] of Object.entries(state.notes)) {
+    if (!factionIds.has(factionId)) return `notes : « ${factionId} » n'est pas une faction de la partie.`;
+    if (!isPlainObject(notes) || !isJsonValue(notes)) return `notes.${factionId} : ce doit être un objet JSON.`;
+  }
+
   // --- Tour.
   if (!Number.isInteger(state.turn) || state.turn < 1) return `turn : ${state.turn} doit être un entier >= 1.`;
   if (!factionIds.has(state.currentFaction)) return `currentFaction : « ${state.currentFaction} » n'est pas une faction de la partie.`;
@@ -710,6 +728,16 @@ function findStateProblem(state, content) {
 // L'équipe d'une faction, dans une liste de factions déjà validée.
 function teamOf(factions, factionId) {
   return factions.find((faction) => faction.id === factionId).team;
+}
+
+// Une valeur JSON : null, un booléen, une chaîne, un nombre fini, ou une
+// liste ou un objet littéral de valeurs JSON (rien qui ne survive pas à
+// JSON.stringify puis JSON.parse à l'identique).
+export function isJsonValue(value) {
+  if (value === null || typeof value === "boolean" || typeof value === "string") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isJsonValue);
+  return isPlainObject(value) && Object.getPrototypeOf(value) === Object.prototype && Object.values(value).every(isJsonValue);
 }
 
 // Objet littéral (ni tableau, ni null).

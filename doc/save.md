@@ -132,7 +132,9 @@ sol de chaque case citée par une entrée de journal (`grounds`, qui remplace `g
 la zone gardée quand l'entrée en avait une, sinon celle de la reprise) ; 18, les fusées
 éclairantes allumées (`flares`, aucune pour une partie reprise) ; 19, les matériaux des
 unités (`materials`, réserve pleine pour une partie reprise, à bord comme sur la carte) ;
-20, le revenu de base de la partie (`baseIncome`, 100 pour une partie reprise).
+20, le revenu de base de la partie (`baseIncome`, 100 pour une partie reprise) ; 21, le
+carnet de chaque faction (`notes`, vide pour une partie reprise : l'IA y repart de
+rien).
 
 Jamais une étape sautée : une sauvegarde de la version 2 passe par 3 puis 4. Une
 migration manquante, ou une sauvegarde plus récente que le jeu, est refusée.

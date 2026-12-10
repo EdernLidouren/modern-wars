@@ -1,7 +1,8 @@
 // LA PERCEPTION — ce que sait une faction au début de son tour, rassemblé
 // une fois pour toutes ses décisions (doc/ai.md/"Le tour, couche par
-// couche"). Rien de plus que ce qu'elle voit et sait : ses unités, celles
-// qu'elle voit, les zones sous le propriétaire qu'elle leur connaît
+// couche"). Rien de plus que ce qu'elle voit, sait et se rappelle : ses
+// unités, celles qu'elle voit, les ennemis qu'elle a vus et ne voit plus
+// (ai/memory.js), les zones sous le propriétaire qu'elle leur connaît
 // (core/visibility.js), les régions d'accès (core/regions.js) et, pour
 // chaque unité qu'elle connaît, sa portée en tours (ai/reach.js), calculées
 // ici une fois.
@@ -11,14 +12,21 @@ import { visibleUnits, knownFaction } from "../core/visibility.js";
 import { accessRegions } from "../core/regions.js";
 import { RULES } from "../config/rules.js";
 import { reachField } from "./reach.js";
+import { emptyMemory, updateMemory, ghostsOf } from "./memory.js";
 
 // Ce que sait `factionId` de `state`. `rules` : les valeurs des règles
-// (config/rules.js), dont le blocage par les zones ennemies.
-// -> { factionId, turn, width, height, units, allies, enemies, zones, home,
-//      enemyHome, fields, regions } :
+// (config/rules.js), dont le blocage par les zones ennemies. `memory` : sa
+// mémoire relue (ai/memory.js/readMemory), vide par défaut.
+// -> { factionId, turn, width, height, units, allies, enemies, remembered,
+//      known, memory, zones, home, enemyHome, fields, regions } :
 //   units     : ses unités sur la carte (une unité à bord n'y est pas) ;
 //   allies    : celles de ses alliés qu'elle voit, toutes ;
-//   enemies   : les unités ennemies qu'elle voit ;
+//   enemies   : les unités ennemies qu'elle VOIT, les seules qu'elle peut
+//               viser ;
+//   remembered: les ennemis qu'elle a vus et ne voit plus, des fantômes
+//               tels qu'au dernier regard (ai/memory.js/ghostsOf) ;
+//   known     : les deux, ce qu'elle craint et ce qui s'oppose à elle ;
+//   memory    : sa mémoire, mise à jour de ce qu'elle voit ;
 //   zones     : chaque zone, { zone, owner, side } : `owner` le propriétaire
 //               qu'elle lui connaît, `side` "mine", "allied", "neutral" ou
 //               "enemy" ;
@@ -28,21 +36,24 @@ import { reachField } from "./reach.js";
 //               centre de ses unités), ou null ;
 //   enemyHome : la même chose pour l'ennemi, d'après ce qu'elle en sait :
 //               { zones, center } (les QG ennemis connus, sinon leurs zones
-//               qui recrutent, sinon le centre des ennemis vus) ;
+//               qui recrutent, sinon le centre des ennemis connus) ;
 //   fields    : la portée en tours de chacune de ces unités, par id
 //               (ai/reach.js/reachField), d'après ce qu'elle sait ;
 //   regions   : les régions d'accès (core/regions.js).
-export function perceive(state, content, factionId, rules = RULES) {
+export function perceive(state, content, factionId, rules = RULES, memory = emptyMemory()) {
   const seen = visibleUnits(state, content, factionId);
   const units = state.units.filter((unit) => unit.faction === factionId);
   const allies = seen.filter((unit) => unit.faction !== factionId && areAllied(state, unit.faction, factionId));
   const enemies = seen.filter((unit) => !areAllied(state, unit.faction, factionId));
+  const remembered = updateMemory(state, content, factionId, memory);
+  const ghosts = ghostsOf(remembered, new Set(enemies.map((unit) => unit.id)));
+  const known = [...enemies, ...ghosts];
   const zones = state.zones.map((zone) => {
     const owner = knownFaction(zone, factionId);
     const side = owner === factionId ? "mine" : owner === null ? "neutral" : areAllied(state, owner, factionId) ? "allied" : "enemy";
     return { zone, owner, side };
   });
-  const fields = new Map([...units, ...allies, ...enemies].map((unit) => [unit.id, reachField(state, content, unit, factionId, rules)]));
+  const fields = new Map([...units, ...allies, ...known].map((unit) => [unit.id, reachField(state, content, unit, factionId, rules)]));
   return {
     factionId,
     turn: state.turn,
@@ -51,9 +62,12 @@ export function perceive(state, content, factionId, rules = RULES) {
     units,
     allies,
     enemies,
+    remembered: ghosts,
+    known,
+    memory: remembered,
     zones,
     home: homeOf(content, zones, "mine", units),
-    enemyHome: homeOf(content, zones, "enemy", enemies),
+    enemyHome: homeOf(content, zones, "enemy", known),
     fields,
     regions: accessRegions(state, content),
   };

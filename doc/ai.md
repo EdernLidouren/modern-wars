@@ -47,12 +47,12 @@ faction au clavier, la main s'arrête au lieu de tourner sans fin.
 
 ## Le tour, couche par couche
 
-Chaque couche lit la précédente, et rien d'un tour à l'autre : l'IA recalcule tout à
-chaque tour, sans mémoire (elle viendra dans l'état, sauvegardée, le jour où il en
-faudra une).
+Chaque couche lit la précédente. L'IA recalcule tout à chaque tour ; ce qui passe d'un
+tour à l'autre tient dans sa mémoire (ci-dessous).
 
 1. **La perception** (`ai/perception.js`/`perceive`) : ce que sait la faction, rassemblé
-   une fois. Ses unités, les alliées et ennemies qu'elle voit, chaque zone sous le
+   une fois. Ses unités, les alliées et ennemies qu'elle voit, les ennemis qu'elle se
+   rappelle sans les voir, chaque zone sous le
    propriétaire qu'elle lui connaît, sa base (son QG puis ses zones qui recrutent, sinon
    le centre de ses unités), celle de l'ennemi d'après ce qu'elle en sait, et la portée
    en tours de chaque unité connue.
@@ -66,8 +66,36 @@ faudra une).
    **attaques** (`ai/attack.js`), à chaque fois la meilleure de toutes ses unités, puis
    on recommence ; puis le **déplacement** (`ai/move.js`) et la capture des autres,
    dans l'ordre des affectations. Elle pense une fois, au début de son tour : ses
-   affectations ne changent pas en cours de tour.
+   affectations ne changent pas en cours de tour. Au bout de ses gestes, elle écrit sa
+   mémoire dans son carnet.
 6. Plus tard : des groupes taillés sur des modèles par objectif, puis le recrutement.
+
+## La mémoire
+
+`ai/memory.js`. Ce qu'une faction de l'ordinateur retient d'un tour à l'autre vit dans
+son **carnet**, le champ `notes` de l'état (`doc/maps.md`), écrit par un geste du core
+(`core/turn.js`/`writeNotes`) au bout de son tour, comme un joueur prendrait des notes.
+Le core n'en lit jamais l'intérieur : son format n'appartient qu'à l'IA, versionné dans
+`ai/memory.js`/`MEMORY_VERSION`, **sans migration** : un carnet d'une autre version, ou
+abîmé, est oublié, et l'IA repart de rien, naïve un tour, sans que rien ne casse. On
+peut donc changer sa forme aussi souvent que le reste de l'IA ; il suffit d'en monter
+la version.
+
+Ce qu'elle retient :
+
+- **Les ennemis vus**, tels qu'au dernier regard (type, case, intégrité, tour). Un
+  ennemi qu'elle ne voit plus devient un **fantôme** : il compte pour ses craintes, les
+  oppositions, les gardes et l'exposition, depuis sa dernière case connue, mais elle
+  ne le vise jamais (l'attaque ne porte que sur les ennemis vus, une liste à part dans
+  la perception). Il est oublié quand elle revoit sa case sans lui (il n'y est plus,
+  ou s'y cache : elle ne peut pas le savoir), au bout de `memory.forget` tours, ou
+  quand sa faction a perdu. La mémoire ne lit jamais une unité qu'elle ne voit pas.
+- **Ses affectations** du tour précédent : reprendre le même objectif compte un peu
+  plus (`memory.stick`), pour qu'une unité ne change pas d'avis au moindre écart de
+  notes. Le journal le dit (« maintenu »).
+
+Une faction au clavier n'a pas de carnet : le journal du mode debug la montre sans
+mémoire.
 
 ## Les distances
 
@@ -159,11 +187,14 @@ la meilleure attaque à chaque fois), ni la prudence d'un déplacement sans atta
 
 Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --turns`) :
 
-- **Sans mémoire, rien ne dure** : une zone prise n'est plus gardée dès que la menace
-  sort de sa vue ; dans le brouillard, un QG se perd faute d'avoir vu venir le capteur
-  (au carrefour, les QG tombent en chaîne vers le tour 9) ; un soutien hésite d'un tour
-  à l'autre entre deux objectifs quand leurs notes se croisent, et fait des
-  allers-retours.
+- **La mémoire a réglé le plus gros** : au carrefour dans le brouillard, les QG ne
+  tombent plus en chaîne vers le tour 9, les quatre factions tiennent jusqu'au tour 40.
+  Elle ne voit toujours rien de ce qui se passe hors de sa vue pendant les tours
+  ennemis : plus tard, elle pourra relire le journal de sa faction (ce qu'elle a vu
+  bouger), comme un joueur relit son historique.
+- **Un capteur sur sa zone** : quand une unité ennemie capture déjà une de ses zones,
+  la garde ne peut pas s'y poser ; elle frappe le capteur s'il est à sa portée, mais
+  l'objectif de le détruire ne vaut que la valeur de l'unité, pas celle de la zone.
 - **Elle ne revoit pas son plan** après chaque geste : une unité qui en découvre une
   autre en chemin n'en tient compte qu'au tour suivant.
 - **Aucun recrutement** encore : une fois ses unités de départ perdues, une faction
@@ -192,8 +223,10 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 ## Où en est-elle
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
-déplace et capture ; son journal dit tout cela. Prochains pas possibles : la mémoire
-(une zone gardée, l'ennemi vu sous le brouillard, des affectations qui tiennent d'un
-tour à l'autre), le recrutement, des groupes. Les cartes
+déplace et capture, et se souvient d'un tour à l'autre ; son journal dit tout cela.
+Prochains pas : se mettre à l'abri en se déplaçant (éviter de finir sous le feu, le
+couvert, se cacher, aller se faire réparer), puis le recrutement, des groupes, et les
+comportements (dont l'alerte rouge, quand toutes les unités convergent vers un QG
+menacé). Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

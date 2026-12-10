@@ -38,8 +38,9 @@ export function threatFactor(content, attackerType, victimType) {
   return TUNING.threat[threatLevel(content, attackerType, victimType)];
 }
 
-// Ce que craint chacune de mes unités : les unités ennemies vues qui peuvent
-// la frapper d'ici TUNING.horizon tours, d'après la perception
+// Ce que craint chacune de mes unités : les unités ennemies connues (vues ou
+// retenues) qui peuvent la frapper d'ici TUNING.horizon tours, d'après la
+// perception
 // (ai/perception.js). -> [{ unit, danger, threats: [{ unit, level, turns }] }],
 // seulement les unités menacées, de la plus en danger à la moins (puis par
 // id) ; `danger` : la somme des valeurs ennemies, pesées par la menace et
@@ -51,7 +52,7 @@ export function dangersOf(content, view) {
   for (const unit of view.units) {
     const threats = [];
     let danger = 0;
-    for (const enemy of view.enemies) {
+    for (const enemy of view.known) {
       const level = threatLevel(content, enemy.type, unit.type);
       if (level === "none") continue;
       const turns = strikeTurns(content, view.fields.get(enemy.id), unit.x, unit.y, unit.type, view.factionId);

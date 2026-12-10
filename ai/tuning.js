@@ -33,6 +33,11 @@ export const TUNING = {
   // plus) ; `riposte` le poids des dégâts reçus en riposte face à ceux
   // infligés (1 : autant).
   attack: { minDamage: 5, lethal: 0.25, riposte: 1 },
+  // La mémoire (ai/memory.js) : `forget` les tours au-delà desquels un
+  // ennemi vu puis perdu de vue est oublié ; `stick` le facteur qui favorise
+  // l'objectif qu'une unité avait au tour précédent (1.25 : un quart de
+  // plus), pour qu'elle ne change pas d'avis au moindre écart de notes.
+  memory: { forget: 3, stick: 1.25 },
   // Ce que coûte la route d'une capture : chaque tour de route au-delà du
   // premier divise la note par (1 + delay × tours de plus) ; à 0.1, une
   // zone à 9 tours garde un peu plus de la moitié de sa note.

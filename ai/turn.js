@@ -12,14 +12,17 @@
 //   2. les autres unités, dans l'ordre des affectations : chacune se déplace
 //      vers ses buts (ai/move.js), puis capture si elle est sur la zone
 //      qu'elle doit prendre.
+// Enfin, elle note dans son carnet ce qu'elle voit au bout de ses gestes et
+// ses affectations (ai/memory.js), par le geste core/turn.js/writeNotes.
 
 import { unitById } from "../core/game.js";
-import { moveUnit, captureZone, attackUnit } from "../core/turn.js";
+import { moveUnit, captureZone, attackUnit, writeNotes } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
 import { thinkOf } from "./journal.js";
 import { destinationOf } from "./move.js";
 import { bestAttack } from "./attack.js";
+import { updateMemory } from "./memory.js";
 
 // Les gestes de la faction qui joue (`state.currentFaction`), à partir de
 // `state`. `rules` : les valeurs des règles (config/rules.js).
@@ -114,6 +117,13 @@ export function playFactionTurn(state, content, rules) {
       actions.push({ kind: "capture", unit: moved, zone, progress, threshold, complete });
       after(result);
     }
+  }
+  // Le carnet : ce qu'elle a vu, ses affectations. Seulement si son tour
+  // continue (une partie finie, ou une faction qui a perdu, n'écrit plus).
+  if (!over && current.currentFaction === factionId) {
+    const memory = updateMemory(current, content, factionId, thought.view.memory, thought.assignments);
+    const result = writeNotes(current, memory);
+    if (result.status === "ok") current = result.state;
   }
   return { state: current, thought, actions, defeated };
 }

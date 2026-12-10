@@ -4,8 +4,8 @@
 // la valeur des unités et le poids des menaces (ai/forces.js), les portées
 // en tours (ai/reach.js), la perception (ai/perception.js), les objectifs
 // (ai/objectives.js), l'affectation (ai/assign.js), le déplacement
-// (ai/move.js), l'attaque (ai/attack.js), le tour joué (ai/turn.js) et le
-// journal (ai/journal.js). Lancées par
+// (ai/move.js), l'attaque (ai/attack.js), la mémoire (ai/memory.js), le
+// tour joué (ai/turn.js) et le journal (ai/journal.js). Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js ai`).
 // Domaine autonome, comme ceux du core : il construit son propre contenu.
 
@@ -19,10 +19,11 @@ import { assignmentsOf } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
 import { bestAttack } from "../attack.js";
+import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
 import { thinkOf } from "../journal.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
-import { endTurn } from "../../core/turn.js";
+import { endTurn, writeNotes } from "../../core/turn.js";
 import { unitById } from "../../core/game.js";
 import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
@@ -268,5 +269,62 @@ export default function checkAi(run) {
     const guard = playFactionTurn(raid, thinking, RULES).actions;
     run.same("la garde frappe le capteur qui menace son QG", ["move", "attack"], guard.map(({ kind }) => kind));
     run.same("déterministe : même état, mêmes gestes", JSON.stringify(turn.state), JSON.stringify(playFactionTurn(duel, thinking, RULES).state));
+  });
+
+  run.section("la mémoire", () => {
+    // Dans le brouillard : le fantassin rouge en (1, 1) voit à une case.
+    const seen = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "tank", faction: 2, x: 2, y: 1 }], fog: true });
+    const memory = updateMemory(seen, thinking, "red", emptyMemory());
+    run.same("un ennemi vu est noté tel qu'il est", { type: "tank", faction: "blue", number: 1, x: 2, y: 1, integrity: 100, seen: 1 }, memory.enemies[2]);
+    // Le char s'éloigne, et le fantassin recule : la case où il était sort
+    // de la vue. La mémoire le garde où elle l'a vu, jamais où il est.
+    const gone = structuredClone(seen);
+    gone.units[1].x = 9;
+    gone.units[0].x = 0;
+    gone.units[0].y = 0;
+    gone.turn = 2;
+    const kept = updateMemory(gone, thinking, "red", memory);
+    run.same("hors de vue, mais sa case pas en vue : retenu tel qu'au dernier regard", { x: 2, y: 1, seen: 1 }, (({ x, y, seen: when }) => ({ x, y, seen: when }))(kept.enemies[2] ?? {}));
+    const view = perceive(gone, thinking, "red", RULES, memory);
+    run.same("un fantôme : connu, pas vu", { enemies: 0, remembered: [2], known: 1 }, { enemies: view.enemies.length, remembered: view.remembered.map((ghost) => ghost.id), known: view.known.length });
+    run("un fantôme est craint", 1, dangersOf(thinking, view).length);
+    run("un fantôme ne se vise jamais", null, bestAttack(gone, thinking, gone.units[0], reachableCells(gone, thinking, 1, RULES), view));
+    const stale = structuredClone(gone);
+    stale.turn = 2 + TUNING.memory.forget;
+    run("oublié après TUNING.memory.forget tours", undefined, updateMemory(stale, thinking, "red", kept).enemies[2]);
+    // Sa case revient en vue, vide : oublié.
+    const back = structuredClone(gone);
+    back.units[0].x = 2;
+    back.units[0].y = 0;
+    run("sa case en vue, vide : oublié", undefined, updateMemory(back, thinking, "red", kept).enemies[2]);
+    // Le carnet relu.
+    run.same("sans carnet : une mémoire vide", emptyMemory(), readMemory(seen, thinking, "red"));
+    const noted = writeNotes(seen, memory).state;
+    run.same("le carnet relu", memory, readMemory(noted, thinking, "red"));
+    run.same("un carnet d'une autre version : oublié", emptyMemory(), readMemory(writeNotes(seen, { ...memory, version: MEMORY_VERSION + 1 }).state, thinking, "red"));
+    run.same("un carnet abîmé : oublié", emptyMemory(), readMemory(writeNotes(seen, { ...memory, enemies: { 2: { ...memory.enemies[2], x: 99 } } }).state, thinking, "red"));
+    run.same("un carnet d'un type inconnu : oublié", emptyMemory(), readMemory(writeNotes(seen, { ...memory, enemies: { 2: { ...memory.enemies[2], type: "dragon" } } }).state, thinking, "red"));
+  });
+
+  run.section("la mémoire au fil des tours", () => {
+    const start = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "tank", faction: 2, x: 10, y: 1 }], zones: [{ type: "town", x: 3, y: 0 }, { type: "town", x: 3, y: 2 }], controllers: ["computer", "human"] });
+    const turn = playFactionTurn(start, thinking, RULES);
+    const notes = turn.state.notes.red;
+    run("son tour joué, la faction a écrit son carnet", MEMORY_VERSION, notes?.version);
+    run("elle y note les ennemis vus", true, Object.hasOwn(notes.enemies, "2"));
+    run("et ses affectations", "capture", notes.assignments[1]?.split(":")[0]);
+    run("l'état reste valide", true, validateGameState(turn.state, thinking).success);
+    // Deux villes aussi bonnes l'une que l'autre : l'objectif de la veille
+    // l'emporte.
+    const view = (memory) => perceive(start, thinking, "red", RULES, memory);
+    const target = (memory) => {
+      const seeing = view(memory);
+      return assignmentsOf(thinking, seeing, objectivesOf(thinking, seeing))[0].goals[0];
+    };
+    const first = target(emptyMemory());
+    const other = first.y === 0 ? { x: 3, y: 2 } : { x: 3, y: 0 };
+    const objectives = objectivesOf(thinking, view(emptyMemory()));
+    const otherKey = objectiveKey(objectives.find((objective) => objective.kind === "capture" && objective.x === other.x && objective.y === other.y));
+    run.same("à notes égales, l'objectif de la veille est maintenu", other, target({ ...emptyMemory(), assignments: { 1: otherKey } }));
   });
 }
