@@ -86,6 +86,12 @@
   "communication_tower": {
     "class": "light_structure",
     "cover": 30,
+    "factionAttackBonus": {
+      "all": 5
+    },
+    "factionDefenseBonus": {
+      "all": 5
+    },
     "moveCosts": {
       "amphibious": 1,
       "helicopter": 1,
@@ -95,17 +101,7 @@
       "vehicle": 1
     },
     "production": 50,
-    "repairCost": 20,
-    "repairs": [
-      "infantry",
-      "tank",
-      "vehicle"
-    ],
-    "resupplies": [
-      "infantry",
-      "tank",
-      "vehicle"
-    ]
+    "repairCost": 20
   },
   "headquarters": {
     "class": "fortified_structure",
@@ -120,6 +116,8 @@
       "helicopter": 1,
       "infantry": 1,
       "plane": 1,
+      "ship": 1,
+      "submarine": 1,
       "tank": 1,
       "vehicle": 1
     },
@@ -130,14 +128,18 @@
       "tank",
       "vehicle",
       "helicopter",
-      "plane"
+      "plane",
+      "ship",
+      "submarine"
     ],
     "resupplies": [
       "infantry",
       "tank",
       "vehicle",
       "helicopter",
-      "plane"
+      "plane",
+      "ship",
+      "submarine"
     ]
   },
   "port": {
@@ -203,16 +205,10 @@
     },
     "repairCost": 20,
     "repairs": [
-      "infantry",
-      "tank",
-      "vehicle",
       "helicopter",
       "plane"
     ],
     "resupplies": [
-      "infantry",
-      "tank",
-      "vehicle",
       "helicopter",
       "plane"
     ]
@@ -233,16 +229,10 @@
     },
     "repairCost": 20,
     "repairs": [
-      "infantry",
-      "tank",
-      "vehicle",
       "ship",
       "submarine"
     ],
     "resupplies": [
-      "infantry",
-      "tank",
-      "vehicle",
       "ship",
       "submarine"
     ]

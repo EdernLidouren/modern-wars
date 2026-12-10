@@ -194,8 +194,8 @@ sans annonce, comme Entrée.
   bonus défensifs : « Défensif : global +20 %. » pour le quartier général.
 - **Maj+B** : le détail des bonus, un menu à en-têtes titré « Bonus : tank léger
   rouge 1 ». Un en-tête par catégorie, avec son total (« Offensif, global : +5 % »),
-  suivi de chacune de ses sources, formation, vétérance puis couverture
-  (« Vétérance : +5 % ») ; pour une zone, ses fortifications (« Fortifications :
+  suivi de chacune de ses sources, formation, vétérance, zones de sa faction puis
+  couverture (« Vétérance : +5 % », « Zones contrôlées : +5 % ») ; pour une zone, ses fortifications (« Fortifications :
   +20 % »). Une catégorie dont les sources s'annulent y reste, à 0.
   Sans bonus : le son de refus et « Aucun bonus. ».
 - **Une unité et une zone sur la case** : B comme Maj+B ouvrent d'abord un menu de

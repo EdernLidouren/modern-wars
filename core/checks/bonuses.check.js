@@ -25,6 +25,8 @@ const content = validateContent({
     // Des fortifications : un bonus contre toute classe, un malus contre
     // une, et une valeur nulle, qui ne compte pas.
     fort: { class: "structure", moveCosts: { foot: 1 }, cover: 10, defenseBonus: { copter: -10, all: 25, armor: 0 } },
+    // Un relais : des bonus pour toute la faction qui le contrôle.
+    relay: { class: "structure", moveCosts: { foot: 1 }, cover: 0, factionAttackBonus: { all: 5, armor: 3 }, factionDefenseBonus: { all: 5 } },
   },
   weapons: {},
   units: {
@@ -116,6 +118,45 @@ export default function checkBonuses(run) {
       ],
       zoneBonuses(content, { x: 0, y: 0, type: "fort", faction: "red", integrity: 100, capture: 0 })
     );
+  });
+
+  run.section("les zones de la faction", () => {
+    // Un relais en (0, 1) et un en (2, 1), à la faction donnée.
+    const withRelays = (first, second) =>
+      createGame(
+        {
+          terrain: [
+            ["field", "forest", "field"],
+            ["field", "forest", "field"],
+          ],
+          factions: [{ id: "red" }, { id: "green" }],
+          units: [{ type: "copter", faction: "red", x: 1, y: 0 }],
+          zones: [
+            { type: "relay", x: 0, y: 1, faction: first },
+            { type: "relay", x: 2, y: 1, faction: second },
+          ],
+        },
+        content
+      );
+    const zoneSources = (state) => unitBonuses(state, content, state.units[0]).filter((source) => source.source === "zones");
+    run.same(
+      "un relais de sa faction : ses bonus, toute classe d'abord, puis l'ordre du contenu",
+      [
+        { source: "zones", kind: "attack", against: "all", value: 5 },
+        { source: "zones", kind: "attack", against: "armor", value: 3 },
+        { source: "zones", kind: "defense", against: "all", value: 5 },
+      ],
+      zoneSources(withRelays("red", "green"))
+    );
+    run.same("deux relais : les bonus s'additionnent", [10, 6, 10], zoneSources(withRelays("red", "red")).map((source) => source.value));
+    run.same("un relais ennemi ou neutre : rien", [], zoneSources(withRelays(null, "green")));
+    // Un vétéran en forêt : toutes les sources sauf la formation.
+    const relayed = withRelays("red", null);
+    const veteran = { ...relayed.units[0], type: "veteran", level: 3 };
+    const order = unitBonuses({ ...relayed, units: [veteran] }, content, veteran)
+      .map((source) => source.source)
+      .filter((source, i, all) => source !== "training" && all.indexOf(source) === i);
+    run.same("dans l'ordre : vétérance, zones, couverture", ["veterancy", "zones", "cover"], order);
   });
 
   run.section("totaux et catégories", () => {

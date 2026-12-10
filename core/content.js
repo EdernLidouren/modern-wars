@@ -46,7 +46,7 @@
 //                 "Transport d'unités").
 //   zones       : { class, moveCosts, cover, conceals?, landing?, production?, headquarters?, fallback?,
 //                   recruits?, prices?, vision?, repairCost?, repairs?, resupplies?,
-//                   defenseBonus? }
+//                   defenseBonus?, factionAttackBonus?, factionDefenseBonus? }
 //                 — les types de zone (ville,
 //                 base...), qui REMPLACENT le terrain de leur case pour les
 //                 coûts de mouvement, la couverture et la furtivité (doc/rules.md/"Plateau,
@@ -71,7 +71,10 @@
 //                 dégâts qu'elle reçoit d'une attaque. `defenseBonus` : ses
 //                 bonus de défense, un <bonus> contre la classe de l'unité
 //                 qui l'attaque ({} par défaut) ; une zone ciblée n'a pas de
-//                 couverture.
+//                 couverture. `factionAttackBonus`, `factionDefenseBonus` :
+//                 les bonus qu'elle donne à TOUTES les unités de la faction
+//                 qui la contrôle, des <bonus> ({} par défaut) : la tour de
+//                 communication (doc/rules.md/"Les zones").
 //                 `vision` : son champ de vision en cases, entier >= 0 (1
 //                 par défaut). `repairCost` : ce que coûte chaque tranche de
 //                 sa propre réparation, entier >= 0 (0 par défaut).
@@ -226,7 +229,7 @@ export function validateContent(raw) {
   const zones = {};
   for (const [id, entry] of Object.entries(raw.zones)) {
     const where = `zones.${id}`;
-    const { class: classId, production = 0, headquarters = false, fallback = null, recruits = [], prices = {}, vision = 1, repairCost = 0, repairs = [], resupplies = [], defenseBonus = {}, ...ground } = entry;
+    const { class: classId, production = 0, headquarters = false, fallback = null, recruits = [], prices = {}, vision = 1, repairCost = 0, repairs = [], resupplies = [], defenseBonus = {}, factionAttackBonus = {}, factionDefenseBonus = {}, ...ground } = entry;
     if (!Object.hasOwn(classes, classId) || !classes[classId].zone) fail(`${where} : classe « ${classId} » inconnue, ou qui n'est pas une classe de zone.`);
     if (!isPlainObject(prices)) fail(`${where} : prices doit être un objet { type: prix }.`);
     if (!Number.isInteger(production) || production < 0) fail(`${where} : production doit être un entier >= 0.`);
@@ -256,6 +259,8 @@ export function validateContent(raw) {
       repairs: classList(repairs, "repairs"),
       resupplies: classList(resupplies, "resupplies"),
       defenseBonus: validateBonus(defenseBonus, `${where}.defenseBonus`, unitClasses, fail),
+      factionAttackBonus: validateBonus(factionAttackBonus, `${where}.factionAttackBonus`, classes, fail),
+      factionDefenseBonus: validateBonus(factionDefenseBonus, `${where}.factionDefenseBonus`, unitClasses, fail),
     };
   }
   // Le type de repli d'un quartier général, une fois toutes les zones lues.

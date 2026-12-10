@@ -308,6 +308,9 @@ l'événement.
   les hélicoptères. Ils viennent de plusieurs **sources**, toutes additionnées :
   - la **formation** : les bonus propres au type d'unité, dans ses données ;
   - la **vétérance** : le bonus de son niveau (voir « Niveaux et expérience ») ;
+  - les **zones** de sa faction : les bonus que certaines zones donnent à toutes les
+    unités de la faction qui les contrôle, additionnés zone par zone (voir « Les
+    zones ») ;
   - la **couverture** : celle de sa case, zone ou terrain, toujours défensive et
     globale, pour une unité de surface seulement (voir « Combat »).
 
@@ -343,8 +346,11 @@ l'événement.
 - **Description** : une zone peut être attaquée ou capturée, et apporte en général un ou
   plusieurs avantages à la faction qui la contrôle.
 - **Fonctions** : ce que la zone apporte (production, recrutement, réparation,
-  réapprovisionnement). Fonctions provisoires : ville, base militaire, port, aéroport,
-  quartier général. Les fonctions ne dépendent pas de l'intégrité : une zone
+  réapprovisionnement, bonus). Ville, base militaire, port, aéroport et quartier
+  général ; tour de communication, qui donne +5 % en attaque et en défense, contre
+  toute classe, à toutes les unités de sa faction (deux tours, +10 % : pas encore de
+  plafond) ; radar, qui voit plus loin que toute autre zone ; aéroport et port
+  temporaires, des villes pour l'air et pour la mer, sans production. Les fonctions ne dépendent pas de l'intégrité : une zone
   endommagée produit, recrute et répare comme une zone intacte.
 - **Classe** : même mécanisme que les unités. La table de dégâts de chaque arme a une
   entrée par classe de zone, et le calcul n'a qu'une recherche (arme, classe de la
@@ -356,7 +362,8 @@ l'événement.
   les spécialistes du siège. Les armes légères, comme les mitrailleuses, infligent 0 aux
   structures : l'infanterie capture, mais ne rase pas.
 - **Bonus et malus** : comme une unité, une zone peut avoir des bonus et malus de
-  défense. Le quartier général n'a pas de classe propre : un bonus de défense le rend
+  défense, ses fortifications. Elle peut aussi donner des bonus à sa faction (la tour
+  de communication), qui comptent pour ses unités, jamais pour elle-même. Le quartier général n'a pas de classe propre : un bonus de défense le rend
   plus résistant.
 - **Vision** : 1 pour la plupart des zones, 0 possible.
 - **Faction** : une zone est neutre ou appartient à une faction, dès le début de la

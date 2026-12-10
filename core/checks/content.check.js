@@ -60,6 +60,8 @@ export default function checkContent(run) {
     expected.zones.town.repairCost = 0;
     expected.zones.town.repairs = [];
     expected.zones.town.resupplies = [];
+    expected.zones.town.factionAttackBonus = {};
+    expected.zones.town.factionDefenseBonus = {};
     expected.zones.town.production = 0;
     expected.zones.town.headquarters = false;
     expected.zones.town.fallback = null;

@@ -12,6 +12,10 @@
 //                         (`attackBonus`, `defenseBonus` du contenu) ;
 //             veterancy : la vétérance, le bonus du niveau de l'unité
 //                         (config/rules.js, `levels`) ;
+//             zones     : les bonus que sa faction tire des zones qu'elle
+//                         contrôle (`factionAttackBonus`,
+//                         `factionDefenseBonus` de leur type : la tour de
+//                         communication), additionnés zone par zone ;
 //             cover     : la couverture du sol de l'unité, sa zone ou son
 //                         terrain, pour une unité de surface seulement ;
 //             fortification : pour une zone, ses bonus de défense propres
@@ -30,8 +34,8 @@ import { RULES } from "../config/rules.js";
 // Les catégories de bonus, dans l'ordre où elles se disent.
 export const BONUS_KINDS = ["attack", "defense"];
 
-// Les sources de bonus de `unit`, à sa case : formation, vétérance,
-// couverture, chacune contre toute classe d'abord, puis dans l'ordre des
+// Les sources de bonus de `unit`, à sa case : formation, vétérance, zones
+// de sa faction, couverture, chacune contre toute classe d'abord, puis dans l'ordre des
 // classes du contenu. `withCover` faux : sans la couverture, pour une unité
 // sans case (à bord d'un transport), qu'aucun sol ne couvre.
 export function unitBonuses(state, content, unit, { withCover = true } = {}, rules = RULES) {
@@ -42,6 +46,7 @@ export function unitBonuses(state, content, unit, { withCover = true } = {}, rul
     ...trainingBonuses(content, "defense", type.defenseBonus),
     { source: "veterancy", kind: "attack", against: ALL_CLASSES, value: level.attack },
     { source: "veterancy", kind: "defense", against: ALL_CLASSES, value: level.defense },
+    ...factionZoneBonuses(state, content, unit.faction),
   ];
   // Les unités aériennes ne profitent jamais de la couverture
   // (doc/rules.md/"Combat").
@@ -85,6 +90,22 @@ export function bonusCategories(content, sources) {
       return [{ kind, against, total: own.reduce((total, source) => total + source.value, 0), sources: own }];
     })
   );
+}
+
+// Les sources que la faction `factionId` tire des zones qu'elle contrôle :
+// leurs bonus de faction, additionnés zone par zone (deux tours : deux fois
+// le bonus), une source par catégorie et par classe. Une zone à 0
+// d'intégrité reste contrôlée, et donne donc son bonus.
+function factionZoneBonuses(state, content, factionId) {
+  const totals = { attack: {}, defense: {} };
+  for (const zone of state.zones) {
+    if (zone.faction !== factionId) continue;
+    const type = content.zones[zone.type];
+    for (const [kind, bonus] of [["attack", type.factionAttackBonus], ["defense", type.factionDefenseBonus]]) {
+      for (const [against, value] of Object.entries(bonus)) totals[kind][against] = (totals[kind][against] ?? 0) + value;
+    }
+  }
+  return BONUS_KINDS.flatMap((kind) => trainingBonuses(content, kind, totals[kind]).map((source) => ({ ...source, source: "zones" })));
 }
 
 // Les sources de formation d'une catégorie, d'après le bonus du contenu

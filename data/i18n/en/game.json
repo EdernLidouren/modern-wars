@@ -29,7 +29,7 @@
   "game.bonus.kind": "{kind, select, attack {Offensive} other {Defensive}}: {entries}.",
   "game.bonus.none": "No bonus.",
   "game.bonus_menu.heading": "{kind, select, attack {Offensive} other {Defensive}}, {against}: {total}%",
-  "game.bonus_menu.source": "{source, select, training {Training} veterancy {Veterancy} fortification {Fortifications} other {Cover}}: {value}%",
+  "game.bonus_menu.source": "{source, select, training {Training} veterancy {Veterancy} zones {Held zones} fortification {Fortifications} other {Cover}}: {value}%",
   "game.bonus_menu.title": "Bonuses: {name}",
   "game.capture.progress": "Capture: {progress} of {threshold}.",
   "game.capture.taken": "{zone} at {coordinate} now belongs to the {faction}!",
