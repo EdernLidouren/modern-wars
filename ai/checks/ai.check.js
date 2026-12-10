@@ -22,11 +22,12 @@ import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus } from "../attack.js";
 import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
-import { thinkOf, journalLines } from "../journal.js";
+import { thinkOf, journalLines, actionLines } from "../journal.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn, writeNotes } from "../../core/turn.js";
 import { unitById } from "../../core/game.js";
+import { distance } from "../../core/combat.js";
 import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
@@ -268,6 +269,24 @@ export default function checkAi(run) {
     finished.units[1].integrity = 30;
     const kill = option(finished, 1);
     run.same("achever : sans riposte, avec le bonus de la cible détruite", { lethal: true, riposte: null, value: 30 + TUNING.attack.lethal * 30 }, { lethal: kill.forecast.lethal, riposte: kill.forecast.riposte, value: kill.value });
+  });
+
+  run.section("entrer ensemble à portée", () => {
+    // Un char rouge garde le fort ; deux autres vont détruire le char bleu :
+    // la tête, en (0, 1), à un tour de pouvoir le frapper ; son escorte, en
+    // (0, 2), à deux. La tête l'attend hors de portée de la cible.
+    const st = field({ units: [{ type: "tank", faction: 1, x: 0, y: 1 }, { type: "tank", faction: 1, x: 3, y: 0 }, { type: "tank", faction: 1, x: 0, y: 2 }, { type: "tank", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] });
+    const turn = playFactionTurn(st, thinking, RULES);
+    const hold = turn.actions.find((action) => action.kind === "hold");
+    run("la formation attend au bord de la portée", 1, hold?.waiting);
+    const lead = unitById(turn.state, 1);
+    const reach = thinking.units.tank.movement + 1;
+    run("sa tête finit hors de portée du char bleu", true, distance(lead, { x: 9, y: 1 }) > reach);
+    run("aucune attaque", false, turn.actions.some((action) => action.kind === "attack"));
+    run("le journal le dit", true, actionLines(turn.actions).some((line) => line.includes("attend au bord de sa portée")));
+    // Les deux à un tour : ils avancent ensemble, sans attendre.
+    const ready = field({ units: [{ type: "tank", faction: 1, x: 0, y: 1 }, { type: "tank", faction: 1, x: 3, y: 0 }, { type: "tank", faction: 1, x: 1, y: 2 }, { type: "tank", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] });
+    run("tous à un tour : pas d'attente", false, playFactionTurn(ready, thinking, RULES).actions.some((action) => action.kind === "hold"));
   });
 
   run.section("concentrer le feu", () => {

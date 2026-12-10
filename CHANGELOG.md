@@ -381,6 +381,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - L'IA concentre son feu : un coup sur une cible que ses autres unités encore libres
   pourront achever ce tour-ci vaut plus, et le journal le dit (« pour l'achever à
   plusieurs »).
+- Les formations de destruction de l'IA entrent ensemble à portée de leur cible : tant
+  qu'un membre est encore loin, ceux qui arrivent attendent au bord de sa portée.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

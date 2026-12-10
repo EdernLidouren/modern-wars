@@ -140,6 +140,12 @@ export function actionLines(actions, names = {}) {
       lines.push(`- ${where} : recrutement de ${name.type(action.type)} refusé (${action.status}).`);
       continue;
     }
+    if (action.kind === "hold") {
+      const target = name.unit(action.objective.unit);
+      const members = action.waiting > 1 ? `${action.waiting} membres encore loin` : "un membre encore loin";
+      lines.push(`- La formation qui doit détruire ${target} attend au bord de sa portée, pour y entrer ensemble : ${members}.`);
+      continue;
+    }
     const who = name.unit(action.unit);
     if (action.kind === "move") {
       const stop = action.stop === "arrived" ? "" : ` (${STOPS[action.stop] ?? action.stop})`;

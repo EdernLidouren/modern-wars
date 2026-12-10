@@ -62,7 +62,8 @@ export const TUNING = {
   // `patience` tours de ralliement, elle part avec ce qu'elle a. En marche,
   // aucun membre ne finit plus de `leash` pas plus près du but que le plus
   // lent ; un membre à plus de `straggler` tours derrière les autres ne les
-  // retient pas (il rejoindra en route).
+  // retient pas (il rejoindra en route). Près de sa cible, une formation
+  // de destruction entre à portée d'elle d'un bloc (`together`, ai/turn.js).
   //   templates : par sorte d'objectif, les groupes du tableau général
   //               (`recruit.groups`) admis en escorte, du préféré au
   //               moindre, et la taille au plus (tête comprise).
@@ -73,6 +74,7 @@ export const TUNING = {
     patience: 3,
     leash: 1,
     straggler: 2,
+    together: true,
     templates: {
       alert: { escorts: ["basic", "indirect", "air", "antiAir", "recon", "capture"], max: 4 },
       capture: { escorts: ["basic", "recon", "antiAir", "air"], max: 3 },

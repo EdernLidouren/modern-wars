@@ -196,6 +196,24 @@ de quoi abattre une cible et sa couverture), et qu'elle a de la place.
   à plus de `straggler` tours derrière les autres) : il joue d'abord, puis les autres,
   dont aucun ne finit plus de `leash` pas plus près du but que lui. Les grenadiers
   arrivent ainsi avec les tanks. L'alerte et la garde, elles, n'attendent jamais.
+- **Entrer ensemble à portée** (`together`, `ai/turn.js`) : près de sa cible, une
+  formation de destruction en marche dont un membre (hors traînards) est encore à plus
+  d'un tour de pouvoir la frapper **attend au bord de sa portée** : ceux qui ne la
+  frappent pas ce tour-ci ne finissent pas là où elle les frapperait au tour suivant.
+  Quand tous en sont à un tour, ils y entrent ensemble : la cible n'en frappe qu'un, tous
+  la frappent ensuite. Face à une cible de même portée, c'est la seule façon d'approcher
+  sans s'offrir une unité après l'autre. Une unité qui peut frapper frappe : le premier
+  coup vaut le plus (les dégâts suivent l'intégrité). Le journal le dit (« attend au bord
+  de sa portée, pour y entrer ensemble »).
+
+  Une première version **retenait les coups** tant que la formation n'avait pas de quoi
+  ôter les trois quarts de la cible, et attendait hors de portée : en duel (48 parties),
+  6 ou 7 victoires contre 9 quel que soit le seuil, une IA passive ; et face à une cible
+  de même portée, se tenir hors de la sienne met hors de la nôtre : l'attente ne
+  finissait jamais. La version retenue, contre la même IA sans attente : 8 victoires
+  contre 8, 17 contre 15 sans vainqueur, neutre. Elle agit encore peu (une à huit fois
+  par partie de 60 tours) : les formations de destruction de plusieurs membres en marche
+  près de leur cible sont rares.
 - **Les soutiens** : chaque unité restante va vers l'objectif au meilleur rapport entre
   sa note et ses tours, sur les cases autour de lui. Une unité qui n'arrive à rien reste
   sans rôle.
@@ -206,7 +224,8 @@ attendre), sa tête, ses escortes, sa force et celle voulue.
 Les modèles préfèrent partout la **base** de l'armée (`doc/ai.md`/"Le recrutement" :
 les tanks et l'antichar), la garde comprise, pour qu'une formation ne se remplisse pas
 que de spécialistes. Le recrutement comble les trous des formations
-(`doc/ai.md`/"Le recrutement"), et l'attaque concentre le feu (`doc/ai.md`/"L'attaque").
+(`doc/ai.md`/"Le recrutement"), et l'attaque concentre le feu (`doc/ai.md`/"L'attaque"), et une formation de destruction
+entre à portée de sa cible d'un bloc.
 À trancher :
 une capture seule face à une forte opposition marche encore au suicide (une infanterie
 vers un QG gardé) ; la faire attendre elle aussi, sauf si elle prend sa zone ce
@@ -466,8 +485,9 @@ Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, atta
 déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une zone, et se
 souvient d'un tour à l'autre, recrute (en comblant ses formations), forme des
 formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
-journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Prochains
-pas : des formations qui frappent ensemble à l'arrivée, et les comportements (dont
+journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
+formations de destruction entrent ensemble à portée de leur cible. Prochains pas : les
+comportements (dont
 l'alerte rouge, quand toutes les unités convergent vers un QG menacé). Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

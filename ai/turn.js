@@ -4,7 +4,13 @@
 // elle-même (doc/ai.md).
 //
 // Elle pense une fois, au début du tour (ai/journal.js/thinkOf : perception,
-// craintes, objectifs, affectations), puis joue en deux temps :
+// craintes, objectifs, affectations), puis joue en trois temps. D'abord,
+// chaque formation de destruction en marche décide si elle ATTEND au bord
+// de la portée de sa cible (holdsOf) : tant qu'un de ses membres est à plus
+// d'un tour de pouvoir la frapper, ceux qui ne la frappent pas ce tour-ci
+// ne finissent pas à sa portée. Quand tous en sont à un tour, ils y entrent
+// ensemble : la cible n'en frappe qu'un, tous la frappent ensuite. Une
+// unité qui peut frapper frappe : le premier coup vaut le plus.
 //   1. les attaques : à chaque fois la meilleure de toutes ses unités
 //      (ai/attack.js), puis on recommence, la cible ayant changé ; une unité
 //      qui peut capturer ce tour-ci capture plutôt, une garde ne frappe que
@@ -27,6 +33,7 @@ import { TUNING } from "./tuning.js";
 import { moveUnit, captureZone, attackUnit, recruitUnit, writeNotes } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
+import { strikeTurns } from "./reach.js";
 import { thinkOf } from "./journal.js";
 import { destinationOf } from "./move.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus } from "./attack.js";
@@ -84,6 +91,11 @@ export function playFactionTurn(state, content, rules) {
     return moved !== null && moved.x === to.x && moved.y === to.y;
   };
 
+  // 0. Les formations qui attendent de frapper ensemble.
+  const holds = holdsOf(current, content, thought);
+  for (const hold of holds.values()) actions.push({ kind: "hold", objective: hold.objective, waiting: hold.waiting });
+  const heldBy = new Map(thought.assignments.filter(({ formation }) => holds.has(formation)).map(({ unit, formation }) => [unit.id, holds.get(formation)]));
+
   // 1. Les attaques. Une unité dont le déplacement a tourné court ne
   // retente pas sa chance ce tour-ci.
   const tried = new Set();
@@ -137,7 +149,11 @@ export function playFactionTurn(state, content, rules) {
     if (over) break;
     const unit = unitById(current, planned.id);
     if (!unit || unit.status === "done") continue;
-    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, leashOf(unit, formation)) : null;
+    const hold = heldBy.get(unit.id);
+    // Attendre hors de portée de la cible : les cases d'où elle frapperait
+    // l'unité au tour suivant.
+    const avoid = hold === undefined ? null : (cell) => strikeTurns(content, hold.field, cell.x, cell.y, unit.type, factionId) <= 1;
+    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, leashOf(unit, formation), avoid) : null;
     if (to !== null) {
       move(unit, to, to.reason);
       if (over) break;
@@ -170,6 +186,29 @@ export function playFactionTurn(state, content, rules) {
     if (result.status === "ok") current = result.state;
   }
   return { state: current, thought, actions, defeated };
+}
+
+// Les formations de destruction en marche qui attendent au bord de la
+// portée de leur cible ce tour-ci. Map clé de formation -> { objective,
+// waiting, field } : `waiting` ses membres à plus d'un tour de pouvoir la
+// frapper (ses tours pour frapper, au-delà de 2), hors des traînards
+// (TUNING.formations.straggler : ils rejoindront en route) ; `field` le
+// champ de la cible (où elle frappera au tour suivant). Une cible hors de
+// vue, ou personne à attendre : pas d'attente.
+function holdsOf(state, content, thought) {
+  const holds = new Map();
+  if (!TUNING.formations.together) return holds;
+  for (const formation of thought.formations) {
+    if (formation.kind !== "destroy" || formation.state !== "march") continue;
+    const target = unitById(state, formation.objective.unit.id);
+    const field = thought.view.fields.get(formation.objective.unit.id);
+    if (target === null || field === undefined || !thought.view.enemies.some((enemy) => enemy.id === target.id)) continue;
+    const turns = thought.assignments.filter((assignment) => assignment.formation === formation.key).map((assignment) => assignment.turns);
+    const fastest = Math.min(...turns);
+    const waiting = turns.filter((count) => count > 2 && count <= fastest + TUNING.formations.straggler).length;
+    if (waiting > 0 && fastest <= 2) holds.set(formation.key, { objective: formation.objective, waiting, field });
+  }
+  return holds;
 }
 
 // Les cases d'où `unit` peut attaquer, toutes celles que le core lui ouvre
