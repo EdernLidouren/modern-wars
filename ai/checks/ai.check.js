@@ -824,12 +824,13 @@ function checkLayers(run) {
     const gaps = gapsOf(formations);
     run.same("seule la capture a un trou à combler", [{ kind: "capture", gap: 0.75, weight: 1 }], gaps.map(({ objective, gap, weight }) => ({ kind: objective.kind, gap, weight })));
     const types = ["infantry", "light_tank", "artillery"];
-    const near = needsOf(CONTENT, view, objectives, [], types, gaps, { x: 1, y: 2 });
+    const near = needsOf(CONTENT, view, objectives, [], types, gaps, null, () => 1);
     run("un tank léger la comble", true, near.get("light_tank").fill > 0 && near.get("light_tank").fills === gaps[0]);
     run("pas l'artillerie, que son modèle n'admet pas", 0, near.get("artillery").fill);
-    const far = needsOf(CONTENT, view, objectives, [], types, gaps, { x: 11, y: 2 });
-    run("loin de sa tête, la recrue la comble moins", true, far.get("light_tank").fill < near.get("light_tank").fill);
-    const armored = needsOf(CONTENT, view, objectives, [1, 2, 3].map(() => ours("light_tank")), types, gaps, { x: 1, y: 2 });
+    const far = needsOf(CONTENT, view, objectives, [], types, gaps, null, () => 2);
+    run("à deux tours de sa tête, la recrue la comble moitié moins", near.get("light_tank").fill / 2, far.get("light_tank").fill);
+    run("hors d'atteinte de sa tête : rien", 0, needsOf(CONTENT, view, objectives, [], types, gaps, null, () => Infinity).get("light_tank").fill);
+    const armored = needsOf(CONTENT, view, objectives, [1, 2, 3].map(() => ours("light_tank")), types, gaps, null, () => 1);
     run("l'assaut tient déjà sa part de la doctrine : il ne comble plus rien", 0, armored.get("light_tank").fill);
   });
 
@@ -842,7 +843,7 @@ function checkLayers(run) {
     run.same("sans armée, aucune place en garnison", 0, vacancies.room);
     const types = ["artillery", "light_tank", "scout", "fighter"];
     const needs = (room, fog, turns = 1) =>
-      needsOf(CONTENT, { ...view, fog }, objectives, [], types, [], { x: 1, y: 1 }, { ...vacancies, room, cheapest: 400 }, () => turns);
+      needsOf(CONTENT, { ...view, fog }, objectives, [], types, [], { ...vacancies, room, cheapest: 400 }, () => turns);
     const roomy = needs(5000, false);
     run.same("une garde fixe la comble, le QG d'abord", { garrison: TUNING.recruit.garrison, holds: "0,1" }, { garrison: roomy.get("artillery").garrison, holds: `${roomy.get("artillery").holds.objective.x},${roomy.get("artillery").holds.objective.y}` });
     run("pas un tank, qui n'est pas fait pour garder", 0, roomy.get("light_tank").garrison);

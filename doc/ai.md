@@ -124,9 +124,9 @@ rapportent une distance à la vitesse des unités ; la **profondeur**
 (`ai/perception.js`/`depthOf`) rapporte une case à l'étendue du front, entre ma base et
 celle de l'ennemi (sa base inconnue : à la taille de la carte) ; la garnison se compte
 en part de l'armée ; le pré carré à sauver d'abord, en profondeur (`alert.depth`).
-Restent en cases les seuils de marche (`leash`, `straggler`), qui parlent des membres
-d'une formation entre eux, et `recruit.fillDistance` (un trou de formation loin de la
-zone qui recrute), candidat à passer en tours.
+Les trous de formation à combler se pèsent en tours de la recrue pour rejoindre leur
+tête (`recruit.fill`). Restent en cases les seuils de marche (`leash`, `straggler`), qui
+parlent des membres d'une formation entre eux.
 
 Le pré carré mesuré en cases (8) changeait de sens d'une carte à l'autre : à peu près
 une profondeur de 0,6 sur la plaine rase, de 0,3 aux cols. En duel (48 parties),
@@ -538,10 +538,11 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
   IA ;
 - **le manque de capteurs** (`recruit.capture`), tant qu'elle en a moins que de zones
   à prendre (au plus `recruit.capturers`) ;
-- **les trous des formations** (`recruit.fill`, `fillDistance`, `fillKinds`) : à chaque
+- **les trous des formations** (`recruit.fill`, `fillKinds`) : à chaque
   formation qui n'a ni sa force voulue ni toute sa taille, sa part
-  des notes de ces formations, la part de force qui lui manque, et la proximité de sa
-  tête à la zone qui recrute (moitié moins à `fillDistance` pas), pour les types que son
+  des notes de ces formations, la part de force qui lui manque, divisée par les tours de
+  la recrue pour rejoindre sa tête (rien si elle n'y arrive pas ; en cases autrefois,
+  moitié moins à 8 pas : 10 victoires partout sur 96 parties de duel), pour les types que son
   modèle admet en escorte (le préféré d'abord). Seulement pour un groupe qui ne tient pas
   encore sa part de la doctrine : les formations choisissent dans l'armée voulue, sans
   la déformer. Une recrue comble d'autant le trou de sa formation pour la suivante ;

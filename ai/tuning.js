@@ -187,9 +187,8 @@ export const TUNING = {
   //   saveTurns   : l'unité voulue hors de ses fonds, elle épargne si son
   //                 revenu la lui paie en autant de tours au plus ;
   //   fill        : ce que pèsent les trous des formations (toutes
-  //                 ensemble : 1 au plus, avant ce poids) ;
-  //   fillDistance : le trou d'une formation dont la tête est à autant de
-  //                 pas de la zone pèse moitié moins ;
+  //                 ensemble : 1 au plus, avant ce poids), chacun divisé par
+  //                 les tours de la recrue pour rejoindre sa tête ;
   //   garrison    : ce que pèse une garnison vide (ai/recruit.js/
   //                 vacanciesOf) pour une garde fixe ou une patrouille, à sa
   //                 note rapportée à `garrison.value`, divisée par les tours
@@ -217,7 +216,6 @@ export const TUNING = {
     capturers: 4,
     saveTurns: 2,
     fill: 1,
-    fillDistance: 8,
     fillKinds: ["alert", "capture", "defend", "destroy"],
     garrison: 0.5,
   },

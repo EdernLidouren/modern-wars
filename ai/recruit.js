@@ -16,7 +16,7 @@
 //     circonstance aux unités du groupe `basic`, qui servent partout ;
 //   - les trous des formations (ai/assign.js) : ce qui manque de force à
 //     chacune, pour les types que son modèle admet en escorte (le préféré
-//     d'abord), d'autant plus que la zone est près de sa tête ;
+//     d'abord), divisé par les tours de la recrue pour rejoindre sa tête ;
 //   - les garnisons vides (vacanciesOf) : pour une garde fixe, ou une
 //     patrouille dans le brouillard (TUNING.garrison), la mieux notée de
 //     celles qu'elle peut tenir, à sa note divisée par ses tours pour y
@@ -102,15 +102,16 @@ export function vacanciesOf(content, view, objectives, formations) {
 // la carte, recrues du tour comprises), la perception `view`, les
 // objectifs, les trous des formations (gapsOf, ce qu'il en reste) et la
 // zone où recruter (`zone`, ou null : sans proximité). `vacancies` : les
-// garnisons vides (vacanciesOf), ou null ; `turnsTo(type, cell)` : les
-// tours d'une recrue de ce type, de la zone jusqu'à `cell`.
+// garnisons vides (vacanciesOf), ou null ; `turnsTo(type, cell, near)` : les
+// tours d'une recrue de ce type, de la zone jusqu'à `cell` (ou à côté, si
+// `near`), ou null : sans proximité.
 // -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
 //    garrison, holds, variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
 //    plus (une entrée de `gaps`, ou null) ; `garrison` ce qu'il comble des
 //    garnisons, `holds` celle qu'il tiendrait (une entrée de `vacant`, ou
 //    null).
-export function needsOf(content, view, objectives, mine, types, gaps = [], zone = null, vacancies = null, turnsTo = null) {
+export function needsOf(content, view, objectives, mine, types, gaps = [], vacancies = null, turnsTo = null) {
   const { recruit } = TUNING;
   const army = mine.filter((unit) => groupsOf(unit.type).length > 0);
   const total = army.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -150,14 +151,17 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], zone 
   const missing = wanted === 0 ? 0 : Math.max(0, wanted - capturers) / wanted;
 
   // Les trous des formations : chacun à sa part des notes, à ce qui lui
-  // manque, à la proximité de la zone et au rang du type dans son modèle.
+  // manque, aux tours de la recrue pour rejoindre sa tête et au rang du
+  // type dans son modèle.
   const fill = (type) => {
     let sum = 0;
     let best = null;
     for (const hole of gaps) {
       const rank = escortRank(content, hole.objective, type);
       if (rank < 0 || hole.gap <= 0) continue;
-      const near = zone === null ? 1 : 1 / (1 + distance(zone, hole.at) / recruit.fillDistance);
+      const turns = turnsTo === null ? 1 : turnsTo(type, hole.at, true);
+      if (turns === Infinity) continue;
+      const near = 1 / Math.max(1, turns);
       const part = (hole.weight * hole.gap * near) / (1 + TUNING.formations.preference * rank);
       sum += part;
       if (best === null || part > best.part) best = { hole, part };
@@ -245,12 +249,12 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     const options = offer.options.filter(({ type }) => groupsOf(type).length > 0 && reachesSomething(current, content, view, zone, type, rules, reaches));
     if (options.length === 0) continue;
     const mine = current.units.filter((unit) => unit.faction === view.factionId);
-    const turnsTo = (type, cell) => {
+    const turnsTo = (type, cell, near = false) => {
       const key = `${type}@${zone.x},${zone.y}`;
       if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
-      return turnsAt(fields.get(key), cell.x, cell.y);
+      return (near ? turnsNear : turnsAt)(fields.get(key), cell.x, cell.y);
     };
-    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, zone, vacancies, turnsTo);
+    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo);
     // Le plus fort besoin, puis le moins cher, puis l'ordre du contenu.
     const ranked = options.map((option, rank) => ({ ...option, rank, need: needs.get(option.type).need })).sort((a, b) => b.need - a.need || a.cost - b.cost || a.rank - b.rank);
     const top = ranked.slice(0, 3).map(({ type, need }) => ({ type, need }));
