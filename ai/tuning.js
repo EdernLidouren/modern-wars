@@ -27,6 +27,12 @@ export const TUNING = {
   // Une unité qui capture, affectée à la garde d'une zone, ne compte que pour
   // cette part de la note : on la préfère à capturer.
   guardByCapturer: 0.5,
+  // L'attaque (ai/attack.js), en part de coût : `minDamage` les dégâts en
+  // dessous desquels elle ne vaut pas le geste ; `lethal` ce que rapporte en
+  // plus une cible détruite, en part de sa valeur restante (elle ne frappera
+  // plus) ; `riposte` le poids des dégâts reçus en riposte face à ceux
+  // infligés (1 : autant).
+  attack: { minDamage: 5, lethal: 0.25, riposte: 1 },
   // Ce que coûte la route d'une capture : chaque tour de route au-delà du
   // premier divise la note par (1 + delay × tours de plus) ; à 0.1, une
   // zone à 9 tours garde un peu plus de la moitié de sa note.

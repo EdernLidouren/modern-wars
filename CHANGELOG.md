@@ -338,6 +338,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   meilleure paire unité-objectif à la moindre), les déplace vers leurs buts et capture.
   Son journal dit ses affectations et ses gestes ; `node tools/ai-journal.js --turns 20`
   lui fait jouer une partie entière contre elle-même.
+- L'IA attaque : pour chaque unité, la meilleure cible depuis la meilleure case, d'après
+  la prévision du core, valeur des dégâts en part du coût de la cible moins la riposte ;
+  elle écarte les coups trop faibles ou trop chers, préfère la case la moins exposée,
+  capture plutôt quand elle le peut, et une garde ne frappe que depuis sa zone ou l'un
+  des ennemis qui la menacent.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

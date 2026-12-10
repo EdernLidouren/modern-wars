@@ -4,45 +4,103 @@
 // elle-même (doc/ai.md).
 //
 // Elle pense une fois, au début du tour (ai/journal.js/thinkOf : perception,
-// craintes, objectifs, affectations), puis joue ses unités dans l'ordre des
-// affectations : chacune se déplace vers ses buts (ai/move.js), puis capture
-// si elle est sur la zone qu'elle doit prendre. Pas encore d'attaque.
+// craintes, objectifs, affectations), puis joue en deux temps :
+//   1. les attaques : à chaque fois la meilleure de toutes ses unités
+//      (ai/attack.js), puis on recommence, la cible ayant changé ; une unité
+//      qui peut capturer ce tour-ci capture plutôt, une garde ne frappe que
+//      depuis la zone qu'elle garde, ou l'un des ennemis qui la menacent ;
+//   2. les autres unités, dans l'ordre des affectations : chacune se déplace
+//      vers ses buts (ai/move.js), puis capture si elle est sur la zone
+//      qu'elle doit prendre.
 
 import { unitById } from "../core/game.js";
-import { moveUnit, captureZone } from "../core/turn.js";
+import { moveUnit, captureZone, attackUnit } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
+import { reachableCells } from "../core/movement.js";
 import { thinkOf } from "./journal.js";
 import { destinationOf } from "./move.js";
+import { bestAttack } from "./attack.js";
 
 // Les gestes de la faction qui joue (`state.currentFaction`), à partir de
 // `state`. `rules` : les valeurs des règles (config/rules.js).
 // -> { state, thought, actions, defeated } : l'état après ses gestes, son
-// tour pas encore fini ; ce qu'elle a pensé (thinkOf) ; les factions que
-// ses gestes ont éliminées, dans l'ordre ; ses gestes, dans l'ordre :
+// tour pas encore fini (ou fini de lui-même, si elle a perdu) ; ce qu'elle a
+// pensé (thinkOf) ; les factions que ses gestes ont éliminées, dans l'ordre ;
+// ses gestes, dans l'ordre :
 //   { kind: "move", unit, to, stop }    : `unit` telle qu'avant, `stop`
 //                                         comme moveUnit le dit ;
+//   { kind: "attack", unit, target, attack, riposte } : `unit` et `target`
+//                                         telles qu'avant le tir, `attack` et
+//                                         `riposte` comme attackUnit les dit ;
 //   { kind: "capture", unit, zone, progress, threshold, complete } ;
 //   { kind: "refused", unit, gesture, status } : un geste que le core a
 //                                         refusé, une décision à revoir.
 export function playFactionTurn(state, content, rules) {
-  const thought = thinkOf(state, content, state.currentFaction, rules);
+  const factionId = state.currentFaction;
+  const thought = thinkOf(state, content, factionId, rules);
   const actions = [];
   const defeated = [];
   let current = state;
+  // La partie est finie, ou la faction a perdu (son tour s'est fini de
+  // lui-même) : plus aucun geste.
+  let over = false;
+  const after = (result) => {
+    defeated.push(...(result.defeated ?? []));
+    if (result.winner || result.turnEnded) over = true;
+  };
+
+  // Déplacer `unit` en `to` : vrai si elle y est arrivée.
+  const move = (unit, to) => {
+    const result = moveUnit(current, content, unit.id, to.x, to.y, rules);
+    if (result.status !== "ok") {
+      actions.push({ kind: "refused", unit, gesture: "move", status: result.status });
+      return false;
+    }
+    current = result.state;
+    actions.push({ kind: "move", unit, to, stop: result.stop });
+    after(result);
+    const moved = unitById(current, unit.id);
+    return moved !== null && moved.x === to.x && moved.y === to.y;
+  };
+
+  // 1. Les attaques. Une unité dont le déplacement a tourné court ne
+  // retente pas sa chance ce tour-ci.
+  const tried = new Set();
+  while (!over) {
+    let chosen = null;
+    for (const assignment of thought.assignments) {
+      const unit = unitById(current, assignment.unit.id);
+      if (!unit || unit.status === "done" || tried.has(unit.id)) continue;
+      const cells = attackCells(current, content, unit, assignment, rules);
+      if (cells.length === 0) continue;
+      const option = bestAttack(current, content, unit, cells, thought.view, allowedBy(assignment));
+      if (option !== null && (chosen === null || option.value > chosen.option.value)) chosen = { unit, option };
+    }
+    if (chosen === null) break;
+    const { unit, option } = chosen;
+    tried.add(unit.id);
+    if ((option.to.x !== unit.x || option.to.y !== unit.y) && !move(unit, option.to)) continue;
+    if (over) break;
+    const shooter = unitById(current, unit.id);
+    const result = attackUnit(current, content, unit.id, option.target.id);
+    if (result.status !== "ok") {
+      actions.push({ kind: "refused", unit: shooter, gesture: "attack", status: result.status });
+      continue;
+    }
+    current = result.state;
+    actions.push({ kind: "attack", unit: shooter, target: option.target, attack: result.attack, riposte: result.riposte });
+    after(result);
+  }
+
+  // 2. Les déplacements et les captures.
   for (const { unit: planned, role, goals } of thought.assignments) {
+    if (over) break;
     const unit = unitById(current, planned.id);
     if (!unit || unit.status === "done") continue;
-    const to = destinationOf(current, content, unit, goals, rules);
+    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, rules) : null;
     if (to !== null) {
-      const result = moveUnit(current, content, unit.id, to.x, to.y, rules);
-      if (result.status !== "ok") {
-        actions.push({ kind: "refused", unit, gesture: "move", status: result.status });
-        continue;
-      }
-      current = result.state;
-      actions.push({ kind: "move", unit, to, stop: result.stop });
-      defeated.push(...result.defeated);
-      if (result.winner !== null) break;
+      move(unit, to);
+      if (over) break;
     }
     const moved = unitById(current, unit.id);
     if (role === "capture" && moved && moved.status !== "done" && captureForecast(current, content, unit.id) !== null) {
@@ -54,9 +112,28 @@ export function playFactionTurn(state, content, rules) {
       current = result.state;
       const { zone, progress, threshold, complete } = result;
       actions.push({ kind: "capture", unit: moved, zone, progress, threshold, complete });
-      defeated.push(...result.defeated);
-      if (result.winner !== null) break;
+      after(result);
     }
   }
   return { state: current, thought, actions, defeated };
+}
+
+// Les cases d'où `unit` peut attaquer, toutes celles que le core lui ouvre
+// (la sienne comprise) ; [] si elle ne doit pas attaquer : une unité qui
+// peut capturer ce tour-ci capture.
+function attackCells(state, content, unit, { role, goals }, rules) {
+  const reachable = unit.status === "ready" ? reachableCells(state, content, unit.id, rules) : [{ x: unit.x, y: unit.y, cost: 0 }];
+  const isGoal = (cell) => goals.some((goal) => goal.x === cell.x && goal.y === cell.y);
+  if (role === "capture" && (captureForecast(state, content, unit.id) !== null || reachable.some(isGoal))) return [];
+  return reachable;
+}
+
+// Les attaques que permet un rôle : toutes, sauf à une garde, qui ne frappe
+// que depuis la zone qu'elle garde, ou l'un des ennemis qui la menacent
+// (ai/objectives.js, `attackers` de son objectif) : elle ne quitte pas son
+// poste pour une proie sans rapport.
+function allowedBy({ role, goals, objective }) {
+  if (role !== "defend") return () => true;
+  const threats = new Set(objective.attackers.map(({ unit }) => unit.id));
+  return (target, cell) => threats.has(target.id) || goals.some((goal) => goal.x === cell.x && goal.y === cell.y);
 }

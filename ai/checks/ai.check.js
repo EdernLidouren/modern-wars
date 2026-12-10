@@ -3,7 +3,9 @@
 // finit son tour, jusqu'à une faction au clavier. Puis ce qu'elle pense :
 // la valeur des unités et le poids des menaces (ai/forces.js), les portées
 // en tours (ai/reach.js), la perception (ai/perception.js), les objectifs
-// (ai/objectives.js) et le journal (ai/journal.js). Lancées par
+// (ai/objectives.js), l'affectation (ai/assign.js), le déplacement
+// (ai/move.js), l'attaque (ai/attack.js), le tour joué (ai/turn.js) et le
+// journal (ai/journal.js). Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js ai`).
 // Domaine autonome, comme ceux du core : il construit son propre contenu.
 
@@ -16,11 +18,13 @@ import { TUNING } from "../tuning.js";
 import { assignmentsOf } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
+import { bestAttack } from "../attack.js";
 import { thinkOf } from "../journal.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn } from "../../core/turn.js";
 import { unitById } from "../../core/game.js";
+import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 
@@ -226,5 +230,43 @@ export default function checkAi(run) {
     const gestures = (state) => JSON.stringify(playFactionTurn(state, thinking, RULES).actions.map(({ kind, to, unit }) => ({ kind, to, unit: unit.id })));
     run("dans le brouillard, un ennemi qu'elle ne voit pas ne change rien", gestures(alone), gestures(watched));
     run("le fantassin rouge a bien bougé", true, unitById(playFactionTurn(alone, thinking, RULES).state, 1).x !== 1 || unitById(playFactionTurn(alone, thinking, RULES).state, 1).y !== 1);
+  });
+
+  run.section("l'attaque", () => {
+    // Chaque essai à partir de son tour : les unités rouges prêtes, toutes
+    // leurs cases.
+    const option = (state, id) => {
+      const unit = unitById(state, id);
+      return bestAttack(state, thinking, unit, reachableCells(state, thinking, id, RULES), perceive(state, thinking, "red"));
+    };
+    const duel = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 2, x: 7, y: 1 }] });
+    const hit = option(duel, 1);
+    run.same("le char va au contact du fantassin, par la case la moins chère", { to: { x: 6, y: 1 }, target: 2 }, { to: hit.to, target: hit.target.id });
+    run("valeur : les dégâts en part du coût de la cible, moins la riposte en part du sien", (100 * 60) / 100 - (500 * hit.forecast.riposte.damage) / 100, hit.value);
+    const hopeless = field({ units: [{ type: "grunt", faction: 1, x: 5, y: 1 }, { type: "tank", faction: 2, x: 6, y: 1 }] });
+    run("un fantassin contre un char : la riposte coûte plus que le coup, aucune attaque", null, option(hopeless, 1));
+    const shelled = field({ units: [{ type: "gun", faction: 1, x: 1, y: 1 }, { type: "grunt", faction: 2, x: 4, y: 1 }] });
+    run.same("un canon qui ne tire pas après un déplacement frappe de sa case", { x: 1, y: 1 }, option(shelled, 1).to);
+    const finished = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 2, x: 6, y: 1 }] });
+    finished.units[1].integrity = 30;
+    const kill = option(finished, 1);
+    run.same("achever : sans riposte, avec le bonus de la cible détruite", { lethal: true, riposte: null, value: 30 + TUNING.attack.lethal * 30 }, { lethal: kill.forecast.lethal, riposte: kill.forecast.riposte, value: kill.value });
+  });
+
+  run.section("le tour de l'IA, avec les attaques", () => {
+    const red = (setup) => field({ ...setup, controllers: ["computer", "human"] });
+    const duel = red({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 2, x: 7, y: 1 }] });
+    const turn = playFactionTurn(duel, thinking, RULES);
+    run.same("le char se déplace puis attaque", ["move", "attack"], turn.actions.map((action) => action.kind));
+    run("le fantassin bleu est touché", 40, unitById(turn.state, 2).integrity);
+    run("l'état reste valide", true, validateGameState(turn.state, thinking).success);
+    // Le QG bleu à portée ce tour-ci, gardé par un canon bleu sans riposte
+    // au contact : une proie, mais la capture passe avant.
+    const town = red({ units: [{ type: "grunt", faction: 1, x: 10, y: 0 }, { type: "gun", faction: 2, x: 11, y: 2 }] });
+    run.same("pouvoir capturer passe avant attaquer", ["move", "capture"], playFactionTurn(town, thinking, RULES).actions.map((action) => action.kind));
+    const raid = red({ units: [{ type: "tank", faction: 1, x: 3, y: 1 }, { type: "grunt", faction: 2, x: 0, y: 0 }] });
+    const guard = playFactionTurn(raid, thinking, RULES).actions;
+    run.same("la garde frappe le capteur qui menace son QG", ["move", "attack"], guard.map(({ kind }) => kind));
+    run.same("déterministe : même état, mêmes gestes", JSON.stringify(turn.state), JSON.stringify(playFactionTurn(duel, thinking, RULES).state));
   });
 }

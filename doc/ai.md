@@ -62,11 +62,12 @@ faudra une).
    ce que craint chacune de ses unités.
 3. **Les objectifs** (`ai/objectives.js`), notés.
 4. **L'affectation** (`ai/assign.js`) : à chaque unité son objectif et ses buts.
-5. **Le déplacement** (`ai/move.js`), puis la capture, par les gestes du core
-   (`ai/turn.js`), dans l'ordre des affectations. Elle pense une fois, au début de son
-   tour, et ne revoit pas son plan après chaque geste.
-6. Plus tard : les attaques (d'après `core/combat.js`/`forecast`), des groupes taillés
-   sur des modèles par objectif, puis le recrutement.
+5. **Le tour joué** (`ai/turn.js`), par les gestes du core, en deux temps : les
+   **attaques** (`ai/attack.js`), à chaque fois la meilleure de toutes ses unités, puis
+   on recommence ; puis le **déplacement** (`ai/move.js`) et la capture des autres,
+   dans l'ordre des affectations. Elle pense une fois, au début de son tour : ses
+   affectations ne changent pas en cours de tour.
+6. Plus tard : des groupes taillés sur des modèles par objectif, puis le recrutement.
 
 ## Les distances
 
@@ -131,6 +132,29 @@ chère à atteindre. Sur la zone qu'elle doit prendre, elle capture. Un déplace
 interrompu (une unité repérée en chemin) en reste là pour ce tour. Aucune prudence
 encore : elle avance sans regarder ce qui la menace.
 
+## L'attaque
+
+Pour chaque unité, toutes les cases que le core lui ouvre (la sienne seule pour une
+arme qui ne tire pas après un déplacement), et sur chacune, chaque ennemi vu à portée,
+par la prévision exacte du core (`core/combat.js`/`forecast`, celle que le joueur
+entend) : l'unité y est posée sur une copie de l'état qui ne sert qu'à prévoir. Sa
+**valeur**, en part de coût (`ai/tuning.js`/`attack`) : les dégâts infligés rapportés
+au coût de la cible, plus un bonus si elle est détruite (`lethal`), moins la riposte
+rapportée au coût de l'attaquant (`riposte`). Écartée sous `minDamage` de dégâts ou à
+une valeur nulle : un fantassin ne frappe pas un char qui le lui rendrait au double.
+À valeur égale, la case la moins **exposée** (la somme des ennemis qui pourront la
+frapper au tour suivant, pesés par ses menaces), puis la moins chère.
+
+Les rôles décident qui frappe : une unité qui peut **capturer** ce tour-ci capture
+plutôt ; une **garde** ne frappe que depuis la zone qu'elle garde, ou l'un des ennemis
+qui la menacent, sans quitter son poste pour une proie sans rapport. Une unité dont le
+déplacement tourne court (une unité cachée repérée en chemin) ne retente pas sa chance
+ce tour-ci.
+
+Pas encore : attaquer les zones, compter qu'une cible sur une zone alliée sera réparée,
+concentrer plusieurs unités sur une même cible exprès (elles s'y retrouvent quand c'est
+la meilleure attaque à chaque fois), ni la prudence d'un déplacement sans attaque.
+
 ## Ce qu'il lui manque, vu en jouant
 
 Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --turns`) :
@@ -142,7 +166,10 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   allers-retours.
 - **Elle ne revoit pas son plan** après chaque geste : une unité qui en découvre une
   autre en chemin n'en tient compte qu'au tour suivant.
-- **Aucune attaque, aucun recrutement** encore.
+- **Aucun recrutement** encore : une fois ses unités de départ perdues, une faction
+  garde ses zones sans plus rien jouer, et la partie s'enlise.
+- **Aucune prudence** hors des attaques : une unité qui avance ne regarde pas ce qui la
+  menace sur la case où elle s'arrête.
 
 ## Le journal
 
@@ -152,7 +179,8 @@ craint chacune de ses unités (de la pire menace à la moindre, avec son niveau 
 tours), ses objectifs du mieux noté au moins bien noté, chacun avec le détail de sa
 note, puis ses affectations, dans l'ordre où elles jouent. Après un tour joué
 (`ai/index.js`/`playComputerTurns`, ses `reports`), ses gestes : déplacements,
-captures, et tout geste que le core aurait refusé. Un instrument de développement, pas un texte du jeu : **en français
+attaques (dégâts, riposte, ce qui reste à chacun), captures, et tout geste que le core
+aurait refusé. Un instrument de développement, pas un texte du jeu : **en français
 seulement**, écrit dans `ai/journal.js`, hors de `data/i18n` ; les noms (unités, zones,
 cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 `aiJournal` (ce qu'elle penserait dans un état) et `reportLines` (un tour joué).
@@ -163,7 +191,9 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 
 ## Où en est-elle
 
-Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, les déplace
-et capture ; son journal dit tout cela. Prochain pas : attaquer. Les cartes
+Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
+déplace et capture ; son journal dit tout cela. Prochains pas possibles : la mémoire
+(une zone gardée, l'ennemi vu sous le brouillard, des affectations qui tiennent d'un
+tour à l'autre), le recrutement, des groupes. Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

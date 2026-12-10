@@ -105,6 +105,11 @@ export function actionLines(actions, names = {}) {
     if (action.kind === "move") {
       const stop = action.stop === "arrived" ? "" : ` (${STOPS[action.stop] ?? action.stop})`;
       lines.push(`- ${who} : de ${name.cell(action.unit.x, action.unit.y)} à ${name.cell(action.to.x, action.to.y)}${stop}.`);
+    } else if (action.kind === "attack") {
+      const { attack, riposte } = action;
+      const result = attack.after === 0 ? "détruite" : `${attack.after} restants`;
+      const back = riposte === null ? "pas de riposte" : `riposte ${riposte.damage}${riposte.after === 0 ? ", détruit" : `, ${riposte.after} restants`}`;
+      lines.push(`- ${who} attaque ${name.unit(action.target)} depuis ${name.cell(action.unit.x, action.unit.y)} : ${attack.damage} de dégâts (${result}) ; ${back}.`);
     } else if (action.kind === "capture") {
       const zone = `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}`;
       lines.push(action.complete ? `- ${who} prend ${zone}.` : `- ${who} capture ${zone} : ${action.progress} sur ${action.threshold}.`);
