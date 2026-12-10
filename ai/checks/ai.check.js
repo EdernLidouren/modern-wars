@@ -16,7 +16,8 @@ import { unitValue, threatLevel, dangersOf, groupsOf } from "../forces.js";
 import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
-import { TUNING } from "../tuning.js";
+import { TUNING, withFactors } from "../tuning.js";
+import { postureOf, wantedPosture } from "../posture.js";
 import { assignmentsOf, planOf, escortRank } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
@@ -111,7 +112,74 @@ function field({ units = [], zones = [], rocks = [], ground = {}, fog = false, c
   );
 }
 
+// Les couches de l'IA se vérifient sous la posture équilibrée, celle du
+// réglage de ai/tuning.js ; les postures, à part (checkPostures).
 export default function checkAi(run) {
+  const force = TUNING.posture.force;
+  TUNING.posture.force = "balanced";
+  try {
+    checkLayers(run);
+  } finally {
+    TUNING.posture.force = force;
+  }
+  checkPostures(run);
+}
+
+function checkPostures(run) {
+  run.section("les postures", () => {
+    const factors = { territory: 2, recruit: { doctrine: { capture: 3 } } };
+    const inside = withFactors(factors, () => [TUNING.territory, TUNING.recruit.doctrine.capture]);
+    run.same("des facteurs posés le temps du jeu", [0.5 * 2, 0.25 * 3], inside);
+    run.same("puis retirés", [0.5, 0.25], [TUNING.territory, TUNING.recruit.doctrine.capture]);
+    try {
+      withFactors(factors, () => {
+        throw new Error("au milieu");
+      });
+    } catch {
+      // L'erreur importe peu : les réglages doivent être revenus.
+    }
+    run("retirés même sur une erreur", 0.5, TUNING.territory);
+
+    const signals = (over) => ({ forces: 0.5, zones: 0.5, standing: 0.5, neutral: 0, ratio: 1, ...over });
+    run("à parts égales : équilibrée", "balanced", wantedPosture(signals(), null, 10));
+    run("beaucoup de zones neutres à portée : expansion", "expansion", wantedPosture(signals({ neutral: 0.5 }), null, 1));
+    run("devant : agressive", "aggressive", wantedPosture(signals({ standing: 0.7 }), null, 10));
+    run("derrière : défensive, même avec des zones à prendre", "defensive", wantedPosture(signals({ standing: 0.3, neutral: 0.5 }), null, 10));
+    run("à peine remontée, elle reste en défense (l'écart des seuils)", "defensive", wantedPosture(signals({ standing: 0.45 }), "defensive", 10));
+    run("sans y être, à 0,45 : équilibrée", "balanced", wantedPosture(signals({ standing: 0.45 }), null, 10));
+    run("trois fois plus d'ennemis : acculée", "cornered", wantedPosture(signals({ ratio: 3.5 }), null, 10));
+    run("mais pas dans les premiers tours", "balanced", wantedPosture(signals({ ratio: 3.5 }), null, 3));
+
+    // Le carnet : la posture tient, sauf pour se défendre.
+    const state = field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }] });
+    const viewWith = (posture, turn) => ({ ...perceive(state, thinking, "red"), turn, memory: { ...emptyMemory(), posture } });
+    const fresh = postureOf(thinking, viewWith(null, 5));
+    run.same("sans carnet : celle que la situation demande, depuis ce tour", { name: "aggressive", since: 5 }, { name: fresh.name, since: fresh.since });
+    run("une posture prise il y a un tour tient encore", "expansion", postureOf(thinking, viewWith({ name: "expansion", since: 4 }, 5)).name);
+    run("au bout de son temps, elle change", "aggressive", postureOf(thinking, viewWith({ name: "expansion", since: 2 }, 5)).name);
+    const behind = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "tank", faction: 2, x: 9, y: 1 }, { type: "tank", faction: 2, x: 9, y: 0 }] });
+    const urgent = postureOf(thinking, { ...perceive(behind, thinking, "red"), turn: 5, memory: { ...emptyMemory(), posture: { name: "aggressive", since: 4 } } });
+    run("se mettre en défense n'attend pas", "defensive", urgent.name);
+    TUNING.posture.force = "cornered";
+    try {
+      run.same("une posture forcée l'emporte", { name: "cornered", forced: true }, (({ name, forced }) => ({ name, forced }))(postureOf(thinking, viewWith(null, 5))));
+    } finally {
+      TUNING.posture.force = null;
+    }
+
+    // Ses effets, et ce que le tour en retient.
+    const towns = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }], zones: [{ type: "town", x: 6, y: 0 }] });
+    const townView = perceive(towns, thinking, "red");
+    const captureScore = () => objectivesOf(thinking, townView).find((objective) => objective.kind === "capture" && objective.x === 6).score;
+    run("en expansion, une capture lointaine vaut plus", true, withFactors(TUNING.posture.effects.expansion, captureScore) > captureScore());
+    run("en défense, moins", true, withFactors(TUNING.posture.effects.defensive, captureScore) < captureScore());
+    const played = playFactionTurn(field({ units: [{ type: "tank", faction: 1, x: 2, y: 1 }, { type: "grunt", faction: 2, x: 9, y: 1 }], controllers: ["computer", "human"] }), thinking, RULES);
+    run.same("le carnet retient la posture", { name: played.thought.posture.name, since: 1 }, readMemory(played.state, thinking, "red").posture);
+    run("le journal la dit", true, journalLines(thinking, played.thought).some((line) => line.startsWith("Posture : agressive, depuis ce tour.")));
+  });
+}
+
+function checkLayers(run) {
   run.section("les tours de l'ordinateur", () => {
     const start = game(["human", "computer", "computer"]);
     run.same("au tour d'un joueur : rien", { played: 0, current: "red" }, (({ played, state }) => ({ played, current: state.currentFaction }))(playComputerTurns(start, content)));

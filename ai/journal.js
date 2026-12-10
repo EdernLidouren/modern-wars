@@ -6,7 +6,8 @@
 // comme ailleurs, l'outil de terminal (tools/ai-journal.js) les tire des
 // mêmes textes ; l'IA ne connaît ni la vue ni les langues.
 
-import { TUNING } from "./tuning.js";
+import { TUNING, withFactors } from "./tuning.js";
+import { postureOf, effectsOf } from "./posture.js";
 import { perceive } from "./perception.js";
 import { objectivesOf } from "./objectives.js";
 import { dangersOf, forceSummary } from "./forces.js";
@@ -32,9 +33,14 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 // -> { view, dangers, objectives, formations, assignments }.
 export function thinkOf(state, content, factionId, rules) {
   const view = perceive(state, content, factionId, rules, readMemory(state, content, factionId));
-  const objectives = objectivesOf(content, view);
-  const { formations, assignments } = planOf(content, view, objectives);
-  return { view, dangers: dangersOf(content, view), objectives, formations, assignments };
+  // La posture pèse sur tout ce qui suit (ai/posture.js) ; le tour joué la
+  // repose pour ses gestes (ai/turn.js).
+  const posture = postureOf(content, view);
+  return withFactors(effectsOf(posture), () => {
+    const objectives = objectivesOf(content, view);
+    const { formations, assignments } = planOf(content, view, objectives);
+    return { view, posture, dangers: dangersOf(content, view), objectives, formations, assignments };
+  });
 }
 
 const number = (value) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value);
@@ -78,6 +84,7 @@ export function journalLines(content, thought, names = {}) {
     const ghosts = view.remembered.map((ghost) => `${unitAt(ghost)}, vu au tour ${ghost.seen}`);
     lines.push(`Ennemis en mémoire, plus en vue : ${ghosts.join(" ; ")}.`);
   }
+  if (thought.posture !== undefined) lines.push(postureText(thought.posture, view.turn));
 
   if (dangers.length === 0) lines.push(`Craintes : aucune de mes unités n'est à portée ennemie d'ici ${TUNING.horizon} tours.`);
   else {
@@ -171,6 +178,15 @@ const STOPS = { interrupted: "interrompu", ambushed: "embuscade", blocked: "bloq
 // La cible d'un objectif, en quelques mots.
 function targetText(objective, name, at) {
   return objective.kind === "destroy" ? `${name.unit(objective.unit)} en ${at(objective)}` : `${name.zone(objective.zone)} en ${at(objective)}`;
+}
+
+// La ligne de la posture : son nom, depuis quand, et les signaux qui l'ont
+// choisie (ai/posture.js).
+const POSTURE_NAMES = { balanced: "équilibrée", expansion: "expansion", aggressive: "agressive", defensive: "défensive", cornered: "défensive, acculée" };
+function postureText({ name, since, signals, forced }, turn) {
+  const age = forced ? "forcée" : since === turn ? "depuis ce tour" : `depuis le tour ${since}`;
+  const ratio = signals.ratio === Infinity ? "aucune force à moi" : `force ennemie connue ${decimal(signals.ratio)} fois la mienne`;
+  return `Posture : ${POSTURE_NAMES[name]}, ${age}. Ma part : forces ${percent(signals.forces)}, zones ${percent(signals.zones)}, ensemble ${percent(signals.standing)} ; zones neutres à portée ${percent(signals.neutral)} ; ${ratio}.`;
 }
 
 // Une ligne d'objectif : sa sorte, sa cible, sa note, puis le détail de la

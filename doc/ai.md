@@ -98,6 +98,8 @@ Ce qu'elle retient :
 - **Le ralliement de ses formations** : depuis quel tour chacune attend ses escortes
   (sa patience, `doc/ai.md`/"Les formations"). Ajouté en version 2 du carnet ; un
   carnet de version 1 est oublié.
+- **Sa posture**, et depuis quel tour elle la tient (`doc/ai.md`/"Les postures").
+  Ajoutée en version 3.
 
 Une faction au clavier n'a pas de carnet : le journal du mode debug la montre sans
 mémoire.
@@ -167,12 +169,79 @@ voit loin).
   sa couverture (les ennemis qui peuvent venir à son aide). Une unité isolée, à portée
   de ce qu'elle craint, est une proie.
 
-Plus tard, pas encore : une **posture** (défensive, d'expansion, agressive…), le cadre
-où retomber quand les objectifs sont flous, qui module leurs poids et la forme des
-groupes ; une **doctrine de composition** choisie dès l'analyse de la carte (part
+Chaque sorte d'objectif (capturer, défendre, détruire) a un poids (`weights`, 1 par
+défaut) par lequel sa note est multipliée : ce que la posture fait varier. L'alerte et
+l'alerte rouge n'en ont pas.
+
+Plus tard, pas encore : une **doctrine de composition** choisie dès l'analyse de la carte (part
 d'unités terrestres, aériennes, navales, de capture, de ravitaillement, d'attaque
 directe ou indirecte), qui dictera recrutement et groupes, entre spécialisation contre
 une menace et moyenne globale.
+
+## Les postures
+
+`ai/posture.js`, réglages `ai/tuning.js`/`posture`. L'attitude d'ensemble d'une faction
+pour un tour : **équilibrée** (le réglage du fichier, sans rien changer),
+**expansion**, **agressive**, **défensive**, ou **acculée**, la défense extrême (venue
+de l'ancienne IA). Elle ne joue rien elle-même : chacune est une table de **facteurs**
+(`posture.effects`) posés sur les réglages du même chemin le temps du tour, réflexion
+et gestes compris (`ai/tuning.js`/`withFactors`), puis retirés. Aucun autre module ne
+la connaît ; elle passe par les curseurs qui existent déjà :
+
+| Posture | Objectifs | Formations, abri | Recrutement |
+|---|---|---|---|
+| expansion | capturer ×1,5, détruire ×0,7 ; territoire ×0,5 (aller loin) | force voulue ×0,75 | capture ×1,6, éclaireurs ×1,5, capteurs voulus ×1,5 |
+| agressive | détruire ×1,4, capturer ×1,2, défendre ×0,8 ; territoire ×0,6, opposition ×0,6 | destruction jusqu'à 5 membres | base et indirect ×1,3, capture ×0,8 |
+| défensive | défendre ×1,5, capturer ×0,7, détruire ×0,9 ; territoire ×1,6 ; alerte ×1,25 | force voulue ×1,3 ; abri : `slack` ×1,5 | contres (`specialize`) ×1,4 |
+| acculée | défendre ×2, capturer ×0,4, détruire ×0,8 ; territoire ×2 (plus rien loin) ; alerte ×1,5 ; alerte rouge à 3 tours, de 5 tours | comme la défensive | contres ×1,4, capteurs voulus ×0,5 |
+
+**Les signaux**, tous dans la perception. L'ennemi y est une faction **moyenne** : ce
+qu'ont toutes les factions ennemies en jeu, divisé par leur nombre (`rivals`), comme
+l'ancienne IA ; sans cela, à quatre, chacune se comparait à la somme des trois autres
+et toutes se mettaient en défense dès le premier tour.
+
+- `forces` : ma part entre ma force et celle des ennemis connus (vus ou retenus) ;
+- `zones` : ma part entre la valeur de mes zones et celle des leurs ;
+- `standing` : la moyenne des deux, les zones seules si je ne connais aucun ennemi
+  (sous le brouillard, ne rien voir n'est pas gagner) ;
+- `neutral` : la part de la valeur de toutes les zones qui est neutre et à portée de
+  mes unités ;
+- `ratio` : la force ennemie connue rapportée à la mienne.
+
+**Le choix**, dans cet ordre : acculée après `cornered.after` tours (8) si `ratio`
+atteint 3 ; défensive si `standing` est sous 0,43 ; expansion si `neutral` atteint
+0,3 ; agressive si `standing` passe 0,57 ; sinon équilibrée. Chaque seuil a une valeur
+pour y entrer et une autre pour en sortir (0,47 pour quitter la défense, 2 pour quitter
+l'état acculé, 0,15 pour cesser de s'étendre, 0,53 pour cesser d'attaquer) : l'écart
+évite de changer d'avis d'un tour sur l'autre. Une posture tient au moins `hold` tours
+(3), sauf pour se mettre en défense ou acculée : le danger n'attend pas. Le carnet la
+retient. `posture.force` impose une posture quoi qu'il arrive : pour le duel
+(`--new posture.force=expansion`), le journal, un scénario. Les vérifications des
+autres couches tournent sous la posture équilibrée ; les postures ont les leurs.
+
+Le journal la dit après les forces, avec ses signaux :
+
+```
+Posture : agressive, depuis le tour 8. Ma part : forces 72 %, zones 54 %, ensemble 63 % ; zones neutres à portée 7 % ; force ennemie connue 0,39 fois la mienne.
+```
+
+Sur 60 tours, la plaine alterne : quand l'un passe à l'attaque, l'autre se met souvent
+en défense. Les cartes à zones neutres s'ouvrent en expansion, cinq tours environ.
+
+Duels (48 parties) contre la même IA tenue en posture équilibrée :
+
+| Nouvelle | Victoires | Plus grosse armée, sans vainqueur |
+|---|---|---|
+| postures choisies (retenu) | 8 contre 3 | 16 contre 21 |
+| expansion imposée toute la partie | 8 contre 5 | 21 contre 14 |
+| agressive imposée | 7 contre 7 | 18 contre 16 |
+| défensive imposée | 4 contre 4 | 19 contre 21 |
+
+Aucune posture ne gagne seule (l'expansion un peu, qui prend plus de zones) : c'est d'en
+changer selon la situation qui conclut plus de parties. La défensive tenue toute la
+partie en conclut peu, de part et d'autre, comme on s'y attend.
+Plus tard : une posture par front (défensive chez soi, agressive sur une île conquise),
+avec les régions de la carte ; des traits de caractère, facteurs fixes posés par-dessus.
 
 ## Les formations
 
@@ -508,9 +577,10 @@ déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une 
 souvient d'un tour à l'autre, recrute (en comblant ses formations), forme des
 formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
-formations de destruction entrent ensemble à portée de leur cible, et toutes ses unités
-accourent quand son QG peut tomber (l'alerte rouge). Prochains pas : les autres
-comportements (posture défensive, d'expansion, agressive ; garde fixe ou qui patrouille).
+formations de destruction entrent ensemble à portée de leur cible, toutes ses unités
+accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture
+(expansion, agressive, défensive, acculée) d'après la situation. Prochains pas : la
+garde fixe ou qui patrouille, et des traits de caractère.
 Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

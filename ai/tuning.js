@@ -169,4 +169,118 @@ export const TUNING = {
   // n'est pas une urgence) : à 1, la zone vaut d'être défendue entière. Une
   // unité qui capture la prend ; les autres ne font que gêner.
   pressure: { capturer: 1, other: 0.25 },
+  // Le poids de chaque sorte d'objectif (ai/objectives.js) : la note y est
+  // multipliée. 1 partout : ce que les postures font varier. L'alerte et
+  // l'alerte rouge n'en ont pas, elles passent toujours devant.
+  weights: { capture: 1, defend: 1, destroy: 1 },
+  // Les postures (ai/posture.js), choisies à chaque tour d'après la
+  // situation :
+  //   force    : le nom d'une posture à tenir quoi qu'il arrive, ou null
+  //              (pour le duel, le journal, un scénario) ;
+  //   hold     : les tours qu'une posture tient au moins avant d'en changer
+  //              (sauf pour se mettre en défense : le danger n'attend pas) ;
+  //   standing : la part de la faction, de 0 à 1, entre sa force et celle
+  //              des ennemis connus, et entre la valeur de ses zones et
+  //              celle des leurs : en dessous de `behind`, la défense ; au
+  //              dessus de `ahead`, l'attaque. `enter` pour y entrer,
+  //              `leave` pour en sortir (l'écart évite de changer d'avis
+  //              d'un tour sur l'autre) ;
+  //   expansion: la part de la valeur des zones qui est neutre et à portée
+  //              de ses unités : au moins `enter` pour s'étendre, sous
+  //              `leave` pour cesser ;
+  //   cornered : acculée, la défense extrême, comme l'ancienne IA : après
+  //              `after` tours, une force ennemie connue d'au moins `enter`
+  //              fois la sienne ; elle en sort sous `leave` fois ;
+  //   effects  : ce que chaque posture fait aux réglages, des FACTEURS
+  //              posés le temps du tour sur les valeurs du même chemin
+  //              (ai/tuning.js/withFactors). La posture équilibrée n'en a
+  //              aucun : c'est le réglage de ce fichier.
+  posture: {
+    force: null,
+    hold: 3,
+    behind: { enter: 0.43, leave: 0.47 },
+    ahead: { enter: 0.57, leave: 0.53 },
+    expansion: { enter: 0.3, leave: 0.15 },
+    cornered: { after: 8, enter: 3, leave: 2 },
+    effects: {
+      // S'étendre : les captures d'abord, même loin, à formations légères ;
+      // recruter de quoi capturer et éclairer.
+      expansion: {
+        weights: { capture: 1.5, destroy: 0.7 },
+        territory: 0.5,
+        formations: { ratio: 0.75 },
+        recruit: { doctrine: { capture: 1.6, recon: 1.5 }, capturers: 1.5 },
+      },
+      // Attaquer : détruire et prendre chez l'ennemi, l'opposition décourage
+      // moins ; des formations de destruction plus fournies ; recruter de
+      // quoi percer.
+      aggressive: {
+        weights: { capture: 1.2, defend: 0.8, destroy: 1.4 },
+        territory: 0.6,
+        opposition: 0.6,
+        formations: { templates: { destroy: { max: 1.25 } } },
+        recruit: { doctrine: { basic: 1.3, indirect: 1.3, capture: 0.8 } },
+      },
+      // Se défendre : garder, sauver ses zones, prendre seulement près de
+      // chez soi ; de plus fortes formations, plus à l'abri ; recruter des
+      // contres.
+      defensive: {
+        weights: { capture: 0.7, defend: 1.5, destroy: 0.9 },
+        territory: 1.6,
+        alert: { priority: 1.25 },
+        formations: { ratio: 1.3 },
+        shelter: { slack: 1.5 },
+        recruit: { specialize: 1.4 },
+      },
+      // Acculée : tout autour de la base, plus aucune capture lointaine,
+      // l'alerte rouge plus tôt et de plus loin.
+      cornered: {
+        weights: { capture: 0.4, defend: 2, destroy: 0.8 },
+        territory: 2,
+        alert: { priority: 1.5 },
+        red: { horizon: 1.5, reach: 5 / 3 },
+        formations: { ratio: 1.3 },
+        shelter: { slack: 1.5 },
+        recruit: { specialize: 1.4, capturers: 0.5 },
+      },
+    },
+  },
 };
+
+// Joue `play()` avec les réglages multipliés par `factors` (un objet du
+// même dessin que TUNING, des nombres aux feuilles), puis remet ceux d'avant,
+// même sur une erreur. L'IA lit TUNING à chaque geste, jamais une copie :
+// c'est ainsi qu'une posture (ou le duel, tools/ai-duel.js) pèse sur tout
+// un tour sans qu'aucun module ne la connaisse. -> ce que rend `play()`.
+export function withFactors(factors, play) {
+  const saved = [];
+  const walk = (node, target) => {
+    for (const [key, factor] of Object.entries(node)) {
+      if (typeof factor === "number") {
+        saved.push({ target, key, value: target[key] });
+        target[key] *= factor;
+      } else walk(factor, target[key]);
+    }
+  };
+  try {
+    walk(factors, TUNING);
+    return play();
+  } finally {
+    for (const { target, key, value } of saved.reverse()) target[key] = value;
+  }
+}
+
+// Les effets des postures doivent viser des réglages qui existent, et qui
+// sont des nombres : sinon le module ne se charge pas (échouer au
+// chargement, jamais en silence).
+function checkFactors(node, target, path) {
+  for (const [key, factor] of Object.entries(node)) {
+    const here = `${path}.${key}`;
+    if (!Object.hasOwn(target ?? {}, key)) throw new Error(`ai/tuning.js : l'effet ${here} vise un réglage qui n'existe pas.`);
+    if (typeof factor === "number") {
+      if (typeof target[key] !== "number" || !Number.isFinite(factor) || factor < 0) throw new Error(`ai/tuning.js : l'effet ${here} doit être un facteur positif sur un nombre.`);
+    } else if (factor === null || typeof factor !== "object") throw new Error(`ai/tuning.js : l'effet ${here} doit être un nombre ou un objet.`);
+    else checkFactors(factor, target[key], here);
+  }
+}
+for (const [name, effects] of Object.entries(TUNING.posture.effects)) checkFactors(effects, TUNING, `posture.effects.${name}`);

@@ -29,7 +29,8 @@
 
 import { unitById } from "../core/game.js";
 import { distance } from "../core/combat.js";
-import { TUNING } from "./tuning.js";
+import { TUNING, withFactors } from "./tuning.js";
+import { effectsOf } from "./posture.js";
 import { moveUnit, captureZone, attackUnit, recruitUnit, writeNotes } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
@@ -65,8 +66,14 @@ import { recruitTurn } from "./recruit.js";
 //                                         recrutement refusé porte `zone` et
 //                                         `type` au lieu de `unit`).
 export function playFactionTurn(state, content, rules) {
+  const thought = thinkOf(state, content, state.currentFaction, rules);
+  // Ses gestes se jouent sous sa posture, comme sa réflexion.
+  return withFactors(effectsOf(thought.posture), () => playThought(state, content, rules, thought));
+}
+
+// Les gestes d'un tour, d'après ce que la faction a pensé (`thought`).
+function playThought(state, content, rules, thought) {
   const factionId = state.currentFaction;
-  const thought = thinkOf(state, content, factionId, rules);
   const actions = [];
   const defeated = [];
   let current = state;
@@ -187,7 +194,7 @@ export function playFactionTurn(state, content, rules) {
   // Le carnet : ce qu'elle a vu, ses affectations. Seulement si son tour
   // continue (une partie finie, ou une faction qui a perdu, n'écrit plus).
   if (!over && current.currentFaction === factionId) {
-    const memory = updateMemory(current, content, factionId, thought.view.memory, thought.assignments, thought.formations);
+    const memory = updateMemory(current, content, factionId, thought.view.memory, thought.assignments, thought.formations, thought.posture);
     const result = writeNotes(current, memory);
     if (result.status === "ok") current = result.state;
   }

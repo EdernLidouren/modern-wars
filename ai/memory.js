@@ -4,29 +4,33 @@
 // l'intérieur : son format n'appartient qu'à l'IA, versionné ICI
 // (MEMORY_VERSION), sans migration. Un carnet d'une autre version, ou
 // abîmé, est oublié : l'IA repart de rien, naïve un tour, sans que rien ne
-// casse. Trois choses retenues :
+// casse. Quatre choses retenues :
 //   enemies     : les unités ennemies vues, telles qu'au dernier regard,
 //                 { <id>: { type, faction, number, x, y, integrity, seen } },
 //                 `seen` le tour où elle les a vues ;
 //   assignments : l'objectif de chacune de ses unités au tour précédent,
 //                 { <id d'unité>: clé d'objectif (objectiveKey) } ;
 //   formations  : depuis quand chacune de ses formations se rallie,
-//                 { <clé d'objectif>: tour } (ai/assign.js : sa patience).
+//                 { <clé d'objectif>: tour } (ai/assign.js : sa patience) ;
+//   posture     : sa posture au tour précédent et depuis quand elle la
+//                 tient, { name, since }, ou null (ai/posture.js).
 // Rien que ce que la faction a vu : la mémoire ne lit jamais une unité
 // qu'elle ne voit pas.
 
 import { TUNING } from "./tuning.js";
+import { POSTURES } from "./posture.js";
 import { visibleUnits, canSee } from "../core/visibility.js";
 import { areAllied, isPlainObject } from "../core/game.js";
 
 // La version du format du carnet : à monter à chaque changement de forme.
 //   1 : ennemis vus, affectations ;
-//   2 : le ralliement des formations.
-export const MEMORY_VERSION = 2;
+//   2 : le ralliement des formations ;
+//   3 : la posture.
+export const MEMORY_VERSION = 3;
 
 // Une mémoire vide.
 export function emptyMemory() {
-  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {} };
+  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {}, posture: null };
 }
 
 // La mémoire de `factionId` dans `state`, relue de son carnet : vide s'il
@@ -51,6 +55,7 @@ function isValidMemory(state, content, notes) {
     if (!integer(enemy.integrity, 1, 100) || !integer(enemy.seen, 1, state.turn)) return false;
   }
   if (!Object.values(notes.formations).every((since) => integer(since, 1, state.turn))) return false;
+  if (notes.posture !== null && !(isPlainObject(notes.posture) && POSTURES.includes(notes.posture.name) && integer(notes.posture.since, 1, state.turn))) return false;
   return Object.entries(notes.assignments).every(([id, key]) => /^\d+$/.test(id) && typeof key === "string");
 }
 
@@ -63,7 +68,7 @@ function isValidMemory(state, content, notes) {
 // ([{ unit, objective }], ai/assign.js), null pour garder celles notées ;
 // `formations` : celles du tour (ai/assign.js/planOf), dont on retient le
 // début du ralliement, null pour garder ce qui est noté.
-export function updateMemory(state, content, factionId, memory, assignments = null, formations = null) {
+export function updateMemory(state, content, factionId, memory, assignments = null, formations = null, posture = null) {
   const enemies = {};
   const seen = visibleUnits(state, content, factionId).filter((unit) => !areAllied(state, unit.faction, factionId));
   const seenIds = new Set(seen.map((unit) => String(unit.id)));
@@ -83,7 +88,8 @@ export function updateMemory(state, content, factionId, memory, assignments = nu
       : Object.fromEntries(assignments.filter(({ objective }) => objective !== null).map(({ unit, objective }) => [unit.id, objectiveKey(objective)]));
   const rallies =
     formations === null ? memory.formations : Object.fromEntries(formations.filter((formation) => formation.state === "gather").map((formation) => [formation.key, formation.since]));
-  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies };
+  const stance = posture === null ? memory.posture : { name: posture.name, since: posture.since };
+  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance };
 }
 
 // Les ennemis retenus sans être vus : des unités FANTÔMES, telles qu'au

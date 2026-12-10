@@ -45,6 +45,8 @@ export function objectivesOf(content, view) {
   const alerts = alertObjectives(content, view).filter((alert) => !red.has(alert.zone));
   const alerted = new Set([...red, ...alerts.map((alert) => alert.zone)]);
   const all = [...reds, ...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view)];
+  // Le poids de la sorte (TUNING.weights, ce que la posture fait varier).
+  for (const objective of all) objective.score *= TUNING.weights[objective.kind] ?? 1;
   const kinds = ["red", "alert", "capture", "defend", "destroy"];
   return all.sort((a, b) => b.score - a.score || kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || a.y - b.y || a.x - b.x);
 }

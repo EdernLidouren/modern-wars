@@ -386,6 +386,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - L'alerte rouge de l'IA : quand un capteur ennemi peut prendre son QG d'ici deux tours,
   toutes ses unités proches accourent, l'une se pose sur le QG pour le bloquer, les
   autres frappent la menace.
+- L'IA prend une posture à chaque tour, d'après la situation : expansion au début,
+  agressive quand elle mène, défensive quand elle est derrière, acculée quand l'ennemi
+  est trois fois plus fort. Chacune change ses priorités, ses formations et son
+  recrutement ; le journal la dit.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement
