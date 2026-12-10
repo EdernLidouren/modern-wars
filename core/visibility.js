@@ -8,7 +8,8 @@
 // Trois choses :
 //   - les cases qu'une faction voit (visibleCells) : sans brouillard, toutes ;
 //     avec, celles à portée de vision de ses unités et de ses zones, et de
-//     celles de ses alliés, qui partagent leur vision ;
+//     celles de ses alliés, qui partagent leur vision, et celles qu'éclairent
+//     leurs fusées éclairantes ;
 //   - les unités qu'elle voit (visibleUnits) : les siennes et celles de ses
 //     alliés, toujours ; les autres, sur une case qu'elle voit, sauf une
 //     unité furtive (core/stealth.js) ;
@@ -61,6 +62,7 @@ export function visibleCells(state, content, factionId) {
     const range = zoneVision(state, content, zone);
     if (ownSide(zone.faction) && range > 0) light(zone.x, zone.y, range);
   }
+  for (const flare of state.flares) if (ownSide(flare.faction)) light(flare.x, flare.y, flare.radius);
   return cells;
 }
 

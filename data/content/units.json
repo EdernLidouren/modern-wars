@@ -376,10 +376,15 @@
     }
   },
   "scout": {
+    "ammo": 3,
     "class": "vehicle",
     "cost": 400,
     "defenseBonus": {
       "infantry": 60
+    },
+    "flare": {
+      "range": 6,
+      "radius": 2
     },
     "locomotion": "vehicle",
     "movement": 8,

@@ -146,6 +146,12 @@ export function historyText(state, event) {
         ? say("history.unload_unseen", params)
         : say("history.unload", { ...params, unit: unitName(event.unit), at: at(event.at), atGround: ground("at") });
     }
+    case "flare": {
+      const params = { to: at(event.to), toGround: ground("to") };
+      return event.unit === null
+        ? say("history.flare_unseen", params)
+        : say("history.flare", { ...params, unit: unitName(event.unit), at: at(event.at), atGround: ground("at") });
+    }
     case "launch":
       return say("history.launch", { unit: unitName(event.unit), at: at(event.at), atGround: ground("at"), cargo: unitName(event.cargo) });
     case "ambush":
@@ -191,6 +197,9 @@ export function historyCell(event) {
     // Le transport d'où elle part.
     case "launch":
       return event.at;
+    // La case éclairée.
+    case "flare":
+      return event.to;
     default:
       return null;
   }

@@ -63,6 +63,10 @@
 //   unload  : { unit, at, cargo, to } un transport, en sa case, qui débarque
 //             une unité en `to` ; un transport non vu, à rien (`unit`,
 //             `at` : null) ;
+//   flare   : { unit, at, to } une unité, en sa case, qui tire une fusée
+//             éclairante sur la case `to`. Publique : tout le monde voit la
+//             fusée ; le tireur et sa case, seulement qui le voit (`unit`,
+//             `at` : null) ;
 //   launch  : { unit, at, cargo } un transport, en sa case, qui fait
 //             décoller une unité ; son trajet suit, en `move`. Vu de qui voit
 //             le transport, ou de son camp.
@@ -111,6 +115,7 @@ export const GROUND_FIELDS = {
   embark: ["at", "transportAt"],
   unload: ["at", "to"],
   launch: ["at"],
+  flare: ["at", "to"],
 };
 
 export function zoneRef(zone) {
@@ -212,6 +217,8 @@ function witness(event, { sees, seesUnit, ownSide }) {
     }
     case "launch":
       return ownSide(event.unit.faction) || seesUnit(event.at) ? event : null;
+    case "flare":
+      return ownSide(event.unit.faction) || seesUnit(event.at) ? event : { ...event, unit: null, at: null };
     case "ambush":
     case "block":
       return ownSide(event.unit.faction) || ownSide(event.enemy.faction) || sees(event.at) || sees(event.enemyAt) ? event : null;
@@ -305,6 +312,7 @@ const SHAPES = {
   embark: { unit: "unit", at: "cell", transport: "unitOrNull", transportAt: "cellOrNull" },
   unload: { unit: "unitOrNull", at: "cellOrNull", cargo: "unit", to: "cell" },
   launch: { unit: "unit", at: "cell", cargo: "unit" },
+  flare: { unit: "unitOrNull", at: "cellOrNull", to: "cell" },
 };
 
 // Un tir vu à moitié : le tireur non vu n'a pas de case, la cible non vue
@@ -334,6 +342,7 @@ const COHERENCE = {
   },
   embark: (event) => ((event.transport === null) !== (event.transportAt === null) ? "transport et case vus ensemble" : null),
   unload: (event) => ((event.unit === null) !== (event.at === null) ? "transport et case vus ensemble" : null),
+  flare: (event) => ((event.unit === null) !== (event.at === null) ? "tireur et case vus ensemble" : null),
 };
 
 // La première faute des journaux relus, ou null. `context` :

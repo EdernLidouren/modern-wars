@@ -68,8 +68,9 @@ import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, attackableZones, zoneForecast, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
-import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, fireFlare, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
 import { embarkTargets, unloadOptions, launchOptions } from "../core/transport.js";
+import { flareTargets } from "../core/flares.js";
 import { HEADER_KINDS } from "../core/history.js";
 import { saveGame } from "./save-storage.js";
 import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS, THREAT_BINDINGS } from "./input.js";
@@ -216,7 +217,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   //            débarquer et ses cases, core/transport.js/unloadOptions), ou
   //            { kind: "launch", unitId, cargoId, cells } (le transport,
   //            l'unité qui décolle et ses destinations, core/transport.js/
-  //            launchOptions).
+  //            launchOptions), ou { kind: "flare", unitId, cells } (l'unité
+  //            qui tire une fusée éclairante, et où, core/flares.js/
+  //            flareTargets).
   // `cursors` : la case où chaque faction a laissé le curseur à la fin de son
   // tour, et `cursorOwner` celle à qui est le curseur actuel. Chacune
   // retrouve le sien : sous le brouillard, le curseur laissé par l'une
@@ -376,6 +379,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       aimable: (state, x, y) => targetCell(x, y) !== null,
       confirm: (state) => confirmLaunch(state),
       cancelled: "game.launch.cancelled",
+    },
+    // Où tirer une fusée éclairante : une case à portée se dit comme en
+    // explorant, toute autre ajoute « hors de portée ».
+    flare: {
+      bindings: TARGET_BINDINGS,
+      help: "target",
+      line: (state, x, y, base) => (targetCell(x, y) ? base : t("game.target.out_of_range", { cell: base })),
+      aimable: (state, x, y) => targetCell(x, y) !== null,
+      confirm: (state) => confirmFlare(state),
+      cancelled: "game.flare.cancelled",
     },
     // Une cible, unité ou zone : chaque cible valide dit la prévision du
     // combat. Une unité visible sur une zone est la cible : sa case ne
@@ -575,6 +588,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       };
       pushScreen(makeMenuScreen(menu, t));
       return OPENED_SCREEN;
+    },
+    // Le curseur reste sur l'unité : le joueur mesure la portée en s'en
+    // éloignant.
+    flare(unitId) {
+      const state = getSession();
+      ui.target = { kind: "flare", unitId, cells: flareTargets(state, content, unitId) };
+      notice = t("game.flare.prompt");
     },
     // L'unité à faire décoller, s'il n'y en a qu'une qui le peut ; sinon la
     // liste des unités à bord qui le peuvent. Puis le mode « viser » sur
@@ -1353,6 +1373,41 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     announce(joinSentences(report, currentLine(result.state)), { assertive: true });
+  }
+
+  // Entrée sur une case, en visant où tirer une fusée éclairante : la
+  // confirmation si l'option la demande, puis le tir.
+  function confirmFlare(state) {
+    const cell = targetCell(ui.cursor.x, ui.cursor.y);
+    if (!cell) {
+      playMenuSound("refusal");
+      announce(t("game.target.refused"), { assertive: true });
+      return;
+    }
+    confirmChoice(t("game.confirm.flare", { coordinate: coordinateOf(state, cell.x, cell.y) }), () => performFlare(getSession(), cell));
+  }
+
+  // La fusée est tirée sur `cell` : le compte rendu dit la case éclairée,
+  // puis les unités furtives débusquées. Le curseur reste sur la case
+  // éclairée, que le joueur va sans doute explorer, et en redit la ligne.
+  function performFlare(state, cell) {
+    const { unitId } = ui.target;
+    const result = fireFlare(state, content, unitId, cell.x, cell.y);
+    if (result.status !== "ok") {
+      refuseUnexpected(result.status);
+      return;
+    }
+    ui.target = null;
+    ui.cursor = { x: cell.x, y: cell.y };
+    commit(result.state);
+    playMenuSound("select");
+    const unitHere = (id) => {
+      const unit = unitById(result.state, id);
+      return t("game.unit_at", { unit: unitName(unit), coordinate: coordinateOf(result.state, unit.x, unit.y) });
+    };
+    const flushed = result.revealed.map((id) => t("game.revealed", { unit: unitHere(id) }));
+    notice = [t("game.flare.done", { coordinate: coordinateOf(result.state, cell.x, cell.y) }), ...flushed].reduce(joinSentences);
+    revealSelf();
   }
 
   // Le compte rendu d'un déplacement joué (le résultat de moveUnit, ou de

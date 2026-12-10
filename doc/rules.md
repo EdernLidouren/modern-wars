@@ -230,8 +230,9 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   finissant son déplacement et à la fin du tour de sa faction, une unité qui plonge
   devient furtive dès qu'aucune unité ennemie n'est adjacente, même interrompue, ni
   aucune zone ennemie sur sa case ou adjacente. Ni le brouillard, ni le sol, ni la vue
-  de l'ennemi n'y font rien : c'est la seule furtivité d'une partie sans brouillard. Elle
-  prend fin comme toute furtivité (ci-dessous).
+  de l'ennemi n'y font rien, seule une fusée éclairante l'empêche (voir « Fusées
+  éclairantes ») : c'est la seule furtivité d'une partie sans brouillard. Elle prend fin
+  comme toute furtivité (ci-dessous).
 - **Fin de la furtivité** : elle cesse si l'unité se déplace, et dès qu'une unité
   ennemie s'arrête sur une case adjacente, ou qu'une zone adjacente ou sous elle
   devient ennemie, quelle qu'en soit la cause (déplacement de l'une ou de l'autre,
@@ -247,6 +248,27 @@ mêmes noms ; ce point sera réévalué pendant les tests.
   capturer, monter de niveau) se raconte aux autres comme d'une unité qu'ils ne voient
   pas. Son débusquage, lui, s'écrit dans le journal de son camp et de ceux qui voient
   sa case.
+
+
+## Fusées éclairantes
+
+- **Fonctionnement** : certaines unités (l'éclaireur : `flare`, `doc/content.md`) tirent
+  des fusées éclairantes. C'est une action, avant ou après le déplacement, qui coûte une
+  munition et termine le tour de l'unité.
+- **Où** : sur une case à 1 pas ou plus, et à la portée des fusées ou moins (6 pour
+  l'éclaireur), vue ou non.
+- **Ce qu'elle éclaire** : les cases à son rayon ou moins de la case visée (2 pour
+  l'éclaireur). Sa faction et ses alliés les voient comme avec une vision, et les unités
+  ennemies furtives qui s'y trouvent sont débusquées sur-le-champ.
+- **La lumière interdit la furtivité** : aucune unité ennemie ne peut devenir furtive
+  sur une case éclairée, ni naturellement, ni en plongeant.
+- **Durée** : la fusée reste allumée jusqu'au début du tour suivant de sa faction :
+  pendant les tours ennemis, sa faction voit ce qui traverse la zone éclairée. Les fusées
+  d'une faction éliminée s'éteignent.
+- **Ce qu'en voit l'ennemi** : tout le monde voit la fusée et la case qu'elle éclaire ;
+  le tireur, seulement qui le voit.
+- **Valeurs** : la portée et le rayon sont dans les données de l'unité ; le coût, une
+  munition, est fixe.
 
 
 ## Événements pendant un déplacement
@@ -641,8 +663,8 @@ sens.
 Elles sont listées pour que l'architecture ne les empêche pas plus tard.
 
 - Officiers, avec leurs passifs et leurs capacités.
-- Capacités spéciales d'unité : fusée éclairante qui dissipe la furtivité dans une
-  zone, unités qui interdisent le passage à certaines classes, etc.
+- Capacités spéciales d'unité : unités qui interdisent le passage à certaines classes,
+  etc.
 - Sous-marin en plongée : une troisième couche, qui passerait sous les unités de
   surface (aujourd'hui, la plongée n'est qu'une furtivité, voir « Visibilité »).
 - Règles additionnelles et météo.

@@ -58,6 +58,13 @@
 //                    "Visibilité") : vrai ou faux, recopié de la carte. Ce
 //                    que chaque faction voit et sait s'en déduit
 //                    (core/visibility.js).
+//   flares         : [{ faction, x, y, radius }], les fusées éclairantes
+//                    encore allumées (doc/rules.md/"Fusées éclairantes"),
+//                    dans l'ordre où elles ont été tirées : la faction qui
+//                    l'a tirée, encore en jeu, la case visée, sur le
+//                    plateau, et le rayon éclairé, recopié du contenu au
+//                    tir (un entier >= 0). Une fusée s'éteint au début du
+//                    tour suivant de sa faction (core/turn.js).
 //   zones          : [{ x, y, type, faction, integrity, capture, known }], triées dans
 //                    l'ordre de lecture (ligne par ligne du nord au sud,
 //                    d'ouest en est), une au plus par case. `type` : une
@@ -117,7 +124,8 @@ export function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "fog", "factions", "units", "zones", "journals", "nextUnitId", "turn", "currentFaction"];
+const STATE_FIELDS = ["terrain", "fog", "flares", "factions", "units", "zones", "journals", "nextUnitId", "turn", "currentFaction"];
+const FLARE_FIELDS = ["faction", "x", "y", "radius"];
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture", "known"];
 // Une zone de carte : neutre si `faction` est absent.
 const MAP_ZONE_FIELDS = ["type", "x", "y", "faction"];
@@ -202,9 +210,10 @@ export function hasMoved(unit) {
 //  15 : chaque unité porte `cargo` (le transport) ;
 //  16 : les entrées « embark » et « unload » des journaux portent `ground` ;
 //  17 : les entrées des journaux gardent le sol de chaque case citée
-//       (`grounds`, core/history.js/GROUND_FIELDS) au lieu de `ground`.
+//       (`grounds`, core/history.js/GROUND_FIELDS) au lieu de `ground` ;
+//  18 : les fusées éclairantes allumées (`flares`).
 // Les migrations d'une version à la suivante : core/migrations.js.
-export const STATE_VERSION = 17;
+export const STATE_VERSION = 18;
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
@@ -259,6 +268,8 @@ export function createGame(map, content, rules = RULES) {
     terrain: map.terrain,
     // Sans brouillard si la carte ne le demande pas.
     fog: map.fog ?? false,
+    // Aucune fusée allumée.
+    flares: [],
     // Sans équipe déclarée, une faction fait équipe seule : l'équipe par
     // défaut est son propre id.
     // Sans fonds : la première faction touche son revenu juste après, au
@@ -486,6 +497,20 @@ function findStateProblem(state, content) {
     factionIds.add(faction.id);
   }
   if (new Set(factions.map((faction) => faction.team)).size < 2) return "factions : il faut au moins deux équipes.";
+
+  // --- Fusées éclairantes : d'une faction encore en jeu, sur le plateau.
+  if (!Array.isArray(state.flares)) return "flares : ce doit être une liste.";
+  for (const [i, flare] of state.flares.entries()) {
+    if (!isPlainObject(flare)) return `flares[${i}] n'est pas un objet.`;
+    const extra = Object.keys(flare).filter((field) => !FLARE_FIELDS.includes(field));
+    if (extra.length > 0) return `flares[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
+    if (!factionIds.has(flare.faction)) return `flares[${i}] : faction « ${flare.faction} » inconnue.`;
+    if (factions.find((faction) => faction.id === flare.faction).defeated) return `flares[${i}] : sa faction « ${flare.faction} » a perdu, ses fusées sont éteintes.`;
+    if (!Number.isInteger(flare.x) || !Number.isInteger(flare.y) || flare.x < 0 || flare.y < 0 || flare.x >= width || flare.y >= height) {
+      return `flares[${i}] : case x=${flare.x}, y=${flare.y} hors du plateau.`;
+    }
+    if (!Number.isInteger(flare.radius) || flare.radius < 0) return `flares[${i}] : radius doit être un entier >= 0.`;
+  }
 
   // --- Unités : triées par id, sur le plateau, une par case, sur un terrain
   // que leur locomotion permet d'occuper.

@@ -127,5 +127,7 @@ export function stateMigrations(content) {
       );
       return { ...data, journals };
     },
+    // Avant les fusées éclairantes, aucune n'était allumée.
+    17: (data) => (isPlainObject(data) ? { ...data, flares: [] } : data),
   };
 }

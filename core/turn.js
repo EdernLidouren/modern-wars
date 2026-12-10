@@ -68,7 +68,8 @@ import { recruitOptions } from "./recruit.js";
 import { record, pruneHistory, unitRef, zoneRef, cellOf } from "./history.js";
 import { startTurnUpkeep } from "./upkeep.js";
 import { refreshKnowledge, visibleUnits, knownFaction } from "./visibility.js";
-import { layerOf, moveCost } from "./content.js";
+import { layerOf, moveCost, FLARE_AMMO_COST } from "./content.js";
+import { flareTargets, inFlare } from "./flares.js";
 import { canConceal, revealExposed } from "./stealth.js";
 import { embarkTargets, unloadOptions, launchOptions, takeOff } from "./transport.js";
 
@@ -616,6 +617,34 @@ export function unloadUnit(state, content, transportId, unitId, x, y) {
   return { state: next, status: "ok", unloaded: true, revealed, defeated: settled.defeated, winner: winningTeam(next) };
 }
 
+// L'unité `unitId` tire une fusée éclairante sur la case (x, y)
+// (doc/rules.md/"Fusées éclairantes") : une action, avant ou après son
+// déplacement, qui lui coûte FLARE_AMMO_COST munition et finit son tour. La
+// fusée reste allumée jusqu'au début du tour suivant de sa faction : sa
+// faction et ses alliés voient les cases qu'elle éclaire, et aucune unité
+// ennemie ne s'y rend furtive. Les unités ennemies furtives qu'elle éclaire
+// sont débusquées sur-le-champ.
+// -> { state, status: "ok", revealed } | { state, status: <refus> }.
+//   revealed : les ids des unités ennemies débusquées, dans l'ordre des ids.
+export function fireFlare(state, content, unitId, x, y) {
+  const { unit, refused } = actingUnit(state, unitId);
+  if (refused) return refused;
+  if (!flareTargets(state, content, unitId).some((cell) => cell.x === x && cell.y === y)) return { state, status: "cannot_flare" };
+
+  const { radius } = content.units[unit.type].flare;
+  // Une fusée se voit de loin : tous les journaux la racontent, le tireur
+  // seulement pour qui le voit (core/history.js).
+  let next = record(state, content, { kind: "flare", unit: unitRef(unit), at: cellOf(unit), to: { x, y } });
+  next = updateUnit(next, unitId, { status: "done", passed: false, ammo: unit.ammo - FLARE_AMMO_COST });
+  next = { ...next, flares: [...next.flares, { faction: unit.faction, x, y, radius }] };
+  // Les unités ennemies furtives éclairées sont débusquées, chacune racontée
+  // comme toute découverte.
+  const lit = next.units.filter((other) => other.hidden && !areAllied(next, other.faction, unit.faction) && inFlare({ x, y }, radius, other));
+  for (const other of lit) next = updateUnit(next, other.id, { hidden: false });
+  if (lit.length > 0) next = record(next, content, ...lit.map((other) => ({ kind: "reveal", unit: unitRef(other), at: cellOf(other) })));
+  return { state: refreshKnowledge(next, content), status: "ok", revealed: lit.map((other) => other.id) };
+}
+
 // Le transport `transportId` fait décoller l'unité `unitId`, à son bord,
 // jusqu'en (x, y) (doc/rules.md/"Transport d'unités", le décollage). C'est
 // d'abord l'arrêt du transport, qui débusque les unités furtives à côté de
@@ -717,6 +746,8 @@ function passTurn(state, content, rules) {
     return unit.faction === leaving && !unit.captured ? { ...zone, capture: 0 } : zone;
   });
   const unmarked = state.units.map((unit) => (unit.captured ? { ...unit, captured: false } : unit));
+  // Les fusées de la faction qui part restent allumées : elles éclairent
+  // jusqu'à son prochain tour.
   const cleared = { ...state, units: unmarked, zones };
   const concealed = unmarked.map((unit) =>
     unit.faction === leaving && !unit.hidden && canConceal(cleared, content, unit) ? { ...unit, hidden: true } : unit
@@ -742,14 +773,16 @@ function passTurn(state, content, rules) {
   // puis les en-têtes du tour qui commence, publics, s'écrivent dans tous.
   const journals = { ...ended.journals, [currentFaction]: pruneHistory(ended.journals[currentFaction], currentFaction) };
   const headers = [...(newRound ? [{ kind: "round", turn }] : []), { kind: "turn", faction: currentFaction }];
-  const headed = record({ ...ended, units, journals, currentFaction, turn }, content, ...headers);
+  // Les fusées de la faction qui prend la main s'éteignent.
+  const flares = ended.flares.filter((flare) => flare.faction !== currentFaction);
+  const headed = record({ ...ended, units, journals, flares, currentFaction, turn }, content, ...headers);
   const next = discover(headed, content).state;
   const paid = collectIncome(next, content, currentFaction, rules);
   return { state: refreshKnowledge(startTurnUpkeep(paid, content, currentFaction, rules), content), newRound, defeated: settled.defeated };
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
-// proposer : -> ["move", "capture", "attack", "launch", "unload", "embark", "pass"], ou une
+// proposer : -> ["move", "capture", "attack", "flare", "launch", "unload", "embark", "pass"], ou une
 // partie de cette liste, ou
 // [] (partie gagnée, unité inconnue, d'une autre faction que celle qui joue,
 // ou qui a fini son tour).
@@ -761,6 +794,11 @@ function passTurn(state, content, rules) {
 //            zone ;
 //   attack : attaquer, si au moins une unité ou une zone est attaquable de
 //            sa case (core/combat.js/attackTargets, attackableZones) ;
+//   flare  : tirer une fusée éclairante, si l'unité en tire et qu'il lui
+//            reste de quoi (core/flares.js/flareTargets) ;
+//   launch : faire décoller, si c'est un transport qui fait décoller au
+//            moins une des unités à son bord (core/transport.js/
+//            launchOptions) ;
 //   unload : débarquer, si c'est un transport qui peut poser au moins une
 //            des unités à son bord (core/transport.js/unloadOptions) ;
 //   embark : embarquer, si au moins un transport adjacent peut la prendre
@@ -781,6 +819,7 @@ export function availableActions(state, content, unitId) {
   if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
   if (captureForecast(state, content, unitId) !== null) actions.push("capture");
   if (attackTargets(state, content, unitId).length > 0 || attackableZones(state, content, unitId).length > 0) actions.push("attack");
+  if (flareTargets(state, content, unitId).length > 0) actions.push("flare");
   if (launchOptions(state, content, unitId).length > 0) actions.push("launch");
   if (unloadOptions(state, content, unitId).length > 0) actions.push("unload");
   if (embarkTargets(state, content, unitId).length > 0) actions.push("embark");
@@ -813,7 +852,9 @@ function defeatFactions(state, content, factionIds) {
     const type = content.zones[zone.type];
     return { ...zone, faction: null, type: type.headquarters ? type.fallback : zone.type };
   });
-  return dropAbandonedCaptures({ ...told, journals, factions, units, zones }, content);
+  // Leurs fusées s'éteignent.
+  const flares = state.flares.filter((flare) => !factionIds.includes(flare.faction));
+  return dropAbandonedCaptures({ ...told, journals, factions, units, zones, flares }, content);
 }
 
 // La défaite par épuisement (doc/rules.md/"Victoire et défaite") : une

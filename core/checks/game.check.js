@@ -49,6 +49,7 @@ export default function checkGame(run) {
       {
         terrain: smallMap().terrain,
         fog: false,
+        flares: [],
         factions: [
           // La première faction a touché son revenu : son premier tour a commencé.
           { id: "red", team: "red", controller: "human", defeated: false, funds: 100 },
@@ -315,8 +316,11 @@ export default function checkGame(run) {
     const migrations = stateMigrations(content);
     const versions = Object.keys(migrations).map(Number).sort((a, b) => a - b);
     run.same("une migration par version, de 2 à la précédente de STATE_VERSION", Array.from({ length: STATE_VERSION - 2 }, (_, i) => i + 2), versions);
-    // Un état de la version 14 : sans transport.
-    const v14 = structuredClone(fresh);
+    // Un état de la version 17 : sans fusées éclairantes.
+    const v17 = structuredClone(fresh);
+    delete v17.flares;
+    // Un état de la version 14 : sans transport non plus.
+    const v14 = structuredClone(v17);
     for (const unit of v14.units) delete unit.cargo;
     // Un état de la version 13 : sans interruption non plus.
     const v13 = structuredClone(v14);
@@ -440,22 +444,25 @@ export default function checkGame(run) {
     const to14 = migrations[13](v13);
     run.same("13 -> 14 : aucun point dépensé, aucune interruption", v14, to14);
     const to15 = migrations[14](v14);
-    run.same("14 -> 15 : personne ne transporte rien", fresh, to15);
-    run("14 -> 15 : valide", true, validateGameState(to15, content).success);
+    run.same("14 -> 15 : personne ne transporte rien", v17, to15);
+    run("14 -> 15 : valide, une fois les fusées ajoutées", true, validateGameState(migrations[17](to15), content).success);
     run("14 -> 15 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v14.units[0], "cargo"));
     run("14 -> 15 : une donnée incomprise est rendue telle quelle", "x", migrations[14]("x"));
     run.same("15 -> 16 : sans embarquement ni débarquement, rien ne change", to15, migrations[15](to15));
     run("15 -> 16 : une donnée incomprise est rendue telle quelle", "x", migrations[15]("x"));
     run.same("16 -> 17 : un journal sans entrée à sol, rien ne change", to15, migrations[16](to15));
     run("16 -> 17 : une donnée incomprise est rendue telle quelle", "x", migrations[16]("x"));
+    run.same("17 -> 18 : aucune fusée allumée", fresh, migrations[17](v17));
+    run("17 -> 18 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v17, "flares"));
+    run("17 -> 18 : une donnée incomprise est rendue telle quelle", "x", migrations[17]("x"));
     run("13 -> 14 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v13.units[0], "spent"));
     run("13 -> 14 : une donnée incomprise est rendue telle quelle", "x", migrations[13]("x"));
     run("12 -> 13 : l'état d'origine n'est pas modifié", false, Object.hasOwn(v12.units[0], "hidden"));
     run("12 -> 13 : une donnée incomprise est rendue telle quelle", "x", migrations[12]("x"));
     // De bout en bout, l'historique vide de la version 9 devient des journaux
     // vides.
-    const all = migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2)))))))))))))));
-    run.same("2 -> ... -> 17 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
+    const all = migrations[17](migrations[16](migrations[15](migrations[14](migrations[13](migrations[12](migrations[11](migrations[10](migrations[9](migrations[8](migrations[7](migrations[6](migrations[5](migrations[4](migrations[3](migrations[2](v2))))))))))))))));
+    run.same("2 -> ... -> 18 : de bout en bout", { ...broke(fresh), journals: { red: [], blue: [] } }, all);
     run("de bout en bout : valide", true, validateGameState(all, content).success);
   });
 

@@ -9,6 +9,8 @@
   "history.embark_unseen": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} embarque dans un transport hors de vue.",
   "history.empty": "Historique vide.",
   "history.entry": "{text}",
+  "history.flare": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} tire une fusée éclairante en {to}, {toGround}.",
+  "history.flare_unseen": "Une fusée éclairante illumine {to}, {toGround}.",
   "history.launch": "{unit} en {at}{grounds, select, all {, {atGround},} other {}} fait décoller {cargo}.",
   "history.levelUp": "{unit} en {coordinate}{grounds, select, all {, {ground},} other {}} passe au niveau {level} !",
   "history.move": "{unit} en {from}{grounds, select, all {, {fromGround},} other {}} se déplace en {to}, {toGround}.",

@@ -458,7 +458,8 @@ Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les acti
 core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
 « Déplacer » si une case autre que la sienne lui est accessible, « Capturer » si elle
 capture et se tient sur une zone neutre ou ennemie, « Attaquer » si un ennemi est à
-portée d'une de ses armes utilisables, « Faire décoller » si c'est un transport qui
+portée d'une de ses armes utilisables, « Fusée éclairante » si elle en tire et qu'il
+lui reste une munition, « Faire décoller » si c'est un transport qui
 fait décoller (le porte-avions) une des unités à son bord, « Débarquer » si c'est un
 transport qui peut poser une des unités à son bord, « Embarquer » si un transport adjacent peut la prendre,
 puis « Passer le tour », avant comme après le déplacement. Choisir une action la joue, et le menu se
@@ -523,8 +524,8 @@ avant ce qu'elle vaut, qu'un joueur qui la connaît passe d'une flèche.
 
 - **Unité** : faction, intégrité et classe, mouvement (restant, locomotion, état du
   tour), vision, munitions, niveau, chaque arme, bonus, ce qu'elle sait faire (capturer,
-  plonger, réapprovisionner, transporter, faire décoller), son chargement, sa
-  furtivité. Une unité à bord dit son
+  tirer des fusées éclairantes, plonger, réapprovisionner, transporter, faire décoller),
+  son chargement, sa furtivité. Une unité à bord dit son
   transport (« À bord de chaland rouge 1. ») et son mouvement sans ce qu'il en reste ; ses
   bonus sans couverture, qu'elle ne prend d'aucun sol.
 - **Zone** : faction, intégrité et classe, jauge de capture en cours, quartier général,
@@ -539,8 +540,9 @@ Les mêmes règles que les touches d'information : une zone dans le brouillard d
 
 ## Viser une case
 
-Table `target` pour la destination d'un déplacement ou d'un décollage, `attack` pour la
-cible d'une attaque, `unload` pour la case d'un débarquement.
+Table `target` pour la destination d'un déplacement ou d'un décollage et la case d'une
+fusée éclairante, `attack` pour la cible d'une attaque, `unload` pour la case d'un
+débarquement.
 
 ### Une destination
 
@@ -640,6 +642,19 @@ cible d'une attaque, `unload` pour la case d'un débarquement.
 - **Entrée ailleurs** : « Impossible de débarquer ici. », son de refus.
 - **Échap** : « Débarquement annulé. », le curseur revient sur le transport, en
   exploration.
+
+### Où tirer une fusée éclairante
+
+- Le curseur reste sur l'unité, sur « Choisissez où tirer la fusée éclairante. », et
+  parcourt toute la carte. Une case à portée (`core/flares.js`/`flareTargets`) se dit
+  comme en explorant ; toute autre ajoute « hors de portée », avec le son de refus. Pas
+  de Tab : presque toute la zone est valide.
+- **Entrée** sur une case à portée : la fusée est tirée, l'unité a fini son tour. Le
+  compte rendu, puis la case visée, où le curseur est parti : « Fusée éclairante en
+  F - 4. », suivi des unités furtives débusquées (« Débusquage : … »). Les cases
+  éclairées se disent ensuite comme toute case vue.
+- **Entrée ailleurs** : « Hors de portée. », son de refus.
+- **Échap** : « Fusée annulée. », le curseur revient sur l'unité, en exploration.
 
 ### Où décoller
 

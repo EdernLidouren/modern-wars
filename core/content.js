@@ -93,6 +93,12 @@
 //                   défaut),
 //                   capture?: vrai si l'unité capture les zones (faux par
 //                   défaut),
+//                   flare?: { range: entier >= 1, radius: entier >= 0 } —
+//                   l'unité tire des fusées éclairantes (doc/rules.md/
+//                   "Fusées éclairantes") : sur une case à `range` pas ou
+//                   moins, qui éclaire les cases à `radius` pas ou moins de
+//                   celle-ci, pour FLARE_AMMO_COST munition. null par
+//                   défaut : une unité qui n'en tire pas,
 //                   dives?: vrai si l'unité PLONGE (faux par défaut) : elle
 //                   se rend furtive d'elle-même, brouillard ou non, partout,
 //                   tant qu'aucune unité ou zone ennemie n'est à côté
@@ -174,6 +180,10 @@ export const WEAPON_SLOTS = ["primary", "secondary"];
 // Une règle du système, pas une donnée d'arme : le joueur sait qu'une arme
 // principale consomme, quelle qu'elle soit.
 const SLOT_AMMO_COSTS = { primary: 1, secondary: 0 };
+
+// Ce que coûte une fusée éclairante, en munitions : un invariant, comme le
+// coût d'un emplacement d'arme.
+export const FLARE_AMMO_COST = 1;
 
 // La clé d'un bonus qui vaut contre toute classe : jamais un identifiant de
 // classe, pour qu'aucune clé ne soit ambiguë.
@@ -284,7 +294,7 @@ export function validateContent(raw) {
   const units = {};
   for (const [id, entry] of Object.entries(raw.units)) {
     const where = `units.${id}`;
-    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "dives", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
+    rejectUnknownFields(entry, ["class", "locomotion", "movement", "vision", "capture", "flare", "dives", "resupplies", "ammo", "cost", "weapons", "transport", "attackBonus", "defenseBonus"], where, fail);
     if (!Object.hasOwn(unitClasses, entry.class)) fail(`${where} : classe d'unité « ${entry.class} » inconnue.`);
     if (!Object.hasOwn(locomotions, entry.locomotion)) fail(`${where} : locomotion « ${entry.locomotion} » inconnue.`);
     if (!Number.isInteger(entry.movement) || entry.movement < 1) fail(`${where} : movement doit être un entier >= 1.`);
@@ -300,6 +310,8 @@ export function validateContent(raw) {
     if (new Set(resupplies).size !== resupplies.length) fail(`${where}.resupplies : une classe en double.`);
     const ammo = entry.ammo ?? 0;
     if (!Number.isInteger(ammo) || ammo < 0) fail(`${where} : ammo doit être un entier >= 0.`);
+    const flare = entry.flare === undefined ? null : validateFlare(entry.flare, `${where}.flare`, fail);
+    if (flare && ammo < FLARE_AMMO_COST) fail(`${where}.flare : une fusée coûte ${FLARE_AMMO_COST} munition, au-delà de la réserve de l'unité (${ammo}) : elle n'en tirerait jamais.`);
     const cost = entry.cost ?? null;
     if (cost !== null && (!Number.isInteger(cost) || cost < 0)) fail(`${where} : cost doit être un entier >= 0.`);
     const rawWeapons = entry.weapons ?? {};
@@ -320,6 +332,7 @@ export function validateContent(raw) {
       movement: entry.movement,
       vision,
       capture,
+      flare,
       dives,
       resupplies: [...resupplies],
       ammo,
@@ -369,6 +382,15 @@ function validateGround(entry, where, locomotions, fail) {
     moveCosts[locomotion] = cost;
   }
   return { moveCosts, cover: entry.cover, conceals, landing };
+}
+
+// Les fusées éclairantes d'une unité, relues : { range, radius }.
+function validateFlare(raw, where, fail) {
+  if (!isPlainObject(raw)) fail(`${where} n'est pas un objet.`);
+  rejectUnknownFields(raw, ["range", "radius"], where, fail);
+  if (!Number.isInteger(raw.range) || raw.range < 1) fail(`${where} : range doit être un entier >= 1.`);
+  if (!Number.isInteger(raw.radius) || raw.radius < 0) fail(`${where} : radius doit être un entier >= 0.`);
+  return { range: raw.range, radius: raw.radius };
 }
 
 // L'aptitude de transport d'une unité (voir l'en-tête), validée et

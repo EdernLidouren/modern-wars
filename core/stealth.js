@@ -15,6 +15,8 @@
 //         de la vue de toute faction ennemie et sans être exposée ;
 //       - la PLONGÉE (`dives`, le sous-marin) : sans être exposée, c'est
 //         tout ; ni brouillard, ni sol, ni vue ennemie n'y font rien.
+//     Aucune ne vaut sur une case qu'éclaire une fusée ennemie
+//     (core/flares.js) : la lumière interdit la furtivité.
 //     D'autres viendront (capacités, effets) : elles s'ajouteront à côté,
 //     jamais en affaiblissant les autres, et la validation de l'état
 //     n'interdit donc pas une unité furtive ailleurs ;
@@ -27,9 +29,11 @@
 import { layerOf } from "./content.js";
 import { groundAt, areAllied } from "./game.js";
 import { visibleCells, cellIndex } from "./visibility.js";
+import { litByEnemy } from "./flares.js";
 
 // L'unité `unit`, posée là où elle est dans `state`, se dissimule-t-elle
-// d'elle-même ? Une unité qui plonge, dès qu'aucune unité ennemie n'est à
+// d'elle-même ? Jamais sur une case qu'éclaire une fusée ennemie. Une unité
+// qui plonge, dès qu'aucune unité ennemie n'est à
 // côté d'elle, même interrompue, ni aucune zone ennemie sur sa case ou à
 // côté. Les autres, naturellement, il leur faut :
 //   - le brouillard : sans lui, chaque faction voit toute la carte ;
@@ -39,6 +43,7 @@ import { visibleCells, cellIndex } from "./visibility.js";
 //   - qu'aucune unité ennemie ne soit à côté d'elle, même interrompue, ni
 //     aucune zone ennemie sur sa case ou à côté.
 export function canConceal(state, content, unit) {
+  if (litByEnemy(state, unit)) return false;
   if (content.units[unit.type].dives) return !isExposed(state, unit, { haltedToo: true });
   if (!state.fog) return false;
   if (layerOf(content, unit.type) !== "surface") return false;
