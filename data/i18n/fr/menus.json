@@ -33,5 +33,7 @@
   "menu.position": "{index} sur {total}",
   "menu.skipped": "{count, plural, one {# élément ignoré} many {# d'éléments ignorés} other {# éléments ignorés}}",
   "menu.toggle.no": "Non",
-  "menu.toggle.yes": "Oui"
+  "menu.toggle.yes": "Oui",
+  "menu.value": "{label} : {value}",
+  "menu.value_described": "{line}. {description}"
 }

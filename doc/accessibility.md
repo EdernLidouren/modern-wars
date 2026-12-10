@@ -83,8 +83,11 @@ Des noms abstraits, branchés sur des fichiers par `view/menu-sounds.js` :
 
 ## Les menus
 
-- Chaque ligne : « libellé, valeur : description. 2 sur 5 ». La ponctuation entre le
-  libellé et la description appartient à la langue (`menu.described`).
+- Une entrée à valeur (curseur, bascule, choix) : « Brouillard de guerre : oui. Les
+  cases hors du champ de vision de vos zones et unités sont masquées. » L'explication
+  vient EN DERNIER : un débutant l'entend, un joueur qui la connaît passe à la suite
+  avant. Une action décrite : « libellé : description. 2 sur 5 ». La ponctuation
+  appartient à la langue (`menu.value`, `menu.value_described`, `menu.described`).
 - Ouvrir un menu annonce son titre puis l'entrée courante. Retour arrière les redit.
 - Échap ferme un menu fermable ; l'écran révélé se réannonce de lui-même
   (`lib/screens.js`/`popScreen`). Le menu principal n'est pas fermable.

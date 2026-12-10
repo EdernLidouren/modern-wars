@@ -33,5 +33,7 @@
   "menu.position": "{index} of {total}",
   "menu.skipped": "{count, plural, one {# item skipped} other {# items skipped}}",
   "menu.toggle.no": "No",
-  "menu.toggle.yes": "Yes"
+  "menu.toggle.yes": "Yes",
+  "menu.value": "{label}: {value}",
+  "menu.value_described": "{line}. {description}"
 }

@@ -46,6 +46,13 @@ faite d'un côté se reporte à la main de l'autre, en comparant les deux dossie
   au lieu de valider) ; la section d'aide `without` dans `lib/help.js`, qui tait les
   touches qu'une autre table prend ; `withoutClaimedKeys` dans `lib/input.js`. Avec leurs
   vérifications (`lib/checks/menu.check.js`, `help.check.js`, `input.check.js`).
+- **Les valeurs hors des préférences** (2026-12-10) : un toggle et un choix acceptent,
+  comme un slider, `getValue`/`setValue` à la place de `prefKey` (`lib/menu.js`), pour
+  régler autre chose qu'une préférence (la configuration d'une partie).
+- **La ligne d'une entrée à valeur** (2026-12-10) : « libellé : valeur. Explication. »
+  au lieu de « libellé, valeur : explication », l'explication en dernier ;
+  `formatValueLine` dans `lib/menu.js`, gabarits `menu.value` et `menu.value_described`,
+  et sa vérification (`lib/checks/menu.check.js`).
 
 ## Licence
 
