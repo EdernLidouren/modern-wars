@@ -214,8 +214,10 @@ voit loin).
   garde fixe lointaine passe avant une unité sur place, et les zones restent vides
   plus longtemps. Les deux ne gagnent plus.
 
-  Dans le brouillard, certains types gardent en **patrouille** (`garrison.patrols` :
-  le chasseur, l'éclaireur, le sous-marin, idée de l'utilisateur) : ils voient loin et
+  Dans le brouillard, certains types gardent en **patrouille** (`garrison.patrols`,
+  choix de l'utilisateur : l'éclaireur, de loin le meilleur sur terre ; le chasseur ;
+  le sous-marin et le croiseur, à peine moins cher et qui voit aussi loin ; l'hydravion
+  et le porte-avions pour compléter, ce dernier pas encore recruté) : ils voient loin et
   vont vite, et gardent alors au prix d'une garde fixe, hors de la part de l'armée
   permise aux garnisons (elle éclaire pour toute l'armée). Au lieu de se poser sur la
   zone, la patrouille prend un **poste** à moins de son mouvement d'elle (elle y
@@ -389,8 +391,8 @@ entre à portée de sa cible d'un bloc.
 une capture seule face à une forte opposition marche encore au suicide (une infanterie
 vers un QG gardé) ; la faire attendre elle aussi, sauf si elle prend sa zone ce
 tour-ci, a donné moins de prises et plus de parties sans vainqueur. La **garde fixe**
-et la **garde en patrouille** sont faites (la garnison, `doc/ai.md`/"Les objectifs").
-Plus tard : un recrutement qui comble les garnisons vides.
+et la **garde en patrouille** sont faites (la garnison, `doc/ai.md`/"Les objectifs"), et
+le recrutement comble les garnisons vides (`doc/ai.md`/"Le recrutement").
 
 ## Le déplacement
 
@@ -521,6 +523,23 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
   modèle admet en escorte (le préféré d'abord). Seulement pour un groupe qui ne tient pas
   encore sa part de la doctrine : les formations choisissent dans l'armée voulue, sans
   la déformer. Une recrue comble d'autant le trou de sa formation pour la suivante ;
+- **les garnisons vides** (`recruit.garrison`, `ai/recruit.js`/`vacanciesOf`) : celles
+  qui mériteraient une garnison et n'ont personne ce tour-ci. Pour une garde fixe, ou
+  une patrouille dans le brouillard, la mieux notée de celles qu'elle peut tenir, à sa
+  note (rapportée à `garrison.value`) divisée par les tours de la recrue pour y
+  arriver. Une garde fixe seulement si elle tient dans la part de l'armée permise aux
+  garnisons, recrue comprise ; une patrouille, hors de cette part, à proportion du prix
+  de la moins chère que la faction peut recruter : on patrouille d'abord avec ce qui
+  est abordable, l'éclaireur. Pas plus que les formations, elles ne déforment l'armée :
+  rien pour un groupe qui tient déjà sa part de la doctrine. Une recrue tient la
+  garnison (le journal : « pour la garnison en … ») plutôt qu'elle ne comble une
+  formation quand c'est son plus fort besoin des deux, et la garnison n'est plus vide
+  pour la suivante ;
+  en duel (48 parties), neutre : 4 victoires contre 5 face à la même IA qui ne comble
+  pas ses garnisons, 5 contre 5 au double du poids, 4 contre 6 face à l'IA d'avant (les
+  trois patrouilles d'origine). Mais les patrouilles ont lieu : sur 40 tours dans le
+  brouillard, 34 aux cols, 49 au carrefour, 25 à l'archipel (dont 10 d'un croiseur),
+  contre une poignée avant ;
 - moins **la part que le type tient déjà** (`recruit.variety`), pour varier dans un
   même groupe.
 
@@ -536,7 +555,7 @@ s'arrête au premier qu'elle peut payer, ou payer bientôt :
 
 Elle n'achète donc pas une infanterie faute de mieux quand un char est à deux tours.
 Le journal dit chaque recrue et chaque épargne, avec les trois plus forts besoins et la
-formation qu'elle comble le plus.
+formation qu'elle comble le plus, ou la garnison qu'elle tiendra.
 
 **Combler les formations, en duel** (`node tools/ai-duel.js --old recruit.fill=0`,
 `doc/tools.md`). Mesuré en faisant jouer une IA qui comble ses formations contre la même
@@ -642,14 +661,14 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
 déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une zone, et se
-souvient d'un tour à l'autre, recrute (en comblant ses formations), forme des
+souvient d'un tour à l'autre, recrute (en comblant ses formations et ses garnisons), forme des
 formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
 formations de destruction entrent ensemble à portée de leur cible, toutes ses unités
 accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture
 (expansion, agressive, défensive, acculée) d'après la situation. Elle tient ses zones
 en garnison, de la base vers le front, et patrouille autour dans le brouillard.
-Prochains pas : un recrutement qui comble les garnisons, et des traits de caractère.
+Prochains pas : des traits de caractère.
 Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

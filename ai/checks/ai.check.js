@@ -33,7 +33,7 @@ import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
-import { needsOf, recruitTurn, gapsOf } from "../recruit.js";
+import { needsOf, recruitTurn, gapsOf, vacanciesOf } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
 
 const content = validateContent({
@@ -204,6 +204,7 @@ function checkGarrison(run) {
   run.section("la garnison", () => {
     run.same("chaque type de zone du jeu a son importance", Object.keys(CONTENT.zones).sort(), Object.keys(TUNING.garrison.importance).sort());
     run.same("les gardes fixes sont des unités du jeu", [], TUNING.garrison.keepers.filter((type) => CONTENT.units[type] === undefined));
+    run.same("les patrouilles aussi", [], TUNING.garrison.patrols.filter((type) => CONTENT.units[type] === undefined));
     const importance = { keep: 1, town: 0.5, camp: 1 };
     const towns = [{ type: "town", x: 2, y: 0, faction: 1 }, { type: "town", x: 8, y: 0, faction: 1 }, { type: "depot", x: 4, y: 2, faction: 1 }];
     const quiet = field({ units: [{ type: "tank", faction: 1, x: 5, y: 1 }], zones: towns });
@@ -804,6 +805,30 @@ function checkLayers(run) {
     run("loin de sa tête, la recrue la comble moins", true, far.get("light_tank").fill < near.get("light_tank").fill);
     const armored = needsOf(CONTENT, view, objectives, [1, 2, 3].map(() => ours("light_tank")), types, gaps, { x: 1, y: 2 });
     run("l'assaut tient déjà sa part de la doctrine : il ne comble plus rien", 0, armored.get("light_tank").fill);
+  });
+
+  run.section("le recrutement : combler les garnisons", () => {
+    // L'infanterie bleue oubliée : aucun ennemi autour, de pures garnisons.
+    const view = { ...perceive(warzone(), CONTENT, "red"), known: [] };
+    const objectives = objectivesOf(CONTENT, view);
+    const vacancies = vacanciesOf(CONTENT, view, objectives, []);
+    run.same("vides : le QG et la base, le QG d'abord", ["0,1", "1,1"], vacancies.vacant.map(({ objective }) => `${objective.x},${objective.y}`));
+    run.same("sans armée, aucune place en garnison", 0, vacancies.room);
+    const types = ["artillery", "light_tank", "scout", "fighter"];
+    const needs = (room, fog, turns = 1) =>
+      needsOf(CONTENT, { ...view, fog }, objectives, [], types, [], { x: 1, y: 1 }, { ...vacancies, room, cheapest: 400 }, () => turns);
+    const roomy = needs(5000, false);
+    run.same("une garde fixe la comble, le QG d'abord", { garrison: TUNING.recruit.garrison, holds: "0,1" }, { garrison: roomy.get("artillery").garrison, holds: `${roomy.get("artillery").holds.objective.x},${roomy.get("artillery").holds.objective.y}` });
+    run("pas un tank, qui n'est pas fait pour garder", 0, roomy.get("light_tank").garrison);
+    run("sans brouillard, pas une patrouille", 0, roomy.get("scout").garrison);
+    run("à deux tours, moitié moins", TUNING.recruit.garrison / 2, needs(5000, false, 2).get("artillery").garrison);
+    run("hors d'atteinte : rien", 0, needs(5000, false, Infinity).get("artillery").garrison);
+    run("hors de la part permise : pas de garde fixe", 0, needs(500, false).get("artillery").garrison);
+    const fogged = needs(0, true);
+    run("dans le brouillard, une patrouille la comble, hors de la part permise", TUNING.recruit.garrison, fogged.get("scout").garrison);
+    run("une patrouille plus chère, à proportion de son prix", (TUNING.recruit.garrison * 400) / CONTENT.units.fighter.cost, fogged.get("fighter").garrison);
+    const recruit = { kind: "recruit", zone: { type: "base", x: 1, y: 1, faction: "red" }, type: "scout", cost: 400, need: 0.5, needs: [{ type: "scout", need: 0.5 }], fills: null, holds: { x: 0, y: 1 } };
+    run("le journal le dit", true, actionLines([recruit]).some((line) => line.includes("pour la garnison en 0,1")));
   });
 
   run.section("le recrutement : le tour", () => {

@@ -17,6 +17,14 @@
 //   - les trous des formations (ai/assign.js) : ce qui manque de force à
 //     chacune, pour les types que son modèle admet en escorte (le préféré
 //     d'abord), d'autant plus que la zone est près de sa tête ;
+//   - les garnisons vides (vacanciesOf) : pour une garde fixe, ou une
+//     patrouille dans le brouillard (TUNING.garrison), la mieux notée de
+//     celles qu'elle peut tenir, à sa note divisée par ses tours pour y
+//     arriver depuis la zone (TUNING.recruit.garrison) ; une garde fixe
+//     seulement si elle tient dans la part de l'armée permise aux
+//     garnisons, recrue comprise ; une patrouille, hors de cette part, à
+//     proportion du prix de la moins chère que la faction peut recruter (on
+//     patrouille d'abord avec ce qui est abordable : l'éclaireur) ;
 //   - moins la part que le type tient déjà (TUNING.recruit.variety), pour
 //     varier dans un même groupe.
 // Chaque zone qui recrute, de la plus proche de l'ennemi à la plus
@@ -30,10 +38,11 @@
 
 import { TUNING } from "./tuning.js";
 import { unitValue, groupsOf } from "./forces.js";
-import { escortRank } from "./assign.js";
-import { reachField, turnsNear } from "./reach.js";
+import { escortRank, isGarrison, patrols } from "./assign.js";
+import { reachField, turnsNear, turnsAt } from "./reach.js";
 import { recruitOptions } from "../core/recruit.js";
 import { incomeOf } from "../core/game.js";
+import { objectiveKey } from "./memory.js";
 import { distance } from "../core/combat.js";
 
 const LEVELS = ["critical", "serious"];
@@ -68,15 +77,40 @@ export function gapsOf(formations) {
   }));
 }
 
+// Les garnisons vides : celles qui mériteraient une garnison
+// (ai/objectives.js, une garde sans ennemi autour) et n'ont personne ce
+// tour-ci (ai/assign.js/planOf, ses `formations`). -> { room, vacant } :
+// `room` la valeur qu'on peut encore mettre en garnison
+// (TUNING.garrison.share de l'armée, moins les garnisons tenues hors des
+// patrouilles) ; `vacant` [{ objective, worth }], `worth` sa note rapportée
+// à TUNING.garrison.value (1 : un QG sur ma base) ; `cheapest` le prix de
+// la patrouille la moins chère que la faction peut recruter (Infinity :
+// aucune), que l'appelant pose (recruitTurn).
+export function vacanciesOf(content, view, objectives, formations) {
+  const held = new Set(formations.map((formation) => formation.key));
+  const army = view.units.reduce((sum, unit) => sum + unitValue(content, unit), 0);
+  const used = formations
+    .filter((formation) => isGarrison(formation.objective) && !patrols(view, formation.members[0].unit, formation.objective))
+    .reduce((sum, formation) => sum + unitValue(content, formation.members[0].unit), 0);
+  const vacant = objectives
+    .filter((objective) => isGarrison(objective) && objective.score > 0 && !held.has(objectiveKey(objective)))
+    .map((objective) => ({ objective, worth: objective.score / TUNING.garrison.value }));
+  return { room: TUNING.garrison.share * army - used, vacant, cheapest: Infinity };
+}
+
 // Le besoin de chaque type de `types`, d'après mes unités `mine` (celles de
 // la carte, recrues du tour comprises), la perception `view`, les
 // objectifs, les trous des formations (gapsOf, ce qu'il en reste) et la
-// zone où recruter (`zone`, ou null : sans proximité).
+// zone où recruter (`zone`, ou null : sans proximité). `vacancies` : les
+// garnisons vides (vacanciesOf), ou null ; `turnsTo(type, cell)` : les
+// tours d'une recrue de ce type, de la zone jusqu'à `cell`.
 // -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
-//    variety } :
+//    garrison, holds, variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
-//    plus (une entrée de `gaps`, ou null).
-export function needsOf(content, view, objectives, mine, types, gaps = [], zone = null) {
+//    plus (une entrée de `gaps`, ou null) ; `garrison` ce qu'il comble des
+//    garnisons, `holds` celle qu'il tiendrait (une entrée de `vacant`, ou
+//    null).
+export function needsOf(content, view, objectives, mine, types, gaps = [], zone = null, vacancies = null, turnsTo = null) {
   const { recruit } = TUNING;
   const army = mine.filter((unit) => groupsOf(unit.type).length > 0);
   const total = army.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -131,6 +165,27 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], zone 
     return { fill: recruit.fill * sum, fills: best?.hole ?? null };
   };
 
+  // Les garnisons vides : la mieux notée qu'il peut tenir, divisée par ses
+  // tours pour y arriver.
+  const garrison = (type) => {
+    const none = { garrison: 0, holds: null };
+    if (vacancies === null || turnsTo === null) return none;
+    const { keepers, patrols: patrolling, share } = TUNING.garrison;
+    const patrol = view.fog && patrolling.includes(type);
+    if (!patrol && !keepers.includes(type)) return none;
+    const cost = content.units[type].cost;
+    if (!patrol && cost * (1 - share) > vacancies.room) return none;
+    const price = patrol ? Math.min(1, vacancies.cheapest / cost) : 1;
+    let best = null;
+    for (const entry of vacancies.vacant) {
+      const turns = turnsTo(type, entry.objective);
+      if (turns === Infinity) continue;
+      const value = entry.worth / Math.max(1, turns);
+      if (best === null || value > best.value) best = { entry, value };
+    }
+    return best === null ? none : { garrison: recruit.garrison * price * best.value, holds: best.entry };
+  };
+
   const needs = new Map();
   for (const type of types) {
     const entry = {
@@ -139,12 +194,18 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], zone 
       capture: content.units[type].capture ? recruit.capture * missing : 0,
       basic: groupsOf(type).includes("basic") ? recruit.basic.need * Math.min(1, view.turn / recruit.basic.turns) : 0,
       ...fill(type),
+      ...garrison(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
     // Un groupe qui tient déjà sa part de la doctrine ne comble plus rien :
-    // les formations choisissent dans l'armée voulue, sans la déformer.
-    if (entry.doctrine <= 0) entry.fill = 0;
-    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill - entry.variety;
+    // les formations et les garnisons choisissent dans l'armée voulue, sans
+    // la déformer.
+    if (entry.doctrine <= 0) {
+      entry.fill = 0;
+      entry.garrison = 0;
+      entry.holds = null;
+    }
+    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison - entry.variety;
     needs.set(type, entry);
   }
   return needs;
@@ -157,12 +218,23 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], zone 
 // `recruitAt(state, zone, type)` : le geste (core/turn.js/recruitUnit),
 // rendu par l'appelant -> { state, status, unitId }.
 // -> { state, actions } : actions [{ kind: "recruit", zone, type, cost,
-//    need, needs, fills }] ou [{ kind: "save", zone, type, cost, funds,
-//    income, needs, fills }], `needs` les trois plus forts besoins de la
-//    zone, [{ type, need }], `fills` l'objectif de la formation qu'elle
-//    comble le plus, ou null.
+//    need, needs, fills, holds }] ou [{ kind: "save", zone, type, cost,
+//    funds, income, needs, fills, holds }], `needs` les trois plus forts
+//    besoins de la zone, [{ type, need }], `fills` l'objectif de la
+//    formation qu'elle comble le plus, ou null ; `holds` celui de la
+//    garnison qu'elle tiendra, ou null (une recrue tient une garnison
+//    plutôt qu'elle ne comble une formation : le plus fort des deux).
 export function recruitTurn(state, content, view, objectives, rules, recruitAt, formations = []) {
   const gaps = gapsOf(formations);
+  const vacancies = vacanciesOf(content, view, objectives, formations);
+  if (view.fog) {
+    for (const zone of recruitingZones(content, view)) {
+      const offer = recruitOptions(state, content, zone.x, zone.y);
+      if (offer.status !== "ok") continue;
+      for (const { type, cost } of offer.options) if (TUNING.garrison.patrols.includes(type)) vacancies.cheapest = Math.min(vacancies.cheapest, cost);
+    }
+  }
+  const fields = new Map();
   let current = state;
   const actions = [];
   const income = incomeOf(state, content, view.factionId);
@@ -173,7 +245,12 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     const options = offer.options.filter(({ type }) => groupsOf(type).length > 0 && reachesSomething(current, content, view, zone, type, rules, reaches));
     if (options.length === 0) continue;
     const mine = current.units.filter((unit) => unit.faction === view.factionId);
-    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, zone);
+    const turnsTo = (type, cell) => {
+      const key = `${type}@${zone.x},${zone.y}`;
+      if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
+      return turnsAt(fields.get(key), cell.x, cell.y);
+    };
+    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, zone, vacancies, turnsTo);
     // Le plus fort besoin, puis le moins cher, puis l'ordre du contenu.
     const ranked = options.map((option, rank) => ({ ...option, rank, need: needs.get(option.type).need })).sort((a, b) => b.need - a.need || a.cost - b.cost || a.rank - b.rank);
     const top = ranked.slice(0, 3).map(({ type, need }) => ({ type, need }));
@@ -181,10 +258,12 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     const soon = (option) => option.cost - funds <= income * TUNING.recruit.saveTurns;
     const chosen = ranked.find((option) => option.affordable || soon(option));
     if (chosen === undefined) continue;
-    const hole = needs.get(chosen.type).fills;
-    const fills = hole === null ? null : hole.objective;
+    const { fills: hole, fill, holds: post, garrison } = needs.get(chosen.type);
+    const holding = post !== null && garrison >= fill;
+    const fills = hole === null || holding ? null : hole.objective;
+    const holds = holding ? post.objective : null;
     if (!chosen.affordable) {
-      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills });
+      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills, holds });
       break;
     }
     const result = recruitAt(current, zone, chosen.type);
@@ -193,8 +272,13 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       continue;
     }
     current = result.state;
-    if (hole !== null) hole.gap -= content.units[chosen.type].cost / hole.wanted;
-    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, unitId: result.unitId });
+    if (holding) {
+      // Cette garnison est tenue ; une garde fixe prend sa place dans la part
+      // permise (ce que la recrue y ajoute déduit).
+      vacancies.vacant.splice(vacancies.vacant.indexOf(post), 1);
+      if (!TUNING.garrison.patrols.includes(chosen.type) || !view.fog) vacancies.room -= chosen.cost * (1 - TUNING.garrison.share);
+    } else if (hole !== null) hole.gap -= content.units[chosen.type].cost / hole.wanted;
+    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, unitId: result.unitId });
   }
   return { state: current, actions };
 }
@@ -205,10 +289,15 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
 function reachesSomething(state, content, view, zone, type, rules, cache) {
   const key = `${type}@${zone.x},${zone.y}`;
   if (!cache.has(key)) {
-    const recruit = { id: -1, type, faction: view.factionId, number: 0, x: zone.x, y: zone.y, status: "ready", spent: 0, hidden: false, cargo: [], integrity: 100 };
-    const field = reachField(state, content, recruit, view.factionId, rules);
+    const field = reachField(state, content, recruitOf(view, zone, type), view.factionId, rules);
     const targets = [...view.known, ...view.zones.filter(({ side }) => side !== "mine" && side !== "allied").map(({ zone: other }) => other)];
     cache.set(key, targets.some((target) => turnsNear(field, target.x, target.y) !== Infinity));
   }
   return cache.get(key);
+}
+
+// Une recrue de type `type` en `zone`, telle qu'elle sortira : de quoi
+// calculer sa portée (ai/reach.js).
+function recruitOf(view, zone, type) {
+  return { id: -1, type, faction: view.factionId, number: 0, x: zone.x, y: zone.y, status: "ready", spent: 0, hidden: false, cargo: [], integrity: 100 };
 }

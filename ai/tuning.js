@@ -55,7 +55,12 @@ export const TUNING = {
   //                unité qui n'en est pas (celle qui capture pèse en plus
   //                `guardByCapturer`).
   //   patrols    : dans le brouillard, les types qui gardent en PATROUILLE
-  //                (idée de l'utilisateur) : ils voient loin et vont vite ;
+  //                (idée de l'utilisateur) : ils voient loin et vont vite.
+  //                L'éclaireur, de loin le meilleur sur terre ; le
+  //                croiseur, à peine moins cher qu'un sous-marin et qui voit
+  //                aussi loin ; l'hydravion et le porte-avions pour
+  //                compléter (le porte-avions n'est pas encore recruté :
+  //                `recruit.notYet`) ;
   //                au lieu de se poser sur la zone, ils prennent un poste à
   //                moins d'un mouvement d'elle (y revenir en un tour), celui
   //                d'où ils voient le plus de cases qu'aucune autre de mes
@@ -83,7 +88,7 @@ export const TUNING = {
     share: 0.1,
     keepers: ["tank_hunter", "artillery", "rocket_launcher", "patrol_boat"],
     others: 0.5,
-    patrols: ["fighter", "scout", "submarine"],
+    patrols: ["scout", "fighter", "seaplane", "submarine", "cruiser", "carrier"],
     patrol: { seen: 0.5, rear: 0.5 },
   },
   // L'attaque (ai/attack.js), en part de coût : `minDamage` les dégâts en
@@ -179,6 +184,10 @@ export const TUNING = {
   //                 ensemble : 1 au plus, avant ce poids) ;
   //   fillDistance : le trou d'une formation dont la tête est à autant de
   //                 pas de la zone pèse moitié moins ;
+  //   garrison    : ce que pèse une garnison vide (ai/recruit.js/
+  //                 vacanciesOf) pour une garde fixe ou une patrouille, à sa
+  //                 note rapportée à `garrison.value`, divisée par les tours
+  //                 de la recrue pour y arriver ;
   //   fillKinds   : les sortes de formations que le recrutement comble. La
   //                 garde aussi, depuis qu'elle préfère la base au tir
   //                 indirect : avant, elle aspirait les recrues vers une
@@ -204,6 +213,7 @@ export const TUNING = {
     fill: 1,
     fillDistance: 8,
     fillKinds: ["alert", "capture", "defend", "destroy"],
+    garrison: 0.5,
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

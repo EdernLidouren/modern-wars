@@ -313,7 +313,7 @@ function guardWeight(content, view, type) {
 // `unit`, tête de `objective`, le garde-t-elle en PATROUILLE ? Une garnison
 // seule, dans le brouillard, par un type qui patrouille
 // (TUNING.garrison.patrols). Menacée, la zone se garde de près.
-function patrols(view, unit, objective) {
+export function patrols(view, unit, objective) {
   return view.fog && isGarrison(objective) && TUNING.garrison.patrols.includes(unit.type);
 }
 
