@@ -322,6 +322,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   jamais regagnée. Le porte-avions en a 4, et déploie un hydravion sur une case
   adjacente pour son prix, un matériau et son action. Sauvegarde en version 19, avec sa
   migration.
+- La corvette devient l'escorte anti-sous-marine bon marché : +30 % de défense contre
+  les sous-marins, vision 3, deux munitions.
 - Le revenu de base se règle à la configuration de la partie, de 0 à 500 par pas de 50,
   et la partie le garde dans son état. Sauvegarde en version 20, avec sa migration.
 - L'infanterie voit 2 cases plus loin depuis une montagne, par un bonus de vision par

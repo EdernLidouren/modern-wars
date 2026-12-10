@@ -134,9 +134,12 @@
     }
   },
   "corvette": {
-    "ammo": 1,
+    "ammo": 2,
     "class": "ship",
     "cost": 400,
+    "defenseBonus": {
+      "submarine": 30
+    },
     "locomotion": "ship",
     "movement": 7,
     "transport": {
@@ -147,7 +150,7 @@
       ],
       "naval": true
     },
-    "vision": 2,
+    "vision": 3,
     "weapons": {
       "primary": "anti_ship_missiles"
     }
