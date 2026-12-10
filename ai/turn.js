@@ -38,6 +38,7 @@ import { visibleUnits } from "../core/visibility.js";
 import { distance } from "../core/combat.js";
 import { TUNING, withFactors } from "./tuning.js";
 import { effectsOf } from "./posture.js";
+import { temperFactors } from "./temper.js";
 import { moveUnit, captureZone, attackUnit, recruitUnit, writeNotes } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
@@ -74,8 +75,9 @@ import { recruitTurn } from "./recruit.js";
 //                                         `type` au lieu de `unit`).
 export function playFactionTurn(state, content, rules) {
   const thought = thinkOf(state, content, state.currentFaction, rules);
-  // Ses gestes se jouent sous sa posture, comme sa réflexion.
-  return withFactors(effectsOf(thought.posture), () => playThought(state, content, rules, thought));
+  // Ses gestes se jouent sous son tempérament et sa posture, comme sa
+  // réflexion.
+  return withFactors(temperFactors(thought.temper), () => withFactors(effectsOf(thought.posture), () => playThought(state, content, rules, thought)));
 }
 
 // Les gestes d'un tour, d'après ce que la faction a pensé (`thought`).

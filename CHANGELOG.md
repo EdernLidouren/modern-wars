@@ -410,6 +410,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   île sans base à part) et prend une posture par secteur, d'après les forces qui
   peuvent y venir. Chaque objectif se note, se forme et se joue sous la posture de son
   secteur : se défendre chez soi pendant qu'on attaque l'aéroport d'en face.
+- L'IA a un tempérament, son style tenu toute la partie, sur quatre axes : prudente ou
+  téméraire, conquérante ou chasseuse, gardienne ou aventurière, méthodique ou
+  impétueuse. Neutre pour l'instant : le choix en partie viendra plus tard.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

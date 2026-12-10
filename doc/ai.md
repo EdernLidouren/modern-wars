@@ -321,7 +321,7 @@ Duels (48 parties) contre la même IA tenue en posture équilibrée :
 Aucune posture ne gagne seule (l'expansion un peu, qui prend plus de zones) : c'est d'en
 changer selon la situation qui conclut plus de parties. La défensive tenue toute la
 partie en conclut peu, de part et d'autre, comme on s'y attend.
-Plus tard : des traits de caractère, facteurs fixes posés par-dessus.
+Sous les postures, le tempérament, tenu toute la partie (`doc/ai.md`/"Le tempérament").
 
 ## Les secteurs
 
@@ -710,6 +710,59 @@ Pas encore : une doctrine choisie à l'analyse de la carte (la part navale d'une
 d'îles, aérienne sans eau…), des groupes du tableau à revoir, des transports, le
 déploiement par une unité.
 
+## Le tempérament
+
+`ai/temper.js`, réglages `ai/tuning.js`/`temper` (le tempérament joué) et `tempers`
+(les pôles). Le **style** d'une faction, tenu toute la partie : quatre axes à deux
+pôles, chacun neutre s'il n'en a pas. Comme une posture, un pôle est une table de
+facteurs (`withFactors`), mais posée **sous** les postures, réflexion et gestes
+compris : ses facteurs se multiplient à ceux de la posture, et déplacent aussi ses
+seuils.
+
+| Axe | Pôle | Ce qu'il change |
+|---|---|---|
+| le risque (`risk`) | prudent (`cautious`) | abri ×1,5, opposition ×1,15, force voulue ×1,1 ; en défense plus tôt (×1,05), à l'attaque plus tard (×1,03) |
+| | téméraire (`bold`) | abri ×0,5, opposition ×0,7, force voulue ×0,8 ; en défense plus tard (×0,9), à l'attaque plus tôt (×0,95) |
+| la cible (`target`) | conquérant (`conqueror`) | capturer ×1,3, détruire ×0,8 ; capteurs dans la doctrine ×1,2 |
+| | chasseur (`hunter`) | capturer ×0,8, détruire ×1,3 ; capteurs ×0,85 |
+| l'assise (`footing`) | gardien (`warden`) | garnisons ×1,5, et plus loin (profondeur ×0,7) ; territoire ×1,3 ; alerte ×1,2, de plus loin (×1,25) |
+| | aventurier (`adventurer`) | garnisons ×0,6 ; territoire ×0,7 ; alerte ×0,85 |
+| le rythme (`pace`) | méthodique (`methodical`) | patience du ralliement 5 tours au lieu de 3, traînards ×0,5 |
+| | impétueux (`impetuous`) | patience 1 tour, traînards ×1,5 ; postures tenues 2 tours |
+
+Deux pôles qui touchent un même réglage multiplient leurs facteurs. Un pôle inconnu
+lève une erreur. Jamais un pôle qui mise sur une famille d'unités qu'une carte peut ne
+pas avoir (l'air, la mer) : un style doit avoir un sens sur toutes les cartes. Des
+doctrines transversales (infanterie, chars, tirs indirects) pourront venir plus tard.
+
+Le journal le dit avant la posture : « Tempérament : téméraire, chasseur. », ou
+« Tempérament : neutre. ». Le duel l'impose à un camp (`--new temper.risk=bold`).
+Le choix du tempérament en partie (configuration, hasard, dit ou caché) reste à
+décider ; le tempérament joué est pour l'instant celui du fichier, neutre.
+
+**Les duels** (48 parties, revenus 50, 100, 200), chaque pôle seul contre l'IA neutre.
+Un pôle est un style, pas une force : il ne doit pas perdre nettement.
+
+| Pôle | Victoires | Plus grosse armée, sans vainqueur |
+|---|---|---|
+| prudent, première version | 3 contre 8 | 24 contre 13 |
+| **prudent, adouci (retenu)** | **4 contre 6, puis 3 contre 4 (revenus 150, 250, 300)** | **16 contre 21, puis 23 contre 16** |
+| téméraire | 8 contre 6 | 12 contre 22 |
+| conquérant | 5 contre 5 | 16 contre 20 |
+| chasseur | 3 contre 5 | 23 contre 17 |
+| gardien | 2 contre 5 | 21 contre 20 |
+| aventurier | 11 contre 3, puis 2 contre 4 (revenus 150, 250, 300) | 15 contre 17, puis 16 contre 24 |
+| méthodique, postures tenues 4 tours | 2 contre 7 | 20 contre 17 |
+| méthodique, patience 4 tours | 2 contre 6, puis 3 contre 5 sans traînards réduits | 19 contre 19, puis 16 contre 22 |
+| **méthodique, postures inchangées (retenu)** | **5 contre 4** | **15 contre 22** |
+| impétueux | 2 contre 3 | 18 contre 23 |
+
+Les styles se lisent : le prudent garde une plus grosse armée et conclut moins, le
+téméraire conclut plus et la paie ; le chasseur use l'ennemi sans prendre ses zones.
+Seuls deux pôles perdaient nettement, corrigés : le prudent, trop prudent (adouci de
+moitié), et le méthodique, dont les postures tenues plus longtemps manquaient
+l'occasion d'attaquer.
+
 ## Ce qu'il lui manque, vu en jouant
 
 Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --turns`) :
@@ -773,8 +826,10 @@ formations de destruction entrent ensemble à portée de leur cible, toutes ses 
 accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture
 (expansion, agressive, défensive, acculée) d'après la situation. Elle tient ses zones
 en garnison, de la base vers le front, et patrouille autour dans le brouillard. Elle
-découpe la carte en secteurs, et chaque objectif se joue sous la posture du sien.
-Prochains pas : des traits de caractère.
+découpe la carte en secteurs, et chaque objectif se joue sous la posture du sien. Un
+tempérament (prudent ou téméraire, conquérant ou chasseur, gardien ou aventurier,
+méthodique ou impétueux) peut lui donner un style.
+Prochains pas : choisir le tempérament en partie ; les officiers.
 Les cartes
 classiques l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format
 des cartes") : la plaine rase d'abord.

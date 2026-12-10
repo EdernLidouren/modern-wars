@@ -12,6 +12,7 @@ import { perceive } from "./perception.js";
 import { dangersOf, forceSummary } from "./forces.js";
 import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
+import { AXES, temperOf, temperFactors } from "./temper.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
 const RAW_NAMES = {
@@ -29,9 +30,17 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 // Ce que pense `factionId` de `state` : sa perception (avec sa mémoire, lue
 // dans son carnet), ses craintes, ses objectifs, ses formations et ses
 // affectations (ai/assign.js/planOf), sa posture et celle de chaque secteur
-// (ai/posture.js).
-// -> { view, posture, sectors, dangers, objectives, formations, assignments }.
+// (ai/posture.js), le tout sous son tempérament (ai/temper.js).
+// -> { view, temper, posture, sectors, dangers, objectives, formations,
+//    assignments }.
 export function thinkOf(state, content, factionId, rules) {
+  // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
+  // joué le repose pour ses gestes (ai/turn.js).
+  const temper = temperOf();
+  return withFactors(temperFactors(temper), () => ({ temper, ...thinkUnder(state, content, factionId, rules) }));
+}
+
+function thinkUnder(state, content, factionId, rules) {
   const view = perceive(state, content, factionId, rules, readMemory(state, content, factionId));
   // La posture pèse sur tout ce qui suit (ai/posture.js) ; le tour joué la
   // repose pour ses gestes (ai/turn.js).
@@ -87,6 +96,7 @@ export function journalLines(content, thought, names = {}) {
     const ghosts = view.remembered.map((ghost) => `${unitAt(ghost)}, vu au tour ${ghost.seen}`);
     lines.push(`Ennemis en mémoire, plus en vue : ${ghosts.join(" ; ")}.`);
   }
+  if (thought.temper !== undefined) lines.push(temperText(thought.temper));
   if (thought.posture !== undefined) lines.push(postureText(thought.posture, view.turn));
   if (thought.sectors !== undefined && thought.sectors.length > 1) {
     lines.push("Secteurs :");
@@ -203,6 +213,22 @@ function postureText({ name, since, signals, forced }, turn) {
   const age = forced ? "forcée" : since === turn ? "depuis ce tour" : `depuis le tour ${since}`;
   const ratio = signals.ratio === Infinity ? "aucune force à moi" : `force ennemie connue ${decimal(signals.ratio)} fois la mienne`;
   return `Posture : ${POSTURE_NAMES[name]}, ${age}. Ma part : forces ${percent(signals.forces)}, zones ${percent(signals.zones)}, ensemble ${percent(signals.standing)} ; zones neutres à portée ${percent(signals.neutral)} ; ${ratio}.`;
+}
+
+// La ligne du tempérament (ai/temper.js) : ses pôles, ou neutre.
+const POLE_NAMES = {
+  cautious: "prudent",
+  bold: "téméraire",
+  conqueror: "conquérant",
+  hunter: "chasseur",
+  warden: "gardien",
+  adventurer: "aventurier",
+  methodical: "méthodique",
+  impetuous: "impétueux",
+};
+function temperText(temper) {
+  const poles = AXES.map((axis) => temper[axis]).filter((pole) => pole !== null);
+  return `Tempérament : ${poles.length === 0 ? "neutre" : poles.map((pole) => POLE_NAMES[pole] ?? pole).join(", ")}.`;
 }
 
 // La ligne d'un secteur : sa première ancre, sa posture et ses signaux

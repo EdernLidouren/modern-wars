@@ -327,6 +327,59 @@ export const TUNING = {
       },
     },
   },
+  // Le TEMPÉRAMENT (ai/temper.js) : le style d'une faction, tenu toute la
+  // partie, quatre axes à deux pôles et un milieu neutre (null). Chaque
+  // pôle est une table de FACTEURS, comme une posture, posés SOUS les
+  // postures (ai/posture.js) : ils pèsent aussi sur leurs seuils.
+  // Jamais un pôle qui mise sur une famille d'unités qu'une carte peut ne
+  // pas avoir (l'air, la mer).
+  //   risk    : prudent (`cautious`) : plus d'abri, l'opposition décourage
+  //             plus, de plus fortes formations, en défense plus tôt, à
+  //             l'attaque plus tard ; téméraire (`bold`), l'inverse ;
+  //   target  : conquérant (`conqueror`) : les zones d'abord ; chasseur
+  //             (`hunter`) : les unités d'abord ;
+  //   footing : gardien (`warden`) : plus de garnisons, et plus loin, une
+  //             alerte plus vive, prendre près de chez soi ; aventurier
+  //             (`adventurer`) : peu de garnisons, aller loin ;
+  //   pace    : méthodique (`methodical`) : attendre la formation au
+  //             complet, peu de traînards ;
+  //             impétueux (`impetuous`) : partir avec ce qu'on a, des
+  //             postures qui changent vite.
+  // Le tempérament joué : un pôle par axe, ou null (neutre).
+  temper: { risk: null, target: null, footing: null, pace: null },
+  tempers: {
+    risk: {
+      // Plus fort (opposition 1,3, formations 1,25, seuils 1,1 et 1,05),
+      // elle perdait nettement en duel : trop lente à conclure.
+      cautious: {
+        shelter: { slack: 1.5 },
+        opposition: 1.15,
+        formations: { ratio: 1.1 },
+        posture: { behind: { enter: 1.05, leave: 1.05 }, ahead: { enter: 1.03, leave: 1.03 } },
+      },
+      bold: {
+        shelter: { slack: 0.5 },
+        opposition: 0.7,
+        formations: { ratio: 0.8 },
+        posture: { behind: { enter: 0.9, leave: 0.9 }, ahead: { enter: 0.95, leave: 0.95 } },
+      },
+    },
+    target: {
+      conqueror: { weights: { capture: 1.3, destroy: 0.8 }, recruit: { doctrine: { capture: 1.2 } } },
+      hunter: { weights: { capture: 0.8, destroy: 1.3 }, recruit: { doctrine: { capture: 0.85 } } },
+    },
+    footing: {
+      warden: { garrison: { share: 1.5, depth: 0.7 }, territory: 1.3, alert: { priority: 1.2, depth: 1.25 } },
+      adventurer: { garrison: { share: 0.6 }, territory: 0.7, alert: { priority: 0.85 } },
+    },
+    pace: {
+      // Des postures tenues plus longtemps (4 tours) la faisaient perdre
+      // nettement en duel : lente à passer à l'attaque quand l'occasion
+      // vient.
+      methodical: { formations: { patience: 5 / 3, straggler: 0.5 } },
+      impetuous: { formations: { patience: 1 / 3, straggler: 1.5 }, posture: { hold: 2 / 3 } },
+    },
+  },
 };
 
 // Joue `play()` avec les réglages multipliés par `factors` (un objet du
@@ -366,3 +419,6 @@ function checkFactors(node, target, path) {
   }
 }
 for (const [name, effects] of Object.entries(TUNING.posture.effects)) checkFactors(effects, TUNING, `posture.effects.${name}`);
+for (const [axis, poles] of Object.entries(TUNING.tempers)) {
+  for (const [pole, effects] of Object.entries(poles)) checkFactors(effects, TUNING, `tempers.${axis}.${pole}`);
+}
