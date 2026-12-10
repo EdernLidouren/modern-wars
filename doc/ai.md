@@ -39,4 +39,6 @@ faction au clavier, la main s'arrête au lieu de tourner sans fin.
 ## Où en est-elle
 
 Elle ne joue encore aucun geste : chaque faction de l'ordinateur passe son tour.
-Premiers pas prévus : déplacer ses unités, puis attaquer.
+Premiers pas prévus : déplacer ses unités, puis attaquer. Les cartes classiques
+l'éprouvent, de la plus simple à la plus exigeante (`doc/maps.md`/"Le format des
+cartes") : la plaine rase d'abord.

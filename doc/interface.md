@@ -14,7 +14,7 @@ Premier jet, posé pour être ajusté à l'oreille.
 
 Depuis le menu principal, « Mode classique » liste ses cartes
 (`view/menus/classic-menu.js`), chacune avec son nombre de factions et ses dimensions :
-« Carte de test, 2 factions, 12 sur 8. » Entrée sur une carte ouvre la configuration de
+« Plaine rase, 2 factions, 14 sur 10. » Entrée sur une carte ouvre la configuration de
 la partie (`doc/maps.md`/"La configuration"), titrée par son nom :
 
 - **une entrée par faction**, qui résume ses réglages : « Faction 1 : rouge, joueur,

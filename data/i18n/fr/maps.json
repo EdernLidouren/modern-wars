@@ -1,4 +1,8 @@
 {
+  "map.classic.archipelago.name": "archipel",
+  "map.classic.crossroads.name": "carrefour",
+  "map.classic.flatland.name": "plaine rase",
+  "map.classic.passes.name": "deux cols",
   "map.classic.regions.name": "carte d'analyse",
   "map.classic.test.name": "carte de test"
 }

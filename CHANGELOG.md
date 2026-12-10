@@ -322,6 +322,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   jamais regagnée. Le porte-avions en a 4, et déploie un hydravion sur une case
   adjacente pour son prix, un matériau et son action. Sauvegarde en version 19, avec sa
   migration.
+- Quatre cartes classiques, symétriques : plaine rase (presque vide, pour les premiers
+  pas de l'IA), deux cols (une crête et deux ponts à tenir), archipel (rien sans
+  transport) et carrefour (quatre factions).
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement

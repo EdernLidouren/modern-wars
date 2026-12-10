@@ -1,0 +1,53 @@
+{
+  "terrain": [
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "beach", "beach", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "beach", "plain", "plain", "beach", "beach", "sea", "sea", "sea", "reef", "sea", "sea", "sea", "reef", "sea", "sea", "beach", "beach", "beach", "sea", "sea", "sea"],
+    ["sea", "beach", "plain", "plain", "forest", "plain", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "plain", "plain", "plain", "beach", "sea", "sea"],
+    ["sea", "beach", "plain", "plain", "plain", "plain", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "plain", "plain", "plain", "beach", "sea", "sea"],
+    ["sea", "beach", "plain", "plain", "plain", "plain", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "beach", "beach", "sea", "sea", "sea"],
+    ["sea", "beach", "plain", "forest", "plain", "plain", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "sea", "beach", "beach", "beach", "beach", "sea", "sea", "sea", "beach", "beach", "plain", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "plain", "beach", "beach", "sea", "sea", "sea", "beach", "beach", "beach", "beach", "sea", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "plain", "plain", "forest", "plain", "beach", "sea"],
+    ["sea", "sea", "sea", "beach", "beach", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "plain", "plain", "plain", "plain", "beach", "sea"],
+    ["sea", "sea", "beach", "plain", "plain", "plain", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "plain", "plain", "plain", "plain", "beach", "sea"],
+    ["sea", "sea", "beach", "plain", "plain", "plain", "beach", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "plain", "forest", "plain", "plain", "beach", "sea"],
+    ["sea", "sea", "sea", "beach", "beach", "beach", "sea", "sea", "reef", "sea", "sea", "sea", "reef", "sea", "sea", "sea", "beach", "beach", "plain", "plain", "beach", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "beach", "beach", "beach", "sea"],
+    ["sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea", "sea"]
+  ],
+  "factions": [{}, {}],
+  "units": [
+    { "type": "infantry", "x": 3, "y": 3, "faction": 1 },
+    { "type": "infantry", "x": 2, "y": 6, "faction": 1 },
+    { "type": "light_tank", "x": 4, "y": 5, "faction": 1 },
+    { "type": "landing_craft", "x": 6, "y": 5, "faction": 1 },
+    { "type": "infantry", "x": 18, "y": 12, "faction": 2 },
+    { "type": "infantry", "x": 19, "y": 9, "faction": 2 },
+    { "type": "light_tank", "x": 17, "y": 10, "faction": 2 },
+    { "type": "landing_craft", "x": 15, "y": 10, "faction": 2 }
+  ],
+  "zones": [
+    { "type": "city", "x": 2, "y": 3, "faction": 1 },
+    { "type": "port", "x": 16, "y": 3 },
+    { "type": "base", "x": 18, "y": 3 },
+    { "type": "headquarters", "x": 3, "y": 4, "faction": 1 },
+    { "type": "airport", "x": 5, "y": 4, "faction": 1 },
+    { "type": "city", "x": 17, "y": 4 },
+    { "type": "base", "x": 2, "y": 5, "faction": 1 },
+    { "type": "port", "x": 5, "y": 5, "faction": 1 },
+    { "type": "city", "x": 5, "y": 6 },
+    { "type": "city", "x": 11, "y": 7 },
+    { "type": "city", "x": 10, "y": 8 },
+    { "type": "city", "x": 16, "y": 9 },
+    { "type": "port", "x": 16, "y": 10, "faction": 2 },
+    { "type": "base", "x": 19, "y": 10, "faction": 2 },
+    { "type": "city", "x": 4, "y": 11 },
+    { "type": "airport", "x": 16, "y": 11, "faction": 2 },
+    { "type": "headquarters", "x": 18, "y": 11, "faction": 2 },
+    { "type": "base", "x": 3, "y": 12 },
+    { "type": "port", "x": 5, "y": 12 },
+    { "type": "city", "x": 19, "y": 12, "faction": 2 }
+  ]
+}

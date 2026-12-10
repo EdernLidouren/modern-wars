@@ -1,4 +1,8 @@
 {
+  "map.classic.archipelago.name": "archipelago",
+  "map.classic.crossroads.name": "crossroads",
+  "map.classic.flatland.name": "flatland",
+  "map.classic.passes.name": "twin passes",
   "map.classic.regions.name": "analysis map",
   "map.classic.test.name": "test map"
 }

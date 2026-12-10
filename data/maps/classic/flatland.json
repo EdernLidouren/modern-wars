@@ -1,0 +1,31 @@
+{
+  "terrain": [
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"],
+    ["plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain", "plain"]
+  ],
+  "factions": [{}, {}],
+  "units": [
+    { "type": "infantry", "x": 3, "y": 4, "faction": 1 },
+    { "type": "infantry", "x": 3, "y": 6, "faction": 1 },
+    { "type": "light_tank", "x": 4, "y": 5, "faction": 1 },
+    { "type": "infantry", "x": 10, "y": 5, "faction": 2 },
+    { "type": "infantry", "x": 10, "y": 3, "faction": 2 },
+    { "type": "light_tank", "x": 9, "y": 4, "faction": 2 }
+  ],
+  "zones": [
+    { "type": "city", "x": 6, "y": 2 },
+    { "type": "headquarters", "x": 1, "y": 4, "faction": 1 },
+    { "type": "base", "x": 11, "y": 4, "faction": 2 },
+    { "type": "base", "x": 2, "y": 5, "faction": 1 },
+    { "type": "headquarters", "x": 12, "y": 5, "faction": 2 },
+    { "type": "city", "x": 7, "y": 7 }
+  ]
+}
