@@ -356,10 +356,15 @@ Les autres touches, sur l'exemplaire sélectionné :
 
 La première touche du scanner ouvre la première catégorie (la dernière en reculant).
 Le relevé se relit à chaque touche : une unité tombée ou une zone perdue n'est jamais
-dite, la sélection passe à son voisin, et une catégorie vidée renvoie à la première.
-Rien à repérer, ou Origine et Fin sans sélection, ou Maj+Origine sans saut : le son de
-refus et une phrase qui le dit. La sélection et la case de retour s'oublient à chaque
-tour.
+dite, et la sélection reste au plus près de ce qu'elle était : le même exemplaire,
+sinon le même élément (son exemplaire le plus proche), sinon un élément voisin de la
+même sous-catégorie, sinon la même catégorie, sur sa globale. Une catégorie vidée
+renvoie à la première. Rien à repérer, ou Origine et Fin sans sélection, ou
+Maj+Origine sans saut : le son de refus et une phrase qui le dit.
+
+Chaque faction garde sa sélection et sa case de retour d'un tour à l'autre : le joueur
+retrouve ce qu'il regardait, et sous le brouillard, ce que repérait l'une ne passe
+jamais à l'autre. Elles s'oublient avec la partie.
 
 ## Le radar
 

@@ -300,9 +300,6 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     ui.cursor = ui.cursors[state.currentFaction] ?? { x: 0, y: 0 };
     ui.cursorOwner = state.currentFaction;
     ui.picked = null;
-    // Un autre tour : la sélection du scanner et sa case de retour sont
-    // celles d'un autre moment, peut-être d'une autre faction.
-    scanner.reset();
     const first = waitingUnits(state)[0];
     if (first && pref("turnStartCursor")) {
       ui.cursor = { x: first.x, y: first.y };
@@ -1074,7 +1071,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         labelParams: { text: item.text },
         onActivate: () => {
           onReturn = () => {
-            scanner.rememberCursor();
+            scanner.rememberCursor(getSession());
             moveCursor(getSession(), item.x, item.y);
           };
           popScreen();
@@ -1096,7 +1093,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       announce(text, { assertive: true });
       return;
     }
-    scanner.rememberCursor();
+    scanner.rememberCursor(getSession());
     moveCursor(state, found.x, found.y, intro);
   }
 
@@ -1118,7 +1115,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         // AU LIEU de redire la case (voir onReturn).
         onActivate: () => {
           onReturn = () => {
-            scanner.rememberCursor();
+            scanner.rememberCursor(getSession());
             moveCursor(getSession(), item.x, item.y);
           };
           popScreen();
@@ -1141,7 +1138,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         labelParams: { text: item.text },
         onActivate: () => {
           onReturn = () => {
-            scanner.rememberCursor();
+            scanner.rememberCursor(getSession());
             moveCursor(getSession(), item.x, item.y);
           };
           popScreen();
@@ -1943,6 +1940,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         ui.cursor = { x: 0, y: 0 };
         ui.cursors = {};
         ui.cursorOwner = null;
+        // Une autre partie : rien de ce que repérait le scanner n'y vaut.
+        scanner.reset();
         placeCursorForTurn(state);
         turnPending = true;
       }

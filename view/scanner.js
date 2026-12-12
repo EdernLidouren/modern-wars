@@ -17,7 +17,12 @@
 // Le relevé se relit à chaque touche : une unité tombée ou une zone passée à
 // l'ennemi n'est jamais annoncée. La sélection se retrouve par ses clés
 // (catégorie, sous-catégorie, élément, exemplaire) ; ce qui a disparu laisse
-// la place au voisin.
+// la place au voisin : au mieux le même exemplaire, sinon le même élément,
+// sinon la même sous-catégorie, sinon la même catégorie.
+//
+// Chaque faction garde SA sélection d'un tour à l'autre : le joueur retrouve
+// ce qu'il regardait, et sous le brouillard, ce que l'une repérait ne passe
+// jamais à l'autre.
 //
 // La catégorie géographie (core/survey.js/geographyOf) range des ensembles
 // de cases (une forêt, un passage, une île) : un tel exemplaire se situe et
@@ -35,12 +40,9 @@ import { unitCellText, groundText, coordinateOf, inSight } from "./game-texts.js
 // `placeCursor(state, x, y)` : y pose le curseur et dit la case, comme une
 // flèche (le son de refus compris, en visant) ; `geographyOf(state)` : les
 // entrées de la catégorie géographie (view/geography.js/surveyEntries).
-// -> { onAction(action, state), reset(), rememberCursor() }.
+// -> { onAction(action, state), reset(), rememberCursor(state) }.
 export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
-  // La sélection, ou null avant la première touche :
-  //   faction     : celle dont c'est le relevé (une autre qui joue, et tout
-  //                 repart : sous le brouillard, ce que l'une sait trahirait
-  //                 l'autre) ;
+  // La sélection de la faction qui joue, ou null avant sa première touche :
   //   anchor      : la case d'où l'ordre a été calculé ;
   //   category, subcategory (null : la globale), element : les clés ;
   //   elementIndex : sa place, pour retrouver un voisin s'il a disparu ;
@@ -48,6 +50,19 @@ export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
   let selection = null;
   // La case d'avant le dernier saut (Maj+Origine y revient), ou null.
   let back = null;
+  // La faction à qui sont `selection` et `back`, et ce que les autres ont
+  // laissé : faction -> { selection, back }.
+  let owner = null;
+  const kept = new Map();
+
+  // Une autre faction joue : on range ce qu'avait la précédente, et l'on
+  // reprend ce qu'elle-même avait laissé.
+  function sync(state) {
+    if (owner === state.currentFaction) return;
+    if (owner !== null) kept.set(owner, { selection, back });
+    ({ selection, back } = kept.get(state.currentFaction) ?? { selection: null, back: null });
+    owner = state.currentFaction;
+  }
 
   // L'arbre du relevé, rangé depuis l'ancre de la sélection.
   const treeOf = (state) => surveyTree(state, content, state.currentFaction, selection.anchor, { geography: geographyOf(state) });
@@ -116,7 +131,7 @@ export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
   // Le premier usage : la première catégorie (ou la dernière, en reculant),
   // rangée depuis le curseur. -> false si rien n'est à repérer.
   function start(state, delta) {
-    selection = { faction: state.currentFaction, anchor: { ...getCursor() } };
+    selection = { anchor: { ...getCursor() } };
     const categories = treeOf(state);
     if (categories.length === 0) {
       selection = null;
@@ -134,7 +149,6 @@ export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
   // La sélection, à jour pour la faction qui joue, ou null (alors annoncé,
   // s'il n'y a rien du tout, par start).
   function current(state) {
-    if (selection && selection.faction !== state.currentFaction) reset();
     if (!selection) return null;
     const place = locate(state);
     if (place) return place;
@@ -255,6 +269,7 @@ export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
   }
 
   function onAction(action, state) {
+    sync(state);
     const levels = {
       nextCategory: ["category", 1],
       previousCategory: ["category", -1],
@@ -298,15 +313,18 @@ export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
     }
   }
 
-  // Tout oublier : une autre partie, ou une autre faction qui joue.
+  // Tout oublier, pour toutes les factions : une autre partie.
   function reset() {
     selection = null;
     back = null;
+    owner = null;
+    kept.clear();
   }
 
   // Un saut fait ailleurs (le menu du radar) : la case du curseur avant lui
   // devient celle où Maj+Origine revient.
-  function rememberCursor() {
+  function rememberCursor(state) {
+    sync(state);
     back = { ...getCursor() };
   }
 

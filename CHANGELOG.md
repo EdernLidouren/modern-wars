@@ -424,6 +424,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   unité trop chère fait entendre le son de refus dès qu'on y arrive.
 - Radar (E) et menaces (X) : chaque résultat dit sa case ; X tait les armes, que le
   menu de Maj+X garde.
+- Scanner : chaque faction garde sa sélection d'un tour à l'autre, et ce qui disparaît
+  laisse la place au plus proche : le même élément, sinon la même sous-catégorie, sinon
+  la même catégorie.
 - L'IA a son répertoire, `ai/`, à retravailler librement : le reste du jeu n'en
   importe que `ai/index.js`, et le core ne le connaît pas (`doc/ai.md`).
 - Tranchés avant l'IA : après un blocage, l'unité garde son action ; l'embarquement
