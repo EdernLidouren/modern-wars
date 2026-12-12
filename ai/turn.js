@@ -24,8 +24,9 @@
 //      unité appelée par une alerte, que les ennemis autour de la zone ;
 //      frapper le capteur d'une zone en alerte vaut plus ;
 //   2. les autres unités, dans l'ordre des affectations : chacune se déplace
-//      vers ses buts à l'abri, ou va se faire réparer (ai/move.js), puis
-//      capture ; une formation en marche au pas de son plus lent, qui joue
+//      vers ses buts à l'abri, ou va se faire réparer ou se réapprovisionner
+//      (ai/move.js), puis capture ; les unités de soutien en dernier, à côté
+//      de là où ont fini celles qu'elles servent ; une formation en marche au pas de son plus lent, qui joue
 //      d'abord : les autres ne finissent pas plus de TUNING.formations.leash
 //      pas plus près du but que lui si elle est sur la zone
 //      qu'elle doit prendre.
@@ -49,6 +50,7 @@ import { destinationOf } from "./move.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus } from "./attack.js";
 import { updateMemory } from "./memory.js";
 import { recruitTurn } from "./recruit.js";
+import { around } from "./assign.js";
 
 // Les gestes de la faction qui joue (`state.currentFaction`), à partir de
 // `state`. `rules` : les valeurs des règles (config/rules.js).
@@ -121,8 +123,12 @@ function playThought(state, content, rules, thought) {
   // Le déplacement d'une unité vers ses buts, au mieux (ai/move.js).
   // Sous la posture du secteur de son objectif (ses facteurs `shift`,
   // ai/posture.js/sectorObjectives) : l'abri d'une défense, ou d'une attaque.
-  const moveOn = (unit, { role, goals, formation, objective }) => withFactors(objective?.shift ?? {}, () => {
+  const moveOn = (unit, { role, goals: planned, formation, objective, target }) => withFactors(objective?.shift ?? {}, () => {
     const hold = heldBy.get(unit.id);
+    // Une unité de soutien joue en dernier : elle vise les cases à côté de
+    // l'unité qu'elle sert, là où celle-ci a fini (ou plus rien, détruite).
+    const served = role === "supply" ? unitById(current, target) : undefined;
+    const goals = served === undefined ? planned : served === null ? [] : around(thought.view, served);
     // Attendre hors de portée de la cible : les cases d'où elle frapperait
     // l'unité au tour suivant.
     const avoid = hold === undefined ? null : (cell) => strikeTurns(content, hold.field, cell.x, cell.y, unit.type, factionId) <= 1;

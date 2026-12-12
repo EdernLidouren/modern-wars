@@ -4,7 +4,9 @@
 //
 // Avant tout, une unité à sec et sans arme secondaire, qui ne peut plus
 // rien, va se réapprovisionner (le rôle "resupply", ai/supply.js) : à la
-// source libre la plus proche, une par unité, hors de toute formation.
+// source libre la plus proche, une par unité, hors de toute formation ;
+// puis une unité de soutien (le génie) va au-devant de celle qu'elle sert le
+// mieux (le rôle "supply"), et joue en dernier.
 // Une FORMATION sert un objectif : une TÊTE, et des ESCORTES qui la
 // rejoignent tant qu'elle n'a pas la force voulue face à l'opposition
 // (TUNING.formations). Les têtes d'abord :
@@ -58,7 +60,7 @@ import { WEAPON_SLOTS } from "../core/content.js";
 import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { depthOf } from "./perception.js";
-import { stranded, supplyGoal } from "./supply.js";
+import { stranded, supplyGoal, isSupplier, supplyTarget } from "./supply.js";
 
 const LEADS = ["alert", "capture", "defend", "destroy"];
 
@@ -82,7 +84,10 @@ export function assignmentsOf(content, view, objectives) {
 //                 moindre), les escortes, les soutiens, puis les unités sans
 //                 rôle (role "idle", objective null, goals []) ; celles qui
 //                 vont se réapprovisionner (role "resupply", objective
-//                 null, goals : la source la plus proche) d'abord. `role` : la
+//                 null, goals : la source la plus proche) d'abord, et
+//                 les unités de soutien (role "supply", objective null,
+//                 goals : les cases à côté de l'unité servie, `target` son
+//                 id) en dernier. `role` : la
 //                 sorte de l'objectif pour une tête, "escort", "support" ou
 //                 "idle" ; `goals` les cases où aller (ai/move.js) ; `turns`
 //                 ses tours pour y arriver, estimés ; `formation` la clé de
@@ -109,6 +114,20 @@ export function planOf(content, view, objectives) {
     free.delete(unit);
     taken.add(supply.goal.y * view.width + supply.goal.x);
     assignments.push({ unit, role: "resupply", objective: null, goals: [supply.goal], turns: supply.turns, formation: null });
+  }
+  // Puis les unités de soutien (le génie) : chacune au-devant de l'unité
+  // qu'elle sert le mieux (ai/supply.js/supplyTarget), une unité servie par
+  // une seule. Elles jouent en dernier (ci-dessous). Sans personne à servir,
+  // elles restent dans le partage.
+  const suppliers = [];
+  const served = new Set();
+  for (const unit of view.units) {
+    if (!TUNING.supply.enabled || !isSupplier(content, unit.type)) continue;
+    const target = supplyTarget(content, view, unit, (other) => unitValue(content, other), served);
+    if (target === null) continue;
+    free.delete(unit);
+    served.add(target.unit.id);
+    suppliers.push({ unit, role: "supply", objective: null, goals: around(view, target.unit), turns: target.turns, formation: null, target: target.unit.id });
   }
 
   // 0. L'alerte rouge : tout ce qui peut venir converge sur le QG menacé.
@@ -215,7 +234,7 @@ export function planOf(content, view, objectives) {
     if (best === null) idle.push({ unit, role: "idle", objective: null, goals: [], turns: null, formation: null });
     else assignments.push({ unit, role: "support", objective: best.objective, goals: around(view, best.objective), turns: best.turns, formation: null });
   }
-  return { formations, assignments: [...inMarchOrder(formations, assignments), ...idle] };
+  return { formations, assignments: [...inMarchOrder(formations, assignments), ...idle, ...suppliers] };
 }
 
 // La formation de l'alerte rouge sur `objective` : toutes les unités
@@ -503,7 +522,7 @@ function strikeCells(content, view, unit, target) {
 }
 
 // Les cases voisines d'un objectif, sur la carte : où le soutenir.
-function around(view, { x, y }) {
+export function around(view, { x, y }) {
   return [
     [0, -1],
     [-1, 0],

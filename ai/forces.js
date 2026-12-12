@@ -10,18 +10,21 @@ import { strikeTurns } from "./reach.js";
 
 // Les groupes de chaque type, d'après TUNING.recruit.groups (le tableau
 // général : le recrutement, les modèles de formation), refaits quand le
-// tableau change (tools/ai-duel.js en pose un autre le temps d'un tour).
-let groupsRead = null;
+// tableau change : tools/ai-duel.js en pose un autre le temps d'un tour, ou
+// une seule de ses listes (`--old recruit.groups.support=[]`), d'où la
+// comparaison liste par liste, et pas seulement du tableau.
+let groupsRead = [];
 let groupsOfType = new Map();
 
 // Les groupes d'un type d'unité, dans l'ordre du tableau : un type peut en
 // avoir plusieurs (l'antichar est de la base et du tir indirect) ; aucun
 // s'il n'est jamais recruté.
 export function groupsOf(type) {
-  if (groupsRead !== TUNING.recruit.groups) {
-    groupsRead = TUNING.recruit.groups;
+  const entries = Object.entries(TUNING.recruit.groups);
+  if (entries.length !== groupsRead.length || entries.some(([group, types], i) => groupsRead[i][0] !== group || groupsRead[i][1] !== types)) {
+    groupsRead = entries;
     groupsOfType = new Map();
-    for (const [group, types] of Object.entries(groupsRead)) {
+    for (const [group, types] of entries) {
       for (const member of types) groupsOfType.set(member, [...(groupsOfType.get(member) ?? []), group]);
     }
   }

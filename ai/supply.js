@@ -13,12 +13,16 @@
 //              vers une source, même loin (ai/assign.js, le rôle
 //              "resupply"). Avec une arme secondaire, elle se bat encore, et
 //              se réapprovisionne en passant, comme `low`.
+// Les unités de SOUTIEN (isSupplier : le génie...) vont au-devant de
+// celles qu'elles servent, les plus à court et les plus chères d'abord
+// (supplyTarget, le rôle "supply"), et jouent en dernier, pour se poser à
+// côté de là où elles ont fini, à l'abri (ai/move.js).
 // L'ancienne IA de l'utilisateur (le dossier parent) faisait de même, au
 // seuil de 20 %.
 
 import { TUNING } from "./tuning.js";
 import { gridNeighbors } from "../core/grid.js";
-import { turnsAt } from "./reach.js";
+import { turnsAt, turnsNear } from "./reach.js";
 
 // Le besoin de munitions de `unit` : null (aucun, une unité sans munitions
 // à manquer, ou TUNING.supply.enabled faux), "low" ou "critical".
@@ -87,4 +91,43 @@ export function supplyGoal(content, view, unit, taken = new Set()) {
   if (ranked.length === 0) return null;
   const { cell, turns } = ranked[0];
   return { goal: { x: cell.x, y: cell.y }, turns };
+}
+
+// `type` est-il une unité de SOUTIEN : elle réapprovisionne d'autres
+// classes, et n'a pas d'arme principale (le génie, le remorqueur, le
+// porte-avions) ? Son rôle est d'aller au-devant des unités à court (le
+// rôle "supply", ai/assign.js). Un croiseur, qui réapprovisionne les
+// hélicoptères, se bat d'abord.
+export function isSupplier(content, type) {
+  const unitType = content.units[type];
+  return unitType.resupplies.length > 0 && !unitType.weapons.primary;
+}
+
+// L'unité que va servir l'unité de soutien `supplier`, d'après la
+// perception `view` : une des siennes ou une alliée qu'elle voit, qui a des
+// munitions à manquer d'une classe qu'elle sert, et n'est pas déjà sur une
+// zone qui la sert ; ni une que sert déjà une autre (`served`, des ids).
+// La meilleure valeur (ai/forces.js) × urgence ÷ tours pour venir à côté
+// d'elle, l'urgence valant TUNING.supply.follow (pleine : la suivre, pour
+// être là quand il faudra) plus TUNING.supply.urgency × la part de sa
+// jauge qui manque. `value(unit)` : la valeur d'une unité. -> { unit,
+// turns }, ou null : personne à servir à sa portée.
+export function supplyTarget(content, view, supplier, value, served = new Set()) {
+  const serves = content.units[supplier.type].resupplies;
+  const field = view.fields.get(supplier.id);
+  const onSource = (unit) =>
+    view.zones.some(
+      ({ zone, side }) => (side === "mine" || side === "allied") && zone.x === unit.x && zone.y === unit.y && content.zones[zone.type].resupplies.includes(content.units[unit.type].class)
+    );
+  let best = null;
+  for (const unit of [...view.units, ...view.allies]) {
+    const type = content.units[unit.type];
+    if (unit.id === supplier.id || served.has(unit.id) || type.ammo === 0 || !serves.includes(type.class) || onSource(unit)) continue;
+    const turns = turnsNear(field, unit.x, unit.y);
+    if (turns === Infinity) continue;
+    const urgency = TUNING.supply.follow + TUNING.supply.urgency * (1 - unit.ammo / type.ammo);
+    const score = (value(unit) * urgency) / Math.max(1, turns);
+    if (best === null || score > best.score) best = { unit, turns, score };
+  }
+  return best === null ? null : { unit: best.unit, turns: best.turns };
 }

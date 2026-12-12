@@ -545,10 +545,33 @@ dure 2 tours en médiane au lieu de 4. En duel (48 parties), 5 victoires de chaq
 mais un peu plus d'armée (+4 % en somme) et de zones (398 contre 386) pour l'IA qui se
 réapprovisionne. S'arrêter en passant dès 20 % (plutôt qu'à sec seulement) ne coûte
 rien.
+Avec le génie (environ un par faction et par partie, 45 sur 24 parties) : 127 tours à
+sec au lieu de 218, 13 morts à sec au lieu de 37 ; il finit son tour à côté de sa cible
+une fois sur deux, en retrait sinon. Mais en duel contre la même IA sans génie, 4
+victoires contre 6, un peu moins d'armée (−3 % en somme) et de zones (381 contre 410) :
+500 qui ne se battent pas. Contre l'IA qui ignore ses munitions, 3 victoires contre 5,
+mais +9 % d'armée et 398 zones contre 393. À revoir quand l'armée ne penchera plus vers
+les avions, qui sont ceux qui en profitent le plus (« Ce qu'il lui manque »).
 
-Pas encore : les unités de soutien (le génie, le remorqueur, le porte-avions) qui vont
-au-devant des unités à court, ni leur recrutement ; une source compte déjà à côté d'une
-unité de soutien, si elle est là.
+**Les unités de soutien** (`isSupplier` : elles réapprovisionnent, sans arme
+principale ; le génie, et plus tard le remorqueur et le porte-avions) vont au-devant
+des unités à court :
+
+- **leur cible** (`supplyTarget`), après les unités à sec et avant toute autre
+  affectation : une des siennes ou une alliée qu'elle voit, d'une classe qu'elle sert,
+  qui a des munitions à manquer et n'est pas déjà sur une zone qui la sert ; la
+  meilleure valeur × urgence ÷ tours pour venir à côté d'elle. L'urgence vaut `follow`
+  pour une unité pleine (la suivre, pour être là quand il faudra), plus `urgency` × la
+  part de sa jauge qui manque : les plus à court, puis les plus chères. Une unité
+  servie par un seul soutien. Sans personne à servir, elle reste dans le partage ;
+- **elles jouent en dernier**, et visent les cases à côté de leur cible là où
+  celle-ci a fini son tour (ce que faisait l'ancienne IA, qui les faisait jouer après
+  les autres) ;
+- **à l'abri** : une unité de soutien ne finit pas où les ennemis qui peuvent la
+  frapper au prochain tour pèsent plus de `exposure` fois sa valeur
+  (`ai/attack.js`/`exposureAt`) ; sans case assez sûre, la moins exposée. L'ancienne
+  IA les mettait parfois en danger : ici, elle reste en retrait, et les unités à court
+  viennent aussi à elle (une case à côté d'elle est une source).
 
 ## L'attaque
 
@@ -619,14 +642,14 @@ core (`core/turn.js`/`recruitUnit`). Les réglages : `ai/tuning.js`/`recruit`.
 
 **Le tableau général** (`recruit.groups`) range chaque type d'unité dans un groupe, son
 rôle dans l'armée : capture, reconnaissance, base, tir indirect, antiaérien, aérien,
-naval. La **base** (`basic`, d'après la catégorie « basic » de l'ancienne IA de
+naval, soutien (le génie, sans part dans la doctrine). La **base** (`basic`, d'après la catégorie « basic » de l'ancienne IA de
 l'utilisateur) : le tank léger, le tank lourd, la machine de guerre et l'antichar. Des
 unités qui servent partout, un contre absolu à la capture, jamais un mauvais achat ;
 elles ne peuvent rien contre les avions et presque rien contre les navires, mais ce
 n'est pas leur rôle. Les tanks lourds tiennent à peu près face à un hélicoptère, et
 l'antichar écrase les tanks. L'hélicoptère d'attaque, très polyvalent, n'y est pas :
-l'IA apprend d'elle-même à en déployer beaucoup. Les types dont l'IA ne sait pas encore se servir (`recruit.notYet` : le génie,
-les transports, le porte-avions) ne sont jamais recrutés. Une vérification veut que
+l'IA apprend d'elle-même à en déployer beaucoup. Les types dont l'IA ne sait pas encore se servir (`recruit.notYet` : les
+transports, le remorqueur, le porte-avions) ne sont jamais recrutés. Une vérification veut que
 chaque type du contenu soit dans l'un ou dans l'autre : un type ajouté au contenu doit y
 trouver sa place. **Un type peut être de plusieurs groupes** (l'antichar est de la base
 et du tir indirect, comme dans l'ancienne IA de l'utilisateur, où il était aussi
@@ -676,6 +699,13 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
   trois patrouilles d'origine). Mais les patrouilles ont lieu : sur 40 tours dans le
   brouillard, 34 aux cols, 49 au carrefour, 25 à l'archipel (dont 10 d'un croiseur),
   contre une poignée avant ;
+- **le soutien** (`recruit.supply`), pour une unité de soutien (le génie, « Le
+  réapprovisionnement ») : `need` × la part de l'armée, en valeur, qui manque de
+  munitions loin d'une source qu'il sert (à `far` tours au moins, ou hors d'atteinte),
+  chaque unité comptée à la part vide de sa jauge, divisée par 1 + les génies déjà là
+  (l'ancienne IA divisait par deux dès le premier). Sans ce besoin, il ne se recrute
+  pas : sinon, un besoin nul passerait devant les besoins négatifs des autres, et il
+  deviendrait un achat par défaut ;
 - moins **la part que le type tient déjà** (`recruit.variety`), pour varier dans un
   même groupe.
 
@@ -863,8 +893,12 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   l'archipel au tour 33 (une armée de commandos amphibies), là où tout s'enlisait au
   tour 40 faute de recrues. Les cartes plus grandes restent à l'équilibre au tour 60 :
   ses unités se battent seules, sans se grouper. L'armée penche vers ce qui est bon
-  marché (beaucoup de capteurs et de grenadiers), et sur les cartes à aéroport, la
-  riposte entraîne une course aux avions.
+  marché (beaucoup de capteurs et de grenadiers), et sur les cartes à aéroport, elle
+  recrute énormément d'avions (167 chasseurs et 126 intercepteurs sur 1 263 recrues,
+  en 24 parties). La cause n'est pas la riposte : la doctrine se ramène aux groupes que
+  propose LA ZONE, et non à ceux que la faction peut recruter ; à un aéroport, qui ne
+  propose que le groupe aérien, sa part visée passe de 10 % à 100 %, et l'aéroport
+  achète un avion dès qu'il en a les fonds.
 - **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
   tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une
   zone de feu, faute d'oser y entrer seule.
@@ -879,7 +913,8 @@ note, puis ses affectations, dans l'ordre où elles jouent. Après un tour joué
 (`ai/index.js`/`playComputerTurns`, ses `reports`), ses gestes : déplacements,
 attaques (dégâts, riposte, ce qui reste à chacun), captures, et tout geste que le core
 aurait refusé ; un déplacement dit s'il s'est fait à l'abri, pour se faire réparer ou
-pour se réapprovisionner, une unité à sec la source où elle va. Un instrument de développement, pas un texte du jeu : **en français
+pour se réapprovisionner, une unité à sec la source où elle va, un génie l'unité qu'il
+soutient. Un instrument de développement, pas un texte du jeu : **en français
 seulement**, écrit dans `ai/journal.js`, hors de `data/i18n` ; les noms (unités, zones,
 cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 `aiJournal` (ce qu'elle penserait dans un état) et `reportLines` (un tour joué).
@@ -893,7 +928,8 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 ## Où en est-elle
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
-déplace à l'abri et capture, se fait réparer et se réapprovisionne, accourt quand on lui prend une zone, et se
+déplace à l'abri et capture, se fait réparer et se réapprovisionne (le génie va
+au-devant des unités à court), accourt quand on lui prend une zone, et se
 souvient d'un tour à l'autre, recrute (en comblant ses formations et ses garnisons), forme des
 formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses

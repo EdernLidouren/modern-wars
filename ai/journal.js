@@ -133,9 +133,10 @@ export function journalLines(content, thought, names = {}) {
 
   if (assignments.length > 0) {
     lines.push("Affectations, dans l'ordre où elles jouent :");
-    for (const { unit, role, objective, turns, goals, patrol } of assignments) {
+    for (const { unit, role, objective, turns, goals, patrol, target } of assignments) {
       if (role === "idle") lines.push(`- ${unitAt(unit)} : aucun objectif à sa portée.`);
       else if (role === "resupply") lines.push(`- ${unitAt(unit)} : à sec, va se réapprovisionner en ${goals.map(at).join(", ")}, ${turnsText(turns)}.`);
+      else if (role === "supply") lines.push(`- ${unitAt(unit)} : soutien de ${unitAt(view.units.find((other) => other.id === target) ?? view.allies.find((other) => other.id === target))}, ${turnsText(turns)}.`);
       else {
         const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
         const post = patrol ? ` en patrouille, poste en ${at(goals[0])}` : "";

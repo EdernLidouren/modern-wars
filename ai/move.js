@@ -25,7 +25,9 @@
 // elle est. En marche dans une formation (`leash`), elle ne finit pas plus
 // près du but de sa formation qu'il n'est permis (ai/turn.js : le pas du
 // plus lent) ; elle peut rester où elle est. Une formation qui attend de
-// frapper ensemble (`avoid`) ne finit pas à portée de sa cible.
+// frapper ensemble (`avoid`) ne finit pas à portée de sa cible. Une unité de
+// soutien (le rôle "supply") ne finit que sur une case assez sûre
+// (TUNING.supply.exposure), sinon la moins exposée.
 
 import { reachableCells } from "../core/movement.js";
 import { groundAt } from "../core/game.js";
@@ -35,6 +37,7 @@ import { goalField } from "./reach.js";
 import { exposureAt } from "./attack.js";
 import { TUNING } from "./tuning.js";
 import { supplyNeed, supplyCells } from "./supply.js";
+import { unitValue } from "./forces.js";
 
 // La case où `unit` (à la faction qui joue) devrait aller vers `goals`,
 // d'après la perception `view` (ai/perception.js), ou null : déjà au mieux.
@@ -88,12 +91,22 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
   const blocks = (cell) => recruiting.has(cell.y * view.width + cell.x) && !(field !== null && remaining(cell) === 0);
   const held = (cell) =>
     !(cell.x === unit.x && cell.y === unit.y) && ((leash !== null && distance(cell, leash.to) < leash.min) || (avoid !== null && avoid(cell)));
-  const open = cells.filter((cell) => remaining(cell) !== Infinity && !blocks(cell) && !held(cell));
+  let open = cells.filter((cell) => remaining(cell) !== Infinity && !blocks(cell) && !held(cell));
   if (open.length === 0) return null;
+  // Une unité de soutien (le génie) ne finit pas où les ennemis qui peuvent
+  // la frapper au prochain tour pèsent plus de TUNING.supply.exposure fois
+  // sa valeur ; sans case assez sûre, la moins exposée. Elle ne se bat pas :
+  // la perdre coûte, et les unités à court viennent aussi à elle.
+  if (role === "supply") {
+    const limit = TUNING.supply.exposure * unitValue(content, unit);
+    const rated = open.map((cell) => ({ cell, risk: assess(cell).risk }));
+    const safe = rated.filter(({ risk }) => risk <= limit);
+    open = (safe.length > 0 ? safe : [rated.sort((a, b) => a.risk - b.risk || order(a.cell, b.cell))[0]]).map(({ cell }) => cell);
+  }
   const least = Math.min(...open.map(remaining));
   const candidates = least === 0 ? open.filter((cell) => remaining(cell) === 0) : open.filter((cell) => remaining(cell) <= least + TUNING.shelter.slack);
   // Sans but, ou sans case qui la rapproche : rester est permis.
-  if ((field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here)) candidates.push(here);
+  if ((field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here) && (role !== "supply" || open.includes(here))) candidates.push(here);
   const options = candidates.map((cell) => ({ cell, left: remaining(cell), ...assess(cell) }));
   options.sort((a, b) => (rushing ? a.left - b.left : 0) || a.risk - b.risk || a.left - b.left || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
   const best = options[0];

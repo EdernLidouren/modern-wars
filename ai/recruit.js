@@ -25,6 +25,9 @@
 //     garnisons, recrue comprise ; une patrouille, hors de cette part, à
 //     proportion du prix de la moins chère que la faction peut recruter (on
 //     patrouille d'abord avec ce qui est abordable : l'éclaireur) ;
+//   - le soutien (TUNING.recruit.supply), pour une unité de soutien (le
+//     génie) : la part de l'armée qui manque de munitions loin d'une source
+//     qu'elle sert, divisée par 1 + celles de son type déjà là ;
 //   - moins la part que le type tient déjà (TUNING.recruit.variety), pour
 //     varier dans un même groupe.
 // Chaque zone qui recrute, de la plus proche de l'ennemi à la plus
@@ -44,6 +47,7 @@ import { recruitOptions } from "../core/recruit.js";
 import { incomeOf } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { distance } from "../core/combat.js";
+import { isSupplier, supplyGoal } from "./supply.js";
 
 const LEVELS = ["critical", "serious"];
 
@@ -106,7 +110,7 @@ export function vacanciesOf(content, view, objectives, formations) {
 // tours d'une recrue de ce type, de la zone jusqu'à `cell` (ou à côté, si
 // `near`), ou null : sans proximité.
 // -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
-//    garrison, holds, variety } :
+//    garrison, holds, supply, variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
 //    plus (une entrée de `gaps`, ou null) ; `garrison` ce qu'il comble des
 //    garnisons, `holds` celle qu'il tiendrait (une entrée de `vacant`, ou
@@ -142,6 +146,24 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       score += (TUNING.threat[level] / TUNING.threat.critical) * (value / enemyTotal) * (value / (value + answered));
     }
     return score;
+  };
+
+  // Le soutien : la part de l'armée qui manque de munitions loin d'une
+  // source, pour un type qui la sert (ai/supply.js). D'après la perception
+  // (le début du tour) : une recrue du tour, pleine, n'y compte pas.
+  const supply = (type) => {
+    if (!TUNING.supply.enabled || !isSupplier(content, type) || total === 0) return 0;
+    const serves = content.units[type].resupplies;
+    let lacking = 0;
+    for (const unit of mine) {
+      const unitType = content.units[unit.type];
+      if (unitType.ammo === 0 || unit.ammo === unitType.ammo || !serves.includes(unitType.class) || !view.fields.has(unit.id)) continue;
+      const source = supplyGoal(content, view, unit);
+      if (source !== null && source.turns < recruit.supply.far) continue;
+      lacking += unitValue(content, unit) * (1 - unit.ammo / unitType.ammo);
+    }
+    const already = mine.filter((unit) => unit.type === type).length;
+    return (recruit.supply.need * lacking) / total / (1 + already);
   };
 
   // Le manque de capteurs.
@@ -199,6 +221,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       basic: groupsOf(type).includes("basic") ? recruit.basic.need * Math.min(1, view.turn / recruit.basic.turns) : 0,
       ...fill(type),
       ...garrison(type),
+      supply: supply(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
     // Un groupe qui tient déjà sa part de la doctrine ne comble plus rien :
@@ -209,7 +232,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       entry.garrison = 0;
       entry.holds = null;
     }
-    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison - entry.variety;
+    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison + entry.supply - entry.variety;
     needs.set(type, entry);
   }
   return needs;
@@ -256,7 +279,13 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     };
     const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo);
     // Le plus fort besoin, puis le moins cher, puis l'ordre du contenu.
-    const ranked = options.map((option, rank) => ({ ...option, rank, need: needs.get(option.type).need })).sort((a, b) => b.need - a.need || a.cost - b.cost || a.rank - b.rank);
+    // Une unité de soutien ne se recrute que pour le soutien : sans besoin,
+    // elle n'est pas un achat par défaut quand tous les autres besoins sont
+    // négatifs.
+    const ranked = options
+      .filter(({ type }) => !isSupplier(content, type) || needs.get(type).supply > 0)
+      .map((option, rank) => ({ ...option, rank, need: needs.get(option.type).need }))
+      .sort((a, b) => b.need - a.need || a.cost - b.cost || a.rank - b.rank);
     const top = ranked.slice(0, 3).map(({ type, need }) => ({ type, need }));
     const funds = current.factions.find((faction) => faction.id === view.factionId).funds;
     const soon = (option) => option.cost - funds <= income * TUNING.recruit.saveTurns;

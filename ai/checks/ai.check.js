@@ -23,7 +23,7 @@ import { ANALYSIS } from "../../config/analysis.js";
 import { AXES, temperOf, temperFactors } from "../temper.js";
 import { throws } from "../../lib/check.js";
 import { TEMPERS } from "../../config/tempers.js";
-import { assignmentsOf, planOf, escortRank } from "../assign.js";
+import { assignmentsOf, planOf, escortRank, around } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus } from "../attack.js";
@@ -40,7 +40,7 @@ import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
 import { needsOf, recruitTurn, gapsOf, vacanciesOf } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
-import { supplyNeed, stranded, supplyCells, supplyGoal } from "../supply.js";
+import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
 const content = validateContent({
   factions: { red: {}, blue: {}, yellow: {} },
@@ -218,6 +218,63 @@ function checkSupply(run) {
     run.same("au tour joué, le geste le dit", { to: { x: 5, y: 2 }, reason: "resupply" }, { to: move?.to, reason: move?.reason });
     run("le journal le dit", true, journalLines(CONTENT, played.thought).some((line) => line.includes("va se réapprovisionner")));
     run("le carnet ne le retient pas comme un objectif", undefined, updateMemory(played.state, CONTENT, "red", emptyMemory(), played.thought.assignments).assignments[move?.unit.id]);
+  });
+
+  run.section("le réapprovisionnement : le génie", () => {
+    run.same("une unité de soutien : le génie, pas le croiseur ni l'artillerie", [true, false, false], ["engineer", "cruiser", "artillery"].map((type) => isSupplier(CONTENT, type)));
+    const value = (unit) => unitValue(CONTENT, unit);
+    const targetOf = (state, served) => {
+      const view = perceive(state, CONTENT, "red");
+      return supplyTarget(CONTENT, view, state.units.find((unit) => unit.type === "engineer"), value, served)?.unit.type ?? null;
+    };
+    // Un génie en (2, 0), une artillerie presque à sec en (6, 0), un tank
+    // léger plein en (4, 0).
+    const pair = depot([{ type: "engineer", x: 2, y: 0 }, { type: "artillery", x: 6, y: 0, ammo: 1 }, { type: "light_tank", x: 4, y: 0 }]);
+    run("il sert la plus à court", "artillery", targetOf(pair));
+    run("une unité déjà servie par un autre : la suivante, à suivre même pleine", "light_tank", targetOf(pair, new Set([pair.units.find((unit) => unit.type === "artillery").id])));
+    run("pas une unité déjà sur une zone qui la sert", "light_tank", targetOf(depot([{ type: "engineer", x: 2, y: 0 }, { type: "artillery", x: 5, y: 2, ammo: 0 }, { type: "light_tank", x: 4, y: 0 }])));
+    run("personne à servir : aucune cible", null, targetOf(depot([{ type: "engineer", x: 2, y: 0 }, { type: "infantry", x: 4, y: 0 }])));
+
+    const view = perceive(pair, CONTENT, "red");
+    const plan = assignmentsOf(CONTENT, view, objectivesOf(CONTENT, view));
+    run.same("son rôle : le soutien, en dernier", { role: "supply", last: true }, { role: plan.at(-1).unit.type === "engineer" ? plan.at(-1).role : null, last: plan.at(-1).unit.type === "engineer" });
+    // Une seconde infanterie bleue en (9, 2) : la partie ne finit pas avant
+    // que le génie ne joue.
+    const going = { ...pair, units: [...pair.units, { ...pair.units[0], id: 98, x: 9, y: 2 }] };
+    const played = playFactionTurn(going, CONTENT, RULES);
+    const engineer = played.state.units.find((unit) => unit.type === "engineer");
+    const artillery = played.state.units.find((unit) => unit.type === "artillery");
+    run("au tour joué, il finit à côté de l'artillerie, là où elle a fini", 1, distance(engineer, artillery));
+    run("le journal le dit", true, journalLines(CONTENT, played.thought).some((line) => line.includes("soutien de")));
+
+    // Un char lourd bleu en (8, 1) frappe autour de l'artillerie : le génie
+    // ne s'y pose pas.
+    const guarded = depot([{ type: "engineer", x: 2, y: 0 }, { type: "artillery", x: 6, y: 0, ammo: 1 }]);
+    const heavy = { ...guarded, units: [...guarded.units, { ...guarded.units[0], id: 99, type: "heavy_tank", faction: "blue", x: 8, y: 1, ammo: 5 }] };
+    const target = heavy.units.find((unit) => unit.type === "artillery");
+    const to = (state) => destinationOf(state, CONTENT, state.units.find((unit) => unit.type === "engineer"), around(perceive(state, CONTENT, "red"), target), perceive(state, CONTENT, "red"), RULES, "supply");
+    run("sans danger, il se pose à côté", 1, distance(to(guarded), target));
+    run("sous le feu d'un char lourd, il reste en retrait", true, distance(to(heavy) ?? { x: 2, y: 0 }, target) > 1);
+  });
+
+  run.section("le réapprovisionnement : recruter le génie", () => {
+    // Le QG rouge est la seule source loin de rien sur cette petite carte :
+    // `far` à 1, seule une unité déjà sur sa source compte comme proche.
+    const supplyOf = (units) =>
+      withFactors({ recruit: { supply: { far: 0.5 } } }, () => {
+        const state = depot(units);
+        const view = perceive(state, CONTENT, "red");
+        return needsOf(CONTENT, view, objectivesOf(CONTENT, view), state.units.filter((unit) => unit.faction === "red"), ["engineer"]).get("engineer").supply;
+      });
+    run("une armée pleine : aucun besoin", 0, supplyOf([{ type: "artillery", x: 8, y: 2 }]));
+    const dry = supplyOf([{ type: "artillery", x: 8, y: 2, ammo: 0 }]);
+    run("une armée à sec : un besoin", true, dry > 0);
+    run("un génie déjà là : moins", true, supplyOf([{ type: "artillery", x: 8, y: 2, ammo: 0 }, { type: "engineer", x: 2, y: 0 }]) < dry);
+    // Au recrutement, sans besoin, il n'est jamais un achat par défaut.
+    const state = depot([{ type: "artillery", x: 8, y: 2 }]);
+    const view = perceive(state, CONTENT, "red");
+    const offered = recruitTurn(state, CONTENT, view, objectivesOf(CONTENT, view), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type));
+    run("sans besoin, il ne se recrute pas", false, offered.actions.some((action) => action.type === "engineer"));
   });
 }
 

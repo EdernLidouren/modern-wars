@@ -429,7 +429,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   dès qu'une action s'offre à elle.
 - L'IA se réapprovisionne : à court de munitions (20 % ou moins), une unité s'arrête
   sur une source à sa portée en passant ; à sec et sans arme secondaire, elle quitte
-  son rôle pour la source libre la plus proche, une par unité, même loin.
+  son rôle pour la source libre la plus proche, une par unité, même loin. Elle recrute
+  le génie quand son armée manque de munitions loin d'une source : il va au-devant de
+  l'unité la plus à court, joue en dernier pour finir à côté d'elle, et reste à l'abri.
 - La vue d'ensemble s'ouvre aussi avant la partie, en premier dans la configuration
   d'une carte, sans « vous », les distances depuis le QG de la première faction.
 - La vue d'ensemble dit le paysage : la part des terrains les plus répandus, puis les

@@ -199,6 +199,14 @@ export const TUNING = {
   //                 vacanciesOf) pour une garde fixe ou une patrouille, à sa
   //                 note rapportée à `garrison.value`, divisée par les tours
   //                 de la recrue pour y arriver ;
+  //   supply      : le besoin d'une unité de soutien (le génie, le groupe
+  //                 `support`, sans part dans la doctrine : il ne se
+  //                 recrute que pour ce besoin) : `need` × la part de
+  //                 l'armée (en valeur) qui manque de munitions loin d'une
+  //                 source (à `far` tours au moins, ou hors d'atteinte), en
+  //                 comptant la part vide de chaque jauge ; divisé par 1 +
+  //                 le nombre d'unités de ce type déjà là (l'ancienne IA le
+  //                 divisait par deux dès la première) ;
   //   fillKinds   : les sortes de formations que le recrutement comble. La
   //                 garde aussi, depuis qu'elle préfère la base au tir
   //                 indirect : avant, elle aspirait les recrues vers une
@@ -212,10 +220,11 @@ export const TUNING = {
       antiAir: ["anti_air_tank", "missile_launcher"],
       air: ["attack_helicopter", "interceptor", "fighter", "bomber", "seaplane"],
       naval: ["corvette", "patrol_boat", "cruiser", "destroyer", "submarine", "battleship"],
+      support: ["engineer"],
     },
-    notYet: ["engineer", "landing_craft", "transport_helicopter", "tugboat", "carrier"],
+    notYet: ["landing_craft", "transport_helicopter", "tugboat", "carrier"],
     basic: { need: 0.2, turns: 5 },
-    doctrine: { capture: 0.25, recon: 0.05, basic: 0.35, indirect: 0.1, antiAir: 0.05, air: 0.1, naval: 0.1 },
+    doctrine: { capture: 0.25, recon: 0.05, basic: 0.35, indirect: 0.1, antiAir: 0.05, air: 0.1, naval: 0.1, support: 0 },
     specialize: 0.5,
     variety: 0.5,
     capture: 0.5,
@@ -224,6 +233,7 @@ export const TUNING = {
     fill: 1,
     fillKinds: ["alert", "capture", "defend", "destroy"],
     garrison: 0.5,
+    supply: { need: 3, far: 2 },
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste
@@ -239,7 +249,12 @@ export const TUNING = {
   // zone à elle qui recrute (l'occuper prive la faction d'une recrue).
   // `enabled` : faux, l'IA ignore ses munitions (le duel s'en sert pour
   // mesurer ce que le réapprovisionnement apporte).
-  supply: { enabled: true, low: 0.2, recruitDelay: 2 },
+  // Une unité de soutien (le génie) sert l'unité de la meilleure valeur ×
+  // urgence ÷ tours : l'urgence vaut `follow` (pleine, la suivre) plus
+  // `urgency` × la part de la jauge qui manque. Elle ne finit pas où les
+  // ennemis qui peuvent la frapper au prochain tour pèsent plus de
+  // `exposure` fois sa valeur (ai/attack.js/exposureAt, l'abri).
+  supply: { enabled: true, low: 0.2, recruitDelay: 2, follow: 0.2, urgency: 3, exposure: 1 },
   // Ce que coûte la route d'une capture : chaque tour de route au-delà du
   // premier divise la note par (1 + delay × tours de plus) ; à 0.1, une
   // zone à 9 tours garde un peu plus de la moitié de sa note.
