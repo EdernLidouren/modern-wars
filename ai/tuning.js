@@ -192,6 +192,14 @@ export const TUNING = {
   //                 un par zone à prendre) ;
   //   saveTurns   : l'unité voulue hors de ses fonds, elle épargne si son
   //                 revenu la lui paie en autant de tours au plus ;
+  //   saveDominance : et seulement si son besoin vaut au moins autant de
+  //                 fois celui de la meilleure recrue payable tout de suite
+  //                 (null : toujours) ; sinon, elle prend celle-ci. Le prix
+  //                 freine ainsi les unités chères : l'ancienne IA
+  //                 n'épargnait jamais ;
+  //   perPrice    : le prix de référence de la riposte, multipliée par
+  //                 perPrice ÷ le coût du type (null : sans le prix) : à
+  //                 menace égale, le moins cher répond mieux ;
   //   fill        : ce que pèsent les trous des formations (toutes
   //                 ensemble : 1 au plus, avant ce poids), chacun divisé par
   //                 les tours de la recrue pour rejoindre sa tête ;
@@ -239,6 +247,8 @@ export const TUNING = {
     garrison: 0.5,
     supply: { need: 3, far: 2 },
     minNeed: 0,
+    perPrice: 1000,
+    saveDominance: 2,
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

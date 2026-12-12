@@ -666,8 +666,11 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
   propose que des avions, l'aérien visait toute l'armée ;
 - **la riposte** : les ennemis connus (vus ou retenus) dont il figure dans les listes
   de menaces (critique plus que sérieuse), chacun à sa part de l'armée ennemie et à ce
-  qu'il reste à contrer de lui (sa valeur face à celle de mes unités dans ses listes).
-  Une armée taillée contre l'ennemi ;
+  qu'il reste à contrer de lui (sa valeur face à celle de mes unités dans ses listes),
+  **rapportée au prix** (`recruit.perPrice` ÷ le coût du type) : à menace égale, le
+  moins cher répond mieux. Une armée taillée contre l'ennemi. Sans le prix, le
+  bombardier, que presque toutes les unités terrestres craignent critiquement,
+  l'emportait sur l'hélicoptère d'attaque, à moins de la moitié de son prix ;
 - **`recruit.specialize`** tient la balance entre les deux : 0 une armée moyenne, 1
   une armée spécialisée. C'est le cœur du recrutement ;
 - **la base** (`recruit.basic`) : un besoin imposé en toute circonstance aux unités
@@ -721,7 +724,11 @@ premier qu'elle peut payer, ou payer bientôt :
 
 - dans ses fonds, elle le recrute ;
 - hors de ses fonds, mais à `recruit.saveTurns` tours de revenu au plus, elle
-  **épargne** pour lui, et la faction ne recrute plus rien ce tour-ci ;
+  **épargne** pour lui, et la faction ne recrute plus rien ce tour-ci, mais seulement
+  s'il **domine** : un besoin d'au moins `recruit.saveDominance` (2) fois celui de la
+  meilleure recrue payable tout de suite. Sinon, elle prend celle-ci. Le prix freine
+  ainsi les unités chères, sans renoncer à un tank lourd quand il le faut (l'ancienne
+  IA n'épargnait jamais : sans épargne du tout, les unités lourdes disparaissent) ;
 - trop cher même ainsi, elle passe au suivant.
 
 Elle n'achète donc pas une infanterie faute de mieux quand un char est à deux tours.
@@ -904,8 +911,11 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   achetait son meilleur type sans seuil. Les deux corrigés (« Le recrutement »), en
   duel (48 parties) contre l'IA d'avant : 4 victoires partout, mais la plus grosse
   armée dans 32 parties sans vainqueur contre 8, +45 % d'armée en somme, 418 zones
-  contre 365. Les avions restent nombreux (160 chasseurs, 100 bombardiers), et les
-  hélicoptères d'attaque tombent de 118 à 49 : la riposte, à revoir.
+  contre 365. Puis la riposte rapportée au prix et l'épargne pour un premier choix qui
+  domine, en duel contre cela : 7 victoires contre 1, 415 zones contre 388. Sur 24
+  parties, 401 hélicoptères d'attaque (49 avant), 35 chasseurs (160), 22 bombardiers
+  (100) ; en valeur, l'aérien fait 40 % des recrues, la base 29 %, la capture 11 %,
+  le naval 7 %, l'antiaérien 5 %, le tir indirect 4 %.
 - **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
   tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une
   zone de feu, faute d'oser y entrer seule.

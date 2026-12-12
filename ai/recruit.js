@@ -150,7 +150,11 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       const answered = mine.filter((unit) => LEVELS.some((name) => (lists[name] ?? []).includes(unit.type))).reduce((sum, unit) => sum + unitValue(content, unit), 0);
       score += (TUNING.threat[level] / TUNING.threat.critical) * (value / enemyTotal) * (value / (value + answered));
     }
-    return score;
+    // Rapportée au prix (TUNING.recruit.perPrice, un prix de référence) : à
+    // menace égale, le moins cher répond mieux. Le bombardier, que presque
+    // toutes les unités terrestres craignent, ne l'emporte plus sur
+    // l'hélicoptère d'attaque, à moins de la moitié de son prix.
+    return TUNING.recruit.perPrice === null ? score : (score * TUNING.recruit.perPrice) / content.units[type].cost;
   };
 
   // Le soutien : la part de l'armée qui manque de munitions loin d'une
@@ -306,8 +310,17 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     const top = ranked.slice(0, 3).map(({ type, need }) => ({ type, need }));
     const funds = current.factions.find((faction) => faction.id === view.factionId).funds;
     const soon = (option) => option.cost - funds <= income * TUNING.recruit.saveTurns;
-    const chosen = ranked.find((option) => option.affordable || soon(option));
-    if (chosen === undefined) continue;
+    // Épargner ne se fait que pour un premier choix qui DOMINE : un besoin
+    // d'au moins TUNING.recruit.saveDominance fois celui de la meilleure
+    // recrue payable tout de suite ; sinon, elle prend celle-ci. Le prix
+    // freine ainsi les unités chères, comme dans l'ancienne IA, qui
+    // n'épargnait jamais, sans renoncer à un tank lourd quand il le faut.
+    const wanted = ranked.find((option) => option.affordable || soon(option));
+    if (wanted === undefined) continue;
+    const payable = ranked.find((option) => option.affordable);
+    const { saveDominance } = TUNING.recruit;
+    const chosen =
+      wanted.affordable || payable === undefined || saveDominance === null || wanted.need >= saveDominance * payable.need ? wanted : payable;
     const { fills: hole, fill, holds: post, garrison } = needs.get(chosen.type);
     const holding = post !== null && garrison >= fill;
     const fills = hole === null || holding ? null : hole.objective;

@@ -429,7 +429,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   dès qu'une action s'offre à elle.
 - Le recrutement de l'IA : la doctrine se ramène aux groupes que la faction peut
   recruter, et plus à ceux de la zone ; une zone ne recrute plus un type dont l'armée
-  n'a pas besoin. L'aéroport n'achète plus un avion à chaque fonds disponible.
+  n'a pas besoin. L'aéroport n'achète plus un avion à chaque fonds disponible. La
+  riposte se rapporte au prix, et l'IA n'épargne plus que pour un premier choix qui
+  domine : l'hélicoptère d'attaque revient, chasseurs et bombardiers se font rares.
 - L'IA se réapprovisionne : à court de munitions (20 % ou moins), une unité s'arrête
   sur une source à sa portée en passant ; à sec et sans arme secondaire, elle quitte
   son rôle pour la source libre la plus proche, une par unité, même loin. Elle recrute

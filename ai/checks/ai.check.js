@@ -278,6 +278,18 @@ function checkSupply(run) {
   });
 }
 
+// Joue `play()` avec ces réglages du recrutement (TUNING.recruit), posés le
+// temps de l'appel, puis rétablit ceux du fichier.
+function withRecruit(patch, play) {
+  const saved = Object.fromEntries(Object.keys(patch).map((key) => [key, TUNING.recruit[key]]));
+  Object.assign(TUNING.recruit, patch);
+  try {
+    return play();
+  } finally {
+    Object.assign(TUNING.recruit, saved);
+  }
+}
+
 // Joue `play()` sous le tempérament `temper` ({ <axe>: pôle }), puis
 // rétablit celui du fichier.
 function withTemper(temper, play) {
@@ -1087,13 +1099,23 @@ function checkLayers(run) {
     run("un type déjà nombreux : il varie moins", true, full.get("infantry").variety > 0 && full.get("light_tank").variety === 0);
     // Un char lourd bleu en vue : le chasseur de chars le menace
     // critiquement, l'artillerie sérieusement, l'infanterie pas du tout.
+    // Le prix à part (TUNING.recruit.perPrice, vérifié ensuite).
     const heavy = perceive(warzone({ units: [{ type: "heavy_tank", faction: 2, x: 8, y: 0 }] }), CONTENT, "red");
-    const counters = needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), [], ["tank_hunter", "artillery", "infantry"]);
+    const counterNeeds = (types, mine = []) => withRecruit({ perPrice: null }, () => needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), mine, types));
+    const counters = counterNeeds(["tank_hunter", "artillery", "infantry"]);
     const counter = (type) => counters.get(type).counter;
     run("la riposte : d'abord ce qu'il craint critiquement, puis sérieusement", true, counter("tank_hunter") > counter("artillery") && counter("artillery") > 0);
     run("la riposte : rien pour ce qui n'est pas dans ses listes", 0, counter("infantry"));
-    const answered = needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), [ours("tank_hunter")], ["tank_hunter"]);
+    const answered = counterNeeds(["tank_hunter"], [ours("tank_hunter")]);
     run("déjà de quoi lui répondre : moins de riposte", true, answered.get("tank_hunter").counter < counter("tank_hunter"));
+    // Rapportée au prix : la riposte d'un type, multipliée par
+    // perPrice ÷ son coût.
+    const priced = needsOf(CONTENT, heavy, objectivesOf(CONTENT, heavy), [], ["tank_hunter"]).get("tank_hunter").counter;
+    run(
+      "la riposte rapportée au prix : à perPrice ÷ son coût",
+      true,
+      Math.abs(priced - (counter("tank_hunter") * TUNING.recruit.perPrice) / CONTENT.units.tank_hunter.cost) < 1e-9
+    );
     // La base : un besoin imposé en toute circonstance, qui croît les
     // premiers tours.
     const { need, turns } = TUNING.recruit.basic;
@@ -1108,6 +1130,21 @@ function checkLayers(run) {
     const among = needsOf(CONTENT, view, objectives, [], ["fighter"], [], null, null, ["fighter", ...types]).get("fighter").doctrine;
     run("seule proposée, l'aérien viserait toute l'armée", 1, alone);
     run("parmi tout ce que la faction recrute : sa part de la doctrine", true, Math.abs(among - TUNING.recruit.doctrine.air / (TUNING.recruit.doctrine.air + TUNING.recruit.doctrine.capture + TUNING.recruit.doctrine.basic + TUNING.recruit.doctrine.indirect)) < 1e-9);
+  });
+
+  run.section("le recrutement : épargner pour un premier choix qui domine", () => {
+    // Des fonds pour une infanterie, pas pour un tank léger : avec la
+    // doctrine d'une armée vide, le tank léger vient en tête, sans dominer
+    // l'infanterie au double.
+    const play = (saveDominance) =>
+      withRecruit({ saveDominance }, () => {
+        const state = warzone({ funds: 200 });
+        const view = perceive(state, CONTENT, "red");
+        return recruitTurn(state, CONTENT, view, objectivesOf(CONTENT, view), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type)).actions.map(({ kind, type }) => `${kind} ${type}`);
+      });
+    const greedy = play(null);
+    run("sans condition, elle épargne pour son premier choix", true, greedy.length === 1 && greedy[0].startsWith("save"));
+    run("un premier choix qui ne domine pas : elle prend ce qu'elle peut payer", true, play(1000).every((action) => action.startsWith("recruit")) && play(1000).length > 0);
   });
 
   run.section("le recrutement : le seuil", () => {
