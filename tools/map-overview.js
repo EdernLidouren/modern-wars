@@ -25,7 +25,7 @@ setLocale("fr");
 const args = process.argv.slice(2);
 const asAt = args.indexOf("--as");
 const viewer = asAt === -1 ? null : args[asAt + 1];
-const wanted = args.filter((arg, i) => !arg.startsWith("--") && i !== asAt + 1);
+const wanted = args.filter((arg, i) => !arg.startsWith("--") && (asAt === -1 || i !== asAt + 1));
 const unknown = wanted.filter((id) => !(id in MAPS));
 if (unknown.length > 0) {
   console.log(`Carte inconnue : ${unknown.join(", ")}. Cartes : ${Object.keys(MAPS).join(", ")}.`);
