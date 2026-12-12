@@ -167,7 +167,7 @@ export default function checkCapture(run) {
     const moved = moveUnit(start(), content, 3, 2, 1).state;
     run.same("après un déplacement : capturer est proposé", ["capture", "pass"], availableActions(moved, content, 3));
     run("après un déplacement : accepté", "ok", captureZone(moved, content, 3).status);
-    run.same("sur une zone : déplacer, capturer, puis passer", ["move", "capture", "pass"], availableActions(start(), content, 1));
+    run.same("sur une zone : capturer, déplacer, puis passer", ["capture", "move", "pass"], availableActions(start(), content, 1));
   });
 
   run.section("la jauge se vide", () => {

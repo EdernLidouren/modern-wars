@@ -372,7 +372,7 @@ brouillard ni de la furtivité.
 
 | Touche | Effet |
 |---|---|
-| E | balayage, dit : « Rayon 5, unités ennemies : tank léger vert 1 (70 %), 2 cases nord-est ; infanterie verte 2, 3 cases sud. », ou « … : rien. » |
+| E | balayage, dit : « Rayon 5, unités ennemies : tank léger vert 1 (70 %) en G - 4, 2 cases nord-est ; infanterie verte 2 en E - 8, 3 cases sud. », ou « … : rien. » |
 | Maj+E | le même balayage dans un menu, une ligne par résultat ; sans résultat, la même annonce que E |
 | Z, Maj+Z | rayon d'une case de plus, de moins, et ce qu'il contient : « Rayon 6 : 2 résultats. » ; à une borne, son de butée et ligne étoilée |
 | Q | le menu des cibles, le curseur sur l'actuelle ; le choix referme le menu et se dit : « Cibles du radar : zones neutres. » |
@@ -384,7 +384,7 @@ brouillard ni de la furtivité.
   ennemies, vos zones et alliées, zones neutres.
 - **Ordre** : en pas, puis à vol d'oiseau, puis dans l'ordre de lecture. Chaque
   résultat se dit par son nom (une unité avec son intégrité, une zone comme son sol),
-  sa distance en cases et sa direction depuis le curseur.
+  sa case, sa distance en cases et sa direction depuis le curseur.
 - **Le menu des résultats** (Maj+E) : Entrée referme le menu et amène le curseur sur
   la case du résultat, qu'il dit ; Maj+Origine l'y ramène, avec la case de retour du
   scanner. Espace ouvre la fiche du résultat, directement (table `radarResults`, les
@@ -433,11 +433,15 @@ Le sujet : l'unité qui vise (une destination, une cible, un débarquement), sin
 désignée (Tab, virgule, deux-points) si elle est encore là.
 
 - **X** : les menaces de la case du curseur selon le mode (les alliées en mode allié,
-  les ennemies sinon) : « Menaces sur G - 5 : tank léger vert 1, canon léger, 68 %, 4
-  cases sud-est ; … ». Avec un sujet, la meilleure arme de chaque unité et ses dégâts,
-  de la plus forte à la plus faible ; sans sujet, toutes les armes qui atteignent la
-  case, par unité. « Aucune menace. », « Aucun allié à portée. » sinon.
-- **Maj+X** : la même liste dans un menu ; Entrée referme le menu et amène le curseur
+  les ennemies sinon) : « Menaces sur G - 5 : tank léger vert 1 en G - 9, 68 %, 4
+  cases sud-est ; … ». Chaque unité se dit avec sa case ; avec un sujet, les dégâts de
+  sa meilleure arme, de la plus forte à la plus faible. Les armes ne s'y disent pas :
+  elles allongeaient beaucoup l'annonce. « Aucune menace. », « Aucun allié à portée. »
+  sinon.
+- **Maj+X** : la même liste dans un menu, une ligne par unité, cette fois avec ses
+  armes (« Tank léger vert 1 en G - 9, canon léger, 68 %, 4 cases sud-est ») : avec un
+  sujet, la meilleure contre lui ; sans sujet, toutes celles qui atteignent la case.
+  Entrée referme le menu et amène le curseur
   sur l'unité (Maj+Origine le ramène, avec la case de retour du scanner), Espace ouvre
   sa fiche (table `threatList`, les touches propres du menu). Sans menace, la même
   phrase que X.
@@ -465,19 +469,23 @@ Le mode est de la présentation : jamais sauvegardé, désactivé au chargement 
 
 Un menu ordinaire (`lib/menu.js`), titré du nom de l'unité, qui liste les actions que le
 core propose maintenant, dans son ordre (`core/turn.js`/`availableActions`) :
-« Déplacer » si une case autre que la sienne lui est accessible, « Capturer » si elle
-capture et se tient sur une zone neutre ou ennemie, « Attaquer » si un ennemi est à
+« Capturer » si elle capture et se tient sur une zone neutre ou ennemie, « Déplacer »
+si une case autre que la sienne lui est accessible, « Attaquer » si un ennemi est à
 portée d'une de ses armes utilisables, « Fusée éclairante » si elle en tire et qu'il
 lui reste une munition, « Déployer » si elle déploie une unité qu'elle peut payer, avec
 un matériau et une case où la poser, « Faire décoller » si c'est un transport qui
 fait décoller (le porte-avions) une des unités à son bord, « Débarquer » si c'est un
 transport qui peut poser une des unités à son bord, « Embarquer » si un transport adjacent peut la prendre,
-puis « Passer le tour », avant comme après le déplacement. Choisir une action la joue, et le menu se
+puis « Passer le tour », avant comme après le déplacement. Chaque entrée se dit avec ce
+que fait l'action (`game.action.<action>.description`) : « Déplacer : Indiquez une case
+de destination à cette unité. Elle s'y rend par le chemin le plus court. » ; « Faire
+décoller » précise ce qui la distingue d'un débarquement, l'appareil agit aussitôt.
+Choisir une action la joue, et le menu se
 referme sur son résultat (« Infanterie rouge 1 passe son tour. », puis la case). Échap le
 referme sans rien faire.
 
 « Capturer » dit ce que la capture donnera (`core/capture.js`/`captureForecast`) : la
-jauge atteinte, « Capturer : 100 sur 200 », ou « Capturer : prise » quand elle achève
+jauge atteinte, « Capturer, 100 sur 200 », ou « Capturer, prise » quand elle achève
 la zone. Le compte rendu, suivi de la case, reprend la jauge (« Capture : 100 sur
 200. ») ou nomme la zone prise d'après son ancien propriétaire, ce que le joueur vient
 de lui prendre : « Ville verte en J - 6 appartient désormais à la faction rouge ! »
@@ -499,8 +507,9 @@ d'actions.
 « Où décoller » ; plusieurs, et un menu « Faire décoller » les liste.
 
 « Déployer » ouvre toujours un menu « Déployer, fonds de guerre 3000 », comme celui
-d'une zone (voir « Recruter ») : chaque type avec son coût, « fonds insuffisants » s'il
-ne peut pas le payer, et Espace pour sa fiche. Entrée sur un type passe à « Où
+d'une zone (voir « Recruter ») : chaque type avec son coût et sa description,
+« fonds insuffisants » et le son de refus s'il ne peut pas le payer, et Espace pour sa
+fiche. Entrée sur un type passe à « Où
 déployer » ; sur un type trop cher, « Fonds insuffisants. » et le son de refus.
 
 Une unité qui a passé son tour ne compte plus parmi celles qui peuvent agir, mais
@@ -511,9 +520,11 @@ d'avis, et la déplacer efface la marque.
 
 Le menu de recrutement est titré des fonds de la faction : « Recruter, fonds de guerre
 300 ». Il liste les types que la zone recrute (`core/recruit.js`/`recruitOptions`),
-chacun avec son coût : « Infanterie : 150 ». Un type trop cher reste dans la liste,
-pour que le joueur sache ce que la zone propose, suivi de « fonds insuffisants » ;
-Entrée y répond « Fonds insuffisants. », avec le son de refus, et le menu reste
+chacun avec son coût et sa description : « Infanterie, 150 : Une troupe légère et
+mobile, capable de capturer les points stratégiques. » Un type trop cher reste dans la
+liste, pour que le joueur sache ce que la zone propose, suivi de « fonds
+insuffisants » ; le son de refus joue dès que le curseur y arrive, avant la ligne
+(`unavailable`, `lib/menu.js`), et Entrée y répond « Fonds insuffisants. », avec le son de refus, et le menu reste
 ouvert. Entrée sur un type abordable le recrute et referme le menu sur le compte
 rendu, puis la case : « Recrutement : infanterie rouge 2. Fonds de guerre : 150.
 Infanterie rouge 2 en C - 1, base rouge, tour fini ». L'unité recrutée a fini son tour.

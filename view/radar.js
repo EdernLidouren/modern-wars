@@ -16,7 +16,7 @@ import { t } from "../data/i18n/index.js";
 import { announce } from "../lib/announce.js";
 import { announceMenuLine } from "../lib/menu.js";
 import { playMenuSound } from "./menu-sounds.js";
-import { unitName, withIntegrity, groundText } from "./game-texts.js";
+import { unitName, withIntegrity, groundText, coordinateOf } from "./game-texts.js";
 
 // Les cibles du radar, une à la fois, dans l'ordre du menu (Q) : chacune,
 // les catégories du relevé qu'elle balaie.
@@ -45,16 +45,16 @@ export function makeRadar({ content, getCursor, openResults, openTargets }) {
   }
 
   // Une chose balayée : son nom, comme sur sa case (une unité avec son
-  // intégrité, une zone comme son sol), puis sa distance en pas et sa
-  // direction depuis le curseur, ou « ici ».
+  // intégrité, une zone comme son sol), sa case, puis sa distance en pas et
+  // sa direction depuis le curseur, ou « ici ».
   function itemText(state, item) {
     const thing = item.kind === "unit" ? withIntegrity(unitName(unitById(state, item.unitId)), unitById(state, item.unitId)) : groundText(state, content, item.x, item.y);
     const where = item.steps === 0 ? t("scanner.here") : t("radar.distance", { steps: item.steps, direction: t(`scanner.direction.${directionOf(getCursor(), item)}`) });
-    return t("radar.item", { thing, where });
+    return t("radar.item", { thing, coordinate: coordinateOf(state, item.x, item.y), where });
   }
 
-  // « Rayon 5, unités ennemies : tank léger vert 1, 2 cases nord-est ;
-  // infanterie verte 2, 3 cases sud. », ou « … : rien. ». Des
+  // « Rayon 5, unités ennemies : tank léger vert 1 en G - 4, 2 cases
+  // nord-est ; infanterie verte 2 en E - 8, 3 cases sud. », ou « … : rien. ». Des
   // points-virgules : chaque chose se lit comme un élément à part, et une
   // liste du gabarit finirait par « et ».
   function sweepText(state, sweep) {

@@ -864,16 +864,16 @@ function passTurn(state, content, rules) {
 }
 
 // Les actions que l'unité `unitId` peut faire MAINTENANT, dans l'ordre où les
-// proposer : -> ["move", "capture", "attack", "flare", "deploy", "launch", "unload", "embark", "pass"], ou une
+// proposer : -> ["capture", "move", "attack", "flare", "deploy", "launch", "unload", "embark", "pass"], ou une
 // partie de cette liste, ou
 // [] (partie gagnée, unité inconnue, d'une autre faction que celle qui joue,
 // ou qui a fini son tour).
+//   capture : capturer, si la zone de sa case est capturable par elle
+//            (core/capture.js/captureForecast). En premier : c'est le geste
+//            qu'une unité qui capture fait le plus souvent sur une zone,
+//            qu'elle y arrive ou qu'elle y soit déjà ;
 //   move   : se déplacer, si l'unité est prête et qu'au moins une case autre
 //            que la sienne lui est accessible ;
-//   capture : capturer, si la zone de sa case est capturable par elle
-//            (core/capture.js/captureForecast). Avant l'attaque : c'est le
-//            geste qu'une unité qui capture fait le plus souvent sur une
-//            zone ;
 //   attack : attaquer, si au moins une unité ou une zone est attaquable de
 //            sa case (core/combat.js/attackTargets, attackableZones) ;
 //   flare  : tirer une fusée éclairante, si l'unité en tire et qu'il lui
@@ -899,10 +899,12 @@ export function availableActions(state, content, unitId) {
   const unit = unitById(state, unitId);
   if (winningTeam(state) !== null || !unit || unit.faction !== state.currentFaction || unit.status === "done") return [];
   const actions = [];
+  // Capturer d'abord : une unité posée sur une zone commencée la finit
+  // presque toujours.
+  if (captureForecast(state, content, unitId) !== null) actions.push("capture");
   // La case de départ est toujours accessible (coût 0) : il faut en trouver
   // une SECONDE pour qu'il y ait un déplacement possible.
   if (unit.status === "ready" && reachableCells(state, content, unitId).length > 1) actions.push("move");
-  if (captureForecast(state, content, unitId) !== null) actions.push("capture");
   if (attackTargets(state, content, unitId).length > 0 || attackableZones(state, content, unitId).length > 0) actions.push("attack");
   if (flareTargets(state, content, unitId).length > 0) actions.push("flare");
   if (deployOptions(state, content, unitId).some((option) => option.affordable)) actions.push("deploy");

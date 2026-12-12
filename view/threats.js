@@ -77,7 +77,10 @@ export function makeThreatView({ content, subjectOf }) {
   // X et Maj+X : le détail des menaces de la case (x, y) selon le mode (les
   // alliées en mode allié, les ennemies sinon), de la plus forte à la plus
   // faible quand il y a un sujet. -> { title, empty, items: [{ unitId, x, y,
-  // text }] }, `empty` : la phrase à dire s'il n'y a rien.
+  // brief, text }] }, `empty` : la phrase à dire s'il n'y a rien. Chaque
+  // unité dit sa case ; `brief` (X, d'un trait) tait ses armes, qui
+  // l'allongeaient beaucoup ; `text` (le menu de Maj+X, une ligne chacune)
+  // les garde.
   function detailsOf(state, x, y) {
     const query = queryOf(state, x, y);
     const threats = threatsAt(state, content, mapOf(state), x, y, query);
@@ -88,8 +91,11 @@ export function makeThreatView({ content, subjectOf }) {
       const weapons = slots.map((slot) => t(`weapon.${content.units[unit.type].weapons[slot].id}.name`));
       const steps = stepDistance({ x, y }, unit);
       const where = steps === 0 ? t("scanner.here") : t("radar.distance", { steps, direction: t(`scanner.direction.${directionOf({ x, y }, unit)}`) });
-      const head = { unit: withIntegrity(unitName(unit), unit), weapons, where };
-      return { unitId: unit.id, x: unit.x, y: unit.y, text: threat.damage === null ? t("threats.item", head) : t("threats.item_damage", { ...head, damage: threat.damage }) };
+      const head = { unit: withIntegrity(unitName(unit), unit), coordinate: coordinateOf(state, unit.x, unit.y), weapons, where };
+      const said = threat.damage === null ? head : { ...head, damage: threat.damage };
+      const brief = t(threat.damage === null ? "threats.brief" : "threats.brief_damage", said);
+      const text = t(threat.damage === null ? "threats.item" : "threats.item_damage", said);
+      return { unitId: unit.id, x: unit.x, y: unit.y, brief, text };
     });
     return {
       title: t("threats.title", { side: allied ? "allied" : "enemy", coordinate: coordinateOf(state, x, y) }),

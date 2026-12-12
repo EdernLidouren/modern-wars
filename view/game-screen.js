@@ -512,8 +512,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       titleParams: { unit: t(`faction.${unit.faction}.member`, { noun: nameRef(`unit.${unit.type}.name`) }), number: unit.number },
       closable: true,
       notice: menuNotice,
+      // Chaque action se dit avec ce qu'elle fait : « Déplacer : Indiquez
+      // une case de destination… ».
       entries: actions.map((action) => ({
         label: `game.action.${action}`,
+        descriptionKey: `game.action.${action}.description`,
         ...(action === "capture" ? { labelParams: captureLabelParams(getSession(), unit.id) } : {}),
         onActivate: () => {
           if (ACTIONS[action](unit.id) !== OPENED_SCREEN) popScreen();
@@ -616,8 +619,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         closable: true,
         keys: { id: "recruit", onAction: (action, index) => openSheet(typeSheet(content, options[index].type, options[index].cost)) },
         entries: options.map((option) => ({
-          label: "game.recruit.entry",
-          labelParams: { unit: nameRef(`unit.${option.type}.name`), cost: option.cost, affordable: option.affordable ? "yes" : "no" },
+          ...recruitEntry(option),
           onActivate: () => {
             if (!option.affordable) {
               playMenuSound("refusal");
@@ -1059,7 +1061,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       return;
     }
     if (action === "list") {
-      announce(t("threats.list", { title: details.title, items: details.items.map((item) => item.text).join(" ; ") }), { assertive: true });
+      announce(t("threats.list", { title: details.title, items: details.items.map((item) => item.brief).join(" ; ") }), { assertive: true });
       return;
     }
     const menu = {
@@ -1169,6 +1171,18 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     pushScreen(makeMenuScreen(menu, t));
   }
 
+  // Une ligne d'un menu d'achat (recruter, déployer) : « Infanterie, 150,
+  // fonds insuffisants : Une troupe légère… ». Un type trop cher est
+  // indisponible : le son de refus joue dès que le curseur y arrive.
+  function recruitEntry(option) {
+    return {
+      label: "game.recruit.entry",
+      labelParams: { unit: nameRef(`unit.${option.type}.name`), cost: option.cost, affordable: option.affordable ? "yes" : "no" },
+      descriptionKey: `unit.${option.type}.description`,
+      unavailable: !option.affordable,
+    };
+  }
+
   function openRecruitMenu(state, x, y, options) {
     const faction = state.factions.find((f) => f.id === state.currentFaction);
     const zoneType = zoneAt(state, x, y).type;
@@ -1180,8 +1194,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       // de le recruter.
       keys: { id: "recruit", onAction: (action, index) => openSheet(typeSheet(content, options[index].type, options[index].cost)) },
       entries: options.map((option) => ({
-        label: "game.recruit.entry",
-        labelParams: { unit: nameRef(`unit.${option.type}.name`), cost: option.cost, affordable: option.affordable ? "yes" : "no" },
+        ...recruitEntry(option),
         onActivate: () => recruit(x, y, option.type),
       })),
     };
