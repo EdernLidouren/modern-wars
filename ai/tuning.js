@@ -207,6 +207,10 @@ export const TUNING = {
   //                 comptant la part vide de chaque jauge ; divisé par 1 +
   //                 le nombre d'unités de ce type déjà là (l'ancienne IA le
   //                 divisait par deux dès la première) ;
+  //   minNeed     : le besoin qu'un type doit dépasser pour être recruté
+  //                 (null : aucun seuil, l'ancien comportement) ; sans
+  //                 lui, chaque zone achète son meilleur type dès qu'elle
+  //                 en a les fonds, même quand l'armée n'en veut pas ;
   //   fillKinds   : les sortes de formations que le recrutement comble. La
   //                 garde aussi, depuis qu'elle préfère la base au tir
   //                 indirect : avant, elle aspirait les recrues vers une
@@ -234,6 +238,7 @@ export const TUNING = {
     fillKinds: ["alert", "capture", "defend", "destroy"],
     garrison: 0.5,
     supply: { need: 3, far: 2 },
+    minNeed: 0,
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

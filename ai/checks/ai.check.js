@@ -1101,6 +1101,31 @@ function checkLayers(run) {
     const later = { ...view, turn: turns + 3 };
     run("puis plafonné", need, needsOf(CONTENT, later, objectives, [], types).get("light_tank").basic);
     run("rien hors de la base", 0, empty.get("infantry").basic);
+    // La doctrine se ramène à ce que la faction peut recruter, pas à ce que
+    // propose la zone : un aéroport ne fait pas viser toute l'armée aux
+    // avions.
+    const alone = needsOf(CONTENT, view, objectives, [], ["fighter"]).get("fighter").doctrine;
+    const among = needsOf(CONTENT, view, objectives, [], ["fighter"], [], null, null, ["fighter", ...types]).get("fighter").doctrine;
+    run("seule proposée, l'aérien viserait toute l'armée", 1, alone);
+    run("parmi tout ce que la faction recrute : sa part de la doctrine", true, Math.abs(among - TUNING.recruit.doctrine.air / (TUNING.recruit.doctrine.air + TUNING.recruit.doctrine.capture + TUNING.recruit.doctrine.basic + TUNING.recruit.doctrine.indirect)) < 1e-9);
+  });
+
+  run.section("le recrutement : le seuil", () => {
+    // Un seuil hors d'atteinte : rien ne se recrute ni ne s'épargne ; sans
+    // seuil, la base recrute ou épargne.
+    const play = (minNeed) => {
+      const saved = TUNING.recruit.minNeed;
+      TUNING.recruit.minNeed = minNeed;
+      try {
+        const state = warzone();
+        const view = perceive(state, CONTENT, "red");
+        return recruitTurn(state, CONTENT, view, objectivesOf(CONTENT, view), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type)).actions.filter((action) => action.kind === "recruit" || action.kind === "save").length;
+      } finally {
+        TUNING.recruit.minNeed = saved;
+      }
+    };
+    run("aucun besoin au-dessus du seuil : rien", 0, play(10));
+    run("sans seuil : une recrue, ou l'épargne pour elle", 1, play(null));
   });
 
   run.section("le recrutement : combler les formations", () => {

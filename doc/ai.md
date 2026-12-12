@@ -660,8 +660,10 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
 **Le besoin** de chaque type pèse ensemble :
 
 - **la doctrine** (`recruit.doctrine`) : la part de l'armée, en valeur, que vise son
-  groupe, ramenée aux groupes que la faction peut recruter, moins celle qu'il tient
-  déjà. Une armée moyenne, qui ne se laisse pas surprendre ;
+  groupe, ramenée aux groupes que la faction peut recruter (toutes ses zones
+  ensemble), moins celle qu'il tient déjà. Une armée moyenne, qui ne se laisse pas
+  surprendre. Ramenée autrefois aux seuls groupes de la zone : à un aéroport, qui ne
+  propose que des avions, l'aérien visait toute l'armée ;
 - **la riposte** : les ennemis connus (vus ou retenus) dont il figure dans les listes
   de menaces (critique plus que sérieuse), chacun à sa part de l'armée ennemie et à ce
   qu'il reste à contrer de lui (sa valeur face à celle de mes unités dans ses listes).
@@ -711,8 +713,11 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
 
 **Où et quoi** : chaque zone qui recrute, de la plus proche d'un ennemi connu à la plus
 lointaine, parcourt les types qu'elle propose du plus fort besoin au moindre, en
-laissant ceux qui n'atteindraient rien depuis elle (un navire dans un port fermé). Elle
-s'arrête au premier qu'elle peut payer, ou payer bientôt :
+laissant ceux qui n'atteindraient rien depuis elle (un navire dans un port fermé) et
+ceux dont le besoin ne dépasse pas `recruit.minNeed` (0) : sans ce seuil, chaque zone
+achetait son meilleur type dès qu'elle en avait les fonds, même quand l'armée n'en
+voulait pas, et l'aéroport dépensait tout ce que la base laissait. Elle s'arrête au
+premier qu'elle peut payer, ou payer bientôt :
 
 - dans ses fonds, elle le recrute ;
 - hors de ses fonds, mais à `recruit.saveTurns` tours de revenu au plus, elle
@@ -894,11 +899,13 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   tour 40 faute de recrues. Les cartes plus grandes restent à l'équilibre au tour 60 :
   ses unités se battent seules, sans se grouper. L'armée penche vers ce qui est bon
   marché (beaucoup de capteurs et de grenadiers), et sur les cartes à aéroport, elle
-  recrute énormément d'avions (167 chasseurs et 126 intercepteurs sur 1 263 recrues,
-  en 24 parties). La cause n'est pas la riposte : la doctrine se ramène aux groupes que
-  propose LA ZONE, et non à ceux que la faction peut recruter ; à un aéroport, qui ne
-  propose que le groupe aérien, sa part visée passe de 10 % à 100 %, et l'aéroport
-  achète un avion dès qu'il en a les fonds.
+  recrutait énormément d'avions (167 chasseurs et 126 intercepteurs sur 1 263 recrues,
+  en 24 parties) : la doctrine se ramenait aux groupes de la zone, et chaque zone
+  achetait son meilleur type sans seuil. Les deux corrigés (« Le recrutement »), en
+  duel (48 parties) contre l'IA d'avant : 4 victoires partout, mais la plus grosse
+  armée dans 32 parties sans vainqueur contre 8, +45 % d'armée en somme, 418 zones
+  contre 365. Les avions restent nombreux (160 chasseurs, 100 bombardiers), et les
+  hélicoptères d'attaque tombent de 118 à 49 : la riposte, à revoir.
 - **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
   tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une
   zone de feu, faute d'oser y entrer seule.

@@ -33,7 +33,8 @@
 // Chaque zone qui recrute, de la plus proche de l'ennemi à la plus
 // lointaine, parcourt les types qu'elle propose (et qui peuvent atteindre
 // quelque chose depuis elle) du plus fort besoin au moindre, et s'arrête au
-// premier qu'elle peut payer, ou payer bientôt : dans ses fonds, elle le
+// premier qu'elle peut payer, ou payer bientôt, parmi ceux dont le besoin
+// dépasse TUNING.recruit.minNeed : dans ses fonds, elle le
 // recrute ; hors de ses fonds mais à TUNING.recruit.saveTurns tours de
 // revenu au plus, elle ÉPARGNE pour lui et la faction ne recrute plus rien
 // ce tour-ci ; trop cher même ainsi, elle passe au suivant. Elle n'achète
@@ -108,14 +109,16 @@ export function vacanciesOf(content, view, objectives, formations) {
 // zone où recruter (`zone`, ou null : sans proximité). `vacancies` : les
 // garnisons vides (vacanciesOf), ou null ; `turnsTo(type, cell, near)` : les
 // tours d'une recrue de ce type, de la zone jusqu'à `cell` (ou à côté, si
-// `near`), ou null : sans proximité.
+// `near`), ou null : sans proximité ; `recruitable` : les types que la
+// faction peut recruter, toutes zones ensemble (ceux de `types` par
+// défaut), auxquels se ramène la doctrine.
 // -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
 //    garrison, holds, supply, variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
 //    plus (une entrée de `gaps`, ou null) ; `garrison` ce qu'il comble des
 //    garnisons, `holds` celle qu'il tiendrait (une entrée de `vacant`, ou
 //    null).
-export function needsOf(content, view, objectives, mine, types, gaps = [], vacancies = null, turnsTo = null) {
+export function needsOf(content, view, objectives, mine, types, gaps = [], vacancies = null, turnsTo = null, recruitable = types) {
   const { recruit } = TUNING;
   const army = mine.filter((unit) => groupsOf(unit.type).length > 0);
   const total = army.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -125,8 +128,10 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
     total === 0 ? 0 : army.filter(keep).reduce((sum, unit) => sum + unitValue(content, unit) * portion(unit), 0) / total;
   const groupShare = (group) => shareOf((unit) => groupsOf(unit.type).includes(group), (unit) => 1 / groupsOf(unit.type).length);
 
-  // La doctrine, ramenée aux groupes recrutables.
-  const groups = new Set(types.flatMap(groupsOf));
+  // La doctrine, ramenée aux groupes que la FACTION peut recruter
+  // (`recruitable`), pas à ceux de la zone : à un aéroport, qui ne propose
+  // que des avions, l'aérien viserait sinon toute l'armée.
+  const groups = new Set(recruitable.flatMap(groupsOf));
   const weight = [...groups].reduce((sum, group) => sum + recruit.doctrine[group], 0);
   const gapOf = (group) => (weight === 0 ? 0 : recruit.doctrine[group] / weight) - groupShare(group);
   const doctrine = (type) => groupsOf(type).reduce((sum, group) => sum + gapOf(group), 0) / groupsOf(type).length;
@@ -261,6 +266,14 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       for (const { type, cost } of offer.options) if (TUNING.garrison.patrols.includes(type)) vacancies.cheapest = Math.min(vacancies.cheapest, cost);
     }
   }
+  const recruitable = [
+    ...new Set(
+      recruitingZones(content, view).flatMap((zone) => {
+        const offer = recruitOptions(state, content, zone.x, zone.y);
+        return offer.status === "ok" ? offer.options.map(({ type }) => type).filter((type) => groupsOf(type).length > 0) : [];
+      })
+    ),
+  ];
   const fields = new Map();
   let current = state;
   const actions = [];
@@ -277,13 +290,17 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
       return (near ? turnsNear : turnsAt)(fields.get(key), cell.x, cell.y);
     };
-    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo);
+    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo, recruitable);
     // Le plus fort besoin, puis le moins cher, puis l'ordre du contenu.
     // Une unité de soutien ne se recrute que pour le soutien : sans besoin,
     // elle n'est pas un achat par défaut quand tous les autres besoins sont
     // négatifs.
     const ranked = options
       .filter(({ type }) => !isSupplier(content, type) || needs.get(type).supply > 0)
+      // Et rien dont le besoin ne dépasse TUNING.recruit.minNeed : sinon une
+      // zone achète le meilleur de ce qu'elle propose même quand l'armée n'en
+      // veut pas (l'aéroport dépensait ainsi tout ce que la base laissait).
+      .filter(({ type }) => TUNING.recruit.minNeed === null || needs.get(type).need > TUNING.recruit.minNeed)
       .map((option, rank) => ({ ...option, rank, need: needs.get(option.type).need }))
       .sort((a, b) => b.need - a.need || a.cost - b.cost || a.rank - b.rank);
     const top = ranked.slice(0, 3).map(({ type, need }) => ({ type, need }));
