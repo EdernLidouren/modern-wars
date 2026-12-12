@@ -234,6 +234,9 @@
   "overview.area.southeast": "southeast",
   "overview.area.southwest": "southwest",
   "overview.area.west": "west",
+  "overview.coordinates": "{cells, list}",
+  "overview.model": "{unit}: {turns, plural, one {# turn} other {# turns}}{passages, plural, =0 {} one {, through the passage at {cells}} other {, through the passages at {cells}}}.",
+  "overview.model_none": "{unit}: {reason, select, region {needs a transport} other {no path}}.",
   "overview.no_recruiting": "No recruiting zone.",
   "overview.no_symmetry": "Not symmetric.",
   "overview.own_sector": "Your sector, {area}",
@@ -244,6 +247,7 @@
     "plural": "sectors"
   },
   "overview.sector_at": "{sector}, at {coordinate}",
+  "overview.sector_far": "{sector}, {cells, plural, one {# cell} other {# cells}} away",
   "overview.sectors": "{count, plural, one {One sector} other {# sectors}}, around headquarters and recruiting zones",
   "overview.shape": "Shape",
   "overview.shared_sector": "Shared sector, {area}",

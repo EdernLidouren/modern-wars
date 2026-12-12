@@ -71,6 +71,15 @@ export default function checkRoutes(run) {
     const ridge = board(["..^..", "~~~~~"], [["grunt", "red", 0, 0], ["grunt", "green", 4, 0]]);
     run.same("le coût d'une case ne se coupe pas entre deux tours", 2, route(ridge, 1, 2, 0));
     run.same("la case d'après, au même tour suivant", 3, route(ridge, 1, 3, 0));
+    const unit = line.units[0];
+    run.same("le chemin : départ exclu, cible comprise", [{ x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }], turnsTo(line, content, unit, { x: 3, y: 0 }).path);
+    run.same("sur place : un chemin vide", [], turnsTo(line, content, unit, { x: 0, y: 0 }).path);
+    run.same("sans y arriver : aucun chemin", null, turnsTo(line, content, unit, { x: 3, y: 1 }).path);
+    // Contourner la montagne par le sud coûte 4 cases, comme la franchir en
+    // 1 + 2 + 1, mais le chemin donné arrive au même tour que le plus rapide.
+    const around = board(["..^..", ".....", "~~~~~"], [["grunt", "red", 0, 0], ["grunt", "green", 4, 1]]);
+    const detour = turnsTo(around, content, around.units[0], { x: 4, y: 0 });
+    run.same("un chemin qui arrive en autant de tours", [detour.turns, detour.path.length >= 4, detour.path.at(-1)], [3, true, { x: 4, y: 0 }]);
     const tired = board([".........", "~~~~~~~~~"], [["grunt", "red", 0, 0, { spent: 1 }], ["grunt", "green", 8, 0]]);
     run.same("une interruption a déjà pris un point : ce qui reste ce tour-ci", 2, route(tired, 1, 2, 0));
     const done = board([".........", "~~~~~~~~~"], [["grunt", "red", 0, 0, { status: "done" }], ["grunt", "green", 8, 0]]);

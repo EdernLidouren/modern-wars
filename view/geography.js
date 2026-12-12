@@ -15,7 +15,7 @@ import { joinSentences } from "../lib/announce.js";
 
 // `content` : le registre.
 // -> { regionsText(state, x, y), terrainText(state, x, y), routeText(state, unit, x, y, known),
-//      groupText(state, x, y), groupItems(state, from), surveyEntries(state) }.
+//      groupText(state, x, y), groupItems(state, from), surveyEntries(state), cached(state) }.
 export function makeGeography({ content }) {
   // L'analyse de la dernière carte demandée. La géographie ne dépend que du
   // terrain et du type des zones : elle ne se recalcule qu'au changement de
@@ -187,5 +187,12 @@ export function makeGeography({ content }) {
       });
   }
 
-  return { regionsText, terrainText, routeText, groupText, groupItems, surveyEntries };
+  // L'analyse en cache de la carte de `state`, pour qui en a besoin ailleurs
+  // (la vue d'ensemble, view/overview.js) : { analysis, passages }.
+  function cached(state) {
+    analysisOf(state);
+    return { analysis: cache.analysis, passages: cache.passages };
+  }
+
+  return { regionsText, terrainText, routeText, groupText, groupItems, surveyEntries, cached };
 }

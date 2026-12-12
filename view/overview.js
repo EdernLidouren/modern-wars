@@ -11,10 +11,12 @@ import { coordinateOf, zoneName } from "./game-texts.js";
 // Les lignes de la vue d'ensemble de la carte de `state`, telle que la sait
 // `viewer` (une faction, ou null avant la partie : les vrais propriétaires,
 // et aucun « vous »).
+// `cached` : l'analyse déjà calculée, { analysis, passages }
+// (view/geography.js), le plus long à refaire.
 // -> [{ text, heading, x, y }] : `heading` vrai pour un en-tête ; `x`, `y`
 //    la case d'une ligne qui en désigne une (une ancre), sinon absents.
-export function overviewLines(state, content, viewer = null) {
-  const overview = mapOverview(state, content, { viewer });
+export function overviewLines(state, content, viewer = null, cached = null) {
+  const overview = mapOverview(state, content, { viewer, ...(cached ? { analysis: cached.analysis, found: cached.passages } : {}) });
   return [...shapeLines(overview), ...sectorLines(state, content, overview, viewer)];
 }
 
@@ -38,9 +40,12 @@ function shapeLines(overview) {
 }
 
 // Les secteurs, ceux de `viewer` d'abord, puis les autres dans leur ordre :
-// un en-tête chacun (« Secteur bleu, nord-est »), puis une ligne par ancre
-// (« Quartier général en U - 2 »). Une ancre se dit avec sa couleur
-// seulement quand elle n'est pas celle du secteur.
+// un en-tête chacun, avec sa distance en cases au QG de `viewer`
+// (« Secteur bleu, nord-est, à 21 cases ») ; puis cette distance en tours,
+// une ligne par modèle (« Tank léger : 4 tours, par le passage en F - 8. »),
+// dans la suite de l'en-tête ; puis une ligne par ancre (« Quartier général
+// en U - 2 »). Une ancre se dit avec sa couleur seulement quand elle n'est
+// pas celle du secteur.
 function sectorLines(state, content, overview, viewer) {
   const named = overview.sectors.map((sector) => ({ sector, owner: sectorOwner(content, sector) }));
   const ordered = [...named.filter(({ owner }) => viewer !== null && owner === viewer), ...named.filter(({ owner }) => viewer === null || owner !== viewer)];
@@ -51,7 +56,9 @@ function sectorLines(state, content, overview, viewer) {
   for (const [i, { sector, owner }] of ordered.entries()) {
     const twin = titles.filter((title) => title === titles[i]).length > 1;
     const [first] = sector.anchors;
-    lines.push({ text: twin ? t("overview.sector_at", { sector: titles[i], coordinate: coordinateOf(state, first.x, first.y) }) : titles[i], heading: true });
+    const title = twin ? t("overview.sector_at", { sector: titles[i], coordinate: coordinateOf(state, first.x, first.y) }) : titles[i];
+    lines.push({ text: sector.distance ? t("overview.sector_far", { sector: title, cells: sector.distance.cells }) : title, heading: true });
+    for (const model of sector.distance?.models ?? []) lines.push({ text: modelText(state, model) });
     // Le QG d'abord : c'est lui qu'on cherche ; puis les autres dans
     // l'ordre de lecture.
     const isHeadquarters = (anchor) => (content.zones[anchor.type].headquarters ? 0 : 1);
@@ -62,6 +69,16 @@ function sectorLines(state, content, overview, viewer) {
     }
   }
   return lines;
+}
+
+// Une distance en tours : « Infanterie : 7 tours. », « Tank léger : 6
+// tours, par les passages en F - 8 et Q - 7. », « Infanterie : il lui faut
+// un transport. »
+function modelText(state, { type, turns, reason, passages }) {
+  const unit = nameRef(`unit.${type}.name`);
+  if (turns === null) return t("overview.model_none", { unit, reason: reason === "region" ? "region" : "other" });
+  const cells = t("overview.coordinates", { cells: passages.map(({ x, y }) => coordinateOf(state, x, y)) });
+  return t("overview.model", { unit, turns, passages: passages.length, cells });
 }
 
 // À qui est un secteur, pour le nommer : le propriétaire connu de son QG

@@ -44,7 +44,8 @@ d'unités au départ, vus par la première faction.
 Ce que dit le menu de la vue d'ensemble (M, `doc/interface.md`/"La vue d'ensemble") pour
 chaque carte, au terminal, les en-têtes précédés de « ## » : pour juger à l'oreille ce
 qu'elle apprend sans ouvrir le navigateur. Sans « vous » par défaut, comme avant la
-partie ; `--as red` la dit vue par la faction rouge. `node tools/map-overview.js
+partie, donc sans distances ; `--as red` la dit vue par la faction rouge, avec les
+distances depuis son QG. `node tools/map-overview.js
 crossroads` pour certaines cartes seulement.
 
 ## Le journal de l'IA : `node tools/ai-journal.js`

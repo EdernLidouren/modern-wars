@@ -7,6 +7,9 @@ import { AREAS, areaOf, symmetryOf, mapOverview } from "../overview.js";
 import { sectorsOf } from "../sectors.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
+import { throws } from "../../lib/check.js";
+import { CONTENT } from "../../data/content/index.js";
+import { ANALYSIS } from "../../config/analysis.js";
 
 // Un fort (QG), un camp qui recrute sur terre, un quai qui recrute sur mer,
 // déclaré AVANT le camp (l'ordre de la vue d'ensemble va par famille, pas
@@ -14,22 +17,23 @@ import { validateContent } from "../content.js";
 const content = validateContent({
   factions: { red: {}, green: {} },
   classes: { troop: {}, ship: {}, structure: { zone: true } },
-  locomotions: { foot: { layer: "surface", family: "land" }, hull: { layer: "surface", family: "sea" } },
+  locomotions: { foot: { layer: "surface", family: "land" }, hull: { layer: "surface", family: "sea" }, wing: { layer: "air", family: "air" } },
   terrains: {
-    plain: { moveCosts: { foot: 1 }, cover: 0 },
-    sea: { moveCosts: { hull: 1 }, cover: 0 },
-    rock: { moveCosts: {}, cover: 0 },
+    plain: { moveCosts: { foot: 1, wing: 1 }, cover: 0 },
+    sea: { moveCosts: { hull: 1, wing: 1 }, cover: 0 },
+    rock: { moveCosts: { wing: 1 }, cover: 0 },
   },
   zones: {
     dock: { class: "structure", moveCosts: { foot: 1, hull: 1 }, cover: 0, recruits: ["boat"] },
-    camp: { class: "structure", moveCosts: { foot: 1 }, cover: 0, recruits: ["grunt"] },
-    keep: { class: "structure", moveCosts: { foot: 1 }, cover: 0, headquarters: true, fallback: "town" },
-    town: { class: "structure", moveCosts: { foot: 1 }, cover: 0 },
+    camp: { class: "structure", moveCosts: { foot: 1, wing: 1 }, cover: 0, recruits: ["grunt"] },
+    keep: { class: "structure", moveCosts: { foot: 1, wing: 1 }, cover: 0, headquarters: true, fallback: "town" },
+    town: { class: "structure", moveCosts: { foot: 1, wing: 1 }, cover: 0 },
   },
   weapons: {},
   units: {
     grunt: { class: "troop", locomotion: "foot", movement: 3, cost: 100 },
     boat: { class: "ship", locomotion: "hull", movement: 5, cost: 300 },
+    jet: { class: "ship", locomotion: "wing", movement: 6 },
   },
 });
 
@@ -107,5 +111,33 @@ export default function checkOverview(run) {
     const lone = board(["...........", "...........", "..........."], [["keep", 0, 1, "red"], ["camp", 4, 2], ["camp", 6, 2], ["keep", 10, 1, "green"]]);
     run.same("sans QG : le centre de ses ancres", ["west", "east", "south"], mapOverview(lone, content).sectors.map((sector) => sector.area));
     run.same("une base neutre", [null], mapOverview(lone, content).sectors[2].owners);
+  });
+
+  run.section("les distances", () => {
+    const models = ["grunt", "jet"];
+    const plain = board([".........", ".........", "........."], [["keep", 0, 1, "red"], ["camp", 1, 1, "red"], ["keep", 8, 1, "green"]]);
+    const seen = mapOverview(plain, content, { viewer: "red", models });
+    run.same("rien pour le secteur de son QG", null, seen.sectors[0].distance);
+    run.same("le secteur se mesure depuis son QG", { x: 8, y: 1 }, seen.sectors[1].seat);
+    run("en cases, à vol d'oiseau", 8, seen.sectors[1].distance.cells);
+    run.same(
+      "puis en tours, modèle par modèle : 3 de mouvement, puis 6",
+      [{ type: "grunt", turns: 3, reason: null, passages: [] }, { type: "jet", turns: 2, reason: null, passages: [] }],
+      seen.sectors[1].distance.models
+    );
+    run.same("sans faction qui regarde : aucune distance", [null, null], mapOverview(plain, content, { models }).sectors.map((sector) => sector.distance));
+    // Deux terres reliées par une case : le passage se dit par la case où
+    // le chemin y entre, son entrée ouest.
+    const bridge = board(["....~....", ".........", "....~...."], [["keep", 0, 1, "red"], ["keep", 8, 1, "green"]]);
+    const crossing = mapOverview(bridge, content, { viewer: "red", models }).sectors[1].distance.models;
+    run.same("les passages que le chemin emprunte", [[{ x: 3, y: 1 }], []], crossing.map((model) => model.passages));
+    const strait = board(["....~....", "....~....", "....~...."], [["keep", 0, 1, "red"], ["keep", 8, 1, "green"]]);
+    run.same(
+      "de l'eau entre les deux : un transport, sauf par les airs",
+      ["grunt:null:region", "jet:2:null"],
+      mapOverview(strait, content, { viewer: "red", models }).sectors[1].distance.models.map((model) => `${model.type}:${model.turns}:${model.reason}`)
+    );
+    run.same("les modèles du réglage existent dans le contenu du jeu", [], ANALYSIS.models.filter((type) => !(type in CONTENT.units)));
+    run("un modèle inconnu du contenu : refusé", true, throws(() => mapOverview(plain, content, { viewer: "red", models: ["ghost"] })));
   });
 }

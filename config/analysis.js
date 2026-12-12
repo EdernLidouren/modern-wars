@@ -26,4 +26,10 @@ export const ANALYSIS = {
   // de toutes, « presque » quand une seule case diffère suffirait à le
   // taire.
   symmetry: 0.9,
+  // Les MODÈLES de la vue d'ensemble : les types d'unité dont elle dit en
+  // combien de tours chaque secteur se rejoint, après la distance en cases.
+  // L'infanterie, le pas courant ; le tank léger, le plus mobile des
+  // tous-terrains, que les montagnes et les rivières arrêtent ; le
+  // chasseur, que rien ne ralentit : l'écart entre eux dit la géographie.
+  models: ["infantry", "light_tank", "fighter"],
 };

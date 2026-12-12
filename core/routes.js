@@ -36,7 +36,7 @@ import { RULES } from "../config/rules.js";
 // rien apprendre de ce que l'ennemi sait. `analysis` : les régions d'accès
 // déjà calculées (core/regions.js/accessRegions), pour qui en pose beaucoup
 // de suite ; calculées ici sinon.
-// -> { turns, reason, nearest } :
+// -> { turns, reason, nearest, path } :
 //   turns  : 0 (elle y est), 1 (ce tour-ci), 2 (au suivant)..., ou null ;
 //   reason : null si elle y arrive ; sinon, ce qui l'en empêche, la première
 //            raison qui vaut, dans cet ordre :
@@ -59,13 +59,18 @@ import { RULES } from "../config/rules.js";
 //            puis dans l'ordre de lecture. Sa propre case en fait partie (0
 //            tour) : elle y est peut-être déjà au plus près. La côte d'en
 //            face d'une île, la case devant un ennemi qui barre la route :
-//            où l'attendre, où le transport viendra la chercher.
+//            où l'attendre, où le transport viendra la chercher ;
+//   path   : si elle y arrive, les cases d'un chemin qui y arrive en
+//            `turns` tours, [{ x, y }], départ exclu, cible comprise (vide
+//            si elle y est) ; null sinon. Un des plus rapides, pas le seul :
+//            les passages qu'il emprunte (core/overview.js) se lisent
+//            dessus.
 export function turnsTo(state, content, unit, to, { known = false, viewer = null, rules = RULES, analysis = null } = {}) {
   const width = state.terrain[0].length;
   const height = state.terrain.length;
   const start = unit.y * width + unit.x;
   const target = to.y * width + to.x;
-  if (start === target) return { turns: 0, reason: null, nearest: null };
+  if (start === target) return { turns: 0, reason: null, nearest: null, path: [] };
 
   const locomotion = content.units[unit.type].locomotion;
   const cost = (index) => moveCost(content, unit.type, groundAt(state, content, index % width, Math.floor(index / width)));
@@ -96,10 +101,19 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
   // Finir un tour sur une case ne sert qu'une fois, au plus tôt (les états
   // sortent dans l'ordre des tours) : la recherche reste finie, même quand
   // la cible ne s'atteint pas.
+  // Chaque état retient celui d'où il vient (`from`, sa clé), pour refaire
+  // le chemin à l'arrivée.
   const keyOf = (cell, turn) => `${cell}:${turn}`;
-  const first = { cell: start, turn: 1, used: movement - left };
+  const first = { cell: start, turn: 1, used: movement - left, from: null };
   const open = new Map([[keyOf(start, 1), first]]);
-  const done = new Set();
+  const done = new Map();
+  const pathTo = (state) => {
+    const cells = [];
+    for (let at = state; at.from !== null; at = done.get(at.from)) {
+      if (at.cell !== done.get(at.from).cell) cells.push({ x: at.cell % width, y: Math.floor(at.cell / width) });
+    }
+    return cells.reverse();
+  };
   const rested = new Set();
   // Le premier tour où chaque case sort de la recherche : le plus tôt où
   // l'unité y est (les états sortent dans l'ordre des tours).
@@ -117,17 +131,17 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
     }
     const currentKey = keyOf(current.cell, current.turn);
     open.delete(currentKey);
-    done.add(currentKey);
+    done.set(currentKey, current);
     if (!firstTurn.has(current.cell)) firstTurn.set(current.cell, current.turn);
-    if (current.cell === target && reason === null) return { turns: current.turn, reason: null, nearest: null };
+    if (current.cell === target && reason === null) return { turns: current.turn, reason: null, nearest: null, path: pathTo(current) };
     if (stoppable(current.cell) && !rested.has(current.cell)) {
       rested.add(current.cell);
-      offer({ cell: current.cell, turn: current.turn + 1, used: 0 });
+      offer({ cell: current.cell, turn: current.turn + 1, used: 0, from: currentKey });
     }
     for (const next of gridNeighbors(current.cell, width, height)) {
       const step = cost(next);
       if (step === null || !passable(next) || current.used + step > movement) continue;
-      offer({ cell: next, turn: current.turn, used: current.used + step });
+      offer({ cell: next, turn: current.turn, used: current.used + step, from: currentKey });
     }
   }
   // Inaccessible : les cases où finir le plus près de la cible. Celle de
@@ -141,5 +155,5 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
     .filter((place) => place.steps === closest)
     .sort((a, b) => a.turns - b.turns || a.y - b.y || a.x - b.x)
     .map(({ x, y, steps, turns }) => ({ x, y, steps, turns }));
-  return { turns: null, reason: reason ?? (known ? "blocked" : "movement"), nearest };
+  return { turns: null, reason: reason ?? (known ? "blocked" : "movement"), nearest, path: null };
 }

@@ -10,15 +10,23 @@
 // (« devant », « derrière ») : elles changeraient de sens d'une faction à
 // l'autre.
 //
+// Puis les DISTANCES : de son quartier général à chaque autre secteur, en
+// cases (la mesure des portées), puis en tours pour quelques modèles
+// d'unité (ANALYSIS.models), avec les passages qu'ils empruntent.
+//
 // La géographie seule, plus ce que sait la faction qui regarde du
 // propriétaire des zones (core/visibility.js/knownFaction) : rien du
-// brouillard ne fuit.
+// brouillard ne fuit, et les tours ignorent les unités, comme l'itinéraire
+// géographique (core/routes.js, known: false).
 
 import { ANALYSIS } from "../config/analysis.js";
 import { accessRegions } from "./regions.js";
 import { sectorsOf } from "./sectors.js";
 import { knownFaction } from "./visibility.js";
 import { FAMILIES } from "./content.js";
+import { turnsTo } from "./routes.js";
+import { passages } from "./passages.js";
+import { distance } from "./combat.js";
 
 // Les neuf régions, dans l'ordre de lecture : ligne par ligne du nord au
 // sud, d'ouest en est. Leur index va au pavé numérique, un jour : 7-8-9 au
@@ -97,13 +105,20 @@ export function symmetryOf(state, { near = ANALYSIS.symmetry } = {}) {
 //                port » est une information), rangés par la famille de ce
 //                qu'ils recrutent (FAMILIES : terre, air, mer), puis dans
 //                l'ordre du contenu ;
-//   sectors    : [{ key, area, owners, anchors }], dans l'ordre des secteurs
-//                (core/sectors.js) : `area` la région de son QG, sinon du
-//                centre de ses ancres ; `owners` les propriétaires connus de
-//                ses ancres, distincts, dans leur ordre (null : neutre) ;
-//                `anchors` [{ x, y, type, owner }], ses QG et zones qui
-//                recrutent, ou ses zones pour une île sans base.
-export function mapOverview(state, content, { viewer = null, analysis = accessRegions(state, content) } = {}) {
+//   sectors    : [{ key, area, owners, anchors, seat, distance }], dans
+//                l'ordre des secteurs (core/sectors.js) : `area` la région
+//                de son QG, sinon du centre de ses ancres ; `owners` les
+//                propriétaires connus de ses ancres, distincts, dans leur
+//                ordre (null : neutre) ; `anchors` [{ x, y, type, owner }],
+//                ses QG et zones qui recrutent, ou ses zones pour une île
+//                sans base ; `seat` { x, y } la case d'où il se mesure, son
+//                QG, sinon sa première ancre ; `distance` celle qui le
+//                sépare du QG de `viewer` (sectorDistance), null pour le
+//                secteur de ce QG, sans `viewer` ou sans QG à lui.
+// `models` : les types d'unité des distances (ANALYSIS.models) ; `found` :
+// les passages (core/passages.js/passages) déjà calculés, le plus long de
+// l'analyse, calculés ici sinon.
+export function mapOverview(state, content, { viewer = null, analysis = accessRegions(state, content), models = ANALYSIS.models, found = null } = {}) {
   const height = state.terrain.length;
   const width = state.terrain[0].length;
   const ownerOf = (zone) => (viewer === null ? zone.faction : knownFaction(zone, viewer));
@@ -115,9 +130,28 @@ export function mapOverview(state, content, { viewer = null, analysis = accessRe
     .map(([type, zone], order) => ({ type, order, rank: familyRank(zone) }))
     .sort((a, b) => a.rank - b.rank || a.order - b.order)
     .map(({ type }) => ({ type, count: state.zones.filter((zone) => zone.type === type).length }));
+  // Le QG de `viewer`, d'où se mesurent les distances : le sien, il le
+  // connaît toujours.
+  const origin = viewer === null ? null : (state.zones.find((zone) => zone.faction === viewer && content.zones[zone.type].headquarters) ?? null);
+  // Les modèles se vérifient quand ils servent : un contenu de
+  // vérification n'a pas ceux du jeu.
+  for (const type of origin === null ? [] : models) {
+    if (!(type in content.units)) throw new Error(`Vue d'ensemble : modèle « ${type} » inconnu du contenu.`);
+  }
+  const crossings = origin === null ? null : (found ?? passages(state, content, analysis));
   const sectors = sectorsOf(state, content, analysis).sectors.map((sector) => {
     const anchors = sector.anchors.map((zone) => ({ x: zone.x, y: zone.y, type: zone.type, owner: ownerOf(zone) }));
-    return { key: sector.key, area: sectorArea(content, anchors, width, height), owners: [...new Set(anchors.map((anchor) => anchor.owner))], anchors };
+    const { x, y } = anchors.find((anchor) => content.zones[anchor.type].headquarters) ?? anchors[0];
+    const seat = { x, y };
+    const home = origin !== null && sector.anchors.some((zone) => zone.x === origin.x && zone.y === origin.y);
+    return {
+      key: sector.key,
+      area: sectorArea(content, anchors, width, height),
+      owners: [...new Set(anchors.map((anchor) => anchor.owner))],
+      anchors,
+      seat,
+      distance: origin === null || home ? null : sectorDistance(state, content, origin, seat, models, analysis, crossings),
+    };
   });
   return {
     width,
@@ -127,6 +161,37 @@ export function mapOverview(state, content, { viewer = null, analysis = accessRe
     recruiting,
     sectors,
   };
+}
+
+// La distance de `from` à `to` : { cells, models }.
+//   cells  : en cases, la mesure des portées, à vol d'oiseau ;
+//   models : [{ type, turns, reason, passages }], dans l'ordre de `models` :
+//            `turns` et `reason` ceux d'une unité de ce type posée sur
+//            `from`, avec tout son mouvement, par la géographie seule
+//            (core/routes.js/turnsTo) ; `passages` [{ x, y }] ceux que son
+//            chemin emprunte (core/passages.js), dans l'ordre où il les
+//            prend, chacun par la case où il y entre ; ni celui du départ ni
+//            celui de l'arrivée, d'où l'on ne passe pas : on y est.
+// `found` : les passages déjà calculés.
+export function sectorDistance(state, content, from, to, models, analysis, found) {
+  const width = state.terrain[0].length;
+  const list = models.map((type) => {
+    // Une unité imaginée, d'aucune faction : tout son mouvement dès le
+    // premier tour (core/movement.js/movementLeft).
+    const unit = { id: null, type, faction: null, x: from.x, y: from.y };
+    const { turns, reason, path } = turnsTo(state, content, unit, to, { analysis });
+    const locomotion = content.units[type].locomotion;
+    const ends = [from.y * width + from.x, to.y * width + to.x];
+    const crossed = [];
+    for (const cell of path ?? []) {
+      const index = cell.y * width + cell.x;
+      const passage = found.byLocomotion[locomotion].find((candidate) => candidate.cells.includes(index));
+      if (!passage || ends.some((end) => passage.cells.includes(end)) || crossed.some((seen) => seen.passage === passage)) continue;
+      crossed.push({ passage, x: cell.x, y: cell.y });
+    }
+    return { type, turns, reason, passages: crossed.map(({ x, y }) => ({ x, y })) };
+  });
+  return { cells: distance(from, to), models: list };
 }
 
 // La région d'un secteur : celle de son QG, s'il en a un (ce que retient un

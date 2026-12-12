@@ -313,9 +313,13 @@ sautent d'en-tête en en-tête pour l'essentiel, les flèches descendent dans le
   secteur, nord-ouest », « Secteur bleu, nord-est », « Secteur neutre, nord »,
   « Secteur partagé, ouest » (ses ancres ont plusieurs propriétaires et aucun QG). Deux
   secteurs du même nom se distinguent par leur première case (« Secteur rouge, ouest,
-  en F - 5 »). Sous chacun, ses ancres, le QG d'abord : « Quartier général en B - 4 »,
-  avec la couleur seulement quand elle n'est pas celle du secteur (« Base neutre en
-  B - 7 »).
+  en F - 5 »). L'en-tête d'un autre secteur dit sa distance en cases à son QG :
+  « Secteur bleu, nord-est, à 21 cases ». Sous lui, dans la suite de l'en-tête, cette
+  distance en tours, une ligne par modèle : « Infanterie : 7 tours. », « Tank léger :
+  6 tours, par les passages en F - 8 et Q - 7. », « Chasseur : 3 tours. » ;
+  « Infanterie : il lui faut un transport. » quand l'eau ou la montagne l'arrête.
+  Puis ses ancres, le QG d'abord : « Quartier général en B - 4 », avec la couleur
+  seulement quand elle n'est pas celle du secteur (« Base neutre en B - 7 »).
 
 Entrée sur une ancre referme le menu et y amène le curseur ; Maj+Origine le ramène,
 avec la case de retour du scanner. Les propriétaires sont ceux que connaît la faction

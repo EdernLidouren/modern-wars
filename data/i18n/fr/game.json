@@ -235,6 +235,9 @@
   "overview.area.southeast": "sud-est",
   "overview.area.southwest": "sud-ouest",
   "overview.area.west": "ouest",
+  "overview.coordinates": "{cells, list}",
+  "overview.model": "{unit} : {turns, plural, one {# tour} other {# tours}}{passages, plural, =0 {} one {, par le passage en {cells}} other {, par les passages en {cells}}}.",
+  "overview.model_none": "{unit} : {reason, select, region {il lui faut un transport} other {aucun chemin}}.",
   "overview.no_recruiting": "Aucune zone de recrutement.",
   "overview.no_symmetry": "Sans symétrie.",
   "overview.own_sector": "Votre secteur, {area}",
@@ -246,6 +249,7 @@
     "plural": "secteurs"
   },
   "overview.sector_at": "{sector}, en {coordinate}",
+  "overview.sector_far": "{sector}, à {cells, plural, one {# case} other {# cases}}",
   "overview.sectors": "{count, plural, one {Un secteur} other {# secteurs}}, autour des quartiers généraux et des zones qui recrutent",
   "overview.shape": "Forme",
   "overview.shared_sector": "Secteur partagé, {area}",

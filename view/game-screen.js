@@ -1151,7 +1151,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // referme le menu et y amène le curseur, comme les groupes ; sur un
   // en-tête, rien.
   function openOverview(state) {
-    const lines = overviewLines(state, content, state.currentFaction);
+    const lines = overviewLines(state, content, state.currentFaction, geography.cached(state));
     const headings = lines.flatMap((line, i) => (line.heading ? [i] : []));
     const menu = {
       title: "overview.title",

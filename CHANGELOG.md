@@ -427,6 +427,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Une unité qui n'a plus que « Passer le tour » à faire sort d'elle-même du cycle des
   unités et du menu de fin de tour, et sa case dit « rien à faire » ; elle y revient
   dès qu'une action s'offre à elle.
+- La vue d'ensemble dit la distance de son QG à chaque autre secteur : en cases dans son
+  en-tête, puis en tours pour l'infanterie, le tank léger et le chasseur, avec les
+  passages que chacun emprunte, ou le transport qu'il lui faut. L'itinéraire rend son
+  chemin.
 - Vue d'ensemble de la carte (M), un menu à en-têtes : la taille et les factions, la
   symétrie, ce qui se recrute (« aucun port » compris), puis chaque secteur, situé
   parmi neuf régions (nord-ouest… centre… sud-est), avec ses QG et zones qui recrutent.

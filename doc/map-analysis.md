@@ -117,6 +117,9 @@ naval ou aérien pour une autre région, un détour pour des ennemis).
   La côte d'en face d'une île, où le transport viendra la chercher ; la case devant
   l'ennemi qui barre la route. Le premier pas vers le placement de l'IA, qui notera ces
   cases (couverture, menaces) au lieu de les prendre par la seule distance.
+- **Le chemin.** Accessible, l'itinéraire rend aussi un chemin qui arrive en ce nombre
+  de tours (`path`, départ exclu, cible comprise) : un des plus rapides, pas le seul.
+  La vue d'ensemble y lit les passages empruntés.
 
 Le calcul : un Dijkstra sur les couples (case, tour), qui garde à chacun les points
 dépensés dans le tour ; depuis chacun, entrer dans une voisine si les points suffisent,
@@ -217,11 +220,29 @@ d'ensemble") et que l'IA pourra lire :
   ce qu'ils recrutent : terre, air, mer.
 - **Les secteurs** : chacun situé dans la région de son QG, sinon du centre de ses
   ancres, avec ses ancres et leurs propriétaires, tels que les sait la faction qui
-  regarde (rien du brouillard ne fuit), ou les vrais avant la partie.
+  regarde (rien du brouillard ne fuit), ou les vrais avant la partie. Chacun se mesure
+  depuis son QG, sinon sa première ancre (`seat`).
+- **Les distances** (`sectorDistance`), du QG de la faction qui regarde à chaque autre
+  secteur ; aucune avant la partie (sans faction), ni pour le secteur de ce QG :
+  - **en cases**, à vol d'oiseau (la mesure des portées) : l'ordre de grandeur, ce que
+    voit d'abord un voyant ;
+  - **en tours**, pour chaque modèle de `config/analysis.js`/`models` : l'infanterie,
+    le pas courant ; le tank léger, le plus mobile des tous-terrains, que montagnes et
+    rivières arrêtent ; le chasseur, que rien ne ralentit. Une unité imaginée sur le
+    QG, avec tout son mouvement, par la géographie seule (l'itinéraire, `known:
+    false`) : ni unités ni propriétaires. L'écart entre les trois dit la géographie ;
+    sans chemin, la raison de l'itinéraire (`region` : il faut un transport) ;
+  - **les passages** que le chemin de chaque modèle emprunte, dans l'ordre, chacun par
+    la case où il y entre ; ni celui du départ ni celui de l'arrivée.
+
+  Les passages sont le plus long à calculer (une demi-seconde sur le carrefour) : la
+  vue passe ceux de son cache (`view/geography.js`).
 
 Sur les cartes classiques (`node tools/map-overview.js`) : la plaine rase, les cols et
 l'archipel sont symétriques par demi-tour, le carrefour par quart de tour ; la carte
-de test et la carte d'analyse n'ont pas de symétrie.
+de test et la carte d'analyse n'ont pas de symétrie. Sur les cols, le tank léger passe
+par deux goulots pour rejoindre le bleu (6 tours, l'infanterie 11) ; sur l'archipel,
+seul le chasseur rejoint un autre secteur sans transport.
 
 ## Dans le relevé
 
