@@ -3,7 +3,8 @@
 // ligne, un fait, deux ou trois chiffres au plus : celui qui veut
 // l'essentiel saute d'en-tête en en-tête, celui qui veut le détail descend.
 
-import { mapOverview } from "../core/overview.js";
+import { mapOverview, AREAS } from "../core/overview.js";
+import { ANALYSIS } from "../config/analysis.js";
 import { t, nameRef } from "../data/i18n/index.js";
 import { joinSentences } from "../lib/announce.js";
 import { coordinateOf, zoneName } from "./game-texts.js";
@@ -17,7 +18,7 @@ import { coordinateOf, zoneName } from "./game-texts.js";
 //    la case d'une ligne qui en désigne une (une ancre), sinon absents.
 export function overviewLines(state, content, viewer = null, cached = null) {
   const overview = mapOverview(state, content, { viewer, ...(cached ? { analysis: cached.analysis, found: cached.passages } : {}) });
-  return [...shapeLines(overview), ...neutralLines(state, content, overview, viewer), ...sectorLines(state, content, overview, viewer)];
+  return [...shapeLines(overview), ...landscapeLines(overview), ...neutralLines(state, content, overview, viewer), ...sectorLines(state, content, overview, viewer)];
 }
 
 // La forme : la taille et les factions, la symétrie, ce qui se recrute.
@@ -37,6 +38,46 @@ function shapeLines(overview) {
     { text: symmetry ? t("overview.symmetry", { kind: symmetry.kind, exact: symmetry.exact ? "yes" : "no" }) : t("overview.no_symmetry") },
     { text: recruitText },
   ];
+}
+
+// Le paysage : la part des terrains les plus répandus, une ligne chacun
+// (« Plaine : 50 % des cases. », puis « Route : 21 %. »), les autres nommés ensemble (« Aussi :
+// falaise et pont. ») ; puis ses grandes masses, une ligne chacune
+// (« Montagne, 36 cases, au centre, du nord au sud. »).
+function landscapeLines(overview) {
+  const { width, height, landscape } = overview;
+  const total = width * height;
+  const shown = landscape.terrains.filter(({ cells }) => cells >= ANALYSIS.landscape.shown * total);
+  const rest = landscape.terrains.filter(({ cells }) => cells < ANALYSIS.landscape.shown * total);
+  const lines = [{ text: t("overview.landscape"), heading: true }];
+  // « des cases » au premier seulement : les suivants s'entendent de même.
+  for (const [i, { terrain, cells }] of shown.entries()) {
+    lines.push({ text: t("overview.terrain_share", { terrain: t(`terrain.${terrain}.name`), share: Math.round((100 * cells) / total), first: i === 0 ? "yes" : "no" }) });
+  }
+  if (rest.length > 0) lines.push({ text: t("overview.terrain_rest", { terrains: rest.map(({ terrain }) => t(`terrain.${terrain}.name`)) }) });
+  for (const mass of landscape.masses) lines.push({ text: t("overview.mass", { terrain: t(`terrain.${mass.terrain}.name`), cells: mass.cells, where: whereOf(mass) }) });
+  return lines;
+}
+
+// Où est une masse : « partout » (dans sept régions ou plus) ; « à l'ouest,
+// du nord au sud » quand elle traverse la carte dans une seule colonne (ou
+// une seule rangée) de régions, « du nord au sud » seul sinon ; ou ses
+// régions, « au nord-ouest et à l'ouest ».
+function whereOf({ areas, span }) {
+  if (areas.length >= 7) return t("overview.everywhere");
+  if (span !== null) {
+    // Les colonnes (pour une masse du nord au sud) ou les rangées (d'ouest
+    // en est) de ses régions : une seule, et elle se dit.
+    const lanes = new Set(areas.map((where) => (span === "northSouth" ? AREAS.indexOf(where) % 3 : Math.floor(AREAS.indexOf(where) / 3))));
+    const spanText = t(`overview.span.${span}`);
+    if (lanes.size !== 1) return spanText;
+    const [lane] = lanes;
+    // La région du milieu de cette colonne ou de cette rangée la nomme :
+    // ouest, centre, est ; nord, centre, sud.
+    const named = span === "northSouth" ? AREAS[3 + lane] : AREAS[lane * 3 + 1];
+    return t("overview.where_span", { at: t(`overview.at.${named}`), span: spanText });
+  }
+  return t("overview.list", { items: areas.map((where) => t(`overview.at.${where}`)) });
 }
 
 // Les zones neutres : combien et de quels types, puis la course pour les
@@ -78,7 +119,7 @@ function neutralLines(state, content, overview, viewer) {
 function typeList(content, tally) {
   const order = Object.keys(content.zones);
   const sorted = [...tally].sort(([a, countA], [b, countB]) => countB - countA || order.indexOf(a) - order.indexOf(b));
-  return t("overview.coordinates", { cells: sorted.map(([type, count]) => t("overview.zone_count", { count, zone: nameRef(`zone.${type}.name`) })) });
+  return t("overview.list", { items: sorted.map(([type, count]) => t("overview.zone_count", { count, zone: nameRef(`zone.${type}.name`) })) });
 }
 
 // Un QG dans la course : « de votre QG », « du QG bleu » (en anglais, sans
@@ -126,7 +167,7 @@ function sectorLines(state, content, overview, viewer) {
 function modelText(state, { type, turns, reason, passages }) {
   const unit = nameRef(`unit.${type}.name`);
   if (turns === null) return t("overview.model_none", { unit, reason: reason === "region" ? "region" : "other" });
-  const cells = t("overview.coordinates", { cells: passages.map(({ x, y }) => coordinateOf(state, x, y)) });
+  const cells = t("overview.list", { items: passages.map(({ x, y }) => coordinateOf(state, x, y)) });
   return t("overview.model", { unit, turns, passages: passages.length, cells });
 }
 

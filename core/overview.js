@@ -15,6 +15,10 @@
 // les secteurs : une ville au milieu, à égale distance de deux bases, irait
 // au premier secteur venu ; la course, elle, dit l'égalité.
 //
+// Puis le PAYSAGE : la part de chaque terrain, et ses grandes masses (une
+// chaîne de montagnes, une rivière, un lac, le réseau des routes), situées
+// parmi les neuf régions.
+//
 // Puis les DISTANCES : de son quartier général à chaque autre secteur, en
 // cases (la mesure des portées), puis en tours pour quelques modèles
 // d'unité (ANALYSIS.models), avec les passages qu'ils empruntent.
@@ -180,7 +184,78 @@ export function mapOverview(state, content, { viewer = null, analysis = accessRe
     recruiting,
     sectors,
     neutral: { counts: countByType(content, neutral), zones: neutral },
+    landscape: landscapeOf(state),
   };
+}
+
+// Le paysage de la carte de `state` : le terrain seul, sous les zones.
+// `options` : ANALYSIS.landscape.
+// -> { terrains, masses } :
+//   terrains : [{ terrain, cells }], chaque terrain présent et son nombre de
+//              cases, du plus répandu au moins répandu (à égalité, dans
+//              l'ordre de lecture de sa première case) ;
+//   masses   : [{ terrain, cells, areas, span }], les masses qui comptent
+//              (voir ANALYSIS.landscape), sauf celles du terrain le plus
+//              répandu, le fond de la carte : de la plus grande à la plus
+//              petite (à égalité, dans l'ordre de lecture). `areas` les
+//              régions où elle est, dans l'ordre de AREAS ; `span`
+//              "northSouth" si elle traverse la carte du nord au sud (sur
+//              au moins `span` de sa hauteur, plus haute que large),
+//              "westEast" d'ouest en est, null sinon.
+export function landscapeOf(state, { gap, min, share, span, area, count } = ANALYSIS.landscape) {
+  const height = state.terrain.length;
+  const width = state.terrain[0].length;
+  const terrainAt = (index) => state.terrain[Math.floor(index / width)][index % width];
+  // Les masses : les cases d'un même terrain à `gap` cases ou moins, de
+  // proche en proche, par un parcours en largeur depuis chaque case pas
+  // encore prise, dans l'ordre de lecture.
+  const mass = new Int32Array(width * height).fill(-1);
+  const found = [];
+  for (let start = 0; start < width * height; start += 1) {
+    if (mass[start] !== -1) continue;
+    const terrain = terrainAt(start);
+    const cells = [start];
+    mass[start] = found.length;
+    for (let head = 0; head < cells.length; head += 1) {
+      const x0 = cells[head] % width;
+      const y0 = Math.floor(cells[head] / width);
+      for (let y = Math.max(0, y0 - gap); y <= Math.min(height - 1, y0 + gap); y += 1) {
+        for (let x = Math.max(0, x0 - gap); x <= Math.min(width - 1, x0 + gap); x += 1) {
+          const index = y * width + x;
+          if (mass[index] === -1 && terrainAt(index) === terrain) {
+            mass[index] = found.length;
+            cells.push(index);
+          }
+        }
+      }
+    }
+    found.push({ terrain, cells: cells.sort((a, b) => a - b) });
+  }
+  const totals = new Map();
+  for (const { terrain, cells } of found) totals.set(terrain, (totals.get(terrain) ?? 0) + cells.length);
+  const terrains = [...totals].map(([terrain, cells]) => ({ terrain, cells })).sort((a, b) => b.cells - a.cells);
+  const background = terrains[0].terrain;
+  const masses = found
+    .map(({ terrain, cells }) => {
+      const xs = cells.map((index) => index % width);
+      const ys = cells.map((index) => Math.floor(index / width));
+      const columns = Math.max(...xs) - Math.min(...xs) + 1;
+      const rows = Math.max(...ys) - Math.min(...ys) + 1;
+      const crossing = rows >= span * height && rows > columns ? "northSouth" : columns >= span * width && columns > rows ? "westEast" : null;
+      const big = cells.length >= min && (cells.length >= share * width * height || rows >= span * height || columns >= span * width);
+      const tally = new Map();
+      for (const index of cells) {
+        const where = areaOf(index % width, Math.floor(index / width), width, height);
+        tally.set(where, (tally.get(where) ?? 0) + 1);
+      }
+      const areas = AREAS.filter((where) => (tally.get(where) ?? 0) >= area * cells.length);
+      return { terrain, cells: cells.length, areas, span: crossing, big };
+    })
+    .filter((candidate) => candidate.terrain !== background && candidate.big)
+    .sort((a, b) => b.cells - a.cells)
+    .slice(0, count)
+    .map(({ terrain, cells, areas, span: crossing }) => ({ terrain, cells, areas, span: crossing }));
+  return { terrains, masses };
 }
 
 // Les zones que `viewer` sait neutres (sans `viewer` : sans propriétaire),

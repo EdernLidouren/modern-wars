@@ -427,6 +427,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Une unité qui n'a plus que « Passer le tour » à faire sort d'elle-même du cycle des
   unités et du menu de fin de tour, et sa case dit « rien à faire » ; elle y revient
   dès qu'une action s'offre à elle.
+- La vue d'ensemble dit le paysage : la part des terrains les plus répandus, puis les
+  grandes masses, chaîne de montagnes, rivière, lac, réseau de routes, chacune située
+  parmi les neuf régions et dite quand elle traverse la carte.
 - La vue d'ensemble dit les zones neutres : leurs types, puis la course à pied depuis
   chaque QG, combien sont plus près du sien, de chaque QG adverse, à égalité (chacune
   avec sa case) ou hors d'atteinte. L'analyse de la carte se calcule dès l'entrée en

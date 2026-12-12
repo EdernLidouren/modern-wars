@@ -308,6 +308,12 @@ sautent d'en-tête en en-tête pour l'essentiel, les flèches descendent dans le
 - **Forme** (en-tête) : la taille et les factions, « 24 sur 24 cases, 4 factions. » ;
   la symétrie, « Symétrique par quart de tour. » ; ce qui se recrute, « Recrutement :
   4 bases et 4 aéroports. Aucun port. »
+- **Paysage** (en-tête) : la part des terrains qui couvrent au moins 5 % de la carte,
+  une ligne chacun, « Plaine : 50 % des cases. », « Route : 21 %. » ; les autres
+  nommés ensemble, « Aussi : falaise et pont de rivière. » ; puis ses grandes masses,
+  une ligne chacune : « Montagne, 36 cases, au centre, du nord au sud. », « Rivière,
+  13 cases, à l'ouest, du nord au sud. », « Mer, 16 cases, au centre. », « Route,
+  76 cases, partout. » (dans sept régions ou plus).
 - **Zones neutres** (en-tête) : « 16 zones neutres », puis leurs types, « 12 villes et
   4 aéroports. », puis la course à pied depuis chaque QG : « Plus près de votre QG :
   2 villes et 1 aéroport. » (toujours, « aucune » compris), « Plus près du QG bleu :

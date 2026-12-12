@@ -36,4 +36,21 @@ export const ANALYSIS = {
   // plus près du QG d'où ce type d'unité l'atteint en moins de tours. Celui
   // qui capture, et à son pas : l'infanterie.
   capturer: "infantry",
+  // Les GRANDES MASSES du paysage de la vue d'ensemble : les cases d'un même
+  // terrain, de proche en proche ; on ne dit que celles qui marquent la
+  // carte.
+  //   gap     : deux cases du même terrain à tant de cases ou moins (coins
+  //             compris) sont de la même masse : 2, une case d'écart, que
+  //             le pont ne coupe pas la rivière, ni le ravin la chaîne ;
+  //   min     : une masse de moins de cases ne compte jamais (un bosquet) ;
+  //   share   : une masse compte si elle couvre au moins cette part de la
+  //             carte (un lac de 16 cases sur 576) ;
+  //   span    : ou si elle s'étend sur au moins cette part de sa hauteur ou
+  //             de sa largeur (une rivière, fine mais qui la traverse) ;
+  //   area    : une masse est dite dans une des neuf régions où est au
+  //             moins cette part de ses cases (sans ses bouts) ;
+  //   count   : au plus tant de masses, les plus grandes.
+  //   shown   : un terrain dont la part atteint celle-ci se dit avec elle,
+  //             les autres sont seulement nommés.
+  landscape: { gap: 2, min: 6, share: 0.025, span: 0.5, area: 0.1, count: 8, shown: 0.05 },
 };

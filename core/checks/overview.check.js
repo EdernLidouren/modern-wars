@@ -3,7 +3,7 @@
 // les secteurs (core/sectors.js) qu'elle situe. Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js overview`).
 
-import { AREAS, areaOf, symmetryOf, mapOverview } from "../overview.js";
+import { AREAS, areaOf, symmetryOf, mapOverview, landscapeOf } from "../overview.js";
 import { sectorsOf } from "../sectors.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
@@ -158,5 +158,28 @@ export default function checkOverview(run) {
       return Object.keys(mapOverview(beaten, content, { capturer: "grunt" }).neutral.zones[0].turns);
     })());
     run.same("sans zone neutre : rien", { counts: [], zones: [] }, mapOverview(board(["...", "..."]), content).neutral);
+  });
+
+  run.section("le paysage", () => {
+    const options = { gap: 2, min: 3, share: 0.1, span: 0.5, area: 0.1, count: 8 };
+    // Une mer du nord au sud, coupée d'une case de plaine (un pont), un
+    // rocher de 4 cases au coin, un rocher seul.
+    const map = board(["....~..##", "....~..##", "....~....", ".........", "....~....", "#...~...."]);
+    const { terrains, masses } = landscapeOf(map, options);
+    run.same("chaque terrain, du plus répandu au moins répandu, l'ordre de lecture à égalité", ["plain:44", "sea:5", "rock:5"], terrains.map(({ terrain, cells }) => `${terrain}:${cells}`));
+    run.same(
+      "une case d'écart ne coupe pas la masse, qui traverse la carte ; le petit rocher ne compte pas",
+      [{ terrain: "sea", cells: 5, areas: ["north", "center", "south"], span: "northSouth" }],
+      masses
+    );
+    run.same("jamais le fond de la carte", [], landscapeOf(board(["...", "..."]), { ...options, min: 1, share: 0 }).masses);
+    const apart = board(["..#..#..", "........"]);
+    run.same("deux cases d'écart : deux masses", [1, 1], landscapeOf(apart, { ...options, min: 1, share: 0 }).masses.map((mass) => mass.cells));
+    run.same("au plus `count`", 1, landscapeOf(apart, { ...options, min: 1, share: 0, count: 1 }).masses.length);
+    run.same("une masse d'ouest en est", "westEast", landscapeOf(board(["......", "######", "......", "......"]), options).masses[0].span);
+    run.same("une grande masse sans traverser : ses régions", { span: null, areas: ["northwest", "north", "west", "center", "southwest", "south"] }, (() => {
+      const [lake] = landscapeOf(board(["......", "~~~...", "~~~...", "~~~..."]), options).masses;
+      return { span: lake.span, areas: lake.areas };
+    })());
   });
 }

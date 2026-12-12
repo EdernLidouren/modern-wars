@@ -225,6 +225,16 @@ d'ensemble") et que l'IA pourra lire :
   ancres, avec ses ancres et leurs propriétaires, tels que les sait la faction qui
   regarde (rien du brouillard ne fuit), ou les vrais avant la partie. Chacun se mesure
   depuis son QG, sinon sa première ancre (`seat`).
+- **Le paysage** (`landscapeOf`, réglages `config/analysis.js`/`landscape`), le terrain
+  seul, sous les zones : la part de chaque terrain, puis ses GRANDES MASSES. Une masse :
+  les cases d'un même terrain à `gap` cases ou moins (2 : une case d'écart, que le pont
+  ne coupe pas la rivière, ni la falaise la chaîne), de proche en proche. Elle compte
+  si elle a au moins `min` cases (6) et couvre au moins `share` de la carte (2,5 % : le
+  lac du carrefour) ou s'étend sur au moins `span` de sa hauteur ou de sa largeur (la
+  moitié : une rivière, fine mais qui la traverse). Jamais le terrain le plus répandu,
+  le fond de la carte ; au plus `count` (8), les plus grandes. Chacune se situe par les
+  régions où est au moins `area` de ses cases (10 %, sans ses bouts), et par sa
+  traversée : du nord au sud, plus haute que large, ou d'ouest en est.
 - **Les zones neutres**, celles que la faction qui regarde sait neutres : combien, de
   quels types, et la COURSE pour les prendre. Chaque QG d'une faction en jeu lance
   `config/analysis.js`/`capturer` (l'infanterie, celle qui capture), par la géographie
