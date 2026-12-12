@@ -13,4 +13,17 @@ export const ANALYSIS = {
   // côtés qui comptent : d'au moins tant de cases. En dessous, ce n'est
   // qu'un recoin.
   passageMinSide: 6,
+  // Les SECTEURS (doc/map-analysis.md/"Les secteurs", core/sectors.js) :
+  //   locomotion : celle dont les régions d'accès séparent les secteurs
+  //                (l'infanterie : celle qui capture, et qui passe presque
+  //                partout) ;
+  //   merge      : deux ancres (QG, zones qui recrutent) à tant de pas ou
+  //                moins l'une de l'autre, dans une même région, ancrent un
+  //                même secteur : un QG et sa base.
+  sectors: { locomotion: "infantry", merge: 3 },
+  // Une carte est dite symétrique (doc/map-analysis.md/"La vue d'ensemble")
+  // quand au moins cette part de ses cases répond à son image ; en dessous
+  // de toutes, « presque » quand une seule case diffère suffirait à le
+  // taire.
+  symmetry: 0.9,
 };

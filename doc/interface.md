@@ -298,6 +298,29 @@ quartier général en 2 tours ? »
 - Sans unité : « Aucune unité désignée. » ; une unité adverse désignée qu'on ne voit
   plus : « Unité désignée hors de vue. »
 
+## La vue d'ensemble
+
+**M** ouvre « Vue d'ensemble » (`view/overview.js`), un menu à en-têtes : ce qu'un
+joueur voyant saisit d'un coup d'œil en ouvrant la carte (`doc/map-analysis.md`/"La vue
+d'ensemble"). Une ligne, un fait, deux ou trois chiffres au plus : Tab et Maj+Tab
+sautent d'en-tête en en-tête pour l'essentiel, les flèches descendent dans le détail.
+
+- **Forme** (en-tête) : la taille et les factions, « 24 sur 24 cases, 4 factions. » ;
+  la symétrie, « Symétrique par quart de tour. » ; ce qui se recrute, « Recrutement :
+  4 bases et 4 aéroports. Aucun port. »
+- **Secteurs** (en-tête) : « 8 secteurs, autour des quartiers généraux et des zones qui
+  recrutent », puis chaque secteur, un en-tête lui aussi, les siens d'abord : « Votre
+  secteur, nord-ouest », « Secteur bleu, nord-est », « Secteur neutre, nord »,
+  « Secteur partagé, ouest » (ses ancres ont plusieurs propriétaires et aucun QG). Deux
+  secteurs du même nom se distinguent par leur première case (« Secteur rouge, ouest,
+  en F - 5 »). Sous chacun, ses ancres, le QG d'abord : « Quartier général en B - 4 »,
+  avec la couleur seulement quand elle n'est pas celle du secteur (« Base neutre en
+  B - 7 »).
+
+Entrée sur une ancre referme le menu et y amène le curseur ; Maj+Origine le ramène,
+avec la case de retour du scanner. Les propriétaires sont ceux que connaît la faction
+qui joue : rien du brouillard ne fuit.
+
 ## Le scanner
 
 Repérer ce que la faction qui joue connaît de la carte, et y amener le curseur : une

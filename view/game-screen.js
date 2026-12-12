@@ -77,6 +77,7 @@ import { saveGame } from "./save-storage.js";
 import { CURSOR_BINDINGS, MAP_BINDINGS, TARGET_BINDINGS, ATTACK_BINDINGS, UNLOAD_BINDINGS, INFO_BINDINGS, SCANNER_BINDINGS, RADAR_BINDINGS, THREAT_BINDINGS } from "./input.js";
 import { makeThreatView } from "./threats.js";
 import { makeGeography } from "./geography.js";
+import { overviewLines } from "./overview.js";
 import { visibleUnits } from "../core/visibility.js";
 import { makeRadar, RADAR_TARGETS } from "./radar.js";
 import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
@@ -782,6 +783,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       openGroupsMenu(state);
       return;
     }
+    if (action === "overview") {
+      openOverview(state);
+      return;
+    }
     const texts = {
       whereAmI: () => currentLine(state),
       turnInfo: () => turnText(state),
@@ -1141,6 +1146,35 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // Maj+U : les groupes d'unités en vue, du plus proche au plus lointain ;
   // Entrée referme le menu et amène le curseur au centre du groupe
   // (Maj+Origine le ramène).
+  // M : la vue d'ensemble de la carte (view/overview.js), un menu à
+  // en-têtes. Entrée sur une ligne qui désigne une case (une base, un QG)
+  // referme le menu et y amène le curseur, comme les groupes ; sur un
+  // en-tête, rien.
+  function openOverview(state) {
+    const lines = overviewLines(state, content, state.currentFaction);
+    const headings = lines.flatMap((line, i) => (line.heading ? [i] : []));
+    const menu = {
+      title: "overview.title",
+      closable: true,
+      entries: lines.map((line) => ({
+        label: "game.entry",
+        labelParams: { text: line.text },
+        ...(line.x === undefined
+          ? {}
+          : {
+              onActivate: () => {
+                onReturn = () => {
+                  scanner.rememberCursor(getSession());
+                  moveCursor(getSession(), line.x, line.y);
+                };
+                popScreen();
+              },
+            }),
+      })),
+    };
+    pushScreen(makeHeadingMenuScreen(menu, headings, t));
+  }
+
   function openGroupsMenu(state) {
     const items = geography.groupItems(state, ui.cursor);
     const menu = {

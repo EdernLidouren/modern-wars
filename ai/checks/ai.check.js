@@ -18,7 +18,8 @@ import { perceive, depthOf } from "../perception.js";
 import { objectivesOf, zoneWorth, balance } from "../objectives.js";
 import { TUNING, withFactors } from "../tuning.js";
 import { postureOf, wantedPosture, sectorPostures, sectorObjectives, shiftOf, effectsOf } from "../posture.js";
-import { sectorsOf } from "../sectors.js";
+import { sectorsOf } from "../../core/sectors.js";
+import { ANALYSIS } from "../../config/analysis.js";
 import { AXES, temperOf, temperFactors } from "../temper.js";
 import { throws } from "../../lib/check.js";
 import { TEMPERS } from "../../config/tempers.js";
@@ -190,28 +191,28 @@ function checkTemper(run) {
 // Les secteurs se lisent sur la locomotion `foot` du contenu de la
 // réflexion, ou `tread`, que les rochers arrêtent (`locomotion`).
 function withSectors(locomotion, play) {
-  const kept = TUNING.sectors.locomotion;
-  TUNING.sectors.locomotion = locomotion;
+  const kept = ANALYSIS.sectors.locomotion;
+  ANALYSIS.sectors.locomotion = locomotion;
   try {
     return play();
   } finally {
-    TUNING.sectors.locomotion = kept;
+    ANALYSIS.sectors.locomotion = kept;
   }
 }
 
 function checkSectors(run) {
   run.section("les secteurs", () => {
-    const keys = (state) => sectorsOf(thinking, perceive(state, thinking, "red")).sectors.map((sector) => sector.key);
+    const keys = (state) => sectorsOf(state, thinking).sectors.map((sector) => sector.key);
     const plain = field({ zones: [{ type: "town", x: 6, y: 0 }] });
     withSectors("foot", () => {
-      const { sectors, at } = sectorsOf(thinking, perceive(plain, thinking, "red"));
+      const { sectors, at } = sectorsOf(plain, thinking);
       run.same("un secteur autour de chaque fort", ["0,1", "11,1"], sectors.map((sector) => sector.key));
       run("une case va au fort le plus proche", "0,1", at(5, 1).key);
       run("de l'autre côté, à l'autre", "11,1", at(6, 1).key);
       run.same("une zone aussi", ["town", "keep"], sectors[1].zones.map((zone) => zone.type));
       const near = field({ zones: [{ type: "keep", x: 2, y: 1, faction: 1 }] });
       run.same("deux forts proches ancrent un même secteur", ["0,1", "11,1"], keys(near));
-      run("ses deux ancres", 2, sectorsOf(thinking, perceive(near, thinking, "red")).sectors[0].anchors.length);
+      run("ses deux ancres", 2, sectorsOf(near, thinking).sectors[0].anchors.length);
     });
     const walls = [0, 1, 2].flatMap((y) => [{ x: 4, y }, { x: 7, y }]);
     const island = field({ zones: [{ type: "town", x: 5, y: 1 }], rocks: walls });

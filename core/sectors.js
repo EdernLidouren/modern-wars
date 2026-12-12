@@ -1,7 +1,9 @@
 // LES SECTEURS — la carte découpée en théâtres, autour de ses bases
-// (doc/ai.md/"Les secteurs"), pour qu'une faction de l'ordinateur prenne une
-// posture par FRONT : se défendre chez elle pendant qu'elle attaque
-// l'aéroport d'en face (ai/posture.js/sectorPostures).
+// (doc/map-analysis.md/"Les secteurs"). Communs au joueur et à l'IA : la
+// description de la carte s'en sert pour dire qui est où
+// (core/overview.js), une faction de l'ordinateur pour prendre une posture
+// par FRONT, se défendre chez elle pendant qu'elle attaque l'aéroport d'en
+// face (ai/posture.js/sectorPostures).
 //
 // La géographie seule, comme les régions d'accès (core/regions.js) : les
 // zones, leur type et leur place, jamais leurs propriétaires ni les unités.
@@ -9,9 +11,9 @@
 // son `fallback`), et restent les mêmes pour toutes les factions.
 //   - Les ANCRES : les QG et les zones qui recrutent, quel qu'en soit le
 //     propriétaire ; deux ancres d'une même région d'accès
-//     (TUNING.sectors.locomotion) à TUNING.sectors.merge pas au plus l'une
-//     de l'autre, de proche en proche, ancrent un même secteur (un QG et sa
-//     base).
+//     (config/analysis.js/sectors.locomotion) à `sectors.merge` pas au plus
+//     l'une de l'autre, de proche en proche, ancrent un même secteur (un QG
+//     et sa base).
 //   - Une région qui a des zones mais aucune ancre (une île sans base)
 //     fait son propre secteur, ancré sur toutes ses zones.
 //   - Chaque case va au secteur de l'ancre la plus proche dans sa région ;
@@ -19,23 +21,25 @@
 //     région sans zone, à l'ancre la plus proche tout court. À égalité, le
 //     premier secteur.
 // Les secteurs suivent l'ordre de lecture de leur première ancre, qui donne
-// aussi leur clé ("x,y") : celle du carnet (ai/memory.js).
+// aussi leur clé ("x,y") : celle du carnet de l'IA (ai/memory.js).
 
-import { TUNING } from "./tuning.js";
-import { distance } from "../core/combat.js";
+import { ANALYSIS } from "../config/analysis.js";
+import { distance } from "./combat.js";
+import { accessRegions } from "./regions.js";
 
-// Les secteurs de la carte que perçoit `view` (ai/perception.js : ses
-// zones, ses régions d'accès, ses dimensions).
+// Les secteurs de la carte de `state`. `analysis` : ses régions d'accès
+// (core/regions.js/accessRegions), recalculées si absentes ; `options` :
+// { locomotion, merge }, ceux de config/analysis.js par défaut.
 // -> { sectors, at } : `sectors` [{ key, index, anchors, zones }], `anchors`
-//    et `zones` des zones de l'état, dans l'ordre de lecture ; `at(x, y)`
-//    le secteur d'une case.
-export function sectorsOf(content, view) {
-  const { width, height } = view;
-  const { locomotion, merge } = TUNING.sectors;
-  const labels = view.regions.byLocomotion[locomotion]?.labels ?? null;
+//    et `zones` des zones de l'état (les objets mêmes), dans l'ordre de
+//    lecture ; `at(x, y)` le secteur d'une case, null sans aucun secteur.
+export function sectorsOf(state, content, analysis = accessRegions(state, content), { locomotion = ANALYSIS.sectors.locomotion, merge = ANALYSIS.sectors.merge } = {}) {
+  const width = state.terrain[0].length;
+  const height = state.terrain.length;
+  const labels = analysis.byLocomotion[locomotion]?.labels ?? null;
   const regionOf = (cell) => (labels === null ? -1 : labels[cell.y * width + cell.x]);
   const reading = (a, b) => a.y - b.y || a.x - b.x;
-  const zones = view.zones.map(({ zone }) => zone).sort(reading);
+  const zones = [...state.zones].sort(reading);
   const isAnchor = (zone) => content.zones[zone.type].headquarters || content.zones[zone.type].recruits.length > 0;
 
   // Les ancres, réunies de proche en proche.

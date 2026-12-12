@@ -1,7 +1,8 @@
 # L'analyse de la carte
 
 Ce que le core reconnaît de la carte au-delà d'une case : sa géographie (régions
-d'accès, îles, paysage, passages), les itinéraires et les groupes d'unités. Ce qu'un joueur voyant saisit d'un coup d'œil,
+d'accès, îles, paysage, passages), les itinéraires, les groupes d'unités, les secteurs et
+la vue d'ensemble. Ce qu'un joueur voyant saisit d'un coup d'œil,
 et ce que l'IA doit savoir pour décider : les deux posent les mêmes questions, le core
 y répond une fois pour les deux. La carte des menaces, de la même famille, est décrite
 avec la vision tactique (`doc/interface.md`/"Les menaces").
@@ -175,6 +176,52 @@ couloir entre la mer et la montagne : faciles à tenir, impossibles à forcer de
 
 Pour l'IA, un passage ne sera pas un cas à part, mais une donnée de plus dans le score
 d'une case : on le tient, on évite de s'y engouffrer sous le feu.
+
+## Les secteurs
+
+`core/sectors.js`/`sectorsOf`, réglages `config/analysis.js`/`sectors`. La carte
+découpée en théâtres autour de ses bases, sans rien annoter dans les cartes. Communs au
+joueur, qui y lit qui est où (« La vue d'ensemble »), et à l'IA, qui y prend une
+posture par front (`doc/ai.md`/"Les secteurs") :
+
+- **Les ancres** : les QG et les zones qui recrutent, quel qu'en soit le
+  propriétaire. Deux ancres d'une même région d'accès, à `merge` pas au plus (3), de
+  proche en proche, ancrent un même secteur : un QG et sa base.
+- **Une île sans base** (une région d'accès, pour `locomotion`, l'infanterie, qui a des
+  zones mais aucune ancre) fait son propre secteur, ancré sur ses zones.
+- **Chaque case** va au secteur de l'ancre la plus proche dans sa région d'accès ; la
+  mer, à l'ancre la plus proche tout court.
+
+La géographie seule, comme les régions d'accès : ni propriétaires ni unités, les mêmes
+secteurs pour toutes les factions. Ils suivent l'ordre de lecture de leur première
+ancre, qui donne aussi leur clé (« x,y »).
+
+## La vue d'ensemble
+
+`core/overview.js`/`mapOverview` : ce qu'un joueur voyant saisit en deux secondes en
+ouvrant une carte. Des faits, que la vue met en lignes (`doc/interface.md`/"La vue
+d'ensemble") et que l'IA pourra lire :
+
+- **Les neuf régions** (`areaOf`) : la carte en trois colonnes sur trois lignes,
+  nord-ouest, nord, nord-est, ouest, centre, est, sud-ouest, sud, sud-est, les tiers
+  arrondis vers le bas (sur 14 colonnes : 5, 5 et 4). Pour situer sans coordonnées, avec
+  les directions du scanner, jamais relatives au joueur, qui changeraient de sens d'une
+  faction à l'autre. Leur ordre va au pavé numérique, un jour.
+- **La symétrie** (`symmetryOf`), sur le terrain et le type des zones, jamais les
+  propriétaires : un quart de tour (carte carrée), les deux miroirs, un demi-tour, un
+  miroir d'ouest en est, du nord au sud, une diagonale (carte carrée). Une symétrie
+  exacte d'abord, la plus forte ; sinon « presque », la plus forte dont au moins
+  `config/analysis.js`/`symmetry` (90 %) des cases répondent à leur image.
+- **Ce qui se recrute** : chaque type de zone qui recrute, avec son nombre, zéro
+  compris (« aucun port » dit qu'il n'y aura pas de marine), rangés par la famille de
+  ce qu'ils recrutent : terre, air, mer.
+- **Les secteurs** : chacun situé dans la région de son QG, sinon du centre de ses
+  ancres, avec ses ancres et leurs propriétaires, tels que les sait la faction qui
+  regarde (rien du brouillard ne fuit), ou les vrais avant la partie.
+
+Sur les cartes classiques (`node tools/map-overview.js`) : la plaine rase, les cols et
+l'archipel sont symétriques par demi-tour, le carrefour par quart de tour ; la carte
+de test et la carte d'analyse n'ont pas de symétrie.
 
 ## Dans le relevé
 

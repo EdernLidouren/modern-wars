@@ -1,21 +1,48 @@
 {
   "zone.airport.description": "An aviation complex where air units can be recruited.",
-  "zone.airport.name": "airport",
+  "zone.airport.name": {
+    "base": "airport",
+    "plural": "airports"
+  },
   "zone.base.description": "A training site where ground units can be recruited.",
-  "zone.base.name": "base",
+  "zone.base.name": {
+    "base": "base",
+    "plural": "bases"
+  },
   "zone.city.description": "An urban area that provides supplies and repairs to whoever holds it.",
-  "zone.city.name": "city",
+  "zone.city.name": {
+    "base": "city",
+    "plural": "cities"
+  },
   "zone.communication_tower.description": "A structure that improves radio communications, ideal for coordinating movements and operations.",
-  "zone.communication_tower.name": "communication tower",
+  "zone.communication_tower.name": {
+    "base": "communication tower",
+    "plural": "communication towers"
+  },
   "zone.headquarters.description": "A faction's seat, from which all operations are run. If it is captured, its faction is eliminated.",
-  "zone.headquarters.name": "headquarters",
+  "zone.headquarters.name": {
+    "base": "headquarters",
+    "plural": "headquarters"
+  },
   "zone.neutral": "neutral {noun}",
   "zone.port.description": "A harbor shipyard where naval units can be recruited.",
-  "zone.port.name": "port",
+  "zone.port.name": {
+    "base": "port",
+    "plural": "ports"
+  },
   "zone.radar.description": "The precise instruments housed in this structure keep the whole region under watch.",
-  "zone.radar.name": "radar",
+  "zone.radar.name": {
+    "base": "radar",
+    "plural": "radars"
+  },
   "zone.temporary_airport.description": "A makeshift airport for repairing and resupplying air units.",
-  "zone.temporary_airport.name": "temporary airport",
+  "zone.temporary_airport.name": {
+    "base": "temporary airport",
+    "plural": "temporary airports"
+  },
   "zone.temporary_port.description": "A makeshift naval camp for repairing and resupplying ships and submarines.",
-  "zone.temporary_port.name": "temporary port"
+  "zone.temporary_port.name": {
+    "base": "temporary port",
+    "plural": "temporary ports"
+  }
 }

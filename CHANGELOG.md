@@ -427,6 +427,11 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Une unité qui n'a plus que « Passer le tour » à faire sort d'elle-même du cycle des
   unités et du menu de fin de tour, et sa case dit « rien à faire » ; elle y revient
   dès qu'une action s'offre à elle.
+- Vue d'ensemble de la carte (M), un menu à en-têtes : la taille et les factions, la
+  symétrie, ce qui se recrute (« aucun port » compris), puis chaque secteur, situé
+  parmi neuf régions (nord-ouest… centre… sud-est), avec ses QG et zones qui recrutent.
+  Les secteurs passent de l'IA au core, communs aux deux. `tools/map-overview.js` la dit
+  au terminal pour chaque carte.
 - Les zones de recrutement qui peuvent recruter entrent dans le cycle des unités (Tab,
   virgule, deux-points) et le menu de fin de tour, mêlées aux unités dans l'ordre de
   lecture. Le menu de recrutement finit par « Passer le tour », qui les en sort jusqu'à

@@ -28,6 +28,7 @@
   "help.info.landscape": "Paysage : la région du même terrain que la case, sa taille, son étendue et sa forme",
   "help.info.level": "Dire le niveau et l'expérience de l'unité",
   "help.info.movement": "Dire le mouvement restant, la locomotion et le statut",
+  "help.info.overview": "Vue d'ensemble de la carte dans un menu à en-têtes : sa forme, ce qui s'y recrute, ses secteurs",
   "help.info.route": "Itinéraire : en combien de tours l'unité désignée ou qui vise rejoint la case, par la géographie seule",
   "help.info.routeKnown": "Itinéraire avec les unités et les zones connues",
   "help.info.sheet": "Fiche de la case : son sol, ou un choix entre l'unité, ce qu'elle transporte et le sol",

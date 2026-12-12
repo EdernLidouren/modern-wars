@@ -10,6 +10,7 @@
 import { areAllied } from "../core/game.js";
 import { visibleUnits, knownFaction } from "../core/visibility.js";
 import { accessRegions } from "../core/regions.js";
+import { sectorsOf } from "../core/sectors.js";
 import { RULES } from "../config/rules.js";
 import { distance } from "../core/combat.js";
 import { reachField } from "./reach.js";
@@ -19,7 +20,7 @@ import { emptyMemory, updateMemory, ghostsOf } from "./memory.js";
 // (config/rules.js), dont le blocage par les zones ennemies. `memory` : sa
 // mémoire relue (ai/memory.js/readMemory), vide par défaut.
 // -> { factionId, turn, width, height, units, allies, enemies, remembered,
-//      known, memory, zones, home, enemyHome, fields, regions, rivals, fog } :
+//      known, memory, zones, home, enemyHome, fields, regions, sectors, rivals, fog } :
 //   units     : ses unités sur la carte (une unité à bord n'y est pas) ;
 //   allies    : celles de ses alliés qu'elle voit, toutes ;
 //   enemies   : les unités ennemies qu'elle VOIT, les seules qu'elle peut
@@ -41,6 +42,7 @@ import { emptyMemory, updateMemory, ghostsOf } from "./memory.js";
 //   fields    : la portée en tours de chacune de ces unités, par id
 //               (ai/reach.js/reachField), d'après ce qu'elle sait ;
 //   regions   : les régions d'accès (core/regions.js) ;
+//   sectors   : les secteurs de la carte (core/sectors.js/sectorsOf) ;
 //   rivals    : le nombre de factions ennemies encore en jeu (au moins 1),
 //               ce que tout le monde sait ;
 //   fog       : la partie se joue-t-elle dans le brouillard ?
@@ -58,6 +60,7 @@ export function perceive(state, content, factionId, rules = RULES, memory = empt
     return { zone, owner, side };
   });
   const fields = new Map([...units, ...allies, ...known].map((unit) => [unit.id, reachField(state, content, unit, factionId, rules)]));
+  const regions = accessRegions(state, content);
   return {
     factionId,
     turn: state.turn,
@@ -73,7 +76,8 @@ export function perceive(state, content, factionId, rules = RULES, memory = empt
     home: homeOf(content, zones, "mine", units),
     enemyHome: homeOf(content, zones, "enemy", known),
     fields,
-    regions: accessRegions(state, content),
+    regions,
+    sectors: sectorsOf(state, content, regions),
     fog: state.fog,
     rivals: Math.max(1, state.factions.filter((faction) => !faction.defeated && !areAllied(state, faction.id, factionId)).length),
   };

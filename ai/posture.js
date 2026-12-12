@@ -18,14 +18,13 @@
 //              que mes unités peuvent atteindre ;
 //   ratio    : la force ennemie connue (d'une faction moyenne) rapportée à
 //              la mienne.
-// Et une posture par SECTEUR (ai/sectors.js, sectorPostures), d'après les
+// Et une posture par SECTEUR (core/sectors.js, sectorPostures), d'après les
 // forces qui peuvent y venir : se défendre ici, attaquer là.
 
 import { TUNING, withFactors } from "./tuning.js";
 import { unitValue } from "./forces.js";
 import { zoneWorth, balance, objectivesOf, byScore } from "./objectives.js";
 import { turnsNear } from "./reach.js";
-import { sectorsOf } from "./sectors.js";
 
 // Les postures, de la plus pressée à la moins pressée : se mettre en
 // défense n'attend pas la fin de la posture du moment.
@@ -87,7 +86,7 @@ function settled(signals, previous, turn) {
   return { name, since: keep(name), signals, forced: false };
 }
 
-// Les postures des secteurs de la carte (ai/sectors.js), sachant la posture
+// Les postures des secteurs de la carte (core/sectors.js, view.sectors), sachant la posture
 // d'ensemble `global` (postureOf). Dans un secteur, les signaux sont ceux
 // des forces qui peuvent y venir, chacune à sa valeur divisée par ses tours
 // jusqu'à la plus proche de ses zones (TUNING.horizon tours au plus) :
@@ -110,7 +109,7 @@ function settled(signals, previous, turn) {
 // -> [{ sector, name, since, signals, forced, inherited }], dans l'ordre
 //    des secteurs.
 export function sectorPostures(content, view, global) {
-  const { sectors } = sectorsOf(content, view);
+  const { sectors } = view.sectors;
   const forceNear = (units, zones) =>
     units.reduce((sum, unit) => {
       const field = view.fields.get(unit.id);
@@ -187,7 +186,7 @@ export function shiftOf(from, to) {
 //            reprennent sa formation et le déplacement de ses unités
 //            (ai/assign.js, ai/turn.js).
 export function sectorObjectives(content, view, global, sectors) {
-  const { at } = sectorsOf(content, view);
+  const { at } = view.sectors;
   const entryAt = (objective) => {
     const sector = at(objective.x, objective.y);
     return sector === null ? null : sectors[sector.index];

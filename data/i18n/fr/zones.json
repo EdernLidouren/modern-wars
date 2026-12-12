@@ -2,47 +2,56 @@
   "zone.airport.description": "Un complexe aéronautique où il est possible de recruter des unités aériennes.",
   "zone.airport.name": {
     "base": "aéroport",
-    "gender": "m"
+    "gender": "m",
+    "plural": "aéroports"
   },
   "zone.base.description": "Un site d'entraînement où il est possible de recruter des unités terrestres.",
   "zone.base.name": {
     "base": "base",
-    "gender": "f"
+    "gender": "f",
+    "plural": "bases"
   },
   "zone.city.description": "Une zone urbanisée capable de fournir provisions et réparations pour qui est en terrain conquis.",
   "zone.city.name": {
     "base": "ville",
-    "gender": "f"
+    "gender": "f",
+    "plural": "villes"
   },
   "zone.communication_tower.description": "Une structure améliorant les transmissions radio, idéale pour renforcer l'organisation des mouvements et des opérations.",
   "zone.communication_tower.name": {
     "base": "tour de communication",
-    "gender": "f"
+    "gender": "f",
+    "plural": "tours de communication"
   },
   "zone.headquarters.description": "Le siège d'une faction, depuis lequel toutes les opérations sont organisées. S'il est capturé, sa faction est éliminée.",
   "zone.headquarters.name": {
     "base": "quartier général",
-    "gender": "m"
+    "gender": "m",
+    "plural": "quartiers généraux"
   },
   "zone.neutral": "{noun} neutre",
   "zone.port.description": "Une zone de construction portuaire où il est possible de recruter des unités navales.",
   "zone.port.name": {
     "base": "port",
-    "gender": "m"
+    "gender": "m",
+    "plural": "ports"
   },
   "zone.radar.description": "Les fins dispositifs présents au sein de cette structure offrent une surveillance complète de la région.",
   "zone.radar.name": {
     "base": "radar",
-    "gender": "m"
+    "gender": "m",
+    "plural": "radars"
   },
   "zone.temporary_airport.description": "Un aéroport de secours, prévu pour réparer et réapprovisionner les unités aériennes.",
   "zone.temporary_airport.name": {
     "base": "aéroport temporaire",
-    "gender": "m"
+    "gender": "m",
+    "plural": "aéroports temporaires"
   },
   "zone.temporary_port.description": "Un camp naval de secours, prévu pour réparer et réapprovisionner les navires et les sous-marins.",
   "zone.temporary_port.name": {
     "base": "port temporaire",
-    "gender": "m"
+    "gender": "m",
+    "plural": "ports temporaires"
   }
 }

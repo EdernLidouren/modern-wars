@@ -1,0 +1,111 @@
+// Vérifications du core — domaine « overview ». La vue d'ensemble d'une carte
+// (core/overview.js) : les neuf régions, la symétrie, ce qui se recrute, et
+// les secteurs (core/sectors.js) qu'elle situe. Lancées par
+// core/checks/index.js/runChecks (`node tools/run-checks.js overview`).
+
+import { AREAS, areaOf, symmetryOf, mapOverview } from "../overview.js";
+import { sectorsOf } from "../sectors.js";
+import { createGame } from "../game.js";
+import { validateContent } from "../content.js";
+
+// Un fort (QG), un camp qui recrute sur terre, un quai qui recrute sur mer,
+// déclaré AVANT le camp (l'ordre de la vue d'ensemble va par famille, pas
+// par contenu), et une ville.
+const content = validateContent({
+  factions: { red: {}, green: {} },
+  classes: { troop: {}, ship: {}, structure: { zone: true } },
+  locomotions: { foot: { layer: "surface", family: "land" }, hull: { layer: "surface", family: "sea" } },
+  terrains: {
+    plain: { moveCosts: { foot: 1 }, cover: 0 },
+    sea: { moveCosts: { hull: 1 }, cover: 0 },
+    rock: { moveCosts: {}, cover: 0 },
+  },
+  zones: {
+    dock: { class: "structure", moveCosts: { foot: 1, hull: 1 }, cover: 0, recruits: ["boat"] },
+    camp: { class: "structure", moveCosts: { foot: 1 }, cover: 0, recruits: ["grunt"] },
+    keep: { class: "structure", moveCosts: { foot: 1 }, cover: 0, headquarters: true, fallback: "town" },
+    town: { class: "structure", moveCosts: { foot: 1 }, cover: 0 },
+  },
+  weapons: {},
+  units: {
+    grunt: { class: "troop", locomotion: "foot", movement: 3, cost: 100 },
+    boat: { class: "ship", locomotion: "hull", movement: 5, cost: 300 },
+  },
+});
+
+// Une carte d'après des lignes de lettres : . plaine, ~ mer, # rocher.
+// Une unité de chaque faction en (0, 0) et (1, 0) ; `zones` : [type, x, y,
+// faction ?].
+function board(rows, zones = []) {
+  return createGame(
+    {
+      terrain: rows.map((row) => [...row].map((letter) => ({ "~": "sea", "#": "rock" })[letter] ?? "plain")),
+      fog: false,
+      factions: [{ id: "red" }, { id: "green" }],
+      units: [{ type: "grunt", faction: "red", x: 0, y: 0 }, { type: "grunt", faction: "green", x: 1, y: 0 }],
+      zones: zones.map(([type, x, y, faction]) => ({ type, x, y, ...(faction ? { faction } : {}) })),
+    },
+    content
+  );
+}
+
+const sectorKeys = (state, options) => sectorsOf(state, content, undefined, { locomotion: "foot", ...options }).sectors.map((sector) => sector.key);
+
+export default function checkOverview(run) {
+  run.section("les neuf régions", () => {
+    run.same("neuf, dans l'ordre de lecture", ["northwest", "north", "northeast", "west", "center", "east", "southwest", "south", "southeast"], AREAS);
+    run("le coin nord-ouest", "northwest", areaOf(0, 0, 9, 9));
+    run("le coin sud-est", "southeast", areaOf(8, 8, 9, 9));
+    run("le milieu", "center", areaOf(4, 4, 9, 9));
+    // Sur 14 colonnes : 5, 5 et 4 (les tiers arrondis vers le bas).
+    run("14 colonnes : la 5e colonne est encore à l'ouest", "west", areaOf(4, 1, 14, 3));
+    run("14 colonnes : la 6e, au centre", "center", areaOf(5, 1, 14, 3));
+    run("14 colonnes : la 11e, à l'est", "east", areaOf(10, 1, 14, 3));
+  });
+
+  run.section("la symétrie", () => {
+    run.same("un demi-tour exact", { kind: "half", exact: true }, symmetryOf(board(["....#", ".....", "#...."])));
+    run.same("un miroir d'ouest en est", { kind: "westEast", exact: true }, symmetryOf(board([".....", "#...#", "#...#"])));
+    run.same("un miroir du nord au sud", { kind: "northSouth", exact: true }, symmetryOf(board(["...#.", ".....", "...#."])));
+    run.same("les deux miroirs", { kind: "mirrors", exact: true }, symmetryOf(board([".....", "#...#", "....."])));
+    run.same("un quart de tour, sur une carte carrée", { kind: "quarter", exact: true }, symmetryOf(board(["...", ".#.", "..."])));
+    run.same("la diagonale", { kind: "diagonal", exact: true }, symmetryOf(board(["...", "..#", ".#~"])));
+    run.same("le type des zones compte", null, symmetryOf(board(["......", "......"], [["keep", 0, 0, "red"], ["camp", 5, 1, "green"]]), { near: 1 }));
+    run.same("pas le propriétaire", { kind: "half", exact: true }, symmetryOf(board(["......", "......"], [["keep", 0, 0, "red"], ["keep", 5, 1, "green"]])));
+    const almost = board(["..........", "..........", "..........", ".........~", "##########"]);
+    run.same("deux cases qui diffèrent sur cinquante : presque", { kind: "westEast", exact: false }, symmetryOf(almost, { near: 0.9 }));
+    run.same("en dessous du seuil : rien", null, symmetryOf(almost, { near: 0.99 }));
+    run.same("sans symétrie", null, symmetryOf(board(["...##", "#....", "....."])));
+  });
+
+  run.section("les secteurs", () => {
+    const forts = (zones) => board([".........", ".........", "........."], zones);
+    run.same("un secteur autour de chaque QG", ["0,1", "8,1"], sectorKeys(forts([["keep", 0, 1, "red"], ["keep", 8, 1, "green"]])));
+    run.same("une base à 3 pas de son QG : le même secteur", ["0,1", "8,1"], sectorKeys(forts([["keep", 0, 1, "red"], ["camp", 2, 2, "red"], ["keep", 8, 1, "green"]])));
+    run.same("à 4 pas : un secteur à elle", ["0,1", "8,1", "3,2"], sectorKeys(forts([["keep", 0, 1, "red"], ["camp", 3, 2, "red"], ["keep", 8, 1, "green"]])));
+    run.same("réglable", ["0,1", "8,1"], sectorKeys(forts([["keep", 0, 1, "red"], ["camp", 3, 2, "red"], ["keep", 8, 1, "green"]]), { merge: 4 }));
+    // Une île d'une ville au milieu de la mer : son propre secteur.
+    const island = board(["...~~~...", "...~.~...", "...~~~..."], [["keep", 0, 1, "red"], ["town", 4, 1], ["keep", 8, 1, "green"]]);
+    run.same("une île sans base : son propre secteur", ["0,1", "4,1", "8,1"], sectorKeys(island));
+    const { at } = sectorsOf(island, content, undefined, { locomotion: "foot" });
+    run("une case va à l'ancre la plus proche de sa région", "0,1", at(2, 1).key);
+    run("la mer, à l'ancre la plus proche tout court", "4,1", at(3, 0).key);
+    run("sans aucune zone : aucun secteur", 0, sectorsOf(board(["...", "..."]), content).sectors.length);
+  });
+
+  run.section("la vue d'ensemble", () => {
+    const state = board([".........", ".........", "........."], [["keep", 0, 1, "red"], ["camp", 1, 1, "red"], ["town", 4, 1], ["camp", 7, 1, "green"], ["keep", 8, 1, "green"]]);
+    const overview = mapOverview(state, content);
+    run("la taille", "9x3", `${overview.width}x${overview.height}`);
+    run("les factions en jeu", 2, overview.factions);
+    run.same("la symétrie : les deux miroirs, la rangée des zones au milieu", { kind: "mirrors", exact: true }, overview.symmetry);
+    run.same("ce qui se recrute : la terre avant la mer, 0 compris", [{ type: "camp", count: 2 }, { type: "dock", count: 0 }], overview.recruiting);
+    run.same("chaque secteur dans la région de son QG", ["west", "east"], overview.sectors.map((sector) => sector.area));
+    run.same("ses propriétaires", [["red"], ["green"]], overview.sectors.map((sector) => sector.owners));
+    run.same("ses ancres, avec leur propriétaire", [{ x: 0, y: 1, type: "keep", owner: "red" }, { x: 1, y: 1, type: "camp", owner: "red" }], overview.sectors[0].anchors);
+    // Un secteur sans QG : la région du centre de ses ancres.
+    const lone = board(["...........", "...........", "..........."], [["keep", 0, 1, "red"], ["camp", 4, 2], ["camp", 6, 2], ["keep", 10, 1, "green"]]);
+    run.same("sans QG : le centre de ses ancres", ["west", "east", "south"], mapOverview(lone, content).sectors.map((sector) => sector.area));
+    run.same("une base neutre", [null], mapOverview(lone, content).sectors[2].owners);
+  });
+}

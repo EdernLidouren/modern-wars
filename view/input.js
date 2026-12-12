@@ -155,6 +155,7 @@ export const INFO_BINDINGS = defineBindings("info", {
   turnInfo: { keys: ["t"], mods: [] },
   geography: { keys: ["g"], mods: [] },
   landscape: { keys: ["g"], mods: ["shift"] },
+  overview: { keys: ["m"], mods: [] },
   group: { keys: ["u"], mods: [] },
   groupsMenu: { keys: ["u"], mods: ["shift"] },
   route: { keys: ["i"], mods: [] },

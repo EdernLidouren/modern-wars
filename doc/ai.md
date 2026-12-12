@@ -325,20 +325,11 @@ Sous les postures, le tempérament, tenu toute la partie (`doc/ai.md`/"Le tempé
 
 ## Les secteurs
 
-`ai/sectors.js`, réglages `ai/tuning.js`/`sectors`. Pour une posture par **front** :
-se défendre chez soi pendant qu'on attaque l'aéroport d'en face. La carte est découpée
-en secteurs autour de ses bases, sans rien annoter dans les cartes :
-
-- **Les ancres** : les QG et les zones qui recrutent, quel qu'en soit le
-  propriétaire. Deux ancres d'une même région d'accès, à `merge` pas au plus (3), de
-  proche en proche, ancrent un même secteur : un QG et sa base.
-- **Une île sans base** (une région d'accès, pour `locomotion`, l'infanterie, qui a des
-  zones mais aucune ancre) fait son propre secteur.
-- **Chaque case** va au secteur de l'ancre la plus proche dans sa région d'accès ; la
-  mer, à l'ancre la plus proche tout court.
-
-La géographie seule, comme les régions d'accès : ni propriétaires ni unités, les mêmes
-secteurs pour toutes les factions. Sur les cartes classiques : les deux moitiés de la
+Pour une posture par **front** : se défendre chez soi pendant qu'on attaque l'aéroport
+d'en face. Les secteurs viennent du core, communs au joueur et à l'IA
+(`doc/map-analysis.md`/"Les secteurs", réglages `config/analysis.js`/`sectors`) : la
+carte découpée en théâtres autour de ses bases, sans rien annoter dans les cartes. La
+perception les calcule une fois par tour (`view.sectors`). Sur les cartes classiques : les deux moitiés de la
 plaine rase ; aux cols, les deux pays et les deux aéroports neutres, chacun avec ses
 villes ; au carrefour, les quatre pays et les quatre aéroports entre eux ; à
 l'archipel, une île par secteur. Les cartes de ce genre sont presque toujours

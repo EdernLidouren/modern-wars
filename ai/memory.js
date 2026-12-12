@@ -15,7 +15,7 @@
 //   posture     : sa posture au tour précédent et depuis quand elle la
 //                 tient, { name, since }, ou null (ai/posture.js) ;
 //   sectors     : la posture de chaque secteur où elle joue, de même,
-//                 { <clé de secteur>: { name, since } } (ai/sectors.js).
+//                 { <clé de secteur>: { name, since } } (core/sectors.js).
 // Rien que ce que la faction a vu : la mémoire ne lit jamais une unité
 // qu'elle ne voit pas.
 

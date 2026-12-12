@@ -39,6 +39,14 @@ de terrain, par terrain, de la plus grande à la plus petite ; ses passages ; se
 d'unités au départ, vus par la première faction.
 `node tools/analyze-map.js test` pour certaines cartes seulement.
 
+## La vue d'ensemble des cartes : `node tools/map-overview.js`
+
+Ce que dit le menu de la vue d'ensemble (M, `doc/interface.md`/"La vue d'ensemble") pour
+chaque carte, au terminal, les en-têtes précédés de « ## » : pour juger à l'oreille ce
+qu'elle apprend sans ouvrir le navigateur. Sans « vous » par défaut, comme avant la
+partie ; `--as red` la dit vue par la faction rouge. `node tools/map-overview.js
+crossroads` pour certaines cartes seulement.
+
 ## Le journal de l'IA : `node tools/ai-journal.js`
 
 Ce que chaque faction verrait, craindrait et viserait au début d'une partie, d'après

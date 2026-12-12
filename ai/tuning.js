@@ -36,14 +36,12 @@ export const TUNING = {
   // cible pour toutes. Pas les autres éclaireurs : partis les premiers vers
   // l'inconnu, ils s'exposaient (duels, doc/ai.md/"L'attaque").
   scoutFirst: true,
-  // Les SECTEURS (ai/sectors.js), les théâtres de la carte autour de ses
-  // bases : `locomotion` celle dont les régions d'accès séparent les
-  // théâtres (une île est un théâtre à part pour l'infanterie) ; `merge` à
-  // tant de pas au plus, deux ancres (QG, zones qui recrutent) ancrent un
-  // même secteur (un QG et sa base) ; `play` : chaque objectif sous la
-  // posture de son secteur (ai/posture.js/sectorObjectives), sinon tous
-  // sous la posture d'ensemble.
-  sectors: { locomotion: "infantry", merge: 3, play: true },
+  // Les SECTEURS, les théâtres de la carte autour de ses bases, viennent du
+  // core (core/sectors.js), communs au joueur et à l'IA : leurs réglages
+  // sont dans config/analysis.js. `play` : chaque objectif sous la posture
+  // de son secteur (ai/posture.js/sectorObjectives), sinon tous sous la
+  // posture d'ensemble.
+  sectors: { play: true },
   // La GARNISON (ai/objectives.js, ai/assign.js) : la garde permanente de
   // ses zones, même sans ennemi en vue ; une zone qu'un ennemi menace est
   // gardée de toute façon (la garde, `pressure`), sa garnison en devient la
