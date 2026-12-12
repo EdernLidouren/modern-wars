@@ -32,4 +32,8 @@ export const ANALYSIS = {
   // tous-terrains, que les montagnes et les rivières arrêtent ; le
   // chasseur, que rien ne ralentit : l'écart entre eux dit la géographie.
   models: ["infantry", "light_tank", "fighter"],
+  // La COURSE aux zones neutres de la vue d'ensemble : une zone neutre est
+  // plus près du QG d'où ce type d'unité l'atteint en moins de tours. Celui
+  // qui capture, et à son pas : l'infanterie.
+  capturer: "infantry",
 };

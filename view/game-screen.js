@@ -2046,6 +2046,12 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         placeCursorForTurn(state);
         turnPending = true;
       }
+      // L'analyse de la carte (régions, passages), d'avance : une
+      // demi-seconde sur une grande carte, qu'on attend volontiers en
+      // entrant en partie, pas en ouvrant un menu (la vue d'ensemble, M).
+      // Gardée ensuite en cache : ce n'est qu'une comparaison, sauf quand un
+      // QG vient de tomber (au retour du menu d'actions de la capture).
+      geography.cached(state);
       // Un tour qui commence sous le brouillard, entre joueurs au clavier :
       // l'écran de passage d'abord, rien d'autre. Le compte rendu du geste
       // qui a fini le tour précédent (ou les éliminations qu'il a causées)

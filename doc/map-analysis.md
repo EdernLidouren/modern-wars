@@ -117,6 +117,9 @@ naval ou aérien pour une autre région, un détour pour des ennemis).
   La côte d'en face d'une île, où le transport viendra la chercher ; la case devant
   l'ennemi qui barre la route. Le premier pas vers le placement de l'IA, qui notera ces
   cases (couverture, menaces) au lieu de les prendre par la seule distance.
+- **Le champ.** `turnsField` rend d'un coup les tours jusqu'à CHAQUE case, par la
+  géographie seule, pour qui pose la question pour beaucoup de cases depuis un même
+  départ (la course aux zones neutres) : la même recherche, menée jusqu'au bout.
 - **Le chemin.** Accessible, l'itinéraire rend aussi un chemin qui arrive en ce nombre
   de tours (`path`, départ exclu, cible comprise) : un des plus rapides, pas le seul.
   La vue d'ensemble y lit les passages empruntés.
@@ -222,6 +225,14 @@ d'ensemble") et que l'IA pourra lire :
   ancres, avec ses ancres et leurs propriétaires, tels que les sait la faction qui
   regarde (rien du brouillard ne fuit), ou les vrais avant la partie. Chacun se mesure
   depuis son QG, sinon sa première ancre (`seat`).
+- **Les zones neutres**, celles que la faction qui regarde sait neutres : combien, de
+  quels types, et la COURSE pour les prendre. Chaque QG d'une faction en jeu lance
+  `config/analysis.js`/`capturer` (l'infanterie, celle qui capture), par la géographie
+  seule (`core/routes.js`/`turnsField`, une recherche par QG pour toutes les zones) ;
+  une zone est au QG qui l'atteint en moins de tours, à égalité entre plusieurs, ou
+  hors d'atteinte à pied. Par la course et non par les secteurs : une ville au milieu,
+  à égale distance de deux bases, irait au premier secteur venu, la course dit
+  l'égalité.
 - **Les distances** (`sectorDistance`), du QG de la faction qui regarde à chaque autre
   secteur ; aucune avant la partie (sans faction), ni pour le secteur de ce QG :
   - **en cases**, à vol d'oiseau (la mesure des portées) : l'ordre de grandeur, ce que
@@ -236,7 +247,9 @@ d'ensemble") et que l'IA pourra lire :
     la case où il y entre ; ni celui du départ ni celui de l'arrivée.
 
   Les passages sont le plus long à calculer (une demi-seconde sur le carrefour) : la
-  vue passe ceux de son cache (`view/geography.js`).
+  vue passe ceux de son cache (`view/geography.js`), rempli dès l'entrée en partie,
+  et de nouveau au retour à l'écran de partie quand un QG vient de tomber :
+  l'attente tombe là où le joueur l'attend, pas à l'ouverture d'un menu.
 
 Sur les cartes classiques (`node tools/map-overview.js`) : la plaine rase, les cols et
 l'archipel sont symétriques par demi-tour, le carrefour par quart de tour ; la carte

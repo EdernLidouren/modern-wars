@@ -67,7 +67,6 @@ import { RULES } from "../config/rules.js";
 //            dessus.
 export function turnsTo(state, content, unit, to, { known = false, viewer = null, rules = RULES, analysis = null } = {}) {
   const width = state.terrain[0].length;
-  const height = state.terrain.length;
   const start = unit.y * width + unit.x;
   const target = to.y * width + to.x;
   if (start === target) return { turns: 0, reason: null, nearest: null, path: [] };
@@ -88,6 +87,50 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
   // vue et de toute zone ennemie (connu) ; partout en géographie.
   const stoppable = (index) => index === start || !known || (!obstacles.occupants.has(index) && !obstacles.enemyZones.has(index));
 
+  const { reached, firstTurn } = search(state, content, unit, { cost, passable, stoppable, target: reason === null ? target : null });
+  if (reached) return { turns: reached.turn, reason: null, nearest: null, path: reached.path };
+  // Inaccessible : les cases où finir le plus près de la cible. Celle de
+  // départ compte pour 0 tour, l'unité y est déjà.
+  const places = [...firstTurn]
+    .filter(([cell]) => cell !== target && stoppable(cell))
+    .map(([cell, turn]) => ({ x: cell % width, y: Math.floor(cell / width), turns: cell === start ? 0 : turn }))
+    .map((place) => ({ ...place, steps: distance(place, to) }));
+  const closest = Math.min(...places.map((place) => place.steps));
+  const nearest = places
+    .filter((place) => place.steps === closest)
+    .sort((a, b) => a.turns - b.turns || a.y - b.y || a.x - b.x)
+    .map(({ x, y, steps, turns }) => ({ x, y, steps, turns }));
+  return { turns: null, reason: reason ?? (known ? "blocked" : "movement"), nearest, path: null };
+}
+
+// En combien de tours `unit` (sur la carte, ou imaginée : { type, faction,
+// x, y }, d'aucune faction pour tout son mouvement dès le premier tour)
+// rejoint CHAQUE case, par la géographie seule (comme turnsTo, known:
+// false) : le champ entier d'un coup, pour qui pose la question pour
+// beaucoup de cases depuis un même départ (core/overview.js, la course aux
+// zones neutres).
+// -> Map(index y * largeur + x -> tours) : 0 pour son départ ; absente, une
+//    case qu'elle n'atteint pas.
+export function turnsField(state, content, unit) {
+  const width = state.terrain[0].length;
+  const start = unit.y * width + unit.x;
+  const cost = (index) => moveCost(content, unit.type, groundAt(state, content, index % width, Math.floor(index / width)));
+  const { firstTurn } = search(state, content, unit, { cost, passable: () => true, stoppable: () => true, target: null });
+  firstTurn.set(start, 0);
+  return firstTurn;
+}
+
+// La recherche commune à turnsTo et turnsField. `cost(index)` le coût
+// d'entrée d'une case (null : impraticable) ; `passable(index)` si l'on
+// peut la traverser ; `stoppable(index)` si un tour peut y finir ; `target`
+// la case où s'arrêter, ou null pour tout explorer.
+// -> { reached, firstTurn } : `reached` { turn, path } si `target` est
+//    atteinte, null sinon ; `firstTurn` Map(case -> premier tour où l'unité
+//    y est), pour les cases sorties de la recherche.
+function search(state, content, unit, { cost, passable, stoppable, target }) {
+  const width = state.terrain[0].length;
+  const height = state.terrain.length;
+  const start = unit.y * width + unit.x;
   const movement = content.units[unit.type].movement;
   const left = movementLeft(state, content, unit);
 
@@ -107,9 +150,9 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
   const first = { cell: start, turn: 1, used: movement - left, from: null };
   const open = new Map([[keyOf(start, 1), first]]);
   const done = new Map();
-  const pathTo = (state) => {
+  const pathTo = (last) => {
     const cells = [];
-    for (let at = state; at.from !== null; at = done.get(at.from)) {
+    for (let at = last; at.from !== null; at = done.get(at.from)) {
       if (at.cell !== done.get(at.from).cell) cells.push({ x: at.cell % width, y: Math.floor(at.cell / width) });
     }
     return cells.reverse();
@@ -133,7 +176,7 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
     open.delete(currentKey);
     done.set(currentKey, current);
     if (!firstTurn.has(current.cell)) firstTurn.set(current.cell, current.turn);
-    if (current.cell === target && reason === null) return { turns: current.turn, reason: null, nearest: null, path: pathTo(current) };
+    if (current.cell === target) return { reached: { turn: current.turn, path: pathTo(current) }, firstTurn };
     if (stoppable(current.cell) && !rested.has(current.cell)) {
       rested.add(current.cell);
       offer({ cell: current.cell, turn: current.turn + 1, used: 0, from: currentKey });
@@ -144,16 +187,5 @@ export function turnsTo(state, content, unit, to, { known = false, viewer = null
       offer({ cell: next, turn: current.turn, used: current.used + step, from: currentKey });
     }
   }
-  // Inaccessible : les cases où finir le plus près de la cible. Celle de
-  // départ compte pour 0 tour, l'unité y est déjà.
-  const places = [...firstTurn]
-    .filter(([cell]) => cell !== target && stoppable(cell))
-    .map(([cell, turn]) => ({ x: cell % width, y: Math.floor(cell / width), turns: cell === start ? 0 : turn }))
-    .map((place) => ({ ...place, steps: distance(place, to) }));
-  const closest = Math.min(...places.map((place) => place.steps));
-  const nearest = places
-    .filter((place) => place.steps === closest)
-    .sort((a, b) => a.turns - b.turns || a.y - b.y || a.x - b.x)
-    .map(({ x, y, steps, turns }) => ({ x, y, steps, turns }));
-  return { turns: null, reason: reason ?? (known ? "blocked" : "movement"), nearest, path: null };
+  return { reached: null, firstTurn };
 }

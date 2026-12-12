@@ -308,6 +308,13 @@ sautent d'en-tête en en-tête pour l'essentiel, les flèches descendent dans le
 - **Forme** (en-tête) : la taille et les factions, « 24 sur 24 cases, 4 factions. » ;
   la symétrie, « Symétrique par quart de tour. » ; ce qui se recrute, « Recrutement :
   4 bases et 4 aéroports. Aucun port. »
+- **Zones neutres** (en-tête) : « 16 zones neutres », puis leurs types, « 12 villes et
+  4 aéroports. », puis la course à pied depuis chaque QG : « Plus près de votre QG :
+  2 villes et 1 aéroport. » (toujours, « aucune » compris), « Plus près du QG bleu :
+  … » (chaque QG qui en a), « À égalité : 4 villes. » suivi de chacune, celles qu'on
+  se disputera, « Ville en M - 8, à 5 tours de votre QG et du QG bleu » (Entrée y
+  amène le curseur), et « Hors d'atteinte à pied : … » pour les îles. Les types vont
+  du plus nombreux au moins nombreux. « Aucune zone neutre » sinon, seul.
 - **Secteurs** (en-tête) : « 8 secteurs, autour des quartiers généraux et des zones qui
   recrutent », puis chaque secteur, un en-tête lui aussi, les siens d'abord : « Votre
   secteur, nord-ouest », « Secteur bleu, nord-est », « Secteur neutre, nord »,
@@ -321,7 +328,7 @@ sautent d'en-tête en en-tête pour l'essentiel, les flèches descendent dans le
   Puis ses ancres, le QG d'abord : « Quartier général en B - 4 », avec la couleur
   seulement quand elle n'est pas celle du secteur (« Base neutre en B - 7 »).
 
-Entrée sur une ancre referme le menu et y amène le curseur ; Maj+Origine le ramène,
+Entrée sur une ancre ou une zone à égalité referme le menu et y amène le curseur ; Maj+Origine le ramène,
 avec la case de retour du scanner. Les propriétaires sont ceux que connaît la faction
 qui joue : rien du brouillard ne fuit.
 

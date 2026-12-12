@@ -5,7 +5,7 @@
 // faction. Lancées par core/checks/index.js/runChecks (`node
 // tools/run-checks.js routes`).
 
-import { turnsTo } from "../routes.js";
+import { turnsTo, turnsField } from "../routes.js";
 import { createGame } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -79,6 +79,8 @@ export default function checkRoutes(run) {
     // 1 + 2 + 1, mais le chemin donné arrive au même tour que le plus rapide.
     const around = board(["..^..", ".....", "~~~~~"], [["grunt", "red", 0, 0], ["grunt", "green", 4, 1]]);
     const detour = turnsTo(around, content, around.units[0], { x: 4, y: 0 });
+    const field = turnsField(line, content, { id: null, type: "grunt", faction: null, x: 0, y: 0 });
+    run.same("le champ : toutes les cases d'un coup, 0 au départ", [0, 1, 2, 3, undefined], [field.get(0), field.get(2), field.get(3), field.get(5), field.get(9)]);
     run.same("un chemin qui arrive en autant de tours", [detour.turns, detour.path.length >= 4, detour.path.at(-1)], [3, true, { x: 4, y: 0 }]);
     const tired = board([".........", "~~~~~~~~~"], [["grunt", "red", 0, 0, { spent: 1 }], ["grunt", "green", 8, 0]]);
     run.same("une interruption a déjà pris un point : ce qui reste ce tour-ci", 2, route(tired, 1, 2, 0));

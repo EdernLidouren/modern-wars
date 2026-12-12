@@ -17,7 +17,7 @@ import { coordinateOf, zoneName } from "./game-texts.js";
 //    la case d'une ligne qui en désigne une (une ancre), sinon absents.
 export function overviewLines(state, content, viewer = null, cached = null) {
   const overview = mapOverview(state, content, { viewer, ...(cached ? { analysis: cached.analysis, found: cached.passages } : {}) });
-  return [...shapeLines(overview), ...sectorLines(state, content, overview, viewer)];
+  return [...shapeLines(overview), ...neutralLines(state, content, overview, viewer), ...sectorLines(state, content, overview, viewer)];
 }
 
 // La forme : la taille et les factions, la symétrie, ce qui se recrute.
@@ -37,6 +37,55 @@ function shapeLines(overview) {
     { text: symmetry ? t("overview.symmetry", { kind: symmetry.kind, exact: symmetry.exact ? "yes" : "no" }) : t("overview.no_symmetry") },
     { text: recruitText },
   ];
+}
+
+// Les zones neutres : combien et de quels types, puis la course pour les
+// prendre, à pied depuis chaque QG : combien sont plus près du sien, de
+// chaque QG adverse (une ligne chacun, ceux qui en ont), à égalité (puis
+// chacune, avec sa case : ce sont elles qu'on se disputera), hors
+// d'atteinte à pied.
+function neutralLines(state, content, overview, viewer) {
+  const { counts, zones } = overview.neutral;
+  if (zones.length === 0) return [{ text: t("overview.neutral_none"), heading: true }];
+  // « 2 villes et 1 aéroport », pour des zones de la course.
+  const typesOf = (list) => typeList(content, list.reduce((tally, zone) => tally.set(zone.type, (tally.get(zone.type) ?? 0) + 1), new Map()));
+  const lines = [{ text: t("overview.neutral", { count: zones.length }), heading: true }, { text: t("overview.neutral_types", { zones: typeList(content, new Map(counts.map(({ type, count }) => [type, count]))) }) }];
+  // Les factions de la course, celle de `viewer` d'abord.
+  const racers = [...new Set(zones.flatMap((zone) => Object.keys(zone.turns)))];
+  const ordered = [...racers.filter((id) => id === viewer), ...racers.filter((id) => id !== viewer)];
+  for (const faction of ordered) {
+    const won = zones.filter((zone) => zone.nearest.length === 1 && zone.nearest[0] === faction);
+    if (won.length === 0 && faction !== viewer) continue;
+    lines.push({ text: t("overview.nearer", { headquarters: headquartersName(faction, viewer), none: won.length === 0 ? "yes" : "no", zones: won.length > 0 ? typesOf(won) : "" }) });
+  }
+  const tied = zones.filter((zone) => zone.nearest.length > 1);
+  if (tied.length > 0) {
+    lines.push({ text: t("overview.tied", { zones: typesOf(tied) }) });
+    for (const zone of tied) {
+      const turns = zone.turns[zone.nearest[0]];
+      const between = zone.nearest.toSorted((a, b) => (a === viewer ? -1 : b === viewer ? 1 : 0)).map((faction) => headquartersName(faction, viewer));
+      lines.push({ text: t("overview.tied_zone", { zone: t(`zone.${zone.type}.name`), coordinate: coordinateOf(state, zone.x, zone.y), turns, headquarters: between }), x: zone.x, y: zone.y });
+    }
+  }
+  const unreached = zones.filter((zone) => zone.nearest.length === 0);
+  if (unreached.length > 0) lines.push({ text: t("overview.unreached", { zones: typesOf(unreached) }) });
+  return lines;
+}
+
+// « 12 villes et 4 aéroports » : Map(type -> nombre), du plus nombreux au
+// moins nombreux, puis dans l'ordre du contenu, le même d'une ligne à
+// l'autre.
+function typeList(content, tally) {
+  const order = Object.keys(content.zones);
+  const sorted = [...tally].sort(([a, countA], [b, countB]) => countB - countA || order.indexOf(a) - order.indexOf(b));
+  return t("overview.coordinates", { cells: sorted.map(([type, count]) => t("overview.zone_count", { count, zone: nameRef(`zone.${type}.name`) })) });
+}
+
+// Un QG dans la course : « de votre QG », « du QG bleu » (en anglais, sans
+// la préposition : « your HQ », « the blue HQ »).
+function headquartersName(faction, viewer) {
+  if (faction === viewer) return t("overview.own_headquarters");
+  return t("overview.faction_headquarters", { headquarters: t(`faction.${faction}.member`, { noun: nameRef("overview.headquarters.name") }) });
 }
 
 // Les secteurs, ceux de `viewer` d'abord, puis les autres dans leur ordre :

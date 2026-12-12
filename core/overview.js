@@ -10,6 +10,11 @@
 // (« devant », « derrière ») : elles changeraient de sens d'une faction à
 // l'autre.
 //
+// Puis les ZONES NEUTRES : combien, de quels types, et la course pour les
+// prendre, de quel QG chacune est la plus proche. Par la course et non par
+// les secteurs : une ville au milieu, à égale distance de deux bases, irait
+// au premier secteur venu ; la course, elle, dit l'égalité.
+//
 // Puis les DISTANCES : de son quartier général à chaque autre secteur, en
 // cases (la mesure des portées), puis en tours pour quelques modèles
 // d'unité (ANALYSIS.models), avec les passages qu'ils empruntent.
@@ -24,7 +29,7 @@ import { accessRegions } from "./regions.js";
 import { sectorsOf } from "./sectors.js";
 import { knownFaction } from "./visibility.js";
 import { FAMILIES } from "./content.js";
-import { turnsTo } from "./routes.js";
+import { turnsTo, turnsField } from "./routes.js";
 import { passages } from "./passages.js";
 import { distance } from "./combat.js";
 
@@ -114,11 +119,23 @@ export function symmetryOf(state, { near = ANALYSIS.symmetry } = {}) {
 //                sans base ; `seat` { x, y } la case d'où il se mesure, son
 //                QG, sinon sa première ancre ; `distance` celle qui le
 //                sépare du QG de `viewer` (sectorDistance), null pour le
-//                secteur de ce QG, sans `viewer` ou sans QG à lui.
-// `models` : les types d'unité des distances (ANALYSIS.models) ; `found` :
+//                secteur de ce QG, sans `viewer` ou sans QG à lui ;
+//   neutral    : { counts, zones } les zones que `viewer` sait neutres
+//                (toutes celles sans propriétaire, sans `viewer`) :
+//                `counts` [{ type, count }] par type dans l'ordre du
+//                contenu, les types absents omis ; `zones`
+//                [{ x, y, type, turns, nearest }] dans l'ordre de lecture,
+//                `turns`
+//                { faction: tours } en combien de tours `capturer` la
+//                rejoint du QG de chaque faction encore en jeu (null : il ne
+//                l'atteint pas ; une faction sans QG absente), `nearest` les
+//                factions où ce nombre est le plus petit (vide : aucune ne
+//                l'atteint).
+// `models` : les types d'unité des distances (ANALYSIS.models) ;
+// `capturer` : celui de la course (ANALYSIS.capturer) ; `found` :
 // les passages (core/passages.js/passages) déjà calculés, le plus long de
 // l'analyse, calculés ici sinon.
-export function mapOverview(state, content, { viewer = null, analysis = accessRegions(state, content), models = ANALYSIS.models, found = null } = {}) {
+export function mapOverview(state, content, { viewer = null, analysis = accessRegions(state, content), models = ANALYSIS.models, capturer = ANALYSIS.capturer, found = null } = {}) {
   const height = state.terrain.length;
   const width = state.terrain[0].length;
   const ownerOf = (zone) => (viewer === null ? zone.faction : knownFaction(zone, viewer));
@@ -139,7 +156,9 @@ export function mapOverview(state, content, { viewer = null, analysis = accessRe
     if (!(type in content.units)) throw new Error(`Vue d'ensemble : modèle « ${type} » inconnu du contenu.`);
   }
   const crossings = origin === null ? null : (found ?? passages(state, content, analysis));
-  const sectors = sectorsOf(state, content, analysis).sectors.map((sector) => {
+  const sectorMap = sectorsOf(state, content, analysis);
+  const neutral = neutralZones(state, content, viewer, capturer);
+  const sectors = sectorMap.sectors.map((sector) => {
     const anchors = sector.anchors.map((zone) => ({ x: zone.x, y: zone.y, type: zone.type, owner: ownerOf(zone) }));
     const { x, y } = anchors.find((anchor) => content.zones[anchor.type].headquarters) ?? anchors[0];
     const seat = { x, y };
@@ -160,7 +179,44 @@ export function mapOverview(state, content, { viewer = null, analysis = accessRe
     symmetry: symmetryOf(state),
     recruiting,
     sectors,
+    neutral: { counts: countByType(content, neutral), zones: neutral },
   };
+}
+
+// Les zones que `viewer` sait neutres (sans `viewer` : sans propriétaire),
+// et la course depuis chaque QG (mapOverview, `neutral.zones`).
+function neutralZones(state, content, viewer, capturer) {
+  const list = state.zones.filter((zone) => (viewer === null ? zone.faction : knownFaction(zone, viewer)) === null).sort((a, b) => a.y - b.y || a.x - b.x);
+  if (list.length > 0 && !(capturer in content.units)) throw new Error(`Vue d'ensemble : type « ${capturer} » inconnu du contenu.`);
+  const width = state.terrain[0].length;
+  // Un champ de tours par QG d'une faction encore en jeu : une recherche
+  // chacun, pour toutes les zones d'un coup.
+  const fields = list.length === 0 ? [] : state.factions
+    .filter((faction) => !faction.defeated)
+    .map((faction) => ({ faction: faction.id, home: state.zones.find((zone) => zone.faction === faction.id && content.zones[zone.type].headquarters) }))
+    .filter(({ home }) => home !== undefined)
+    .map(({ faction, home }) => ({ faction, field: turnsField(state, content, { id: null, type: capturer, faction: null, x: home.x, y: home.y }) }));
+  const zones = list.map((zone) => {
+    const turns = Object.fromEntries(fields.map(({ faction, field }) => [faction, field.get(zone.y * width + zone.x) ?? null]));
+    const reached = Object.values(turns).filter((value) => value !== null);
+    const best = Math.min(...reached);
+    return {
+      x: zone.x,
+      y: zone.y,
+      type: zone.type,
+      turns,
+      nearest: reached.length === 0 ? [] : Object.keys(turns).filter((faction) => turns[faction] === best),
+    };
+  });
+  return zones;
+}
+
+// Des zones comptées par type, dans l'ordre du contenu, les types absents
+// omis. -> [{ type, count }].
+function countByType(content, zones) {
+  return Object.keys(content.zones)
+    .map((type) => ({ type, count: zones.filter((zone) => zone.type === type).length }))
+    .filter(({ count }) => count > 0);
 }
 
 // La distance de `from` à `to` : { cells, models }.
