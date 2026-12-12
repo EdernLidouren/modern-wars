@@ -427,6 +427,8 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Une unité qui n'a plus que « Passer le tour » à faire sort d'elle-même du cycle des
   unités et du menu de fin de tour, et sa case dit « rien à faire » ; elle y revient
   dès qu'une action s'offre à elle.
+- Nouvelle carte classique, pic royal, à quatre factions, importée de l'ancien portage
+  par un nouvel outil, `tools/import-awcm.js`, qui convertit ses cartes à notre format.
 - Le recrutement de l'IA : la doctrine se ramène aux groupes que la faction peut
   recruter, et plus à ceux de la zone ; une zone ne recrute plus un type dont l'armée
   n'a pas besoin. L'aéroport n'achète plus un avion à chaque fonds disponible. La

@@ -18,11 +18,12 @@ data/maps/
     passes.json
     archipelago.json
     crossroads.json
+    royal_peak.json   # pic royal, importée de l'ancien portage
     test.json         # la carte de test
     regions.json      # la carte d'analyse : une île, une vallée, des mers séparées
 ```
 
-Les quatre premières sont les vraies cartes du mode classique, chacune symétrique,
+Les cinq premières sont les vraies cartes du mode classique, chacune symétrique,
 pour qu'aucune faction n'ait l'avantage du terrain, et chacune avec son problème à
 résoudre, de la plus simple à la plus exigeante. Elles servent aussi à éprouver l'IA
 (`doc/ai.md`) :
@@ -33,6 +34,11 @@ résoudre, de la plus simple à la plus exigeante. Elles servent aussi à éprou
 | deux cols (`passes`) | 24 × 14 | 2 | une crête franchie par deux routes, des falaises que même l'infanterie évite, et devant chaque base une rivière que les véhicules ne passent que par un pont : deux goulots |
 | archipel (`archipelago`) | 22 × 16 | 2 | une île par faction, trois îles à prendre : rien ne se gagne sans transport |
 | carrefour (`crossroads`) | 24 × 24 | 4 | une route en anneau autour d'un lac, plusieurs fronts à la fois |
+| pic royal (`royal_peak`) | 15 × 15 | 4 | importée de l'ancien portage, symétrique par quart de tour : aucune unité au départ, une base par faction, quatre aéroports et cinq tours de communication à prendre, l'une au centre, sans mer |
+
+Les cartes de l'ancien portage s'importent par `tools/import-awcm.js` (`doc/tools.md`) ;
+pic royal est la première, une référence pour juger l'IA : l'utilisateur sait ce
+qu'une partie moyenne y donne.
 
 Une carte s'écrit en entier, pas à la main dans l'éditeur ; un générateur peut la
 dessiner en caractères puis la compléter par symétrie, et `tools/analyze-map.js` en

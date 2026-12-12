@@ -48,6 +48,23 @@ partie, les distances depuis le QG de la première faction ; `--as red` la dit v
 la faction rouge, depuis son QG. `node tools/map-overview.js
 crossroads` pour certaines cartes seulement.
 
+## Importer une ancienne carte : `node tools/import-awcm.js`
+
+Les cartes de l'ancien portage (`.awcm`, le YAML de son éditeur, rangées par
+l'utilisateur dans `dev/content/maps/`) se convertissent à notre format :
+`node tools/import-awcm.js dev/content/maps/pic_royal.awcm royal_peak` écrit
+`data/maps/classic/royal_peak.json` (`--print` l'affiche sans l'écrire). L'outil lit
+la grille (une case absente est une plaine, comme dans l'ancien moteur), les zones et
+leur faction (0 : neutre), les unités de départ, le nombre de factions, les alliances
+(une alliance d'au moins deux factions devient une équipe, `gold`, `silver`..., dans
+l'ordre) et le brouillard ; il laisse les commandants, la météo et les fonds, qui ne
+sont pas à notre échelle. Les identifiants gardent leur nom, sauf ceux de
+`RENAMED_TILES` (la base militaire devient `base`, les hauts-fonds `beach`) et de
+`RENAMED_UNITS` ; un identifiant sans correspondance arrête l'import en le nommant,
+plutôt que d'être deviné. La carte écrite est validée comme au chargement du jeu. Il
+reste à ajouter son identifiant à `data/maps/classic/index.json` et son nom aux textes
+(`doc/maps.md`), ce que l'outil rappelle. Les seize cartes rangées passent toutes.
+
 ## Le journal de l'IA : `node tools/ai-journal.js`
 
 Ce que chaque faction verrait, craindrait et viserait au début d'une partie, d'après
