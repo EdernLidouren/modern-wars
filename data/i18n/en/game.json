@@ -51,7 +51,7 @@
   "game.capture.taken": "{zone} at {coordinate} now belongs to the {faction}!",
   "game.cargo": "carrying {units, list}",
   "game.cell": "{ground} at {coordinate}{fog, select, yes {, fog} other {}}",
-  "game.cell_occupied": "{unit} at {coordinate}, {ground}{hidden, select, yes {, stealth} other {}}{loaded, select, yes {, {cargo}} other {}}{status, select, moved {, moved} interrupted {, move interrupted} passed {, turn skipped} done {, done} other {}}",
+  "game.cell_occupied": "{unit} at {coordinate}, {ground}{hidden, select, yes {, stealth} other {}}{loaded, select, yes {, {cargo}} other {}}{status, select, moved {, moved} interrupted {, move interrupted} passed {, turn skipped} done {, done} idle {, nothing to do} other {}}",
   "game.confirm.attack": "Attack? {forecast}.",
   "game.confirm.deploy": "Deploy: {unit}, at {coordinate}?",
   "game.confirm.flare": "Fire a flare at {coordinate}?",

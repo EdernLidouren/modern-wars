@@ -81,7 +81,9 @@ Le mode par défaut, table `map`.
     (« infanterie rouge 1 en A - 1, plaine, déplacement fait », « ..., déplacement
     interrompu » (`doc/rules.md`/"Vocabulaire"), « ..., tour passé »,
     « ..., tour fini »). Le son de refus signale déjà, dès l'arrivée sur la case, une
-    unité qui ne peut plus agir.
+    unité qui ne peut plus agir. « ..., rien à faire » : une unité qui n'a plus que
+    « Passer le tour » à son menu, déplacée ou non (`core/turn.js`/`hasSomethingToDo`) ;
+    elle n'est plus en attente (voir plus bas), sans avoir passé son tour.
 
   Ce qui occupe la case vient en premier : en parcourant vite la carte, c'est ce qui
   s'entend avant d'être coupé. Le même modèle sert partout, en visant une case, dans
@@ -111,7 +113,8 @@ Le mode par défaut, table `map`.
   - ailleurs (case vide) : rien, le son de refus seul, sans annonce. La case vient
     d'être dite en y arrivant (Retour arrière la redit).
 - **Virgule et deux-points** : désignent l'unité en attente précédente ou suivante (ni
-  finie ni passée), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en
+  finie ni passée, et avec autre chose à faire que passer son tour :
+  `core/turn.js`/`unitsWithSomethingToDo`), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en
   est), à partir de l'unité déjà désignée, ou de la case du curseur s'il n'y en a pas
   encore ce tour. Elles disent sa case, SANS bouger le curseur. Au bout de la liste, on
   repart de l'autre bout, avec le son `wrap` et l'étoile.
@@ -127,6 +130,11 @@ Le mode par défaut, table `map`.
   ce tour. », avec le son de refus. Touches provisoires, choisies sur un clavier
   AZERTY, où elles se suivent : en QWERTY, les deux-points demandent Maj et ne
   répondent pas.
+- **Rien à faire** : une unité qui n'a plus que « Passer le tour » à son menu sort du
+  cycle et du menu de fin de tour, d'elle-même : la faire passer à la main ne serait
+  qu'une corvée. Rien ne s'en écrit dans l'état : la liste se recalcule à chaque
+  touche, et l'unité y revient dès qu'un geste lui ouvre une action (un ennemi à
+  portée, un transport à côté). Entrée sur elle ouvre toujours son menu.
 - **Les touches d'information** (Retour arrière, F, V, A, S, D, L, W, B, T, R) : voir
   « Informations ». **Espace** : la fiche de la case, voir « Les fiches ».
 - **Espace informe, Entrée agit**, partout : sur la carte, en visant, et dans le menu de

@@ -12,6 +12,7 @@ import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
 import { zoneAt, captureThreshold, areAllied, MAX_INTEGRITY } from "../core/game.js";
 import { visibleUnits, canSee, knownFaction } from "../core/visibility.js";
+import { hasSomethingToDo } from "../core/turn.js";
 
 // « infanterie rouge 2 » : le nom de l'unité accordé à la couleur de sa
 // faction (doc/content.md/"Nommer par la couleur de faction"), puis son
@@ -124,14 +125,24 @@ export function cellText(state, content, x, y) {
   return unitCellText(state, content, unit);
 }
 
+// Où en est une unité de la faction qui joue, dit sur sa case : celui de
+// unitProgress, sauf pour une unité en attente qui n'a rien d'autre à faire
+// que passer son tour (core/turn.js/hasSomethingToDo) : « rien à faire »,
+// qui dit pourquoi elle est sortie du cycle des unités et du menu de fin de
+// tour.
+function cellStatus(state, content, unit) {
+  const progress = unitProgress(unit);
+  if (progress === "passed" || progress === "done") return progress;
+  return hasSomethingToDo(state, content, unit.id) ? progress : "idle";
+}
+
 // Une unité que voit la faction qui joue, dite comme sur sa case (voir
 // cellText) : « tank léger vert 1 (70 %) en C - 4, forêt ». Pour nommer une
 // unité précise, quand la case pourrait en dire une autre.
 export function unitCellText(state, content, unit) {
   const ground = groundText(state, content, unit.x, unit.y);
   const coordinate = coordinateOf(state, unit.x, unit.y);
-  const progress = unitProgress(unit);
-  const status = unit.faction === state.currentFaction ? progress : "ready";
+  const status = unit.faction === state.currentFaction ? cellStatus(state, content, unit) : "ready";
   // « furtivité » : seules les unités de son camp peuvent l'être ici, une
   // unité ennemie furtive ne se voit pas (core/visibility.js).
   const cargo = areAllied(state, unit.faction, state.currentFaction) ? unit.cargo.map((carried) => withIntegrity(unitName(carried), carried)) : [];

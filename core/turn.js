@@ -921,6 +921,24 @@ export function unitsAbleToAct(state) {
   return state.units.filter((unit) => unit.faction === state.currentFaction && unit.status !== "done" && !unit.passed);
 }
 
+// Celles qui ont encore quelque chose à faire : en attente
+// (unitsAbleToAct), avec au moins une action autre que passer leur tour.
+// Une unité arrivée là où rien ne s'offre à elle n'en est pas, ni une unité
+// prête qui ne peut ni bouger ni agir : la faire passer à la main ne serait
+// qu'une corvée. Rien ne s'écrit dans l'état : la liste se recalcule à
+// chaque fois, et une unité y revient d'elle-même quand un geste lui ouvre
+// une action (un ennemi à portée, un transport à côté).
+export function unitsWithSomethingToDo(state, content) {
+  return unitsAbleToAct(state).filter((unit) => hasSomethingToDo(state, content, unit.id));
+}
+
+// L'unité `unitId` a-t-elle une action à faire autre que passer son tour ?
+// Faux pour une unité qui a fini ou passé son tour, d'une autre faction que
+// celle qui joue, ou inconnue (availableActions n'en propose aucune).
+export function hasSomethingToDo(state, content, unitId) {
+  return availableActions(state, content, unitId).some((action) => action !== "pass");
+}
+
 // Les factions `factionIds` perdent (doc/rules.md/"Victoire et défaite") :
 // marquées vaincues, leurs unités retirées, leurs zones neutres avec
 // l'intégrité qu'elles avaient, un quartier général changé en son type de

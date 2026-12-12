@@ -68,7 +68,7 @@ import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, attackableZones, zoneForecast, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
-import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, fireFlare, deployUnit, endTurn, availableActions, unitsAbleToAct } from "../core/turn.js";
+import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, fireFlare, deployUnit, endTurn, availableActions, unitsAbleToAct, unitsWithSomethingToDo } from "../core/turn.js";
 import { embarkTargets, unloadOptions, launchOptions } from "../core/transport.js";
 import { flareTargets } from "../core/flares.js";
 import { deployOptions } from "../core/deploy.js";
@@ -115,11 +115,13 @@ const MOVES = {
 // d'interface (doc/audio.md/"Sons à fournir").
 const STOP_SOUNDS = { arrived: "select", interrupted: "block", ambushed: "refusal", blocked: "cancel" };
 
-// Les unités de la faction qui joue encore en attente (core/turn.js/
-// unitsAbleToAct), dans l'ordre de lecture : celui du cycle des unités et du
-// menu de fin de tour.
-function waitingUnits(state) {
-  return byReadingOrder(unitsAbleToAct(state));
+// Les unités de la faction qui joue encore en attente ET qui ont quelque
+// chose à faire (core/turn.js/unitsWithSomethingToDo), dans l'ordre de
+// lecture : celui du cycle des unités et du menu de fin de tour. Une unité
+// qui n'a plus que « Passer le tour » n'y figure pas : sa case dit « rien à
+// faire ».
+function waitingUnits(state, content) {
+  return byReadingOrder(unitsWithSomethingToDo(state, content));
 }
 
 // Les dégâts reçus par une unité, pour le compte rendu d'une attaque :
@@ -300,7 +302,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     ui.cursor = ui.cursors[state.currentFaction] ?? { x: 0, y: 0 };
     ui.cursorOwner = state.currentFaction;
     ui.picked = null;
-    const first = waitingUnits(state)[0];
+    const first = waitingUnits(state, content)[0];
     if (first && pref("turnStartCursor")) {
       ui.cursor = { x: first.x, y: first.y };
       return;
@@ -1261,7 +1263,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // de la liste, elle repart de l'autre bout, avec le son « wrap » et
   // l'étoile, comme un menu qui boucle.
   function cycleWaitingUnit(state, direction) {
-    const waiting = waitingUnits(state);
+    const waiting = waitingUnits(state, content);
     if (refuseNoWaitingUnit(waiting)) return;
     const { unit, wrapped } = nextWaitingUnit(state, waiting, direction);
     pick(unit);
@@ -1285,7 +1287,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       announce(currentLine(state), { assertive: true });
       return;
     }
-    const waiting = waitingUnits(state);
+    const waiting = waitingUnits(state, content);
     if (refuseNoWaitingUnit(waiting)) return;
     const picked = pickedSpot(state) && waiting.find((unit) => unit.id === ui.picked.id);
     const unit = picked ?? nextWaitingUnit(state, waiting, 1).unit;
@@ -1298,7 +1300,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // désignée, ET le curseur y va, avec sa case. Au bout de la liste, l'autre
   // bout, avec le son « wrap » et l'étoile, comme virgule et deux-points.
   function jumpToWaitingUnit(state, direction) {
-    const waiting = waitingUnits(state);
+    const waiting = waitingUnits(state, content);
     if (refuseNoWaitingUnit(waiting)) return;
     const { unit, wrapped } = nextWaitingUnit(state, waiting, direction);
     pick(unit);
@@ -1762,7 +1764,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // joueur a coupé le menu de fin de tour : le tour se finit tout de suite.
   // Sinon : le menu de fin de tour.
   function requestEndTurn() {
-    const waiting = waitingUnits(getSession());
+    const waiting = waitingUnits(getSession(), content);
     if (waiting.length === 0 || !pref("endTurnReview")) {
       if (!endTurnNow()) revealSelf();
       return;

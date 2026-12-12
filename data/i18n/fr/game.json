@@ -51,7 +51,7 @@
   "game.capture.taken": "{zone} en {coordinate} appartient désormais à la {faction} !",
   "game.cargo": "transporte {units, list}",
   "game.cell": "{ground} en {coordinate}{fog, select, yes {, brouillard} other {}}",
-  "game.cell_occupied": "{unit} en {coordinate}, {ground}{hidden, select, yes {, furtivité} other {}}{loaded, select, yes {, {cargo}} other {}}{status, select, moved {, déplacement fait} interrupted {, déplacement interrompu} passed {, tour passé} done {, tour fini} other {}}",
+  "game.cell_occupied": "{unit} en {coordinate}, {ground}{hidden, select, yes {, furtivité} other {}}{loaded, select, yes {, {cargo}} other {}}{status, select, moved {, déplacement fait} interrupted {, déplacement interrompu} passed {, tour passé} done {, tour fini} idle {, rien à faire} other {}}",
   "game.confirm.attack": "Attaquer ? {forecast}.",
   "game.confirm.deploy": "Déployer : {unit}, en {coordinate} ?",
   "game.confirm.flare": "Tirer une fusée éclairante en {coordinate} ?",

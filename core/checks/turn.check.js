@@ -5,7 +5,7 @@
 // (`node tools/run-checks.js turn`).
 
 import { RULES } from "../../config/rules.js";
-import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct, writeNotes } from "../turn.js";
+import { moveUnit, passUnit, attackUnit, endTurn, availableActions, unitsAbleToAct, unitsWithSomethingToDo, writeNotes } from "../turn.js";
 import { createGame, validateGameState, unitById, winningTeam } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -312,6 +312,14 @@ export default function checkTurn(run) {
     run.same("à jouer : une unité qui a passé son tour n'en est plus", [1], unitsAbleToAct(passUnit(moved, 2).state).map((unit) => unit.id));
     run.same("à jouer : une unité finie n'en est plus", [1], unitsAbleToAct(finished(start, 2)).map((unit) => unit.id));
     run.same("à jouer : une unité déplacée en est encore", [1, 2], unitsAbleToAct(moved).map((unit) => unit.id));
+    // Quelque chose à faire : une action autre que passer son tour.
+    const toDo = (state) => unitsWithSomethingToDo(state, content).map((unit) => unit.id);
+    run.same("à faire : les deux unités prêtes", [1, 2], toDo(start));
+    run.same("à faire : déplacée sans rien autour, plus rien", [1], toDo(moved));
+    run.same("à faire : prête mais sans case où aller, rien", [], toDo(blocked()).filter((id) => id === 1));
+    run.same("à faire : déplacée au contact d'un ennemi, encore", [1], toDo(closed).filter((id) => id === 1));
+    const struck = attackUnit(closed, content, 1, 2).state;
+    run.same("à faire : l'attaque jouée, plus rien", [], toDo(struck).filter((id) => id === 1));
   });
 
   run.section("déterminisme", () => {

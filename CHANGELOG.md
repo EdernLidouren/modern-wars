@@ -424,6 +424,9 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
   unité trop chère fait entendre le son de refus dès qu'on y arrive.
 - Radar (E) et menaces (X) : chaque résultat dit sa case ; X tait les armes, que le
   menu de Maj+X garde.
+- Une unité qui n'a plus que « Passer le tour » à faire sort d'elle-même du cycle des
+  unités et du menu de fin de tour, et sa case dit « rien à faire » ; elle y revient
+  dès qu'une action s'offre à elle.
 - Scanner : chaque faction garde sa sélection d'un tour à l'autre, et ce qui disparaît
   laisse la place au plus proche : le même élément, sinon la même sous-catégorie, sinon
   la même catégorie.
