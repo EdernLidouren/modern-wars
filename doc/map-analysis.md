@@ -244,7 +244,9 @@ d'ensemble") et que l'IA pourra lire :
   à égale distance de deux bases, irait au premier secteur venu, la course dit
   l'égalité.
 - **Les distances** (`sectorDistance`), du QG de la faction qui regarde à chaque autre
-  secteur ; aucune avant la partie (sans faction), ni pour le secteur de ce QG :
+  secteur ; avant la partie, sans faction qui regarde, du QG de la première faction en
+  jeu, la question de qui choisit une carte (`from` dit laquelle) ; aucune pour le
+  secteur de ce QG :
   - **en cases**, à vol d'oiseau (la mesure des portées) : l'ordre de grandeur, ce que
     voit d'abord un voyant ;
   - **en tours**, pour chaque modèle de `config/analysis.js`/`models` : l'infanterie,

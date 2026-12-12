@@ -270,6 +270,7 @@
   },
   "overview.sector_at": "{sector}, at {coordinate}",
   "overview.sector_far": "{sector}, {cells, plural, one {# cell} other {# cells}} away",
+  "overview.sector_far_from": "{sector}, {cells, plural, one {# cell} other {# cells}} away from {headquarters}",
   "overview.sectors": "{count, plural, one {One sector} other {# sectors}}, around headquarters and recruiting zones",
   "overview.shape": "Shape",
   "overview.shared_sector": "Shared sector, {area}",

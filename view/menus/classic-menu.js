@@ -1,6 +1,6 @@
 // LE MODE CLASSIQUE — la liste de ses cartes, puis la configuration de la
 // partie sur la carte choisie (doc/interface.md/"Commencer une partie") :
-// une entrée par faction, qui résume ses réglages et ouvre son sous-menu,
+// la vue d'ensemble de la carte (view/overview.js), une entrée par faction, qui résume ses réglages et ouvre son sous-menu,
 // puis le brouillard, le revenu de base, « Annuler » et « Commencer la
 // partie », en dernier.
 //
@@ -18,6 +18,11 @@ import { openConfirmation } from "./confirmation.js";
 import { playMenuSound } from "../menu-sounds.js";
 import { hasSave } from "../save-storage.js";
 import { RULES } from "../../config/rules.js";
+import { gameFromMap } from "../../core/setup.js";
+import { accessRegions } from "../../core/regions.js";
+import { passages } from "../../core/passages.js";
+import { overviewLines } from "../overview.js";
+import { makeHeadingMenuScreen } from "../heading-menu.js";
 
 // `maps` : les cartes classiques, [{ id, map }], dans l'ordre de leur liste ;
 // `content` : le registre ; `startGame(map, setup)` : lance la partie (main.js).
@@ -54,6 +59,29 @@ function openSetup({ id, map, content, startGame }) {
       teamName: faction.team === null ? "" : t(`team.${faction.team}.name`),
     };
   };
+  // L'analyse de la carte, d'avance : une demi-seconde sur une grande
+  // carte, qu'on attend volontiers en la choisissant, pas en ouvrant sa vue
+  // d'ensemble. Elle ne dépend que du terrain et du type des zones : les
+  // couleurs choisies ensuite n'y changent rien.
+  const preview = gameFromMap(map, content);
+  const analysis = accessRegions(preview, content);
+  const cached = { analysis, passages: passages(preview, content, analysis) };
+  // La vue d'ensemble, avant la partie : sans « vous », les distances
+  // depuis le QG de la première faction, aux couleurs choisies. Sans les
+  // équipes choisies : une configuration à une seule équipe, refusée au
+  // départ (setupProblem), ne ferait pas de partie à décrire.
+  function openOverview() {
+    const colors = defaultSetup(map, content);
+    const state = gameFromMap(map, content, { ...colors, factions: colors.factions.map((faction, i) => ({ ...faction, color: setup.factions[i].color })) });
+    const lines = overviewLines(state, content, null, cached);
+    const menu = {
+      title: "overview.title",
+      closable: true,
+      entries: lines.map((line) => ({ label: "game.entry", labelParams: { text: line.text } })),
+    };
+    pushScreen(makeHeadingMenuScreen(menu, lines.flatMap((line, i) => (line.heading ? [i] : [])), t));
+  }
+
   const factionEntries = setup.factions.map((_, index) => ({
     label: "menu.setup.faction",
     labelParams: summary(index),
@@ -81,6 +109,7 @@ function openSetup({ id, map, content, startGame }) {
     titleParams: { name: t(`map.classic.${id}.name`) },
     closable: true,
     entries: [
+      { label: "menu.setup.overview", descriptionKey: "menu.setup.overview.description", onActivate: openOverview },
       ...factionEntries,
       {
         kind: "toggle",

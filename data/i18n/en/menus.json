@@ -50,6 +50,8 @@
   "menu.setup.fog.description": "Cells outside the sight of your zones and units are hidden.",
   "menu.setup.no_human": "Cannot start: no faction is played by a player.",
   "menu.setup.one_team": "Cannot start: all factions are in the same team.",
+  "menu.setup.overview": "Map overview",
+  "menu.setup.overview.description": "Its shape, landscape, neutral zones and sectors, with their distances to the HQ of faction 1. In game, the M key tells it from your HQ.",
   "menu.setup.start": "Start the game",
   "menu.setup.team": "Team",
   "menu.setup.team.description": "Factions in the same team are allies: they share their sight and do not attack each other. Alone, the faction is a team of its own.",

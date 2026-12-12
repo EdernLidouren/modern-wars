@@ -53,6 +53,9 @@ function board(rows, zones = []) {
   );
 }
 
+// La vue d'ensemble avec les types d'unité de ce contenu.
+const overviewOf = (state, options = {}) => mapOverview(state, content, { capturer: "grunt", models: ["grunt", "jet"], ...options });
+
 const sectorKeys = (state, options) => sectorsOf(state, content, undefined, { locomotion: "foot", ...options }).sectors.map((sector) => sector.key);
 
 export default function checkOverview(run) {
@@ -99,7 +102,7 @@ export default function checkOverview(run) {
 
   run.section("la vue d'ensemble", () => {
     const state = board([".........", ".........", "........."], [["keep", 0, 1, "red"], ["camp", 1, 1, "red"], ["town", 4, 1], ["camp", 7, 1, "green"], ["keep", 8, 1, "green"]]);
-    const overview = mapOverview(state, content, { capturer: "grunt" });
+    const overview = overviewOf(state, { capturer: "grunt" });
     run("la taille", "9x3", `${overview.width}x${overview.height}`);
     run("les factions en jeu", 2, overview.factions);
     run.same("la symétrie : les deux miroirs, la rangée des zones au milieu", { kind: "mirrors", exact: true }, overview.symmetry);
@@ -109,14 +112,14 @@ export default function checkOverview(run) {
     run.same("ses ancres, avec leur propriétaire", [{ x: 0, y: 1, type: "keep", owner: "red" }, { x: 1, y: 1, type: "camp", owner: "red" }], overview.sectors[0].anchors);
     // Un secteur sans QG : la région du centre de ses ancres.
     const lone = board(["...........", "...........", "..........."], [["keep", 0, 1, "red"], ["camp", 4, 2], ["camp", 6, 2], ["keep", 10, 1, "green"]]);
-    run.same("sans QG : le centre de ses ancres", ["west", "east", "south"], mapOverview(lone, content, { capturer: "grunt" }).sectors.map((sector) => sector.area));
-    run.same("une base neutre", [null], mapOverview(lone, content, { capturer: "grunt" }).sectors[2].owners);
+    run.same("sans QG : le centre de ses ancres", ["west", "east", "south"], overviewOf(lone, { capturer: "grunt" }).sectors.map((sector) => sector.area));
+    run.same("une base neutre", [null], overviewOf(lone, { capturer: "grunt" }).sectors[2].owners);
   });
 
   run.section("les distances", () => {
     const models = ["grunt", "jet"];
     const plain = board([".........", ".........", "........."], [["keep", 0, 1, "red"], ["camp", 1, 1, "red"], ["keep", 8, 1, "green"]]);
-    const seen = mapOverview(plain, content, { viewer: "red", models });
+    const seen = overviewOf(plain, { viewer: "red", models });
     run.same("rien pour le secteur de son QG", null, seen.sectors[0].distance);
     run.same("le secteur se mesure depuis son QG", { x: 8, y: 1 }, seen.sectors[1].seat);
     run("en cases, à vol d'oiseau", 8, seen.sectors[1].distance.cells);
@@ -125,39 +128,46 @@ export default function checkOverview(run) {
       [{ type: "grunt", turns: 3, reason: null, passages: [] }, { type: "jet", turns: 2, reason: null, passages: [] }],
       seen.sectors[1].distance.models
     );
-    run.same("sans faction qui regarde : aucune distance", [null, null], mapOverview(plain, content, { models }).sectors.map((sector) => sector.distance));
+    const before = overviewOf(plain, { models });
+    run("vue par une faction : d'elle", "red", seen.from);
+    run.same("sans faction qui regarde : depuis la première en jeu", ["red", null, 8], [before.from, before.sectors[0].distance, before.sectors[1].distance.cells]);
+    plain.factions[0].defeated = true;
+    run.same("la première battue : la suivante", ["green", 8, null], (() => {
+      const after = overviewOf(plain, { models });
+      return [after.from, after.sectors[0].distance.cells, after.sectors[1].distance];
+    })());
     // Deux terres reliées par une case : le passage se dit par la case où
     // le chemin y entre, son entrée ouest.
     const bridge = board(["....~....", ".........", "....~...."], [["keep", 0, 1, "red"], ["keep", 8, 1, "green"]]);
-    const crossing = mapOverview(bridge, content, { viewer: "red", models }).sectors[1].distance.models;
+    const crossing = overviewOf(bridge, { viewer: "red", models }).sectors[1].distance.models;
     run.same("les passages que le chemin emprunte", [[{ x: 3, y: 1 }], []], crossing.map((model) => model.passages));
     const strait = board(["....~....", "....~....", "....~...."], [["keep", 0, 1, "red"], ["keep", 8, 1, "green"]]);
     run.same(
       "de l'eau entre les deux : un transport, sauf par les airs",
       ["grunt:null:region", "jet:2:null"],
-      mapOverview(strait, content, { viewer: "red", models }).sectors[1].distance.models.map((model) => `${model.type}:${model.turns}:${model.reason}`)
+      overviewOf(strait, { viewer: "red", models }).sectors[1].distance.models.map((model) => `${model.type}:${model.turns}:${model.reason}`)
     );
     run.same("les modèles du réglage existent dans le contenu du jeu", [], [...ANALYSIS.models, ANALYSIS.capturer].filter((type) => !(type in CONTENT.units)));
-    run("un modèle inconnu du contenu : refusé", true, throws(() => mapOverview(plain, content, { viewer: "red", models: ["ghost"] })));
+    run("un modèle inconnu du contenu : refusé", true, throws(() => overviewOf(plain, { viewer: "red", models: ["ghost"] })));
   });
 
   run.section("les zones neutres", () => {
     const race = board([".........", ".........", "........."], [["keep", 0, 1, "red"], ["keep", 8, 1, "green"], ["town", 6, 0], ["town", 2, 1], ["town", 4, 1], ["camp", 4, 2, "green"]]);
-    const { neutral } = mapOverview(race, content, { capturer: "grunt" });
+    const { neutral } = overviewOf(race, { capturer: "grunt" });
     run.same("par type, sans les zones qui ont un propriétaire", [{ type: "town", count: 3 }], neutral.counts);
     run.same("dans l'ordre de lecture", ["6,0", "2,1", "4,1"], neutral.zones.map((zone) => `${zone.x},${zone.y}`));
     run.same("les tours à pied depuis chaque QG", { red: 3, green: 1 }, neutral.zones[0].turns);
     run.same("le QG le plus proche, ou les deux à égalité", [["green"], ["red"], ["red", "green"]], neutral.zones.map((zone) => zone.nearest));
     // Une ville sur une île : aucun QG ne l'atteint à pied.
     const island = board(["...~~~...", "...~.~...", "...~~~..."], [["keep", 0, 1, "red"], ["town", 4, 1], ["keep", 8, 1, "green"]]);
-    const [far] = mapOverview(island, content, { capturer: "grunt" }).neutral.zones;
+    const [far] = overviewOf(island, { capturer: "grunt" }).neutral.zones;
     run.same("hors d'atteinte à pied : aucun QG", [{ red: null, green: null }, []], [far.turns, far.nearest]);
     run.same("une faction battue ne court plus", ["red"], (() => {
       const beaten = board([".........", ".........", "........."], [["keep", 0, 1, "red"], ["keep", 8, 1, "green"], ["town", 4, 1]]);
       beaten.factions[1].defeated = true;
-      return Object.keys(mapOverview(beaten, content, { capturer: "grunt" }).neutral.zones[0].turns);
+      return Object.keys(overviewOf(beaten, { capturer: "grunt" }).neutral.zones[0].turns);
     })());
-    run.same("sans zone neutre : rien", { counts: [], zones: [] }, mapOverview(board(["...", "..."]), content).neutral);
+    run.same("sans zone neutre : rien", { counts: [], zones: [] }, overviewOf(board(["...", "..."])).neutral);
   });
 
   run.section("le paysage", () => {

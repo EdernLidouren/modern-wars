@@ -129,16 +129,21 @@ function headquartersName(faction, viewer) {
   return t("overview.faction_headquarters", { headquarters: t(`faction.${faction}.member`, { noun: nameRef("overview.headquarters.name") }) });
 }
 
-// Les secteurs, ceux de `viewer` d'abord, puis les autres dans leur ordre :
+// Les secteurs, ceux de `viewer` (avant la partie, de la première faction)
+// d'abord, puis les autres dans leur ordre :
 // un en-tête chacun, avec sa distance en cases au QG de `viewer`
-// (« Secteur bleu, nord-est, à 21 cases ») ; puis cette distance en tours,
+// (« Secteur bleu, nord-est, à 21 cases », « …, à 21 cases du QG rouge »
+// avant la partie) ; puis cette distance en tours,
 // une ligne par modèle (« Tank léger : 4 tours, par le passage en F - 8. »),
 // dans la suite de l'en-tête ; puis une ligne par ancre (« Quartier général
 // en U - 2 »). Une ancre se dit avec sa couleur seulement quand elle n'est
 // pas celle du secteur.
 function sectorLines(state, content, overview, viewer) {
   const named = overview.sectors.map((sector) => ({ sector, owner: sectorOwner(content, sector) }));
-  const ordered = [...named.filter(({ owner }) => viewer !== null && owner === viewer), ...named.filter(({ owner }) => viewer === null || owner !== viewer)];
+  // D'abord ceux de la faction d'où se mesurent les distances : `viewer`,
+  // ou avant la partie la première.
+  const lead = viewer ?? overview.from;
+  const ordered = [...named.filter(({ owner }) => lead !== null && owner === lead), ...named.filter(({ owner }) => lead === null || owner !== lead)];
   // Deux secteurs du même nom (un port à l'écart de sa base, dans la même
   // région) se distinguent par la case de leur première ancre.
   const titles = ordered.map(({ sector, owner }) => sectorTitle(sector, owner, viewer));
@@ -147,7 +152,13 @@ function sectorLines(state, content, overview, viewer) {
     const twin = titles.filter((title) => title === titles[i]).length > 1;
     const [first] = sector.anchors;
     const title = twin ? t("overview.sector_at", { sector: titles[i], coordinate: coordinateOf(state, first.x, first.y) }) : titles[i];
-    lines.push({ text: sector.distance ? t("overview.sector_far", { sector: title, cells: sector.distance.cells }) : title, heading: true });
+    // Vue par une faction, la distance part de son QG et va sans dire ;
+    // avant la partie, elle part du QG de la première faction, et se dit.
+    const far = () =>
+      overview.from === viewer
+        ? t("overview.sector_far", { sector: title, cells: sector.distance.cells })
+        : t("overview.sector_far_from", { sector: title, cells: sector.distance.cells, headquarters: headquartersName(overview.from, viewer) });
+    lines.push({ text: sector.distance ? far() : title, heading: true });
     for (const model of sector.distance?.models ?? []) lines.push({ text: modelText(state, model) });
     // Le QG d'abord : c'est lui qu'on cherche ; puis les autres dans
     // l'ordre de lecture.

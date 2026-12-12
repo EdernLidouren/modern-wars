@@ -17,6 +17,12 @@ Depuis le menu principal, « Mode classique » liste ses cartes
 « Plaine rase, 2 factions, 14 sur 10. » Entrée sur une carte ouvre la configuration de
 la partie (`doc/maps.md`/"La configuration"), titrée par son nom :
 
+- **« Vue d'ensemble de la carte »**, en premier : la même que M en partie ("La vue
+  d'ensemble"), sans « vous » : les secteurs de la faction 1 d'abord, les distances
+  depuis son QG, dites avec lui (« Secteur bleu, est, à 26 cases du QG rouge »), la
+  course aux zones neutres QG par QG, aux couleurs choisies. L'analyse de la carte se
+  calcule en la choisissant (une demi-seconde sur le carrefour), pas en ouvrant sa vue
+  d'ensemble ;
 - **une entrée par faction**, qui résume ses réglages : « Faction 1 : rouge, joueur,
   seule. » Entrée ouvre son sous-menu, réglé avec gauche et droite :
   - **couleur** : les couleurs de la palette, sans celles des autres factions (deux
@@ -300,7 +306,8 @@ quartier général en 2 tours ? »
 
 ## La vue d'ensemble
 
-**M** ouvre « Vue d'ensemble » (`view/overview.js`), un menu à en-têtes : ce qu'un
+**M** ouvre « Vue d'ensemble » (`view/overview.js`), un menu à en-têtes, aussi
+ouvert avant la partie depuis sa configuration ("Commencer une partie") : ce qu'un
 joueur voyant saisit d'un coup d'œil en ouvrant la carte (`doc/map-analysis.md`/"La vue
 d'ensemble"). Une ligne, un fait, deux ou trois chiffres au plus : Tab et Maj+Tab
 sautent d'en-tête en en-tête pour l'essentiel, les flèches descendent dans le détail.

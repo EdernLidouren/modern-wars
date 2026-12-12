@@ -122,8 +122,11 @@ export function symmetryOf(state, { near = ANALYSIS.symmetry } = {}) {
 //                ses QG et zones qui recrutent, ou ses zones pour une île
 //                sans base ; `seat` { x, y } la case d'où il se mesure, son
 //                QG, sinon sa première ancre ; `distance` celle qui le
-//                sépare du QG de `viewer` (sectorDistance), null pour le
-//                secteur de ce QG, sans `viewer` ou sans QG à lui ;
+//                sépare du QG de `from` (sectorDistance), null pour le
+//                secteur de ce QG, ou sans ce QG ;
+//   from       : la faction d'où se mesurent les distances : `viewer`, ou
+//                sans lui (avant la partie) la première encore en jeu ;
+//                null si elle n'a pas de QG ;
 //   neutral    : { counts, zones } les zones que `viewer` sait neutres
 //                (toutes celles sans propriétaire, sans `viewer`) :
 //                `counts` [{ type, count }] par type dans l'ordre du
@@ -151,9 +154,11 @@ export function mapOverview(state, content, { viewer = null, analysis = accessRe
     .map(([type, zone], order) => ({ type, order, rank: familyRank(zone) }))
     .sort((a, b) => a.rank - b.rank || a.order - b.order)
     .map(({ type }) => ({ type, count: state.zones.filter((zone) => zone.type === type).length }));
-  // Le QG de `viewer`, d'où se mesurent les distances : le sien, il le
-  // connaît toujours.
-  const origin = viewer === null ? null : (state.zones.find((zone) => zone.faction === viewer && content.zones[zone.type].headquarters) ?? null);
+  // Le QG d'où se mesurent les distances : celui de `viewer`, qui connaît
+  // toujours le sien ; avant la partie, celui de la première faction, la
+  // question de qui choisit une carte (« à combien est l'adversaire ? »).
+  const measurer = viewer ?? state.factions.find((faction) => !faction.defeated)?.id ?? null;
+  const origin = measurer === null ? null : (state.zones.find((zone) => zone.faction === measurer && content.zones[zone.type].headquarters) ?? null);
   // Les modèles se vérifient quand ils servent : un contenu de
   // vérification n'a pas ceux du jeu.
   for (const type of origin === null ? [] : models) {
@@ -183,6 +188,7 @@ export function mapOverview(state, content, { viewer = null, analysis = accessRe
     symmetry: symmetryOf(state),
     recruiting,
     sectors,
+    from: origin === null ? null : measurer,
     neutral: { counts: countByType(content, neutral), zones: neutral },
     landscape: landscapeOf(state),
   };

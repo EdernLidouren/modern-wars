@@ -50,6 +50,8 @@
   "menu.setup.fog.description": "Les cases hors du champ de vision de vos zones et unités sont masquées.",
   "menu.setup.no_human": "Impossible de commencer : aucune faction n'est pilotée par un joueur.",
   "menu.setup.one_team": "Impossible de commencer : toutes les factions sont dans la même équipe.",
+  "menu.setup.overview": "Vue d'ensemble de la carte",
+  "menu.setup.overview.description": "Sa forme, son paysage, ses zones neutres et ses secteurs, avec leurs distances au QG de la faction 1. En partie, la touche M la dit depuis votre QG.",
   "menu.setup.start": "Commencer la partie",
   "menu.setup.team": "Équipe",
   "menu.setup.team.description": "Les factions d'une même équipe sont alliées : elles partagent leur vision et ne s'attaquent pas. Seule, la faction fait équipe à elle seule.",

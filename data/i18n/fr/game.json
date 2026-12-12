@@ -273,6 +273,7 @@
   },
   "overview.sector_at": "{sector}, en {coordinate}",
   "overview.sector_far": "{sector}, à {cells, plural, one {# case} other {# cases}}",
+  "overview.sector_far_from": "{sector}, à {cells, plural, one {# case} other {# cases}} {headquarters}",
   "overview.sectors": "{count, plural, one {Un secteur} other {# secteurs}}, autour des quartiers généraux et des zones qui recrutent",
   "overview.shape": "Forme",
   "overview.shared_sector": "Secteur partagé, {area}",
