@@ -56,6 +56,9 @@ faite d'un côté se reporte à la main de l'autre, en comparant les deux dossie
 - **L'explication propre d'une valeur de choix** (2026-12-10) : `descriptionKey` dans
   les `choices` d'un choix remplace l'explication de l'entrée et suit le nom de la
   valeur quand on y passe (`lib/menu.js`/`choiceDescriptionKey`), avec sa vérification.
+- **Les entrées indisponibles** (2026-12-12) : `unavailable` sur une entrée d'un menu
+  (`lib/menu.js`) fait jouer le son de refus quand le curseur y arrive (un achat trop
+  cher), avant d'entendre la ligne.
 
 ## Licence
 
