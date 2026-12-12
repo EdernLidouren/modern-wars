@@ -232,6 +232,14 @@ export const TUNING = {
   // `repairBelow` : l'intégrité à partir de laquelle (au plus) une unité
   // va se faire réparer sur une zone libre à sa portée.
   shelter: { slack: 2, hidden: 0.25, hideBonus: 20, repairBelow: 60 },
+  // Le réapprovisionnement (ai/supply.js). `low` : la part de sa jauge de
+  // munitions (au plus) où une unité se réapprovisionne en passant, si une
+  // source est à sa portée ce tour-ci ; à sec et sans arme secondaire, elle
+  // y va même loin. `recruitDelay` : les tours qu'ajoute à une source une
+  // zone à elle qui recrute (l'occuper prive la faction d'une recrue).
+  // `enabled` : faux, l'IA ignore ses munitions (le duel s'en sert pour
+  // mesurer ce que le réapprovisionnement apporte).
+  supply: { enabled: true, low: 0.2, recruitDelay: 2 },
   // Ce que coûte la route d'une capture : chaque tour de route au-delà du
   // premier divise la note par (1 + delay × tours de plus) ; à 0.1, une
   // zone à 9 tours garde un peu plus de la moitié de sa note.

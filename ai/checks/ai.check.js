@@ -40,6 +40,7 @@ import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
 import { needsOf, recruitTurn, gapsOf, vacanciesOf } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
+import { supplyNeed, stranded, supplyCells, supplyGoal } from "../supply.js";
 
 const content = validateContent({
   factions: { red: {}, blue: {}, yellow: {} },
@@ -125,12 +126,99 @@ export default function checkAi(run) {
   try {
     checkLayers(run);
     checkGarrison(run);
+    checkSupply(run);
   } finally {
     TUNING.posture.force = force;
   }
   checkPostures(run);
   checkSectors(run);
   checkTemper(run);
+}
+
+// Le réapprovisionnement (ai/supply.js), sur le contenu du jeu : une
+// plaine de 10 sur 3, le QG rouge en (0, 1), le bleu en (9, 1), une base
+// rouge en (1, 1), une ville rouge en (5, 2), un fantassin bleu en (9, 0) ;
+// rouge joue, à l'ordinateur. `units` : les siennes, chacune avec `ammo`
+// si on la veut autre que pleine.
+function checkSupply(run) {
+  const depot = (units) => {
+    const state = gameFromMap(
+      {
+        terrain: Array.from({ length: 3 }, () => Array(10).fill("plain")),
+        factions: [{}, {}],
+        units: [{ type: "infantry", faction: 2, x: 9, y: 0 }, ...units.map(({ type, x, y }) => ({ type, faction: 1, x, y }))],
+        zones: [
+          { type: "headquarters", x: 0, y: 1, faction: 1 },
+          { type: "headquarters", x: 9, y: 1, faction: 2 },
+          { type: "base", x: 1, y: 1, faction: 1 },
+          { type: "city", x: 5, y: 2, faction: 1 },
+        ],
+      },
+      CONTENT,
+      { factions: [{ color: "red", controller: "computer", team: null }, { color: "blue", controller: "human", team: null }], fog: false, baseIncome: 100 }
+    );
+    const ammo = new Map(units.map(({ x, y, ammo }) => [`${x},${y}`, ammo]));
+    return { ...state, units: state.units.map((unit) => (ammo.get(`${unit.x},${unit.y}`) === undefined ? unit : { ...unit, ammo: ammo.get(`${unit.x},${unit.y}`) })) };
+  };
+  const red = (state) => state.units.find((unit) => unit.faction === "red");
+
+  run.section("le réapprovisionnement : le besoin", () => {
+    const need = (type, ammo) => supplyNeed(CONTENT, red(depot([{ type, x: 3, y: 0, ammo }])));
+    run("pleine : aucun besoin", null, need("artillery", undefined));
+    run("à 1 sur 6 (20 % au plus) : à court", "low", need("artillery", 1));
+    run("à 2 sur 6 : aucun besoin", null, need("artillery", 2));
+    run("à sec : critique", "critical", need("artillery", 0));
+    run("sans munitions à manquer (le fantassin) : aucun besoin", null, need("infantry", undefined));
+    run("à sec sans arme secondaire : elle ne peut plus rien", true, stranded(CONTENT, red(depot([{ type: "artillery", x: 3, y: 0, ammo: 0 }]))));
+    run("à sec avec une arme secondaire : elle se bat encore", false, stranded(CONTENT, red(depot([{ type: "light_tank", x: 3, y: 0, ammo: 0 }]))));
+  });
+
+  run.section("le réapprovisionnement : les sources", () => {
+    const alone = depot([{ type: "artillery", x: 7, y: 0, ammo: 0 }]);
+    const view = perceive(alone, CONTENT, "red");
+    run.same(
+      "ses zones qui servent sa classe, la base marquée parce qu'elle recrute",
+      [{ x: 0, y: 1, recruits: false }, { x: 1, y: 1, recruits: true }, { x: 5, y: 2, recruits: false }],
+      supplyCells(CONTENT, view, red(alone))
+    );
+    run.same("à sec : la plus proche, la ville, ce tour-ci", { goal: { x: 5, y: 2 }, turns: 1 }, supplyGoal(CONTENT, view, red(alone)));
+    run.same("une source déjà prise par une autre : la suivante, le QG", { goal: { x: 0, y: 1 }, turns: 2 }, supplyGoal(CONTENT, view, red(alone), new Set([2 * 10 + 5])));
+    // Un génie rouge en (8, 2) la sert aussi : les cases libres à côté de
+    // lui, à 2 cases comme (7, 2), quand la ville est à 4.
+    const engineer = depot([{ type: "artillery", x: 7, y: 0, ammo: 0 }, { type: "engineer", x: 8, y: 2 }]);
+    const engineerView = perceive(engineer, CONTENT, "red");
+    run.same(
+      "un génie : les cases libres à côté de lui comptent aussi",
+      [{ x: 8, y: 1, recruits: false }, { x: 0, y: 1, recruits: false }, { x: 1, y: 1, recruits: true }, { x: 5, y: 2, recruits: false }, { x: 7, y: 2, recruits: false }, { x: 9, y: 2, recruits: false }].sort((a, b) => a.y - b.y || a.x - b.x),
+      supplyCells(CONTENT, engineerView, red(engineer))
+    );
+    run.same("à égalité de tours, la moins chère : à côté du génie", { goal: { x: 8, y: 1 }, turns: 1 }, supplyGoal(CONTENT, engineerView, red(engineer)));
+    // Une zone occupée ne la recevrait pas.
+    const busy = depot([{ type: "artillery", x: 7, y: 0, ammo: 0 }, { type: "infantry", x: 5, y: 2 }]);
+    run("une zone occupée n'en est pas une", false, supplyCells(CONTENT, perceive(busy, CONTENT, "red"), red(busy)).some(({ x, y }) => x === 5 && y === 2));
+  });
+
+  run.section("le réapprovisionnement : l'affectation et le déplacement", () => {
+    const roleOf = (state) => {
+      const view = perceive(state, CONTENT, "red");
+      return assignmentsOf(CONTENT, view, objectivesOf(CONTENT, view)).find((assignment) => assignment.unit.id === red(state).id);
+    };
+    const dry = roleOf(depot([{ type: "artillery", x: 7, y: 0, ammo: 0 }]));
+    run.same("à sec sans arme secondaire : elle va se réapprovisionner", { role: "resupply", goals: [{ x: 5, y: 2 }] }, { role: dry.role, goals: dry.goals });
+    run("à sec avec une arme secondaire : elle garde un rôle de combat", true, roleOf(depot([{ type: "light_tank", x: 7, y: 0, ammo: 0 }])).role !== "resupply");
+    const to = (state, goals, role = null) => destinationOf(state, CONTENT, red(state), goals, perceive(state, CONTENT, "red"), RULES, role);
+    run.same("de loin, vers sa source", { x: 5, y: 2, reason: "resupply" }, to(depot([{ type: "artillery", x: 7, y: 0, ammo: 0 }]), dry.goals, "resupply"));
+    // En (3, 1), une ville à sa portée sur la route : à court, elle s'y
+    // arrête ; pleine, elle avance.
+    run.same("à court, une source à sa portée : elle s'y arrête en passant", { x: 5, y: 2, reason: "resupply" }, to(depot([{ type: "artillery", x: 3, y: 1, ammo: 1 }]), [{ x: 8, y: 0 }]));
+    run.same("pleine : elle avance", "advance", to(depot([{ type: "artillery", x: 3, y: 1 }]), [{ x: 8, y: 0 }])?.reason);
+    run("jamais sur une zone qui recrute, même à côté", true, (({ x, y }) => !(x === 1 && y === 1))(to(depot([{ type: "artillery", x: 1, y: 0, ammo: 1 }]), [{ x: 1, y: 2 }]) ?? { x: 1, y: 0 }));
+    const played = playFactionTurn(depot([{ type: "artillery", x: 7, y: 0, ammo: 0 }]), CONTENT, RULES);
+    const move = played.actions.find((action) => action.kind === "move" && action.unit.type === "artillery");
+    run.same("au tour joué, le geste le dit", { to: { x: 5, y: 2 }, reason: "resupply" }, { to: move?.to, reason: move?.reason });
+    run("le journal le dit", true, journalLines(CONTENT, played.thought).some((line) => line.includes("va se réapprovisionner")));
+    run("le carnet ne le retient pas comme un objectif", undefined, updateMemory(played.state, CONTENT, "red", emptyMemory(), played.thought.assignments).assignments[move?.unit.id]);
+  });
 }
 
 // Joue `play()` sous le tempérament `temper` ({ <axe>: pôle }), puis

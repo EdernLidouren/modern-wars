@@ -135,6 +135,7 @@ export function journalLines(content, thought, names = {}) {
     lines.push("Affectations, dans l'ordre où elles jouent :");
     for (const { unit, role, objective, turns, goals, patrol } of assignments) {
       if (role === "idle") lines.push(`- ${unitAt(unit)} : aucun objectif à sa portée.`);
+      else if (role === "resupply") lines.push(`- ${unitAt(unit)} : à sec, va se réapprovisionner en ${goals.map(at).join(", ")}, ${turnsText(turns)}.`);
       else {
         const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
         const post = patrol ? ` en patrouille, poste en ${at(goals[0])}` : "";
@@ -198,7 +199,7 @@ export function actionLines(actions, names = {}) {
   return lines;
 }
 
-const REASONS = { repair: ", pour s'y faire réparer", shelter: ", à l'abri" };
+const REASONS = { repair: ", pour s'y faire réparer", resupply: ", pour s'y réapprovisionner", shelter: ", à l'abri" };
 const STOPS = { interrupted: "interrompu", ambushed: "embuscade", blocked: "bloqué" };
 
 // La cible d'un objectif, en quelques mots.

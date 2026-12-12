@@ -2,6 +2,9 @@
 // (doc/ai.md/"Les formations"), d'après les objectifs notés
 // (ai/objectives.js).
 //
+// Avant tout, une unité à sec et sans arme secondaire, qui ne peut plus
+// rien, va se réapprovisionner (le rôle "resupply", ai/supply.js) : à la
+// source libre la plus proche, une par unité, hors de toute formation.
 // Une FORMATION sert un objectif : une TÊTE, et des ESCORTES qui la
 // rejoignent tant qu'elle n'a pas la force voulue face à l'opposition
 // (TUNING.formations). Les têtes d'abord :
@@ -55,6 +58,7 @@ import { WEAPON_SLOTS } from "../core/content.js";
 import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { depthOf } from "./perception.js";
+import { stranded, supplyGoal } from "./supply.js";
 
 const LEADS = ["alert", "capture", "defend", "destroy"];
 
@@ -76,7 +80,9 @@ export function assignmentsOf(content, view, objectives) {
 //   assignments : [{ unit, role, objective, goals, turns, formation }], dans
 //                 l'ordre où jouer : les têtes (de la meilleure paire à la
 //                 moindre), les escortes, les soutiens, puis les unités sans
-//                 rôle (role "idle", objective null, goals []). `role` : la
+//                 rôle (role "idle", objective null, goals []) ; celles qui
+//                 vont se réapprovisionner (role "resupply", objective
+//                 null, goals : la source la plus proche) d'abord. `role` : la
 //                 sorte de l'objectif pour une tête, "escort", "support" ou
 //                 "idle" ; `goals` les cases où aller (ai/move.js) ; `turns`
 //                 ses tours pour y arriver, estimés ; `formation` la clé de
@@ -89,6 +95,21 @@ export function planOf(content, view, objectives) {
   const free = new Set(view.units);
   const assignments = [];
   const formations = [];
+
+  // Avant tout, le réapprovisionnement : une unité à sec et sans arme secondaire ne
+  // peut plus rien (ai/supply.js/stranded) ; elle quitte tout rôle et va à
+  // la source la plus proche, même loin. Sans source libre à sa portée, elle reste
+  // dans le partage, où elle peut encore garder une zone.
+  // Chacune la sienne : deux unités à court ne visent pas la même source.
+  const taken = new Set();
+  for (const unit of view.units) {
+    if (!stranded(content, unit)) continue;
+    const supply = supplyGoal(content, view, unit, taken);
+    if (supply === null) continue;
+    free.delete(unit);
+    taken.add(supply.goal.y * view.width + supply.goal.x);
+    assignments.push({ unit, role: "resupply", objective: null, goals: [supply.goal], turns: supply.turns, formation: null });
+  }
 
   // 0. L'alerte rouge : tout ce qui peut venir converge sur le QG menacé.
   objectives.forEach((objective, rank) => {

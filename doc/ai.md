@@ -63,7 +63,8 @@ tour à l'autre tient dans sa mémoire (ci-dessous).
    ce que craint chacune de ses unités.
 3. **Les objectifs** (`ai/objectives.js`), notés.
 4. **Les formations** (`ai/assign.js`) : à chaque unité son objectif, sa place dans la
-   formation qui le sert, et ses buts.
+   formation qui le sert, et ses buts ; avant tout, une unité à sec qui ne peut plus
+   rien va se réapprovisionner (`ai/supply.js`, « Le réapprovisionnement »).
 5. **Le tour joué** (`ai/turn.js`), par les gestes du core, en trois temps (quatre
    dans le brouillard, où elle **éclaire** d'abord, ci-dessous) : les
    **attaques** (`ai/attack.js`), à chaque fois la meilleure de toutes ses unités, puis
@@ -483,6 +484,9 @@ cherche à la fois à avancer et à se mettre **à l'abri** (`ai/tuning.js`/`she
    tranche), elle y va : la question ne se pose pas. Jamais sur une zone qui recrute,
    qu'il ne faut pas bloquer. Seule exception : une unité qui capture et peut atteindre
    sa zone ce tour-ci.
+   **À court de munitions** (voir « Le réapprovisionnement »), si une source est à sa
+   portée ce tour-ci, elle s'y arrête en passant, sous les mêmes exceptions : la moins
+   exposée, puis celle qui la laisse le plus près de ses buts.
 2. Sinon, parmi les cases d'où il lui reste le moins de chemin jusqu'au plus proche de
    ses buts (`ai/reach.js`/`goalField`, un champ calculé depuis les buts), à `slack`
    points de mouvement près, elle prend la **moins exposée** : ce que les ennemis
@@ -494,7 +498,8 @@ cherche à la fois à avancer et à se mettre **à l'abri** (`ai/tuning.js`/`she
 3. À exposition égale : le moins de chemin, puis le **meilleur couvert** (une case où
    elle peut se cacher compte `hideBonus` de plus), puis la moins chère.
 
-En alerte rouge, elle **fonce** : ni réparation, ni abri, le moins de chemin d'abord.
+En alerte rouge, elle **fonce** : ni réparation, ni réapprovisionnement, ni abri, le
+moins de chemin d'abord.
 
 Elle ne finit jamais sur une de ses zones qui recrutent, sauf si c'est un but, et en
 part si elle y est : la zone ne pourrait plus recruter. Pour la même raison, elle ne
@@ -506,7 +511,44 @@ que voit l'ennemi, que le core regarde aussi (`core/stealth.js`/`canConceal`). S
 but, une unité ne bouge que pour être moins exposée. Sur la zone qu'elle doit prendre,
 elle capture. Un déplacement interrompu (une unité repérée en chemin) en reste là pour
 ce tour. Le journal dit les déplacements « à l'abri » (la case qui avançait le plus
-était plus exposée) et ceux « pour s'y faire réparer ».
+était plus exposée), ceux « pour s'y faire réparer » et ceux « pour s'y
+réapprovisionner ».
+
+## Le réapprovisionnement
+
+`ai/supply.js`, réglages `ai/tuning.js`/`supply`. Il n'y a pas de carburant : seules
+les munitions de l'arme principale s'épuisent, et une unité est réapprovisionnée au
+début du tour de sa faction, sur une zone à elle ou alliée qui sert sa classe, ou à côté
+(jamais en diagonale) d'une unité de sa faction ou alliée qui la sert
+(`doc/rules.md`). L'ancienne IA (le dossier parent) faisait de même, au seuil de 20 %.
+
+Deux besoins, parce qu'ils ne demandent pas la même chose :
+
+- **À court** : la jauge à `low` (20 %) ou moins, ou vide pour une unité qui a une
+  arme secondaire, laquelle ne coûte rien : elle se bat encore. Elle se réapprovisionne
+  **en passant**, si une source est à sa portée ce tour-ci (« Le déplacement »), sans
+  quitter son rôle.
+- **À sec, sans arme secondaire** (`stranded`) : elle ne peut plus rien. **Avant toute
+  affectation**, elle quitte son rôle (le rôle « réapprovisionnement ») et va à la
+  source libre la plus proche, même loin : celle qu'elle atteint au plus tôt, une zone
+  à elle qui recrute comptant `recruitDelay` tours de plus (l'occuper prive la faction
+  d'une recrue), puis la moins chère. Une source **libre** : aucune autre unité connue
+  n'y est. Une par unité : deux unités à sec ne visent pas la même. Sans source libre à
+  sa portée, elle reste dans le partage, où elle peut encore garder une zone.
+
+`enabled` à faux, elle ignore ses munitions : le duel s'en sert pour mesurer ce que le
+réapprovisionnement apporte (`node tools/ai-duel.js --old supply.enabled=false`).
+Mesuré sur 24 parties de l'IA contre elle-même (les quatre cartes classiques, avec et
+sans brouillard, revenus 50, 100 et 200) : les tours passés à sec par une unité sans
+arme secondaire tombent de 473 à 218, ceux des avions de 10 % à 4 %, et un séjour à sec
+dure 2 tours en médiane au lieu de 4. En duel (48 parties), 5 victoires de chaque côté,
+mais un peu plus d'armée (+4 % en somme) et de zones (398 contre 386) pour l'IA qui se
+réapprovisionne. S'arrêter en passant dès 20 % (plutôt qu'à sec seulement) ne coûte
+rien.
+
+Pas encore : les unités de soutien (le génie, le remorqueur, le porte-avions) qui vont
+au-devant des unités à court, ni leur recrutement ; une source compte déjà à côté d'une
+unité de soutien, si elle est là.
 
 ## L'attaque
 
@@ -836,7 +878,8 @@ tours), ses objectifs du mieux noté au moins bien noté, chacun avec le détail
 note, puis ses affectations, dans l'ordre où elles jouent. Après un tour joué
 (`ai/index.js`/`playComputerTurns`, ses `reports`), ses gestes : déplacements,
 attaques (dégâts, riposte, ce qui reste à chacun), captures, et tout geste que le core
-aurait refusé ; un déplacement dit s'il s'est fait à l'abri, ou pour se faire réparer. Un instrument de développement, pas un texte du jeu : **en français
+aurait refusé ; un déplacement dit s'il s'est fait à l'abri, pour se faire réparer ou
+pour se réapprovisionner, une unité à sec la source où elle va. Un instrument de développement, pas un texte du jeu : **en français
 seulement**, écrit dans `ai/journal.js`, hors de `data/i18n` ; les noms (unités, zones,
 cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 `aiJournal` (ce qu'elle penserait dans un état) et `reportLines` (un tour joué).
@@ -850,7 +893,7 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
 ## Où en est-elle
 
 Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, attaque, les
-déplace à l'abri et capture, se fait réparer, accourt quand on lui prend une zone, et se
+déplace à l'abri et capture, se fait réparer et se réapprovisionne, accourt quand on lui prend une zone, et se
 souvient d'un tour à l'autre, recrute (en comblant ses formations et ses garnisons), forme des
 formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses

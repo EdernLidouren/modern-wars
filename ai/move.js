@@ -6,6 +6,9 @@
 //      zone libre à sa portée, à elle ou à un allié, qui répare sa classe et
 //      ne recrute pas (une zone qui recrute ne se bloque pas) ; sauf une
 //      unité qui capture et peut atteindre sa zone ce tour-ci ;
+//   1 bis. à court de munitions (ai/supply.js), elle va se réapprovisionner
+//      en passant, sur une source à sa portée ce tour-ci, hors d'une zone
+//      qui recrute, sous les mêmes exceptions ;
 //   2. sinon, parmi les cases d'où il lui reste le moins de chemin jusqu'au
 //      plus proche de ses buts (ai/reach.js/goalField), à TUNING.shelter.
 //      slack points de mouvement près, elle prend la MOINS EXPOSÉE : ce que
@@ -31,14 +34,16 @@ import { distance } from "../core/combat.js";
 import { goalField } from "./reach.js";
 import { exposureAt } from "./attack.js";
 import { TUNING } from "./tuning.js";
+import { supplyNeed, supplyCells } from "./supply.js";
 
 // La case où `unit` (à la faction qui joue) devrait aller vers `goals`,
 // d'après la perception `view` (ai/perception.js), ou null : déjà au mieux.
 // `role` : son rôle (ai/assign.js) ; `leash` : { to, min }, ou null : ne
 // pas finir à moins de `min` pas de `to` ; `avoid(cell)` : vrai pour une case
 // où ne pas finir, ou null. -> { x, y, reason } : `reason`
-// "repair" (elle va se faire réparer), "shelter" (elle a renoncé à la case
-// qui avançait le plus, plus exposée), ou "advance".
+// "repair" (elle va se faire réparer), "resupply" (elle va se
+// réapprovisionner, en passant ou de loin), "shelter" (elle a renoncé à la
+// case qui avançait le plus, plus exposée), ou "advance".
 export function destinationOf(state, content, unit, goals, view, rules, role = null, leash = null, avoid = null) {
   const cells = reachableCells(state, content, unit.id, rules);
   const here = cells.find((cell) => cell.x === unit.x && cell.y === unit.y) ?? { x: unit.x, y: unit.y, cost: 0 };
@@ -56,6 +61,22 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
     if (repairs.length > 0) {
       const best = repairs.map((cell) => ({ cell, ...assess(cell) })).sort((a, b) => a.risk - b.risk || a.cell.cost - b.cell.cost || order(a.cell, b.cell))[0];
       return result(best.cell, "repair");
+    }
+    // 1 bis. Se réapprovisionner en passant : à court de munitions (ai/
+    // supply.js), sur une source à sa portée ce tour-ci, hors d'une zone qui
+    // recrute ; la moins exposée, puis celle qui la laisse le plus près de
+    // ses buts (sans reculer quand elle peut l'éviter). Celle qui y va de loin (le rôle
+    // "resupply") a ses sources pour buts, et y va par l'étape 2.
+    if (role !== "resupply" && supplyNeed(content, unit) !== null) {
+      const own = state.units.filter((other) => other.faction === unit.faction);
+      const sources = new Set(supplyCells(content, view, unit, own).filter((cell) => !cell.recruits).map((cell) => cell.y * view.width + cell.x));
+      const supplies = cells.filter((cell) => sources.has(cell.y * view.width + cell.x));
+      if (supplies.length > 0) {
+        const best = supplies
+          .map((cell) => ({ cell, left: remaining(cell), ...assess(cell) }))
+          .sort((a, b) => a.risk - b.risk || a.left - b.left || a.cell.cost - b.cell.cost || order(a.cell, b.cell))[0];
+        return result(best.cell, "resupply");
+      }
     }
   }
 
@@ -79,7 +100,7 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
   // La case qui avançait le plus (le moins de chemin, puis le moins cher) :
   // si on l'a quittée pour une plus sûre, le journal le dira.
   const fastest = options.filter((option) => option.left === least).sort((a, b) => a.cell.cost - b.cell.cost || order(a.cell, b.cell))[0];
-  const reason = fastest !== undefined && fastest !== best && fastest.risk > best.risk ? "shelter" : "advance";
+  const reason = fastest !== undefined && fastest !== best && fastest.risk > best.risk ? "shelter" : role === "resupply" ? "resupply" : "advance";
   return result(best.cell, reason);
 }
 
