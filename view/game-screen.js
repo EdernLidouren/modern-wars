@@ -68,7 +68,7 @@ import { reachableCells } from "../core/movement.js";
 import { forecast, attackTargets, attackableZones, zoneForecast, inWeaponRange } from "../core/combat.js";
 import { captureForecast } from "../core/capture.js";
 import { recruitOptions } from "../core/recruit.js";
-import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, fireFlare, deployUnit, endTurn, availableActions, unitsAbleToAct, unitsWithSomethingToDo } from "../core/turn.js";
+import { moveUnit, passUnit, attackUnit, attackZone, captureZone, recruitUnit, embarkUnit, unloadUnit, launchUnit, fireFlare, deployUnit, endTurn, availableActions, unitsAbleToAct, unitsWithSomethingToDo, zonesWithSomethingToDo, passZone, zonePassed } from "../core/turn.js";
 import { embarkTargets, unloadOptions, launchOptions } from "../core/transport.js";
 import { flareTargets } from "../core/flares.js";
 import { deployOptions } from "../core/deploy.js";
@@ -115,13 +115,22 @@ const MOVES = {
 // d'interface (doc/audio.md/"Sons à fournir").
 const STOP_SOUNDS = { arrived: "select", interrupted: "block", ambushed: "refusal", blocked: "cancel" };
 
-// Les unités de la faction qui joue encore en attente ET qui ont quelque
-// chose à faire (core/turn.js/unitsWithSomethingToDo), dans l'ordre de
-// lecture : celui du cycle des unités et du menu de fin de tour. Une unité
-// qui n'a plus que « Passer le tour » n'y figure pas : sa case dit « rien à
-// faire ».
-function waitingUnits(state, content) {
-  return byReadingOrder(unitsWithSomethingToDo(state, content));
+// Ce qui attend un ordre de la faction qui joue, mêlé dans l'ordre de
+// lecture : celui du cycle (Tab, virgule, deux-points) et du menu de fin de
+// tour.
+//   - ses unités en attente qui ont quelque chose à faire (core/turn.js/
+//     unitsWithSomethingToDo) : une unité qui n'a plus que « Passer le tour »
+//     n'y figure pas, sa case dit « rien à faire » ;
+//   - ses zones qui peuvent recruter et n'ont pas passé leur tour
+//     (zonesWithSomethingToDo).
+// Une unité se reconnaît à son id ; une zone n'en a pas (isWaitingZone).
+function waitingItems(state, content) {
+  return byReadingOrder([...unitsWithSomethingToDo(state, content), ...zonesWithSomethingToDo(state, content)]);
+}
+
+// Un élément de waitingItems est-il une zone ?
+function isWaitingZone(item) {
+  return !Object.hasOwn(item, "id");
 }
 
 // Les dégâts reçus par une unité, pour le compte rendu d'une attaque :
@@ -302,7 +311,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     ui.cursor = ui.cursors[state.currentFaction] ?? { x: 0, y: 0 };
     ui.cursorOwner = state.currentFaction;
     ui.picked = null;
-    const first = waitingUnits(state, content)[0];
+    // La première UNITÉ en attente : l'option parle d'unités, une zone qui
+    // peut recruter n'y prend pas la place.
+    const first = byReadingOrder(unitsWithSomethingToDo(state, content))[0];
     if (first && pref("turnStartCursor")) {
       ui.cursor = { x: first.x, y: first.y };
       return;
@@ -1190,14 +1201,41 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       titleParams: { funds: faction.funds },
       closable: true,
       // Espace : la fiche du type sélectionné (RECRUIT_BINDINGS), au lieu
-      // de le recruter.
-      keys: { id: "recruit", onAction: (action, index) => openSheet(typeSheet(content, options[index].type, options[index].cost)) },
-      entries: options.map((option) => ({
-        ...recruitEntry(option),
-        onActivate: () => recruit(x, y, option.type),
-      })),
+      // de le recruter. Sur « Passer le tour », qui n'a pas de fiche : le son
+      // de refus.
+      keys: {
+        id: "recruit",
+        onAction: (action, index) => {
+          const option = options[index];
+          if (option) openSheet(typeSheet(content, option.type, option.cost));
+          else playMenuSound("refusal");
+        },
+      },
+      // Puis « Passer le tour », tant que la zone ne l'a pas fait : comme
+      // une unité, elle quitte ce qui attend un ordre (core/turn.js/
+      // passZone), et peut toujours recruter.
+      entries: [
+        ...options.map((option) => ({
+          ...recruitEntry(option),
+          onActivate: () => recruit(x, y, option.type),
+        })),
+        ...(zonePassed(state, x, y) ? [] : [{ label: "game.recruit.pass", descriptionKey: "game.recruit.pass.description", onActivate: () => passRecruitZone(x, y) }]),
+      ],
     };
     pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // « Passer le tour » du menu de recrutement : la marque, puis le menu se
+  // referme sur le compte rendu (« Base rouge passe son tour. ») et la case.
+  function passRecruitZone(x, y) {
+    const result = passZone(getSession(), content, x, y);
+    if (result.status !== "ok") {
+      refuseUnexpected(result.status);
+      return;
+    }
+    commit(result.state);
+    notice = t("game.passed", { unit: zoneName(zoneAt(result.state, x, y)) });
+    popScreen();
   }
 
 
@@ -1253,8 +1291,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     return { unit: direction > 0 ? waiting[0] : waiting[waiting.length - 1], wrapped: true };
   }
 
-  function pick(unit) {
-    ui.picked = { faction: unit.faction, id: unit.id, x: unit.x, y: unit.y };
+  // Désigne `item` : une unité, de n'importe quelle faction, ou une zone
+  // en attente (sans id : sa case la désigne).
+  function pick(item) {
+    ui.picked = { faction: item.faction, id: isWaitingZone(item) ? null : item.id, x: item.x, y: item.y };
+  }
+
+  // `item` (de waitingItems) est-il le désigné ?
+  function isPicked(item) {
+    if (!ui.picked) return false;
+    return isWaitingZone(item) ? ui.picked.id === null && ui.picked.x === item.x && ui.picked.y === item.y : ui.picked.id === item.id;
   }
 
   // Virgule et deux-points : désignent l'unité en attente précédente ou
@@ -1263,7 +1309,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // de la liste, elle repart de l'autre bout, avec le son « wrap » et
   // l'étoile, comme un menu qui boucle.
   function cycleWaitingUnit(state, direction) {
-    const waiting = waitingUnits(state, content);
+    const waiting = waitingItems(state, content);
     if (refuseNoWaitingUnit(waiting)) return;
     const { unit, wrapped } = nextWaitingUnit(state, waiting, direction);
     pick(unit);
@@ -1287,9 +1333,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       announce(currentLine(state), { assertive: true });
       return;
     }
-    const waiting = waitingUnits(state, content);
+    const waiting = waitingItems(state, content);
     if (refuseNoWaitingUnit(waiting)) return;
-    const picked = pickedSpot(state) && waiting.find((unit) => unit.id === ui.picked.id);
+    const picked = pickedSpot(state) && waiting.find((item) => isPicked(item));
     const unit = picked ?? nextWaitingUnit(state, waiting, 1).unit;
     pick(unit);
     ui.cursor = { x: unit.x, y: unit.y };
@@ -1300,7 +1346,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // désignée, ET le curseur y va, avec sa case. Au bout de la liste, l'autre
   // bout, avec le son « wrap » et l'étoile, comme virgule et deux-points.
   function jumpToWaitingUnit(state, direction) {
-    const waiting = waitingUnits(state, content);
+    const waiting = waitingItems(state, content);
     if (refuseNoWaitingUnit(waiting)) return;
     const { unit, wrapped } = nextWaitingUnit(state, waiting, direction);
     pick(unit);
@@ -1764,7 +1810,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // joueur a coupé le menu de fin de tour : le tour se finit tout de suite.
   // Sinon : le menu de fin de tour.
   function requestEndTurn() {
-    const waiting = waitingUnits(getSession(), content);
+    const waiting = waitingItems(getSession(), content);
     if (waiting.length === 0 || !pref("endTurnReview")) {
       if (!endTurnNow()) revealSelf();
       return;
@@ -1779,6 +1825,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // sans leur couleur : toutes sont de la faction qui joue.
   function openEndTurnMenu(waiting) {
     const state = getSession();
+    // Une zone, sans sa couleur comme les unités : « Base en C - 1, peut
+    // recruter ».
+    const zoneEntry = (zone) => ({
+      label: "game.end_turn.zone",
+      labelParams: { zone: t(`zone.${zone.type}.name`), coordinate: coordinateOf(state, zone.x, zone.y) },
+      onActivate: () => {
+        ui.cursor = { x: zone.x, y: zone.y };
+        revealSelf();
+      },
+    });
     const unitEntry = (unit) => ({
       label: "game.end_turn.unit",
       labelParams: {
@@ -1796,8 +1852,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       title: "game.end_turn.title",
       closable: true,
       entries: [
-        { label: "game.end_turn.question", labelParams: { count: waiting.length } },
-        ...waiting.map(unitEntry),
+        { label: "game.end_turn.question", labelParams: { waiting: waitingCountText(waiting) } },
+        ...waiting.map((item) => (isWaitingZone(item) ? zoneEntry(item) : unitEntry(item))),
         {
           label: "game.end_turn.confirm",
           onActivate: () => {
@@ -1807,6 +1863,15 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       ],
     };
     pushScreen(makeMenuScreen(menu, t));
+  }
+
+  // « 3 unités peuvent encore agir. Une zone peut recruter. », chaque phrase
+  // seulement s'il y a de quoi la dire.
+  function waitingCountText(waiting) {
+    const zones = waiting.filter(isWaitingZone).length;
+    const units = waiting.length - zones;
+    const parts = [units > 0 ? t("game.end_turn.units", { count: units }) : null, zones > 0 ? t("game.end_turn.zones", { count: zones }) : null];
+    return parts.filter(Boolean).reduce(joinSentences);
   }
 
   // Finit le tour ; la prochaine annonce de l'écran dira le nouveau, précédé

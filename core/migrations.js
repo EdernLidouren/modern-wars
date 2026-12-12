@@ -150,5 +150,7 @@ export function stateMigrations(content) {
       isPlainObject(data) && Array.isArray(data.factions)
         ? { ...data, factions: data.factions.map((faction) => (isPlainObject(faction) ? { ...faction, temper: "balanced" } : faction)) }
         : data,
+    // Aucune zone n'avait passé son tour : la marque n'existait pas.
+    22: (data) => (isPlainObject(data) ? { ...data, passedZones: [] } : data),
   };
 }

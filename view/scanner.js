@@ -34,7 +34,7 @@ import { t, getLocale } from "../data/i18n/index.js";
 import { announce } from "../lib/announce.js";
 import { announceMenuLine } from "../lib/menu.js";
 import { playMenuSound } from "./menu-sounds.js";
-import { unitCellText, groundText, coordinateOf, inSight } from "./game-texts.js";
+import { unitCellText, emptyCellText, coordinateOf } from "./game-texts.js";
 
 // `content` : le registre ; `getCursor()` : la case du curseur ;
 // `placeCursor(state, x, y)` : y pose le curseur et dit la case, comme une
@@ -186,8 +186,7 @@ export function makeScanner({ content, getCursor, placeCursor, geographyOf }) {
   function entryText(state, entry) {
     if (entry.kind === "unit") return unitCellText(state, content, unitById(state, entry.unitId));
     if (entry.kind === "geography") return geographyText(state, entry);
-    const { x, y } = entry;
-    return t("game.cell", { ground: groundText(state, content, x, y), coordinate: coordinateOf(state, x, y), fog: inSight(state, content, x, y) ? "no" : "yes" });
+    return emptyCellText(state, content, entry.x, entry.y);
   }
 
   // Ce qu'est un exemplaire de la géographie : ce qu'il est, sa taille, et

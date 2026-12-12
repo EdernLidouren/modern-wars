@@ -93,6 +93,11 @@
 //                    qu'elle a vu, toujours le vrai là où elle devrait le
 //                    savoir (core/visibility.js/refreshKnowledge). Une
 //                    faction citée peut avoir perdu depuis.
+//   passedZones    : [{ x, y }], les zones de recrutement de la faction qui
+//                    joue qui ont passé leur tour (core/turn.js/passZone),
+//                    dans l'ordre de lecture : chacune une zone qui recrute,
+//                    à elle. Vide à chaque début de tour : seule la faction
+//                    qui joue peut en avoir.
 //   journals       : ce que chaque faction a vu de la partie, { <id de
 //                    faction>: [évènements] }, une entrée par faction, vide
 //                    pour une faction vaincue (core/history.js, qui en
@@ -141,7 +146,7 @@ export function isContentId(table, value) {
   return typeof value === "string" && Object.hasOwn(table, value);
 }
 
-const STATE_FIELDS = ["terrain", "fog", "baseIncome", "flares", "factions", "units", "zones", "journals", "notes", "nextUnitId", "turn", "currentFaction"];
+const STATE_FIELDS = ["terrain", "fog", "baseIncome", "flares", "factions", "units", "zones", "passedZones", "journals", "notes", "nextUnitId", "turn", "currentFaction"];
 const FLARE_FIELDS = ["faction", "x", "y", "radius"];
 const ZONE_FIELDS = ["x", "y", "type", "faction", "integrity", "capture", "known"];
 // Une zone de carte : neutre si `faction` est absent.
@@ -238,9 +243,10 @@ export function hasMoved(unit) {
 //  19 : chaque unité porte `materials`, à bord comme sur la carte ;
 //  20 : le revenu de base de la partie (`baseIncome`) ;
 //  21 : le carnet de chaque faction (`notes`) ;
-//  22 : le tempérament de chaque faction (`temper`).
+//  22 : le tempérament de chaque faction (`temper`) ;
+//  23 : les zones de recrutement qui ont passé leur tour (`passedZones`).
 // Les migrations d'une version à la suivante : core/migrations.js.
-export const STATE_VERSION = 22;
+export const STATE_VERSION = 23;
 
 // Une partie neuve depuis une CARTE (format : doc/maps.md/"Le format des
 // cartes"). Les unités reçoivent les ids 1, 2, 3... dans l'ordre de la carte,
@@ -321,6 +327,8 @@ export function createGame(map, content, rules = RULES) {
         known: knownAtStart(zone.faction ?? null),
       }))
       .sort((a, b) => a.y - b.y || a.x - b.x),
+    // Aucune zone n'a encore passé son tour.
+    passedZones: [],
     // Le premier tour commence : ses en-têtes, publics, ouvrent le journal
     // de chaque faction.
     journals: Object.fromEntries(
@@ -684,6 +692,22 @@ function findStateProblem(state, content) {
     }
     const wrong = knownIds.find((id) => zone.known[id] !== null && !factionIds.has(zone.known[id]));
     if (wrong) return `${where} : la faction « ${wrong} » la croit à « ${zone.known[wrong]} », inconnue.`;
+  }
+
+  // --- Zones qui ont passé leur tour : des zones qui recrutent, à la
+  // faction qui joue, dans l'ordre de lecture, une fois chacune.
+  if (!Array.isArray(state.passedZones)) return "passedZones : ce doit être une liste.";
+  let previousPassed = -1;
+  for (const [i, cell] of state.passedZones.entries()) {
+    if (!isPlainObject(cell)) return `passedZones[${i}] n'est pas un objet.`;
+    const extra = Object.keys(cell).filter((field) => !["x", "y"].includes(field));
+    if (extra.length > 0) return `passedZones[${i}] : champ(s) inconnu(s) : ${extra.join(", ")}.`;
+    const zone = zones.find((z) => z.x === cell.x && z.y === cell.y);
+    if (!zone || content.zones[zone.type].recruits.length === 0) return `passedZones[${i}] : aucune zone qui recrute en x=${cell.x}, y=${cell.y}.`;
+    if (zone.faction !== state.currentFaction) return `passedZones[${i}] : la zone en x=${cell.x}, y=${cell.y} n'est pas à la faction qui joue.`;
+    const order = cell.y * width + cell.x;
+    if (order <= previousPassed) return `passedZones[${i}] : hors de l'ordre de lecture, ou en double.`;
+    previousPassed = order;
   }
 
   // --- Chaque unité sur un sol (terrain ou zone) que sa locomotion peut

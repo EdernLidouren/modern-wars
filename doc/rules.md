@@ -487,6 +487,10 @@ l'événement.
   fonds de guerre. Il faut que la faction ait les fonds, et qu'aucune unité ne se trouve
   sur la zone.
 - L'unité recrutée apparaît sur la zone. Elle ne peut ni se déplacer ni agir ce tour.
+- **Passer le tour** : une zone de recrutement de la faction qui joue, libre, peut passer
+  son tour, comme une unité. Ce n'est pas une action et rien n'en change sur la partie :
+  elle peut toujours recruter, mais ne compte plus parmi ce qui attend un ordre jusqu'à la
+  fin du tour (`core/turn.js`/`passZone`). La marque s'efface à chaque fin de tour.
 
 
 ## Matériaux et déploiement

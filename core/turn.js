@@ -15,7 +15,7 @@
 //   not_your_turn : l'unité n'est pas de la faction qui joue ;
 //   cannot_move   : l'unité s'est déjà déplacée ou a fini son tour ;
 //   already_done  : l'unité a déjà fini son tour ;
-//   already_passed: l'unité a déjà passé son tour ;
+//   already_passed: l'unité, ou la zone (passZone), a déjà passé son tour ;
 //   same_cell     : la destination est la case de départ (rester sur place
 //                   n'est pas un déplacement : la vue passe directement à
 //                   l'action, et l'unité garde ses armes « hors
@@ -286,6 +286,26 @@ export function passUnit(state, unitId) {
   if (refused) return refused;
   if (unit.passed) return { state, status: "already_passed" };
   return { state: updateUnit(state, unitId, { passed: true }), status: "ok" };
+}
+
+// La zone de recrutement en (x, y) passe son tour (doc/rules.md/
+// "Recrutement") : comme pour une unité, ce n'est PAS une action. Elle peut
+// toujours recruter, mais ne compte plus parmi ce qui attend un ordre
+// (zonesWithSomethingToDo) jusqu'à la fin du tour. -> { state, status } ;
+// refus : ceux de recruitOptions (game_over, no_recruitment,
+// not_your_zone, zone_occupied), puis already_passed.
+export function passZone(state, content, x, y) {
+  const { status } = recruitOptions(state, content, x, y);
+  if (status !== "ok") return { state, status };
+  if (zonePassed(state, x, y)) return { state, status: "already_passed" };
+  const width = state.terrain[0].length;
+  const passedZones = [...state.passedZones, { x, y }].sort((a, b) => a.y * width + a.x - (b.y * width + b.x));
+  return { state: { ...state, passedZones }, status: "ok" };
+}
+
+// La zone en (x, y) a-t-elle passé son tour ?
+export function zonePassed(state, x, y) {
+  return state.passedZones.some((cell) => cell.x === x && cell.y === y);
 }
 
 // L'unité `attackerId` attaque l'unité `targetId` (doc/rules.md/"Combat") :
@@ -829,8 +849,9 @@ function passTurn(state, content, rules) {
   });
   const unmarked = state.units.map((unit) => (unit.captured ? { ...unit, captured: false } : unit));
   // Les fusées de la faction qui part restent allumées : elles éclairent
-  // jusqu'à son prochain tour.
-  const cleared = { ...state, units: unmarked, zones };
+  // jusqu'à son prochain tour. Ses zones qui avaient passé leur tour
+  // l'oublient : la marque ne vaut que pour le tour.
+  const cleared = { ...state, units: unmarked, zones, passedZones: [] };
   const concealed = unmarked.map((unit) =>
     unit.faction === leaving && !unit.hidden && canConceal(cleared, content, unit) ? { ...unit, hidden: true } : unit
   );
@@ -932,6 +953,19 @@ export function unitsWithSomethingToDo(state, content) {
   return unitsAbleToAct(state).filter((unit) => hasSomethingToDo(state, content, unit.id));
 }
 
+// Les zones de la faction qui joue qui attendent un ordre, dans l'ordre de
+// lecture : libres, qui peuvent payer au moins un des types qu'elles
+// recrutent (core/recruit.js/recruitOptions), et qui n'ont pas passé leur
+// tour (passZone). Comme pour les unités, rien ne s'écrit : une zone
+// libérée, ou des fonds qui rentrent, et elle y revient.
+export function zonesWithSomethingToDo(state, content) {
+  return state.zones.filter((zone) => {
+    if (zone.faction !== state.currentFaction || zonePassed(state, zone.x, zone.y)) return false;
+    const recruitment = recruitOptions(state, content, zone.x, zone.y);
+    return recruitment.status === "ok" && recruitment.options.some((option) => option.affordable);
+  });
+}
+
 // L'unité `unitId` a-t-elle une action à faire autre que passer son tour ?
 // Faux pour une unité qui a fini ou passé son tour, d'une autre faction que
 // celle qui joue, ou inconnue (availableActions n'en propose aucune).
@@ -958,9 +992,11 @@ function defeatFactions(state, content, factionIds) {
     const type = content.zones[zone.type];
     return { ...zone, faction: null, type: type.headquarters ? type.fallback : zone.type };
   });
-  // Leurs fusées s'éteignent.
+  // Leurs fusées s'éteignent. Si la faction qui joue a perdu, ses zones qui
+  // avaient passé leur tour sont neutres : la marque tombe avec elles.
   const flares = state.flares.filter((flare) => !factionIds.includes(flare.faction));
-  return dropAbandonedCaptures({ ...told, journals, factions, units, zones, flares }, content);
+  const passedZones = factionIds.includes(state.currentFaction) ? [] : state.passedZones;
+  return dropAbandonedCaptures({ ...told, journals, factions, units, zones, flares, passedZones }, content);
 }
 
 // La défaite par épuisement (doc/rules.md/"Victoire et défaite") : une

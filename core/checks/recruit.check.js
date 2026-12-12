@@ -2,11 +2,13 @@
 // recruter sur une case (core/recruit.js/recruitOptions) et la transaction
 // (core/turn.js/recruitUnit) : zone qui recrute, à elle, libre de toute unité
 // (ennemie, alliée ou sienne), fonds suffisants ; l'unité recrutée, son id,
-// son coût, son tour fini (doc/rules.md/"Recrutement"). Lancées par
+// son coût, son tour fini (doc/rules.md/"Recrutement") ; une zone qui passe
+// son tour (core/turn.js/passZone) et celles qui attendent un ordre
+// (zonesWithSomethingToDo). Lancées par
 // core/checks/index.js/runChecks (`node tools/run-checks.js recruit`).
 
 import { recruitOptions } from "../recruit.js";
-import { recruitUnit, endTurn, availableActions, unitsAbleToAct } from "../turn.js";
+import { recruitUnit, endTurn, availableActions, unitsAbleToAct, passZone, zonePassed, zonesWithSomethingToDo } from "../turn.js";
 import { createGame, validateGameState, unitById } from "../game.js";
 import { validateContent } from "../content.js";
 
@@ -141,5 +143,33 @@ export default function checkRecruit(run) {
     won.units = won.units.filter((unit) => unit.faction !== "green");
     won.zones = won.zones.map((zone) => (zone.faction === "green" ? { ...zone, faction: null } : zone));
     refused("partie gagnée", "game_over", won, 0, 0, "grunt");
+  });
+
+  run.section("une zone qui passe son tour", () => {
+    const cells = (zones) => zones.map((zone) => `${zone.x},${zone.y}`);
+    run.same("en attente : son camp libre, qu'elle peut payer", ["0,0"], cells(zonesWithSomethingToDo(scene(), content)));
+    const broke = scene();
+    broke.factions[0].funds = 50;
+    run.same("en attente : rien, sans les fonds du moins cher", [], cells(zonesWithSomethingToDo(broke, content)));
+    run.same("en attente : rien, le camp occupé", [], cells(zonesWithSomethingToDo(scene([["grunt", "red", 0, 0]]), content)));
+    const passed = passZone(scene(), content, 0, 0);
+    run("passer : accepté", "ok", passed.status);
+    run.same("passer : la marque, sa case", [{ x: 0, y: 0 }], passed.state.passedZones);
+    run("passer : l'état reste valide", "valide", validity(passed.state));
+    run("passer : la zone l'a passé", true, zonePassed(passed.state, 0, 0));
+    run.same("passer : elle n'attend plus d'ordre", [], cells(zonesWithSomethingToDo(passed.state, content)));
+    run("passer : elle peut toujours recruter", "ok", recruitUnit(passed.state, content, 0, 0, "grunt").status);
+    run("passer deux fois : refusé", "already_passed", passZone(passed.state, content, 0, 0).status);
+    run("passer : une zone qui ne recrute pas", "no_recruitment", passZone(scene(), content, 4, 0).status);
+    run("passer : un camp allié", "not_your_zone", passZone(scene(), content, 1, 0).status);
+    run("passer : un camp occupé", "zone_occupied", passZone(scene([["grunt", "red", 0, 0]]), content, 0, 0).status);
+    const later = endTurn(endTurn(endTurn(passed.state, content).state, content).state, content).state;
+    run.same("la fin du tour efface la marque", [], endTurn(passed.state, content).state.passedZones);
+    run.same("au tour suivant, le camp attend de nouveau un ordre", ["0,0"], cells(zonesWithSomethingToDo(later, content)));
+    const invalid = (label, passedZones) => run(label, true, validity({ ...scene(), passedZones }) !== "valide");
+    invalid("invalide : un camp d'une autre faction", [{ x: 2, y: 0 }]);
+    invalid("invalide : une zone qui ne recrute pas", [{ x: 4, y: 0 }]);
+    invalid("invalide : deux fois la même", [{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+    invalid("invalide : un champ de trop", [{ x: 0, y: 0, z: 1 }]);
   });
 }

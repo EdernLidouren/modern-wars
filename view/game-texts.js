@@ -12,7 +12,7 @@ import { t, nameRef } from "../data/i18n/index.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
 import { zoneAt, captureThreshold, areAllied, MAX_INTEGRITY } from "../core/game.js";
 import { visibleUnits, canSee, knownFaction } from "../core/visibility.js";
-import { hasSomethingToDo } from "../core/turn.js";
+import { hasSomethingToDo, zonePassed } from "../core/turn.js";
 
 // « infanterie rouge 2 » : le nom de l'unité accordé à la couleur de sa
 // faction (doc/content.md/"Nommer par la couleur de faction"), puis son
@@ -121,7 +121,7 @@ export function cellText(state, content, x, y) {
   const unit = unitAt(state, content, x, y);
   // Une case occupée par une unité qu'on voit est toujours en vue : seule
   // une case vide peut être dans le brouillard.
-  if (!unit) return t("game.cell", { ground, coordinate, fog: inSight(state, content, x, y) ? "no" : "yes" });
+  if (!unit) return emptyCellText(state, content, x, y);
   return unitCellText(state, content, unit);
 }
 
@@ -134,6 +134,19 @@ function cellStatus(state, content, unit) {
   const progress = unitProgress(unit);
   if (progress === "passed" || progress === "done") return progress;
   return hasSomethingToDo(state, content, unit.id) ? progress : "idle";
+}
+
+// Une case dite sans l'unité qui l'occupe : son sol, sa coordonnée, le
+// brouillard, et pour une zone de la faction qui joue qui a passé son tour
+// (core/turn.js/passZone), « tour passé » : « base rouge en C - 1, tour
+// passé ».
+export function emptyCellText(state, content, x, y) {
+  return t("game.cell", {
+    ground: groundText(state, content, x, y),
+    coordinate: coordinateOf(state, x, y),
+    fog: inSight(state, content, x, y) ? "no" : "yes",
+    passed: zonePassed(state, x, y) ? "yes" : "no",
+  });
 }
 
 // Une unité que voit la faction qui joue, dite comme sur sa case (voir

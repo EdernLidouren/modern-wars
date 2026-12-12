@@ -111,8 +111,10 @@ export default function checkI18nContent(run) {
     run("fr : intégrité, sans coupure", `tank léger vert (70${NBSP}%)`, render("fr", "game.unit_integrity", { unit: "tank léger vert", integrity: 70 }));
     run("en : integrity", "green light tank (70%)", render("en", "game.unit_integrity", { unit: "green light tank", integrity: 70 }));
     run("fr : capture en cours", "ville rouge, capture 120 sur 200", render("fr", "game.zone_capture", { zone: "ville rouge", progress: 120, threshold: 200 }));
-    run("fr : fin de tour, 2 unités", `Finir votre tour${NNBSP}? 2 unités peuvent encore agir.`, render("fr", "game.end_turn.question", { count: 2 }));
-    run("en : end turn, 1 unit", "End your turn? One unit can still act.", render("en", "game.end_turn.question", { count: 1 }));
+    run("fr : fin de tour, 2 unités", "2 unités peuvent encore agir.", render("fr", "game.end_turn.units", { count: 2 }));
+    run("en : end turn, 1 unit", "One unit can still act.", render("en", "game.end_turn.units", { count: 1 }));
+    run("fr : fin de tour, 1 zone", "Une zone peut recruter.", render("fr", "game.end_turn.zones", { count: 1 }));
+    run("fr : fin de tour, la question", `Finir votre tour${NNBSP}? 2 unités peuvent encore agir.`, render("fr", "game.end_turn.question", { waiting: render("fr", "game.end_turn.units", { count: 2 }) }));
     run("fr : unité en attente, déplacée", "infanterie rouge en D - 7, plaine, déplacement fait", render("fr", "game.end_turn.unit", { unit: "infanterie rouge", coordinate: "D - 7", ground: "plaine", status: "moved" }));
     run("fr : nom d'unité seul, sans couleur", "tank léger", render("fr", "unit.light_tank.name"));
     run("en : waiting unit, ready", "red infantry at D - 7, plain", render("en", "game.end_turn.unit", { unit: "red infantry", coordinate: "D - 7", ground: "plain", status: "ready" }));

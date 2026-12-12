@@ -112,9 +112,14 @@ Le mode par défaut, table `map`.
     occupée : recrutement impossible. », avec le son de refus ;
   - ailleurs (case vide) : rien, le son de refus seul, sans annonce. La case vient
     d'être dite en y arrivant (Retour arrière la redit).
-- **Virgule et deux-points** : désignent l'unité en attente précédente ou suivante (ni
-  finie ni passée, et avec autre chose à faire que passer son tour :
-  `core/turn.js`/`unitsWithSomethingToDo`), dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en
+- **En attente** : ce qui attend un ordre de la faction qui joue, unités et zones
+  mêlées. Une unité ni finie ni passée, avec autre chose à faire que passer son tour
+  (`core/turn.js`/`unitsWithSomethingToDo`) ; une zone de recrutement libre, qui peut
+  payer au moins un type, et qui n'a pas passé son tour (`zonesWithSomethingToDo`, voir
+  « Recruter »). Ci-dessous, « l'unité » vaut pour l'une comme pour l'autre ; une zone
+  se dit comme sa case vide (« Base rouge en B - 5 »).
+- **Virgule et deux-points** : désignent l'unité en attente précédente ou suivante,
+  dans l'ordre de lecture (ligne par ligne du nord au sud, d'ouest en
   est), à partir de l'unité déjà désignée, ou de la case du curseur s'il n'y en a pas
   encore ce tour. Elles disent sa case, SANS bouger le curseur. Au bout de la liste, on
   repart de l'autre bout, avec le son `wrap` et l'étoile.
@@ -126,7 +131,7 @@ Le mode par défaut, table `map`.
   précédente (dans le même ordre, à partir du même repère) ET y amener le curseur, qui
   dit sa case. Au bout de la liste, l'autre bout, avec le son `wrap` et l'étoile.
   Ctrl+Tab et Ctrl+Maj+Tab restent au navigateur.
-- Sans unité en attente, ces cinq touches disent « Plus aucune unité en mesure d'agir
+- Sans rien en attente, ces cinq touches disent « Plus aucune unité ni zone en attente
   ce tour. », avec le son de refus. Touches provisoires, choisies sur un clavier
   AZERTY, où elles se suivent : en QWERTY, les deux-points demandent Maj et ne
   répondent pas.
@@ -546,6 +551,14 @@ sans le recruter (table `recruit`, les touches propres du menu, `lib/menu.js`/`m
 prix dans cette zone, sa classe, son mouvement, sa vision, ses munitions, ses armes et
 ce qu'il sait faire.
 
+En dernier, **« Passer le tour »** : « La zone ne recrute pas ce tour, et quitte la
+liste des zones en attente. Elle peut toujours recruter. » Le menu se referme sur
+« Base rouge passe son tour. », puis la case, qui le dit désormais : « Base rouge en
+B - 5, tour passé ». La zone sort du cycle et du menu de fin de tour
+(`core/turn.js`/`passZone`) ; Entrée sur elle rouvre son menu, sans « Passer le
+tour ». La marque s'efface à la fin du tour. Espace n'a pas de fiche à y ouvrir : le
+son de refus.
+
 ## Les fiches
 
 Espace (table `info`, dans tous les modes) : tout ce qu'on peut savoir d'une chose de la
@@ -785,18 +798,21 @@ Partie, `turnStartCursor`, désactivée par défaut), il va sur la première uni
 attente, dans l'ordre de lecture.
 
 **Finir le tour** : Maj+F, ou « Finir le tour » dans le menu pause. S'il reste des
-unités en attente, le menu de fin de tour s'ouvre :
+unités ou des zones en attente (voir « Explorer la carte »), le menu de fin de tour
+s'ouvre :
 
 - titre « Fin du tour », le curseur sur une première ligne en lecture seule : « Finir
-  votre tour ? 3 unités peuvent encore agir. » Un Entrée trop rapide n'y fait rien ;
-- une entrée par unité en attente, dans l'ordre de lecture, sur le modèle des cases :
-  « Infanterie 1 en A - 1, plaine », « Infanterie 2 (40 %) en A - 1, plaine », suivie de
-  « déplacement fait » si elle a bougé, ou « déplacement interrompu ». Sans la couleur : toutes
-  sont de la faction qui joue. Entrée referme tout
-  (et le menu pause s'il était ouvert) et amène le curseur sur l'unité ;
+  votre tour ? 3 unités peuvent encore agir. Une zone peut recruter. », chaque phrase
+  seulement s'il y a de quoi la dire. Un Entrée trop rapide n'y fait rien ;
+- une entrée par unité ou zone en attente, mêlées dans l'ordre de lecture, sur le
+  modèle des cases : « Infanterie 1 en A - 1, plaine », « Infanterie 2 (40 %) en A - 1,
+  plaine », suivie de « déplacement fait » si elle a bougé, ou « déplacement
+  interrompu » ; « Base en B - 5, peut recruter ». Sans la couleur : toutes sont de la
+  faction qui joue. Entrée referme tout (et le menu pause s'il était ouvert) et amène
+  le curseur sur l'unité ou la zone ;
 - « Confirmer la fin de tour », tout en bas.
 
-Sans unité en attente, ou avec l'option « Menu de fin de tour » désactivée (Options >
+Sans rien en attente, ou avec l'option « Menu de fin de tour » désactivée (Options >
 Partie, `endTurnReview`, activée par défaut), le tour se finit tout de suite.
 
 ## L'historique

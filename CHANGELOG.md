@@ -427,6 +427,10 @@ Le socle du jeu, posé sur le kit de jeu accessible 0.1.0.
 - Une unité qui n'a plus que « Passer le tour » à faire sort d'elle-même du cycle des
   unités et du menu de fin de tour, et sa case dit « rien à faire » ; elle y revient
   dès qu'une action s'offre à elle.
+- Les zones de recrutement qui peuvent recruter entrent dans le cycle des unités (Tab,
+  virgule, deux-points) et le menu de fin de tour, mêlées aux unités dans l'ordre de
+  lecture. Le menu de recrutement finit par « Passer le tour », qui les en sort jusqu'à
+  la fin du tour. Sauvegarde en version 23, avec sa migration.
 - Scanner : chaque faction garde sa sélection d'un tour à l'autre, et ce qui disparaît
   laisse la place au plus proche : le même élément, sinon la même sous-catégorie, sinon
   la même catégorie.
