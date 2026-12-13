@@ -197,6 +197,10 @@ export const TUNING = {
   //                 (null : toujours) ; sinon, elle prend celle-ci. Le prix
   //                 freine ainsi les unités chères : l'ancienne IA
   //                 n'épargnait jamais ;
+  //   together    : la faction classe ensemble ce que proposent toutes ses
+  //                 zones, et prend le meilleur achat où qu'il soit (faux :
+  //                 zone par zone, de la plus proche de l'ennemi à la plus
+  //                 lointaine, comme avant) ;
   //   perPrice    : le prix de référence de la riposte, multipliée par
   //                 perPrice ÷ le coût du type (null : sans le prix) : à
   //                 menace égale, le moins cher répond mieux ;
@@ -249,6 +253,7 @@ export const TUNING = {
     minNeed: 0,
     perPrice: 1000,
     saveDominance: 2,
+    together: true,
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

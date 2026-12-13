@@ -30,15 +30,16 @@
 //     qu'elle sert, divisée par 1 + celles de son type déjà là ;
 //   - moins la part que le type tient déjà (TUNING.recruit.variety), pour
 //     varier dans un même groupe.
-// Chaque zone qui recrute, de la plus proche de l'ennemi à la plus
-// lointaine, parcourt les types qu'elle propose (et qui peuvent atteindre
-// quelque chose depuis elle) du plus fort besoin au moindre, et s'arrête au
-// premier qu'elle peut payer, ou payer bientôt, parmi ceux dont le besoin
-// dépasse TUNING.recruit.minNeed : dans ses fonds, elle le
-// recrute ; hors de ses fonds mais à TUNING.recruit.saveTurns tours de
-// revenu au plus, elle ÉPARGNE pour lui et la faction ne recrute plus rien
-// ce tour-ci ; trop cher même ainsi, elle passe au suivant. Elle n'achète
-// donc pas une infanterie faute de mieux quand un char est à deux tours.
+// La faction classe ensemble ce que proposent toutes ses zones qui
+// recrutent (les types qui peuvent atteindre quelque chose depuis elles),
+// du plus fort besoin au moindre, et s'arrête au premier achat qu'elle peut
+// payer, ou payer bientôt, parmi ceux dont le besoin dépasse
+// TUNING.recruit.minNeed : dans ses fonds, elle le recrute, et sa zone sort
+// du classement pour la recrue suivante ; hors de ses fonds mais à
+// TUNING.recruit.saveTurns tours de revenu au plus, elle ÉPARGNE pour lui et
+// ne recrute plus rien ce tour-ci ; trop cher même ainsi, elle passe au
+// suivant. Elle n'achète donc pas une infanterie faute de mieux quand un
+// char est à deux tours.
 
 import { TUNING } from "./tuning.js";
 import { unitValue, groupsOf } from "./forces.js";
@@ -256,11 +257,12 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
 // -> { state, actions } : actions [{ kind: "recruit", zone, type, cost,
 //    need, needs, fills, holds }] ou [{ kind: "save", zone, type, cost,
 //    funds, income, needs, fills, holds }], `needs` les trois plus forts
-//    besoins de la zone, [{ type, need }], `fills` l'objectif de la
-//    formation qu'elle comble le plus, ou null ; `holds` celui de la
-//    garnison qu'elle tiendra, ou null (une recrue tient une garnison
-//    plutôt qu'elle ne comble une formation : le plus fort des deux) ;
-//    `breakdown` les besoins de tous les types de la zone, en détail
+//    besoins, toutes zones ensemble, chaque type une fois, [{ type, need
+//    }], `fills` l'objectif de la formation qu'elle comble le plus, ou
+//    null ; `holds` celui de la garnison qu'elle tiendra, ou null (une
+//    recrue tient une garnison plutôt qu'elle ne comble une formation : le
+//    plus fort des deux) ;
+//    `breakdown` les besoins de tous les types de sa zone, en détail
 //    (needsOf), pour qui veut savoir pourquoi un type n'est pas pris
 //    (tools/ai-recruits.js).
 export function recruitTurn(state, content, view, objectives, rules, recruitAt, formations = []) {
@@ -286,44 +288,68 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
   const actions = [];
   const income = incomeOf(state, content, view.factionId);
   const reaches = new Map();
-  for (const zone of recruitingZones(content, view)) {
-    const offer = recruitOptions(current, content, zone.x, zone.y);
-    if (offer.status !== "ok") continue;
-    const options = offer.options.filter(({ type }) => groupsOf(type).length > 0 && reachesSomething(current, content, view, zone, type, rules, reaches));
-    if (options.length === 0) continue;
+  // TOUTES ZONES ENSEMBLE : à chaque recrue, la faction classe ce que
+  // proposent toutes les zones qui n'ont pas encore recruté ce tour-ci, et
+  // prend le meilleur achat, où qu'il soit. Zone par zone, dans l'ordre de
+  // proximité de l'ennemi, un aéroport neutre au centre de la carte
+  // dépensait avant la base, et son épargne pour un bombardier, comparée à
+  // ses seuls avions, privait la base de son tank tout le tour.
+  // (TUNING.recruit.together faux : zone par zone, comme avant, pour le
+  // duel.)
+  let open = recruitingZones(content, view);
+  while (open.length > 0) {
     const mine = current.units.filter((unit) => unit.faction === view.factionId);
-    const turnsTo = (type, cell, near = false) => {
-      const key = `${type}@${zone.x},${zone.y}`;
-      if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
-      return (near ? turnsNear : turnsAt)(fields.get(key), cell.x, cell.y);
-    };
-    const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo, recruitable);
-    // Le plus fort besoin, puis le moins cher, puis l'ordre du contenu.
-    // Une unité de soutien ne se recrute que pour le soutien : sans besoin,
-    // elle n'est pas un achat par défaut quand tous les autres besoins sont
-    // négatifs.
-    const ranked = options
-      .filter(({ type }) => !isSupplier(content, type) || needs.get(type).supply > 0)
-      // Et rien dont le besoin ne dépasse TUNING.recruit.minNeed : sinon une
-      // zone achète le meilleur de ce qu'elle propose même quand l'armée n'en
-      // veut pas (l'aéroport dépensait ainsi tout ce que la base laissait).
-      .filter(({ type }) => TUNING.recruit.minNeed === null || needs.get(type).need > TUNING.recruit.minNeed)
-      .map((option, rank) => ({ ...option, rank, need: needs.get(option.type).need }))
-      .sort((a, b) => b.need - a.need || a.cost - b.cost || a.rank - b.rank);
-    const top = ranked.slice(0, 3).map(({ type, need }) => ({ type, need }));
+    const candidates = [];
+    const needsAt = new Map();
+    (TUNING.recruit.together ? open : open.slice(0, 1)).forEach((zone, order) => {
+      const offer = recruitOptions(current, content, zone.x, zone.y);
+      if (offer.status !== "ok") return;
+      const options = offer.options.filter(({ type }) => groupsOf(type).length > 0 && reachesSomething(current, content, view, zone, type, rules, reaches));
+      if (options.length === 0) return;
+      const turnsTo = (type, cell, near = false) => {
+        const key = `${type}@${zone.x},${zone.y}`;
+        if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
+        return (near ? turnsNear : turnsAt)(fields.get(key), cell.x, cell.y);
+      };
+      const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo, recruitable);
+      needsAt.set(zone, needs);
+      options
+        // Une unité de soutien ne se recrute que pour le soutien : sans
+        // besoin, elle n'est pas un achat par défaut quand tous les autres
+        // besoins sont négatifs.
+        .filter(({ type }) => !isSupplier(content, type) || needs.get(type).supply > 0)
+        // Et rien dont le besoin ne dépasse TUNING.recruit.minNeed : sinon une
+        // zone achète le meilleur de ce qu'elle propose même quand l'armée n'en
+        // veut pas (l'aéroport dépensait ainsi tout ce que la base laissait).
+        .filter(({ type }) => TUNING.recruit.minNeed === null || needs.get(type).need > TUNING.recruit.minNeed)
+        .forEach((option, rank) => candidates.push({ ...option, zone, order, rank, need: needs.get(option.type).need }));
+    });
+    // Le plus fort besoin, puis le moins cher, puis la zone la plus proche
+    // de l'ennemi, puis l'ordre du contenu.
+    const ranked = candidates.sort((a, b) => b.need - a.need || a.cost - b.cost || a.order - b.order || a.rank - b.rank);
+    // Les trois plus forts besoins, chaque type une fois (à sa meilleure
+    // zone), pour le journal.
+    const top = [...new Map(ranked.map(({ type, need }) => [type, need])).entries()].slice(0, 3).map(([type, need]) => ({ type, need }));
     const funds = current.factions.find((faction) => faction.id === view.factionId).funds;
     const soon = (option) => option.cost - funds <= income * TUNING.recruit.saveTurns;
     // Épargner ne se fait que pour un premier choix qui DOMINE : un besoin
     // d'au moins TUNING.recruit.saveDominance fois celui de la meilleure
-    // recrue payable tout de suite ; sinon, elle prend celle-ci. Le prix
-    // freine ainsi les unités chères, comme dans l'ancienne IA, qui
-    // n'épargnait jamais, sans renoncer à un tank lourd quand il le faut.
+    // recrue payable tout de suite, dans n'importe quelle zone ; sinon, elle
+    // prend celle-ci. Le prix freine ainsi les unités chères, comme dans
+    // l'ancienne IA, qui n'épargnait jamais, sans renoncer à un tank lourd
+    // quand il le faut.
     const wanted = ranked.find((option) => option.affordable || soon(option));
-    if (wanted === undefined) continue;
+    if (wanted === undefined && !TUNING.recruit.together) {
+      open = open.slice(1);
+      continue;
+    }
+    if (wanted === undefined) break;
     const payable = ranked.find((option) => option.affordable);
     const { saveDominance } = TUNING.recruit;
     const chosen =
       wanted.affordable || payable === undefined || saveDominance === null || wanted.need >= saveDominance * payable.need ? wanted : payable;
+    const { zone } = chosen;
+    const needs = needsAt.get(zone);
     const { fills: hole, fill, holds: post, garrison } = needs.get(chosen.type);
     const holding = post !== null && garrison >= fill;
     const fills = hole === null || holding ? null : hole.objective;
@@ -332,6 +358,8 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills, holds, breakdown: needs });
       break;
     }
+    // Une zone recrute une fois par tour : elle sort du classement.
+    open = open.filter((other) => other !== zone);
     const result = recruitAt(current, zone, chosen.type);
     if (result.status !== "ok") {
       actions.push({ kind: "refused", gesture: "recruit", zone, type: chosen.type, status: result.status });

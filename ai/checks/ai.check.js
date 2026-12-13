@@ -1039,14 +1039,15 @@ function checkLayers(run) {
 
   // Le recrutement, sur le contenu du jeu : une plaine de 10 sur 3, le QG
   // rouge en (0, 1), le bleu en (9, 1), une base rouge en (1, 1), une ville
-  // neutre en (5, 0) ; rouge joue, à l'ordinateur ; `funds` : ses fonds.
-  const warzone = ({ units = [], funds = 1000 } = {}) => {
+  // neutre en (5, 0) ; rouge joue, à l'ordinateur ; `funds` : ses fonds,
+  // `zones` : des zones en plus.
+  const warzone = ({ units = [], funds = 1000, zones = [] } = {}) => {
     const state = gameFromMap(
       {
         terrain: Array.from({ length: 3 }, () => Array(10).fill("plain")),
         factions: [{}, {}],
         units: [{ type: "infantry", faction: 2, x: 9, y: 0 }, ...units],
-        zones: [{ type: "headquarters", x: 0, y: 1, faction: 1 }, { type: "headquarters", x: 9, y: 1, faction: 2 }, { type: "base", x: 1, y: 1, faction: 1 }, { type: "city", x: 5, y: 0 }],
+        zones: [{ type: "headquarters", x: 0, y: 1, faction: 1 }, { type: "headquarters", x: 9, y: 1, faction: 2 }, { type: "base", x: 1, y: 1, faction: 1 }, { type: "city", x: 5, y: 0 }, ...zones],
       },
       CONTENT,
       { factions: [{ color: "red", controller: "computer", team: null }, { color: "blue", controller: "human", team: null }], fog: false, baseIncome: 100 }
@@ -1145,6 +1146,19 @@ function checkLayers(run) {
     const greedy = play(null);
     run("sans condition, elle épargne pour son premier choix", true, greedy.length === 1 && greedy[0].startsWith("save"));
     run("un premier choix qui ne domine pas : elle prend ce qu'elle peut payer", true, play(1000).every((action) => action.startsWith("recruit")) && play(1000).length > 0);
+  });
+
+  run.section("le recrutement : toutes zones ensemble", () => {
+    // Un aéroport rouge en (7, 2), plus près de l'ennemi que la base, et des
+    // fonds pour une recrue de la base, pas pour un hélicoptère.
+    const play = (together) =>
+      withRecruit({ together }, () => {
+        const state = warzone({ funds: 700, zones: [{ type: "airport", x: 7, y: 2, faction: 1 }] });
+        const view = perceive(state, CONTENT, "red");
+        return recruitTurn(state, CONTENT, view, objectivesOf(CONTENT, view), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type)).actions.map(({ kind, zone }) => `${kind} ${zone.type}`);
+      });
+    run.same("la base, au plus fort besoin, recrute la première", "recruit base", play(true)[0]);
+    run.same("zone par zone, comme avant : l'aéroport épargne, et la base ne recrute rien", ["save airport"], play(false));
   });
 
   run.section("le recrutement : le seuil", () => {

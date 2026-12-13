@@ -714,22 +714,36 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
 - moins **la part que le type tient déjà** (`recruit.variety`), pour varier dans un
   même groupe.
 
-**Où et quoi** : chaque zone qui recrute, de la plus proche d'un ennemi connu à la plus
-lointaine, parcourt les types qu'elle propose du plus fort besoin au moindre, en
-laissant ceux qui n'atteindraient rien depuis elle (un navire dans un port fermé) et
-ceux dont le besoin ne dépasse pas `recruit.minNeed` (0) : sans ce seuil, chaque zone
+**Où et quoi** : la faction classe **toutes zones ensemble** (`recruit.together`) ce
+que propose chacune de ses zones qui recrutent, du plus fort besoin au moindre (à besoin
+égal, le moins cher, puis la zone la plus proche d'un ennemi connu), en laissant les
+types qui n'atteindraient rien depuis leur zone (un navire dans un port fermé) et ceux
+dont le besoin ne dépasse pas `recruit.minNeed` (0) : sans ce seuil, chaque zone
 achetait son meilleur type dès qu'elle en avait les fonds, même quand l'armée n'en
 voulait pas, et l'aéroport dépensait tout ce que la base laissait. Elle s'arrête au
-premier qu'elle peut payer, ou payer bientôt :
+premier achat qu'elle peut payer, ou payer bientôt :
 
-- dans ses fonds, elle le recrute ;
+- dans ses fonds, elle le recrute, et sa zone sort du classement pour la recrue
+  suivante (une zone recrute une fois par tour) ;
 - hors de ses fonds, mais à `recruit.saveTurns` tours de revenu au plus, elle
-  **épargne** pour lui, et la faction ne recrute plus rien ce tour-ci, mais seulement
-  s'il **domine** : un besoin d'au moins `recruit.saveDominance` (2) fois celui de la
-  meilleure recrue payable tout de suite. Sinon, elle prend celle-ci. Le prix freine
-  ainsi les unités chères, sans renoncer à un tank lourd quand il le faut (l'ancienne
-  IA n'épargnait jamais : sans épargne du tout, les unités lourdes disparaissent) ;
+  **épargne** pour lui, et ne recrute plus rien ce tour-ci, mais seulement s'il
+  **domine** : un besoin d'au moins `recruit.saveDominance` (2) fois celui de la
+  meilleure recrue payable tout de suite, dans n'importe quelle zone. Sinon, elle prend
+  celle-ci. Le prix freine ainsi les unités chères, sans renoncer à un tank lourd quand
+  il le faut (l'ancienne IA n'épargnait jamais : sans épargne du tout, les unités
+  lourdes disparaissent) ;
 - trop cher même ainsi, elle passe au suivant.
+
+Autrefois, chaque zone décidait seule, de la plus proche d'un ennemi connu à la plus
+lointaine (`recruit.together` faux, gardé pour le duel). Sur pic royal, dont les
+aéroports neutres sont au centre, l'aéroport passait alors souvent avant la base : sur
+790 tours de faction avec un aéroport (six parties de 60 tours), il dépensait le
+premier 80 fois, et 96 fois il épargnait pour un avion, comparé à ses seuls avions,
+privant la base de toute recrue du tour alors que son besoin était plus fort. En duel
+contre elle (60 parties : les quatre cartes du banc et pic royal, revenus 50, 100,
+200) : 5 victoires partout, la plus grosse armée dans 34 parties sans vainqueur contre
+16, 701 zones contre 664. Sur pic royal, en fin de partie, 2,7 hélicoptères d'attaque
+par faction au lieu de 3,4, et l'aérien à 21 % de la valeur des recrues au lieu de 26 %.
 
 Elle n'achète donc pas une infanterie faute de mieux quand un char est à deux tours.
 Le journal dit chaque recrue et chaque épargne, avec les trois plus forts besoins et la
