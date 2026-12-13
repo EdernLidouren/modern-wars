@@ -19,11 +19,13 @@ data/maps/
     archipelago.json
     crossroads.json
     royal_peak.json   # pic royal, importée de l'ancien portage
+    cross_marina.json # cross marina, importée de l'ancien portage
+    globalization.json  # mondialisation, importée de l'ancien portage
     test.json         # la carte de test
     regions.json      # la carte d'analyse : une île, une vallée, des mers séparées
 ```
 
-Les cinq premières sont les vraies cartes du mode classique, chacune symétrique,
+Les sept premières sont les vraies cartes du mode classique, chacune symétrique,
 pour qu'aucune faction n'ait l'avantage du terrain, et chacune avec son problème à
 résoudre, de la plus simple à la plus exigeante. Elles servent aussi à éprouver l'IA
 (`doc/ai.md`) :
@@ -35,10 +37,12 @@ résoudre, de la plus simple à la plus exigeante. Elles servent aussi à éprou
 | archipel (`archipelago`) | 22 × 16 | 2 | une île par faction, trois îles à prendre : rien ne se gagne sans transport |
 | carrefour (`crossroads`) | 24 × 24 | 4 | une route en anneau autour d'un lac, plusieurs fronts à la fois |
 | pic royal (`royal_peak`) | 15 × 15 | 4 | importée de l'ancien portage, symétrique par quart de tour : aucune unité au départ, une base par faction, quatre aéroports et cinq tours de communication à prendre, l'une au centre, sans mer |
+| cross marina (`cross_marina`) | 25 × 25 | 8 | importée de l'ancien portage, presque symétrique par quart de tour, en quatre équipes de deux : aucune unité au départ, un QG et une base par faction ; à prendre, 76 villes, une base, huit aéroports, huit ports, des aéroports et des ports temporaires, une zone centrale très disputée. Pour plus tard : l'IA ne joue pas encore en équipe (`doc/ai.md`), et le duel donne à chaque équipe un membre de chaque IA |
+| mondialisation (`globalization`) | 19 × 19 | 4 | importée de l'ancien portage, symétrique par quart de tour, sans équipes : aucune unité au départ, une base, un aéroport et cinq villes par faction, et pas de QG (une faction ne perd que par épuisement) ; un tiers de mer, des ponts de mer qui relient tout à pied, et à prendre quatre bases, quatre aéroports, quatre ports et douze villes : terrestre, aérien et naval à la fois |
 
 Les cartes de l'ancien portage s'importent par `tools/import-awcm.js` (`doc/tools.md`) ;
 pic royal est la première, une référence pour juger l'IA : l'utilisateur sait ce
-qu'une partie moyenne y donne.
+qu'une partie moyenne y donne. Mondialisation la complète, plus grande, avec la mer.
 
 Une carte s'écrit en entier, pas à la main dans l'éditeur ; un générateur peut la
 dessiner en caractères puis la compléter par symétrie, et `tools/analyze-map.js` en
