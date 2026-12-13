@@ -1192,6 +1192,36 @@ function checkLayers(run) {
     run("à la moyenne, le tir indirect qui déborde le tire vers le bas", true, mean.get("tank_hunter").doctrine < mean.get("light_tank").doctrine);
   });
 
+  run.section("les objectifs : la tête de pont", () => {
+    // Une base neutre en (5, 2) : la ville neutre en (5, 0) est de son
+    // secteur, à deux pas, quand les autres ancres sont à quatre au moins.
+    const withFoothold = (foothold, play) => {
+      const saved = TUNING.foothold;
+      TUNING.foothold = foothold;
+      try {
+        return play();
+      } finally {
+        TUNING.foothold = saved;
+      }
+    };
+    const captureAt = (state, x, y, foothold = 0.5) =>
+      withFoothold(foothold, () => {
+        const view = perceive(state, CONTENT, "red");
+        return objectivesOf(CONTENT, view).find((objective) => objective.kind === "capture" && objective.x === x && objective.y === y);
+      });
+    // Un fantassin rouge en (2, 1), pour que la capture ait une note.
+    const open = warzone({ units: [{ type: "infantry", faction: 1, x: 2, y: 1 }], zones: [{ type: "base", x: 5, y: 2 }] });
+    run("la base neutre ouvre la ville de son secteur : la moitié de sa valeur", 0.5 * zoneWorth(CONTENT, { type: "city" }), captureAt(open, 5, 2).foothold);
+    run("la ville, qui ne recrute pas, n'en a pas", 0, captureAt(open, 5, 0).foothold);
+    run("elle compte dans la note", true, captureAt(open, 5, 2).score > captureAt(open, 5, 2, 0).score);
+    run("sans tête de pont (0) : aucune", 0, captureAt(open, 5, 2, 0).foothold);
+    // La ville déjà bleue : plus rien à ouvrir ; la base bleue : pas une tête
+    // de pont, une zone ennemie.
+    const blue = (state, type) => ({ ...state, zones: state.zones.map((zone) => (zone.type === type && zone.x === 5 ? { ...zone, faction: "blue", known: { red: "blue", blue: "blue" } } : zone)) });
+    run("la ville déjà prise : plus rien à ouvrir", 0, captureAt(blue(open, "city"), 5, 2).foothold);
+    run("une base ennemie n'est pas une tête de pont", 0, captureAt(blue(open, "base"), 5, 2).foothold);
+  });
+
   run.section("le recrutement : la vitesse des capteurs", () => {
     // Deux zones neutres : la ville en (5, 0), un aéroport en (5, 2) ; les
     // tours de chaque recrue, posés à la main (`table`, Infinity : elle n'y

@@ -181,6 +181,18 @@ voit loin).
   frapper ce capteur sur la zone, pesés par ses menaces) et le soutien (mes unités qui
   peuvent venir sur elle ou à côté), au plus de `opposition`. Note 0 si aucune unité
   qui capture n'y arrive : il faudra un transport.
+
+  Une zone neutre qui recrute y ajoute sa **tête de pont** (`foothold`) : la valeur
+  des autres zones neutres de son secteur (`doc/ai.md`/"Les secteurs"), qu'elle
+  ouvre. Comme un joueur qui repère une région, prend sa base, puis les villes
+  autour en y recrutant de quoi la tenir. Sur mondialisation, une base neutre, son
+  aéroport voisin et ses deux villes : la base vaut 2 200 à prendre, au lieu de 700.
+  Sur pic royal, les aéroports d'angle tombent plus tôt (la moitié au tour 12 au plus
+  tard, sur six parties de 40 tours, au lieu du tour 16). En duel contre la même IA sans
+  tête de pont (72 parties, les cinq cartes du banc et mondialisation, revenus 50,
+  100, 200) : 4 victoires partout, la plus grosse armée dans 31 parties sans vainqueur
+  contre 29, 1 001 zones contre 957 (pic royal 299 contre 279, mondialisation 306
+  contre 283). À la moitié de leur valeur ou au quart, neutre aussi.
 - **Défendre** une de mes zones qu'un ennemi peut atteindre, elle ou une voisine : sa
   valeur, à proportion de la pression, la somme des poids des ennemis (`pressure`, plus
   pour une unité qui capture) divisés par le carré de leurs tours. Ou la tenir en

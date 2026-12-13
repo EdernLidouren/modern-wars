@@ -27,6 +27,11 @@ export const TUNING = {
   // près de ma base vaut sa note entière, une zone collée à la base ennemie
   // en perd cette part (0.5 : la moitié).
   territory: 0.5,
+  // La TÊTE DE PONT : une zone neutre qui recrute vaut en plus, à prendre,
+  // cette part de la valeur des autres zones neutres de son secteur
+  // (core/sectors.js) : la base d'une région d'abord, puis les villes
+  // autour, qu'on prend en y recrutant (0 : sans tête de pont).
+  foothold: 1,
   // Une unité qui capture, affectée à la garde d'une zone, ne compte que pour
   // cette part de la note : on la préfère à capturer.
   guardByCapturer: 0.5,

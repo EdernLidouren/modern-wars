@@ -250,7 +250,7 @@ function sectorText({ sector, name: posture, since, signals, forced, inherited }
 function objectiveText(objective, name, at, unitAt) {
   const forces = (force) => (force.units.length === 0 ? "aucune" : `${number(force.force)} (${force.units.length} ${force.units.length > 1 ? "unités" : "unité"})`);
   if (objective.kind === "capture") {
-    const head = `Capturer ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, territoire ${percent(objective.territory)}`;
+    const head = `Capturer ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Valeur ${number(objective.worth)}${objective.foothold > 0 ? `, tête de pont ${number(objective.foothold)}` : ""}, territoire ${percent(objective.territory)}`;
     if (objective.capturer === null) return `${head} ; aucune de mes unités qui capturent n'y arrive.`;
     const { unit, turns } = objective.capturer;
     return `${head} ; ${name.unit(unit)} ${turnsText(turns)} ; opposition ${forces(objective.opposition)}, soutien ${forces(objective.support)}.`;

@@ -161,22 +161,30 @@ function alertObjectives(content, view) {
 //   territory : sa place entre les deux bases, 0 sur la mienne, 1 sur celle
 //               de l'ennemi (en pas, sa base inconnue : à la mesure de la
 //               carte) ; elle coûte jusqu'à TUNING.territory de sa valeur ;
+//   foothold  : la TÊTE DE PONT, pour une zone neutre qui recrute :
+//               TUNING.foothold fois la valeur des autres zones neutres de
+//               son secteur (core/sectors.js), qu'elle ouvre : un joueur
+//               prend la base d'une région, puis les villes autour, en y
+//               recrutant de quoi la tenir ; 0 sinon ;
 //   capturer  : mon unité qui capture la plus proche, { unit, turns }, ou
 //               null (aucune n'y arrive : il faudra un transport) ;
 //   opposition: la force ennemie qui peut frapper ce capteur sur la zone,
 //               pesée par ses menaces ; support : ma force qui peut venir
 //               sur elle ou à côté ;
-//   score     : valeur × territoire, réduite par la route du capteur
+//   score     : (valeur + tête de pont) × territoire, réduite par la
+//               route du capteur
 //               (TUNING.delay) et selon le rapport des forces
 //               (TUNING.opposition) ; 0 sans capteur.
 function captureObjectives(content, view) {
   const objectives = [];
+  const sides = new Map(view.zones.map(({ zone, side }) => [zone, side]));
   for (const { zone, side } of view.zones) {
     if (side !== "neutral" && side !== "enemy") continue;
     const worth = zoneWorth(content, zone);
     if (worth === 0) continue;
     const territory = depthOf(view, zone);
-    const base = worth * (1 - TUNING.territory * territory);
+    const foothold = footholdOf(content, view, zone, sides);
+    const base = (worth + foothold) * (1 - TUNING.territory * territory);
     const turnsTo = (unit) => turnsAt(view.fields.get(unit.id), zone.x, zone.y);
     let capturer = null;
     for (const unit of view.units) {
@@ -184,7 +192,7 @@ function captureObjectives(content, view) {
       const turns = turnsTo(unit);
       if (turns !== Infinity && (capturer === null || turns < capturer.turns)) capturer = { unit, turns };
     }
-    const objective = { kind: "capture", x: zone.x, y: zone.y, zone, side, worth, territory, capturer, opposition: null, support: null, score: 0 };
+    const objective = { kind: "capture", x: zone.x, y: zone.y, zone, side, worth, foothold, territory, capturer, opposition: null, support: null, score: 0 };
     if (capturer !== null) {
       const subject = capturer.unit.type;
       const opposition = forceAround(content, view.known, (enemy) => strikeTurns(content, view.fields.get(enemy.id), zone.x, zone.y, subject, view.factionId), (enemy) => threatFactor(content, enemy.type, subject));
@@ -197,6 +205,18 @@ function captureObjectives(content, view) {
     objectives.push(objective);
   }
   return objectives;
+}
+
+// La tête de pont d'une zone (captureObjectives) : pour une zone neutre qui
+// recrute, TUNING.foothold fois la valeur des autres zones neutres de son
+// secteur ; 0 sinon. `sides` : le côté de chaque zone, d'après la
+// perception.
+function footholdOf(content, view, zone, sides) {
+  if (TUNING.foothold === 0 || sides.get(zone) !== "neutral" || content.zones[zone.type].recruits.length === 0) return 0;
+  const sector = view.sectors.at(zone.x, zone.y);
+  if (sector === null) return 0;
+  const around = sector.zones.filter((other) => other !== zone && sides.get(other) === "neutral").reduce((sum, other) => sum + zoneWorth(content, other), 0);
+  return TUNING.foothold * around;
 }
 
 // Défendre : chaque zone à moi qu'une unité ennemie peut atteindre, elle
