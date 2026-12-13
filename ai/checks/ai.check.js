@@ -56,6 +56,9 @@ function patched(table, patch, play) {
 // Sans capture discrète jouée : pour vérifier les captures en formation,
 // qu'elle prendrait sinon (un capteur seul, rien autour).
 const noSneak = (play) => patched(TUNING.sneak, { play: false }, play);
+// Sans le minimum de recrutement (TUNING.recruit.floor) : pour vérifier
+// la décision d'épargner, à laquelle il ajoute sinon une infanterie.
+const noFloor = (play) => patched(TUNING.recruit, { floor: null }, play);
 
 const content = validateContent({
   factions: { red: {}, blue: {}, yellow: {} },
@@ -1149,7 +1152,7 @@ function checkLayers(run) {
     run("parmi tout ce que la faction recrute : sa part de la doctrine", true, Math.abs(among - TUNING.recruit.doctrine.air / (TUNING.recruit.doctrine.air + TUNING.recruit.doctrine.capture + TUNING.recruit.doctrine.basic + TUNING.recruit.doctrine.indirect)) < 1e-9);
   });
 
-  run.section("le recrutement : épargner pour un premier choix qui domine", () => {
+  run.section("le recrutement : épargner pour un premier choix qui domine", () => noFloor(() => {
     // Des fonds pour une infanterie, pas pour un tank léger : avec la
     // doctrine d'une armée vide, le tank léger vient en tête, sans dominer
     // l'infanterie au double.
@@ -1162,9 +1165,9 @@ function checkLayers(run) {
     const greedy = play(null);
     run("sans condition, elle épargne pour son premier choix", true, greedy.length === 1 && greedy[0].startsWith("save"));
     run("un premier choix qui ne domine pas : elle prend ce qu'elle peut payer", true, play(1000).every((action) => action.startsWith("recruit")) && play(1000).length > 0);
-  });
+  }));
 
-  run.section("le recrutement : toutes zones ensemble", () => {
+  run.section("le recrutement : toutes zones ensemble", () => noFloor(() => {
     // Un aéroport rouge en (7, 2), plus près de l'ennemi que la base, et des
     // fonds pour une recrue de la base, pas pour un hélicoptère.
     const play = (together) =>
@@ -1175,7 +1178,7 @@ function checkLayers(run) {
       });
     run.same("la base, au plus fort besoin, recrute la première", "recruit base", play(true)[0]);
     run.same("zone par zone, comme avant : l'aéroport épargne, et la base ne recrute rien", ["save airport"], play(false));
-  });
+  }));
 
   run.section("le recrutement : la qualité", () => {
     const quality = { need: 1, turns: 1.5, beyond: 2 };
@@ -1460,7 +1463,7 @@ function checkLayers(run) {
     run("sans réserve (null) : aucune", null, reserve(1500, 700, ranked(1500), null));
   });
 
-  run.section("le recrutement : épargner pour le même rôle", () => {
+  run.section("le recrutement : épargner pour le même rôle", () => noFloor(() => {
     // Seule la base compte, et un budget large : le tank lourd vient en tête,
     // hors des fonds mais à deux tours, le tank léger payable bien derrière.
     const play = (saveForRole) =>
@@ -1480,7 +1483,7 @@ function checkLayers(run) {
       );
     run.same("elle attend son tank lourd plutôt que d'acheter un tank léger", ["save heavy_tank"], play(true));
     run.same("sans la règle, le tank léger payable passe", ["recruit light_tank"], play(false));
-  });
+  }));
 
   run.section("le recrutement : le seuil", () => {
     // Un seuil hors d'atteinte : rien ne se recrute ni ne s'épargne ; sans
