@@ -1211,6 +1211,35 @@ que l'épargne ne prenait pas. Dans le brouillard, sur quatre parties de 40 tour
 à 84 recrues au minimum par partie, et les captures discrètes passent de 8 à 13 sur
 mondialisation.
 
+**Le siège au recrutement** (`recruit.siege`, **éteint** : `need` 0). L'IA n'achète
+presque jamais d'unité de siège : sur des parties de 40 tours (revenu 100), 2 à 7
+artilleries sur 110 à 280 recrues, ni lance-roquettes, ni cuirassé, ni bombardier ;
+ses sièges, menés par des tanks légers sous la réparation, ne tombent pas (sur
+mondialisation, 247 relevés de siège sur 1 737 tombent, et 1 490 tomberaient avec un
+spécialiste de plus). Le besoin de siège, pour un type dont une recrue ferait tomber
+un siège qui ne tombe pas (hors QG), une fois arrivée, avec les frappeurs déjà là : le
+meilleur de ces sièges, sa valeur sur celle d'une base (`worth`, 700, au plus 1), au
+rapport des forces autour de lui, divisé par 1 + `delay` (0,3) fois sa route au-delà
+du premier tour, à `reach` tours au plus (8 : les sièges sont à 6 à 9 tours des bases,
+au-delà de l'horizon). Il passe outre la doctrine, et un siège servi par une recrue
+sort de la liste pour la suivante ; le journal le dit (« recrute artillerie pour 600,
+pour le siège de ville bleue en G - 3 »), et `tools/ai-recruits.js` le compte. Deux
+essais d'abord écartés : à l'horizon de 3 tours, aucune recrue n'atteignait un siège ;
+la somme des sièges, partagée entre la quarantaine d'une grande carte, ne pesait rien.
+
+Même ainsi, la composition bouge peu (sur mondialisation, au poids 6, 15 artilleries
+au lieu de 7, un lance-roquettes, un bombardier), et le duel (72 parties, contre le
+poids 0) perd :
+
+| Poids | Victoires | Plus grosse armée, sans vainqueur | Zones |
+|---|---|---|---|
+| 3 | 4 contre 7 | 24 contre 37 | 956 contre 1 045 |
+| 6 | 6 contre 6 | 22 contre 38 | 981 contre 1 044 |
+
+Les spécialistes coûtent l'armée (la plus grosse armée chute) sans que les zones
+rasées rapportent : raser ne fait que priver, et la prise qui suivrait le siège reste
+rare (« Ce qu'il lui manque »). Le code reste, éteint.
+
 Autrefois, chaque zone décidait seule, de la plus proche d'un ennemi connu à la plus
 lointaine (`recruit.together` faux, gardé pour le duel). Sur pic royal, dont les
 aéroports neutres sont au centre, l'aéroport passait alors souvent avant la base : sur

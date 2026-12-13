@@ -39,7 +39,7 @@ import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
-import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf, delaysSaving } from "../recruit.js";
+import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf, delaysSaving, siegesOpen } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
@@ -1696,6 +1696,26 @@ function checkLayers(run) {
     run("aucun besoin au-dessus du seuil : rien (sans le minimum)", 0, patched(TUNING.recruit, { floor: null }, () => play(10)));
     run("sans seuil : une recrue, ou l'épargne pour elle", 1, play(null));
   });
+
+  run.section("le recrutement : le siège", () => patched(TUNING.recruit.siege, { need: 1 }, () => {
+    // Un tank léger rouge près d'une ville bleue : son tir ne passe pas la
+    // réparation, le siège ne tombe pas.
+    const state = warzone({ units: [{ type: "light_tank", faction: 1, x: 5, y: 1 }], zones: [{ type: "city", x: 6, y: 0, faction: 2 }] });
+    const view = perceive(state, CONTENT, "red");
+    const open = siegesOpen(CONTENT, view);
+    run.same("le siège qui ne tombe pas : la ville bleue", [{ x: 6, y: 0 }], open.map(({ zone }) => ({ x: zone.x, y: zone.y })));
+    // Depuis la base rouge, à 3 tours : une artillerie ferait tomber la ville.
+    const needs = (sieges, strikeTo = () => 3) =>
+      needsOf(CONTENT, view, objectivesOf(CONTENT, view), state.units.filter((unit) => unit.faction === "red"), ["artillery", "infantry"], [], null, null, ["artillery", "infantry"], null, sieges, strikeTo);
+    const withSiege = needs(open);
+    run("l'artillerie a un besoin de siège, pour la ville", true, withSiege.get("artillery").siege > 0 && withSiege.get("artillery").besieges === open[0]);
+    run.same("l'infanterie, qui ne la blesse pas, aucun", { siege: 0, besieges: null }, (({ siege, besieges }) => ({ siege, besieges }))(withSiege.get("infantry")));
+    run("plus loin, il pèse moins", true, needs(open, () => 6).get("artillery").siege < withSiege.get("artillery").siege);
+    run.same("au-delà de sa portée (reach), rien", 0, needs(open, () => TUNING.recruit.siege.reach + 1).get("artillery").siege);
+    run.same("sans siège, rien", 0, needs([]).get("artillery").siege);
+    run("il s'ajoute au besoin", true, Math.abs(withSiege.get("artillery").need - needs([]).get("artillery").need - withSiege.get("artillery").siege) < 1e-9);
+    run.same("sans besoin de siège réglé : aucun siège à servir", null, patched(TUNING.recruit.siege, { need: 0 }, () => siegesOpen(CONTENT, view)));
+  }));
 
   run.section("le recrutement : le minimum", () => {
     // Rien d'assez voulu (le seuil hors d'atteinte) : la base recrute au

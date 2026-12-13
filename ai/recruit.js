@@ -39,6 +39,18 @@
 //     celle du plus rapide des capteurs de la zone sur la même cible : un
 //     motard plutôt qu'un grenadier quand les zones à prendre sont loin, un
 //     commando quand l'eau est le plus court chemin ;
+//   - le siège (TUNING.recruit.siege) : les sièges que la faction voit et
+//     qui ne tombent pas (ai/objectives.js/siegeObjectives, hors QG), pour
+//     un type dont une recrue en ferait tomber un, une fois arrivée, avec
+//     les frappeurs déjà là : le meilleur, à sa valeur rapportée à celle
+//     d'une base (`worth`), au rapport des forces autour de la zone, et
+//     réduit par sa route (une recrue est
+//     un placement : les sièges sont à 6 à 9 tours des bases, au-delà de
+//     l'horizon de la recrue elle-même ; `reach` tours au plus). Sans
+//     lui, l'IA n'achetait presque jamais d'unité de siège (2 à 7
+//     artilleries sur 110 à 280 recrues en 40 tours, ni lance-roquettes, ni
+//     cuirassé, ni bombardier), et ses sièges, menés par des tanks légers
+//     sous la réparation, ne tombaient pas ;
 //   - moins la part que le type tient déjà (TUNING.recruit.variety), pour
 //     varier dans un même groupe.
 // La faction classe ensemble ce que proposent toutes ses zones qui
@@ -55,12 +67,13 @@
 import { TUNING } from "./tuning.js";
 import { unitValue, groupsOf } from "./forces.js";
 import { escortRank, isGarrison, patrols } from "./assign.js";
-import { reachField, turnsNear, turnsAt } from "./reach.js";
+import { reachField, turnsNear, turnsAt, strikeClassTurns } from "./reach.js";
 import { recruitOptions } from "../core/recruit.js";
 import { incomeOf } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { distance } from "../core/combat.js";
 import { isSupplier, supplyGoal } from "./supply.js";
+import { siegeObjectives, siegeDamage, siegeFall, balance } from "./objectives.js";
 
 const LEVELS = ["critical", "serious"];
 
@@ -124,14 +137,20 @@ export function vacanciesOf(content, view, objectives, formations) {
 // `near`), ou null : sans proximité ; `recruitable` : les types que la
 // faction peut recruter, toutes zones ensemble (ceux de `types` par
 // défaut), auxquels se ramène la doctrine ; `income` : le revenu d'un tour
-// de la faction, pour la qualité (null : sans qualité).
+// de la faction, pour la qualité (null : sans qualité) ; `sieges` : les
+// sièges qui ne tombent pas (siegesOpen), ce qu'il en reste, ou null ;
+// `strikeTo(type, zone)` : le tour où une recrue de ce type, partie de la
+// zone, frapperait `zone` (son premier tour de jeu est le suivant), ou
+// null : sans siège.
 // -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
-//    garrison, holds, supply, quality, speed, variety } :
+//    garrison, holds, supply, quality, speed, siege, besieges, variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
-//    plus (une entrée de `gaps`, ou null) ; `garrison` ce qu'il comble des
+//    plus (une entrée de `gaps`, ou null) ; `siege` ce qu'il fait tomber
+//    des sièges, `besieges` celui qu'il sert le plus (une entrée de
+//    `sieges`, ou null) ; `garrison` ce qu'il comble des
 //    garnisons, `holds` celle qu'il tiendrait (une entrée de `vacant`, ou
 //    null).
-export function needsOf(content, view, objectives, mine, types, gaps = [], vacancies = null, turnsTo = null, recruitable = types, income = null) {
+export function needsOf(content, view, objectives, mine, types, gaps = [], vacancies = null, turnsTo = null, recruitable = types, income = null, sieges = null, strikeTo = null) {
   const { recruit } = TUNING;
   const army = mine.filter((unit) => groupsOf(unit.type).length > 0);
   const total = army.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -296,6 +315,32 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
     return scale === 0 || best === fastest ? 0 : scale * (best / fastest - 1);
   };
 
+  // Le siège : le meilleur siège qui ne tombe pas et tomberait avec une
+  // recrue de ce type, pleine, frappant dès son arrivée : sa valeur
+  // rapportée à `worth` (au plus 1), au rapport des forces autour de lui
+  // (comme sa note), divisé par 1 + `delay` fois sa route au-delà du
+  // premier tour. Le meilleur, pas la somme : partagée entre la
+  // quarantaine de sièges d'une grande carte, la part de chacun ne pesait
+  // rien.
+  const siege = (type) => {
+    const none = { siege: 0, besieges: null };
+    if (sieges === null || strikeTo === null || recruit.siege.need === 0) return none;
+    let best = null;
+    for (const entry of sieges) {
+      const damage = siegeDamage(content, { type, integrity: 100, ammo: content.units[type].ammo }, entry.zone);
+      if (damage === 0) continue;
+      const turns = strikeTo(type, entry.zone);
+      if (turns > recruit.siege.reach) continue;
+      const strikers = [...entry.strikers, { turns: 1, damage }];
+      if (siegeFall(entry.integrity, strikers, entry.guard === null ? 0 : 1, entry.repair) === null) continue;
+      const odds = 1 - TUNING.opposition * (1 - balance(entry.support.force, entry.opposition.force));
+      const route = 1 / (1 + recruit.siege.delay * Math.max(0, turns - 1));
+      const part = Math.min(1, entry.worth / recruit.siege.worth) * odds * route;
+      if (best === null || part > best.part) best = { entry, part };
+    }
+    return best === null ? none : { siege: recruit.siege.need * best.part, besieges: best.entry };
+  };
+
   const needs = new Map();
   for (const type of types) {
     const entry = {
@@ -308,6 +353,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       supply: supply(type),
       quality: quality(type),
       speed: speed(type),
+      ...siege(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
     // Un groupe qui tient déjà sa part de la doctrine ne comble plus rien :
@@ -318,7 +364,10 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       entry.garrison = 0;
       entry.holds = null;
     }
-    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison + entry.supply + entry.quality + entry.speed - entry.variety;
+    // Le siège, lui, passe outre la doctrine : il vaut ce qu'il fait
+    // tomber, et un siège servi sort de la liste (recruitTurn).
+    entry.need =
+      (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison + entry.supply + entry.quality + entry.speed + entry.siege - entry.variety;
     needs.set(type, entry);
   }
   return needs;
@@ -343,6 +392,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
 //    (tools/ai-recruits.js).
 export function recruitTurn(state, content, view, objectives, rules, recruitAt, formations = []) {
   const gaps = gapsOf(formations);
+  const sieges = siegesOpen(content, view);
   const vacancies = vacanciesOf(content, view, objectives, formations);
   if (view.fog) {
     for (const zone of recruitingZones(content, view)) {
@@ -390,7 +440,12 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
         if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
         return (near ? turnsNear : turnsAt)(fields.get(key), cell.x, cell.y);
       };
-      const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo, recruitable, income);
+      const strikeTo = (type, target) => {
+        const key = `${type}@${zone.x},${zone.y}`;
+        if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
+        return 1 + strikeClassTurns(content, fields.get(key), target.x, target.y, content.zones[target.type].class, view.factionId);
+      };
+      const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo, recruitable, income, sieges, strikeTo);
       needsAt.set(zone, needs);
       options
         // Une unité de soutien ne se recrute que pour le soutien : sans
@@ -442,12 +497,16 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       wanted.affordable || payable === undefined || saveDominance === null || wanted.need >= saveDominance * payable.need ? wanted : payable;
     const { zone } = chosen;
     const needs = needsAt.get(zone);
-    const { fills: hole, fill, holds: post, garrison } = needs.get(chosen.type);
-    const holding = post !== null && garrison >= fill;
-    const fills = hole === null || holding ? null : hole.objective;
+    const { fills: hole, fill, holds: post, garrison, besieges: target, siege } = needs.get(chosen.type);
+    // Ce que sert la recrue : le plus fort de la garnison, de la formation
+    // et du siège.
+    const besieging = target !== null && siege > fill && siege > garrison;
+    const holding = !besieging && post !== null && garrison >= fill;
+    const fills = hole === null || holding || besieging ? null : hole.objective;
     const holds = holding ? post.objective : null;
+    const besieges = besieging ? target.objective : null;
     if (!chosen.affordable) {
-      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills, holds, breakdown: needs });
+      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills, holds, besieges, breakdown: needs });
       break;
     }
     // Une zone recrute une fois par tour : elle sort du classement.
@@ -459,13 +518,14 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     }
     current = result.state;
     if (isWish(chosen)) wish = null;
-    if (holding) {
+    if (besieging) sieges.splice(sieges.indexOf(target), 1);
+    else if (holding) {
       // Cette garnison est tenue ; une garde fixe prend sa place dans la part
       // permise (ce que la recrue y ajoute déduit).
       vacancies.vacant.splice(vacancies.vacant.indexOf(post), 1);
       if (!TUNING.garrison.patrols.includes(chosen.type) || !view.fog) vacancies.room -= chosen.cost * (1 - TUNING.garrison.share);
     } else if (hole !== null) hole.gap -= content.units[chosen.type].cost / hole.wanted;
-    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, breakdown: needs, unitId: result.unitId });
+    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, besieges, breakdown: needs, unitId: result.unitId });
   }
   // LE MINIMUM (TUNING.recruit.floor) : une zone qui n'a rien recruté ce
   // tour-ci, qu'elle épargne ou que rien n'y soit assez voulu, recrute au
@@ -564,6 +624,17 @@ function reachesSomething(state, content, view, zone, type, rules, cache) {
 
 // Une recrue de type `type` en `zone`, telle qu'elle sortira : de quoi
 // calculer sa portée (ai/reach.js).
+// Les sièges qui ne tombent pas (ai/objectives.js/siegeObjectives), hors
+// QG (le raser ne sert qu'à le prendre), pour le besoin de siège :
+// [{ objective, zone, worth, integrity, strikers, guard, repair, support,
+// opposition }], copies qu'une recrue retire en servant l'un d'eux.
+export function siegesOpen(content, view) {
+  if (TUNING.recruit.siege.need === 0) return null;
+  return siegeObjectives(content, view)
+    .filter((objective) => objective.fall === null && !objective.headquarters)
+    .map((objective) => ({ objective, zone: objective.zone, worth: objective.worth, integrity: objective.integrity, strikers: objective.strikers, guard: objective.guard, repair: objective.repair, support: objective.support, opposition: objective.opposition }));
+}
+
 function recruitOf(view, zone, type) {
   return { id: -1, type, faction: view.factionId, number: 0, x: zone.x, y: zone.y, status: "ready", spent: 0, hidden: false, cargo: [], integrity: 100 };
 }

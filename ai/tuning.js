@@ -225,6 +225,14 @@ export const TUNING = {
   //                 manque de capteurs si `scarce`. Un motard pour les zones
   //                 lointaines, un commando quand l'eau est le plus court
   //                 chemin ;
+  //   siege       : le SIÈGE : `need` fois le meilleur des sièges qui ne
+  //                 tombent pas qu'une recrue du type ferait tomber une
+  //                 fois arrivée, à `reach` tours au plus : sa valeur sur
+  //                 `worth` (au plus 1), au rapport des forces, divisé par
+  //                 1 + `delay` fois sa route au-delà du premier tour
+  //                 (ai/recruit.js, 0 : sans siège). Éteint : en duel, les
+  //                 spécialistes coûtent l'armée sans rapporter de zones
+  //                 (doc/ai.md/"Le siège au recrutement") ;
   //   reserve     : la RÉSERVE : le premier choix d'une zone autre que celle
   //                 du premier choix de la faction, payable dans `saveTurns`
   //                 tours de revenu et au besoin d'au moins `share` fois le
@@ -298,6 +306,7 @@ export const TUNING = {
     together: true,
     quality: { need: 0.6, turns: 1.5, beyond: 2 },
     speed: { need: 0.5, delay: 0.3, grace: 2, scarce: true },
+    siege: { need: 0, reach: 8, delay: 0.3, worth: 700 },
     reserve: { share: 0.5 },
     saveForRole: true,
     bestGroup: true,

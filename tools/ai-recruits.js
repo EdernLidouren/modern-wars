@@ -79,6 +79,7 @@ const TERMS = [
   ["supply", "soutien", (entry) => entry.supply],
   ["quality", "qualité", (entry) => entry.quality],
   ["speed", "vitesse", (entry) => entry.speed],
+  ["siege", "siège", (entry) => entry.siege],
   ["variety", "variété", (entry) => -entry.variety],
 ];
 
