@@ -32,7 +32,8 @@
 // faction qui perd compte jusqu'au bout) : les recrues de chaque type, les
 // épargnes (le type pour lequel elle a gardé ses fonds), la part de chaque
 // groupe (ai/tuning.js/recruit.groups) dans la valeur des recrues, le
-// revenu moyen d'un tour et les fonds qui restent après le recrutement.
+// zones qui recrutent tenues à la fin de chaque phase, le revenu moyen
+// d'un tour et les fonds qui restent après le recrutement.
 
 import { installFileFetch } from "./node-fetch.js";
 import { parseOverride, withTuning, describeOverrides } from "./tuning-overrides.js";
@@ -136,7 +137,7 @@ const phaseOf = (turn) => phases.findIndex(([first, last]) => turn >= first && t
 
 // Un compteur vide pour une phase.
 function emptyPhase() {
-  return { recruits: {}, saves: {}, values: {}, army: {}, armyValue: {}, income: 0, funds: 0, factionTurns: 0, needs: {} };
+  return { recruits: {}, saves: {}, values: {}, army: {}, armyValue: {}, held: {}, income: 0, funds: 0, factionTurns: 0, needs: {} };
 }
 
 const add = (record, key, amount) => {
@@ -191,6 +192,7 @@ function play(id, fog, income, records) {
       add(records[counted].army, unit.type, 1);
       add(records[counted].armyValue, unit.type, unitValue(CONTENT, unit));
     }
+    for (const zone of state.zones) if (zone.faction !== null && CONTENT.zones[zone.type].recruits.length > 0) add(records[counted].held, zone.type, 1);
     counted += 1;
   };
   let winner = null;
@@ -304,6 +306,12 @@ function report(id) {
     const total = Object.values(armyValue).reduce((sum, value) => sum + value, 0);
     const entries = Object.entries(army).sort((a, b) => armyValue[b[0]] - armyValue[a[0]]);
     const line = entries.map(([type, count]) => `${typeName(type)} ${decimal(count / per)} (${Math.round((100 * armyValue[type]) / total)} %)`).join(", ");
+    console.log(`- ${phaseName(phase)} : ${entries.length === 0 ? "aucune" : line}.`);
+  });
+  console.log("Zones qui recrutent tenues à la fin de la phase, par faction et par partie :");
+  phases.forEach((phase, index) => {
+    const entries = Object.entries(records[index].held).sort((a, b) => b[1] - a[1]);
+    const line = entries.map(([type, count]) => `${t(`zone.${type}.name`)} ${decimal(count / per)}`).join(", ");
     console.log(`- ${phaseName(phase)} : ${entries.length === 0 ? "aucune" : line}.`);
   });
   console.log("Revenu moyen d'un tour, et fonds restant après le recrutement :");

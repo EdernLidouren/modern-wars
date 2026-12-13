@@ -128,6 +128,8 @@ là où le duel dit seulement si l'IA gagne. L'IA joue toutes les factions de la
   recrues, un type de plusieurs groupes partagé entre eux à parts égales ;
 - les **unités en vie** à la fin de la phase, et leur part de la valeur de l'armée : ce
   qui survit, à lire avec ce qui se recrute (une unité qui ne meurt pas se rachète peu) ;
+- les **zones qui recrutent tenues** à la fin de la phase, par sorte : une marine absente
+  peut venir de ports jamais pris, et non du recrutement ;
 - le **revenu** moyen d'un tour et les **fonds** qui restent après le recrutement.
 
 Les options :

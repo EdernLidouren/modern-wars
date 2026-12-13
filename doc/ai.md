@@ -660,6 +660,25 @@ restait sous zéro dès que le tir indirect tenait sa part, ce qui lui coupait a
 formations : une recrue par faction en 60 tours sur pic royal, pour l'une des
 meilleures unités terrestres.
 
+**Les navires servent aussi leur rôle.** Tous sont du groupe naval, et chacun, en plus,
+de celui qu'il tient dans l'armée : le croiseur, excellent antiaérien et éclaireur, de
+l'antiaérien et de la reconnaissance ; le sous-marin, de la reconnaissance ; le
+cuirassé, la terreur des unités terrestres (portée 3 à 5, même après avoir bougé), et
+le patrouilleur, du tir indirect. Le destroyer et la corvette, l'anti-navire, restent
+du seul naval : le destroyer vient par la riposte, contre le croiseur et le cuirassé
+qui le craignent. Avec le seul groupe naval, la marine ne se recrutait presque pas :
+une doctrine de 10 % de l'armée, aucun modèle de formation qui l'admette, une riposte
+presque nulle, et la qualité, qui la comparait tout entière à un seul rôle, écartait
+la corvette bon marché. En fin de partie (`tools/ai-recruits.js`, tours 26 à 60, par
+faction et par partie), l'archipel passe de 0,2 croiseur et 0,9 patrouilleur à 2,7 et
+2,0 ; mondialisation, dont les ports ne se prennent que tard (0,8 par faction au tour
+60), d'aucun navire à 0,4 croiseur, 0,1 sous-marin et 0,1 patrouilleur ; pic royal, sans
+mer, ne change pas. Le cuirassé reste presque absent : à 2 000, au-delà du budget de
+la qualité. En duel contre le seul groupe naval (72 parties : les cinq cartes du banc
+et mondialisation, revenus 50, 100, 200) : 3 victoires partout, la plus grosse armée
+dans 30 parties sans vainqueur contre 32, 994 zones contre 979, dont 110 contre 98 sur
+l'archipel.
+
 **Le besoin** de chaque type pèse ensemble :
 
 - **la doctrine** (`recruit.doctrine`) : la part de l'armée, en valeur, que vise son

@@ -171,7 +171,11 @@ export const TUNING = {
   //                 parts égales dans la doctrine, y prend le plus fort
   //                 manque des siens (`bestGroup`), et une formation l'admet
   //                 par le mieux placé (l'antichar, de la base et du tir
-  //                 indirect, comme dans l'ancienne IA). Le groupe
+  //                 indirect, comme dans l'ancienne IA ; les navires,
+  //                 tous du naval, servent aussi leur rôle : le croiseur
+  //                 l'antiaérien et la reconnaissance, le sous-marin la
+  //                 reconnaissance, le cuirassé et le patrouilleur le tir
+  //                 indirect). Le groupe
   //                 `basic`, la BASE de l'armée : des unités qui servent
   //                 partout (les tanks, l'antichar), un contre absolu à la
   //                 capture, jamais un mauvais achat ; elles ne peuvent rien
@@ -244,10 +248,10 @@ export const TUNING = {
   recruit: {
     groups: {
       capture: ["infantry", "grenadier", "biker", "commando"],
-      recon: ["scout"],
+      recon: ["scout", "cruiser", "submarine"],
       basic: ["light_tank", "heavy_tank", "war_machine", "tank_hunter"],
-      indirect: ["artillery", "tank_hunter", "rocket_launcher"],
-      antiAir: ["anti_air_tank", "missile_launcher"],
+      indirect: ["artillery", "tank_hunter", "rocket_launcher", "battleship", "patrol_boat"],
+      antiAir: ["anti_air_tank", "missile_launcher", "cruiser"],
       air: ["attack_helicopter", "interceptor", "fighter", "bomber", "seaplane"],
       naval: ["corvette", "patrol_boat", "cruiser", "destroyer", "submarine", "battleship"],
       support: ["engineer"],
