@@ -1185,6 +1185,11 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   parties, 401 hélicoptères d'attaque (49 avant), 35 chasseurs (160), 22 bombardiers
   (100) ; en valeur, l'aérien fait 40 % des recrues, la base 29 %, la capture 11 %,
   le naval 7 %, l'antiaérien 5 %, le tir indirect 4 %.
+- **Elle ne prend jamais une zone ennemie** : sur huit parties de 40 tours (pic royal,
+  mondialisation, les cols, la plaine), aucune capture de zone ennemie n'est même
+  commencée, quand une vingtaine de capteurs y meurent ; elle ne prend que des zones
+  neutres. Le siège ne peut donc que priver : la prise qui le suit (la branche
+  `siege-take`, neutre en duel pour cette raison) attend que ce soit compris.
 - **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
   tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une
   zone de feu, faute d'oser y entrer seule.
