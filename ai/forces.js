@@ -17,7 +17,7 @@ let groupsRead = [];
 let groupsOfType = new Map();
 
 // Les groupes d'un type d'unité, dans l'ordre du tableau : un type peut en
-// avoir plusieurs (l'antichar est de la base et du tir indirect) ; aucun
+// avoir plusieurs (le cuirassé est du naval et du tir indirect) ; aucun
 // s'il n'est jamais recruté.
 export function groupsOf(type) {
   const entries = Object.entries(TUNING.recruit.groups);

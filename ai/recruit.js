@@ -147,7 +147,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
   const groups = new Set(recruitable.flatMap(groupsOf));
   const weight = [...groups].reduce((sum, group) => sum + recruit.doctrine[group], 0);
   const gapOf = (group) => (weight === 0 ? 0 : recruit.doctrine[group] / weight) - groupShare(group);
-  // Un type de plusieurs groupes (l'antichar, de la base et du tir indirect)
+  // Un type de plusieurs groupes (le cuirassé, du naval et du tir indirect)
   // prend le plus fort manque de ses groupes (TUNING.recruit.bestGroup) :
   // il sert l'un ou l'autre, et la moyenne le laissait sous zéro dès que
   // l'un des deux tenait sa part, ce qui lui coupait aussi les formations
@@ -250,9 +250,10 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
   // de son groupe parmi ceux que la faction peut recruter (le mieux placé
   // de ses groupes) : la qualité choisit QUELLE unité d'un rôle, jamais
   // QUEL rôle, qui reste à la doctrine, à la riposte et aux formations.
-  // L'armée progresse ainsi avec le revenu (artillerie, puis antichar, puis
-  // lance-roquettes), et les unités les plus chères ne viennent que dans
-  // l'aisance. Sans revenu donné : aucune.
+  // L'armée progresse ainsi avec le revenu (artillerie, puis
+  // lance-roquettes ; tank léger, puis antichar et tank lourd), et les
+  // unités les plus chères ne viennent que dans l'aisance. Sans revenu
+  // donné : aucune.
   const fit = (type) => fitOf(content, type, income);
   const bestFit = new Map([...groups].map((group) => [group, Math.max(...recruitable.filter((type) => groupsOf(type).includes(group)).map(fit))]));
   const quality = (type) => (income === null || income <= 0 ? 0 : recruit.quality.need * Math.max(...groupsOf(type).map((group) => fit(type) - bestFit.get(group))));

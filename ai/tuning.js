@@ -175,9 +175,8 @@ export const TUNING = {
   //                 être de plusieurs groupes : il compte pour chacun à
   //                 parts égales dans la doctrine, y prend le plus fort
   //                 manque des siens (`bestGroup`), et une formation l'admet
-  //                 par le mieux placé (l'antichar, de la base et du tir
-  //                 indirect, comme dans l'ancienne IA ; les navires,
-  //                 tous du naval, servent aussi leur rôle : le croiseur
+  //                 par le mieux placé (les navires, tous du naval,
+  //                 servent aussi leur rôle : le croiseur
   //                 l'antiaérien et la reconnaissance, le sous-marin la
   //                 reconnaissance, le cuirassé et le patrouilleur le tir
   //                 indirect). Le groupe
@@ -264,7 +263,7 @@ export const TUNING = {
       capture: ["infantry", "grenadier", "biker", "commando"],
       recon: ["scout", "cruiser", "submarine"],
       basic: ["light_tank", "heavy_tank", "war_machine", "tank_hunter"],
-      indirect: ["artillery", "tank_hunter", "rocket_launcher", "battleship", "patrol_boat"],
+      indirect: ["artillery", "rocket_launcher", "battleship", "patrol_boat"],
       antiAir: ["anti_air_tank", "missile_launcher", "cruiser"],
       air: ["attack_helicopter", "interceptor", "fighter", "bomber", "seaplane"],
       naval: ["corvette", "patrol_boat", "cruiser", "destroyer", "submarine", "battleship"],

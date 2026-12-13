@@ -1068,14 +1068,15 @@ function checkLayers(run) {
       Object.values(TUNING.formations.templates).flatMap((template) => template.escorts).filter((group) => !(group in groups))
     );
     run("la base de l'armée : les tanks et l'antichar", true, ["light_tank", "heavy_tank", "war_machine", "tank_hunter"].every((type) => groupsOf(type).includes("basic")));
-    run.same("l'antichar, de la base et du tir indirect", ["basic", "indirect"], groupsOf("tank_hunter"));
+    run.same("l'antichar, de la base seule : le lance-roquettes a le tir indirect", ["basic"], groupsOf("tank_hunter"));
+    run.same("le croiseur, de trois groupes", ["recon", "antiAir", "naval"], groupsOf("cruiser"));
     // Un autre tableau, posé le temps d'un essai (tools/ai-duel.js) : le
     // groupe suit.
     const saved = TUNING.recruit.groups;
-    TUNING.recruit.groups = { ...saved, basic: saved.basic.filter((type) => type !== "tank_hunter") };
-    run.same("un autre tableau : les groupes le suivent", ["indirect"], groupsOf("tank_hunter"));
+    TUNING.recruit.groups = { ...saved, indirect: [...saved.indirect, "tank_hunter"] };
+    run.same("un autre tableau : les groupes le suivent", ["basic", "indirect"], groupsOf("tank_hunter"));
     TUNING.recruit.groups = saved;
-    run.same("le tableau remis : les groupes aussi", ["basic", "indirect"], groupsOf("tank_hunter"));
+    run.same("le tableau remis : les groupes aussi", ["basic"], groupsOf("tank_hunter"));
   });
 
   run.section("le recrutement : les besoins", () => {
@@ -1090,12 +1091,12 @@ function checkLayers(run) {
     const full = needsOf(CONTENT, view, objectives, [1, 2, 3, 4].map(() => ours("infantry")), types);
     run("assez de capteurs : plus de besoin", 0, full.get("infantry").capture);
     run("un groupe déjà plein : sa doctrine baisse", true, doctrine(full, "infantry") < doctrine(empty, "infantry"));
-    const shared = needsOf(CONTENT, view, objectives, [ours("light_tank")], ["light_tank", "artillery", "tank_hunter"]);
+    const shared = needsOf(CONTENT, view, objectives, [ours("artillery")], ["corvette", "artillery", "battleship"]);
     const doctrineOf = (type) => shared.get(type).doctrine;
     run(
-      "de deux groupes, l'antichar a le plus fort manque des leurs",
+      "de deux groupes, le cuirassé a le plus fort manque des leurs",
       true,
-      Math.abs(doctrineOf("tank_hunter") - Math.max(doctrineOf("light_tank"), doctrineOf("artillery"))) < 1e-9
+      Math.abs(doctrineOf("battleship") - Math.max(doctrineOf("corvette"), doctrineOf("artillery"))) < 1e-9
     );
     run("un type déjà nombreux : il varie moins", true, full.get("infantry").variety > 0 && full.get("light_tank").variety === 0);
     // Un char lourd bleu en vue : le chasseur de chars le menace
@@ -1163,11 +1164,13 @@ function checkLayers(run) {
 
   run.section("le recrutement : la qualité", () => {
     const quality = { need: 1, turns: 1.5, beyond: 2 };
-    const indirect = ["artillery", "tank_hunter", "rocket_launcher"];
-    const best = (income) => withRecruit({ quality }, () => [...indirect].sort((a, b) => fitOf(CONTENT, b, income) - fitOf(CONTENT, a, income))[0]);
-    run.same("un revenu de 400 : l'artillerie", "artillery", best(400));
-    run.same("de 750 : l'antichar", "tank_hunter", best(750));
-    run.same("de 1 000 : le lance-roquettes", "rocket_launcher", best(1000));
+    const best = (group, income) => withRecruit({ quality }, () => [...group].sort((a, b) => fitOf(CONTENT, b, income) - fitOf(CONTENT, a, income))[0]);
+    const indirect = ["artillery", "rocket_launcher"];
+    run.same("tir indirect, un revenu de 400 : l'artillerie", "artillery", best(indirect, 400));
+    run.same("de 1 000 : le lance-roquettes", "rocket_launcher", best(indirect, 1000));
+    const basic = ["light_tank", "tank_hunter", "heavy_tank", "war_machine"];
+    run.same("base, un revenu de 400 : le tank léger", "light_tank", best(basic, 400));
+    run.same("de 750 : l'antichar", "tank_hunter", best(basic, 750));
     run("au budget, l'adéquation est entière", 1, withRecruit({ quality }, () => fitOf(CONTENT, "artillery", 400)));
     run("au-dessus du budget, au carré", (600 / 700) ** 2, withRecruit({ quality }, () => fitOf(CONTENT, "light_tank", 400)));
     const view = perceive(warzone(), CONTENT, "red");
@@ -1181,15 +1184,15 @@ function checkLayers(run) {
   });
 
   run.section("le recrutement : un type de plusieurs groupes", () => {
-    // Trois artilleries : le tir indirect déborde, la base manque de tout.
+    // Trois artilleries : le tir indirect déborde, le naval manque de tout.
     const view = perceive(warzone(), CONTENT, "red");
-    const types = ["light_tank", "tank_hunter", "artillery"];
+    const types = ["corvette", "battleship", "artillery"];
     const doctrine = (bestGroup) =>
       withRecruit({ bestGroup }, () => needsOf(CONTENT, view, objectivesOf(CONTENT, view), [1, 2, 3].map(() => ours("artillery")), types));
     const best = doctrine(true);
-    run("l'antichar prend le manque de la base, comme le tank léger", best.get("light_tank").doctrine, best.get("tank_hunter").doctrine);
+    run("le cuirassé prend le manque du naval, comme la corvette", best.get("corvette").doctrine, best.get("battleship").doctrine);
     const mean = doctrine(false);
-    run("à la moyenne, le tir indirect qui déborde le tire vers le bas", true, mean.get("tank_hunter").doctrine < mean.get("light_tank").doctrine);
+    run("à la moyenne, le tir indirect qui déborde le tire vers le bas", true, mean.get("battleship").doctrine < mean.get("corvette").doctrine);
   });
 
   run.section("les objectifs : la tête de pont", () => {
@@ -1265,7 +1268,7 @@ function checkLayers(run) {
           quality: { need: 1, turns: 5, beyond: 2 },
           doctrine: { capture: 0, recon: 0, basic: 1, indirect: 0, antiAir: 0, air: 0, naval: 0, support: 0 },
           capture: 0,
-          groups: { ...TUNING.recruit.groups, recon: [] },
+          groups: { ...TUNING.recruit.groups, recon: [], indirect: [] },
         },
         () => {
           const state = warzone({ funds: 700 });

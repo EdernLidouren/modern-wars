@@ -663,14 +663,25 @@ l'antichar écrase les tanks. L'hélicoptère d'attaque, très polyvalent, n'y e
 l'IA apprend d'elle-même à en déployer beaucoup. Les types dont l'IA ne sait pas encore se servir (`recruit.notYet` : les
 transports, le remorqueur, le porte-avions) ne sont jamais recrutés. Une vérification veut que
 chaque type du contenu soit dans l'un ou dans l'autre : un type ajouté au contenu doit y
-trouver sa place. **Un type peut être de plusieurs groupes** (l'antichar est de la base
-et du tir indirect, comme dans l'ancienne IA de l'utilisateur, où il était aussi
-anti-terrestre) : il compte pour chacun à parts égales dans la doctrine, son besoin de
-doctrine est le plus fort manque de ses groupes (`recruit.bestGroup`), et un modèle de
-formation l'admet par le mieux placé de ses groupes. À la moyenne des leurs, l'antichar
-restait sous zéro dès que le tir indirect tenait sa part, ce qui lui coupait aussi les
-formations : une recrue par faction en 60 tours sur pic royal, pour l'une des
-meilleures unités terrestres.
+trouver sa place. **Un type peut être de plusieurs groupes** (les navires, plus bas) :
+il compte pour chacun à parts égales dans la doctrine, son besoin de doctrine est le plus
+fort manque de ses groupes (`recruit.bestGroup`), et un modèle de formation l'admet par
+le mieux placé de ses groupes. À la moyenne des leurs, l'antichar, alors de la base et
+du tir indirect, restait sous zéro dès que le tir indirect tenait sa part, ce qui lui
+coupait aussi les formations : une recrue par faction en 60 tours sur pic royal, pour
+l'une des meilleures unités terrestres.
+
+**L'antichar est de la base seule**, plus du tir indirect (choix de l'utilisateur,
+d'après la mesure). Dans le tir indirect, la qualité ne garde qu'un type, celui qui
+coûte le plus près de son budget : à un revenu de 700 environ, l'antichar (1 100), jamais
+le lance-roquettes (1 500), aucun en 60 tours sur pic royal ni sur mondialisation, là où
+un joueur en veut un ou deux par secteur. Donner plus de part au tir indirect n'ajoutait
+que des antichars. Hors du groupe, le lance-roquettes ne concourt qu'avec l'artillerie :
+sur pic royal, en fin de partie (tours 26 à 60, par faction et par partie), 0,6
+lance-roquettes et 0,8 artillerie au lieu de 0 et 0, l'antichar de 1,4 à 0,8 (il reste
+la première valeur de l'armée en vie). En duel contre l'antichar des deux groupes (72
+parties, les cinq cartes du banc et mondialisation, revenus 50, 100, 200) : 4 victoires
+contre 2, la plus grosse armée 31 fois de chaque côté, 967 zones contre 976 : neutre.
 
 **Les navires servent aussi leur rôle.** Tous sont du groupe naval, et chacun, en plus,
 de celui qu'il tient dans l'armée : le croiseur, excellent antiaérien et éclaireur, de
@@ -760,8 +771,8 @@ l'archipel.
   moyens de renouveler. Un type perd `need` (0,6) fois l'écart entre son adéquation et
   celle du meilleur de son groupe : la qualité choisit QUELLE unité d'un rôle, jamais
   QUEL rôle. L'armée progresse ainsi avec le revenu : dans le tir indirect,
-  l'artillerie jusqu'à un revenu de 550 environ, l'antichar ensuite, le lance-roquettes
-  au-delà de 1 000 ; dans la base, le tank léger, puis l'antichar et le tank lourd, la
+  l'artillerie, puis le lance-roquettes ; dans la base, le tank léger, puis l'antichar
+  et le tank lourd, la
   machine de guerre seulement dans l'aisance (un revenu de 1 070). L'ancienne IA
   partait du coût ÷ 200 et n'achetait que ce qu'elle pouvait payer. Ajoutée au besoin
   sans rapport au rôle, proportionnelle au prix, elle gonflait toutes les unités chères :
@@ -914,8 +925,8 @@ d'une victoire est du bruit : à ce stade, l'IA manque encore de finesse pour qu
 
 L'antichar dans deux groupes, en duel contre l'antichar dans la base seule : 6 victoires
 contre 5, 16 contre 21 sans vainqueur, neutre. Attendu : tous les modèles admettent la
-base en premier, la double appartenance ne change aujourd'hui que la doctrine ; elle
-comptera pour un modèle qui préfère le tir indirect sans la base.
+base en premier, la double appartenance ne changeait que la doctrine. Il est depuis de
+la base seule, pour laisser le tir indirect au lance-roquettes (plus haut).
 
 Pas encore : une doctrine choisie à l'analyse de la carte (la part navale d'une carte
 d'îles, aérienne sans eau…), des groupes du tableau à revoir, des transports, le
