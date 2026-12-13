@@ -673,7 +673,14 @@ meilleures unités terrestres.
   **rapportée au prix** (`recruit.perPrice` ÷ le coût du type) : à menace égale, le
   moins cher répond mieux. Une armée taillée contre l'ennemi. Sans le prix, le
   bombardier, que presque toutes les unités terrestres craignent critiquement,
-  l'emportait sur l'hélicoptère d'attaque, à moins de la moitié de son prix ;
+  l'emportait sur l'hélicoptère d'attaque, à moins de la moitié de son prix.
+  Essayé et écarté : diviser par une puissance du coût plus faible (sa racine, ou
+  moins), pour que le grenadier ne réponde plus quatre fois mieux qu'un antichar à un
+  tank. Sur pic royal, les grenadiers ne baissent pas : ce qui les porte est le
+  groupe capture (sa doctrine et le manque de capteurs, que la fragilité de
+  l'infanterie entretient), et la riposte ne choisit qu'entre ses membres. Le motard
+  prenait leur place, l'infanterie disparaissait (2 recrues au lieu de 36 en fin de
+  partie, sur six parties) et le tank lourd reculait (81 au lieu de 109) ;
 - **`recruit.specialize`** tient la balance entre les deux : 0 une armée moyenne, 1
   une armée spécialisée. C'est le cœur du recrutement ;
 - **la base** (`recruit.basic`) : un besoin imposé en toute circonstance aux unités
