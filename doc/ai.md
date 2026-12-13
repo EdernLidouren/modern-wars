@@ -389,7 +389,7 @@ voit loin).
   favorable**, 4 victoires contre 5, la plus grosse armée 35 fois contre 26, zones
   1 001 contre 984 (sans brouillard 486 contre 496, dans le brouillard 515 contre 488 ;
   mondialisation 321 contre 290). Sur quatre parties de 40 tours dans le brouillard,
-  de 10 à 101 tours de suite par partie, mais peu d'occasions saisies (6 sur pic royal,
+  de 10 à 101 tours de suivi par partie (un capteur pendant un tour), mais peu d'occasions saisies (6 sur pic royal,
   dont 2 zones ennemies prises, 1 sur mondialisation, aucune aux cols ni sur la
   plaine) : le front avance peu, et laisse peu de zones derrière lui.
 
