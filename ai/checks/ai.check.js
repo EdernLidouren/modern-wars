@@ -29,6 +29,7 @@ import { playFactionTurn } from "../turn.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus, zoneValue } from "../attack.js";
 import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
 import { thinkOf, journalLines, actionLines } from "../journal.js";
+import { frontsOf, frontsView } from "../fronts.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn, writeNotes } from "../../core/turn.js";
@@ -1451,6 +1452,66 @@ function checkLayers(run) {
     // Au tour : elle ne tire pas.
     const played = alone(() => playFactionTurn(scene(2, 2), CONTENT, RULES));
     run("au tour, elle ne tire pas", false, played.actions.some((action) => action.kind === "attack" && action.unit.type === "infantry"));
+  });
+
+  run.section("les fronts", () => {
+    // Le journal de rouge : deux secteurs pour la vérification, "0,0" à
+    // gauche de x = 5, "9,0" à droite.
+    const at = (x) => ({ key: x < 5 ? "0,0" : "9,0" });
+    const red = (type) => ({ faction: "red", type, number: 1 });
+    const blue = (type) => ({ faction: "blue", type, number: 1 });
+    const journal = [
+      { kind: "turn", faction: "blue" },
+      { kind: "attack", unit: blue("light_tank"), from: { x: 3, y: 0 }, target: red("infantry"), to: { x: 2, y: 0 }, before: 100, after: 40 },
+      { kind: "riposte", unit: red("infantry"), from: { x: 2, y: 0 }, target: blue("light_tank"), to: { x: 3, y: 0 }, before: 100, after: 90 },
+      { kind: "round", turn: 7 },
+      { kind: "turn", faction: "red" },
+      { kind: "attack", unit: red("light_tank"), from: { x: 8, y: 0 }, target: blue("infantry"), to: { x: 9, y: 0 }, before: 100, after: 0 },
+      { kind: "attack", unit: { type: "light_tank" }, from: null, target: null, to: null, before: null, after: null },
+      { kind: "zoneAttack", unit: blue("artillery"), from: { x: 7, y: 2 }, zone: { type: "city", faction: "red" }, at: { x: 6, y: 2 }, before: 100, after: 55, neutralized: false },
+    ];
+    const old = { "0,0": { hit: 1, log: [{ turn: 1, dealt: 500, taken: 0 }] } };
+    const read = frontsOf(CONTENT, old, journal, "red", at, 7);
+    run.same(
+      "à gauche, au tour 6 : 90 perdus (l'infanterie, 60 dégâts), 70 infligés (la riposte sur le tank, 10) ; frappé au tour 6",
+      { hit: 6, log: [{ turn: 6, dealt: 70, taken: 90 }] },
+      read["0,0"]
+    );
+    run.same("à droite, au tour 7 : 150 infligés, et la ville frappée", { hit: 7, log: [{ turn: 7, dealt: 150, taken: 0 }] }, read["9,0"]);
+    run("le tour 1 sort de la fenêtre (5 tours)", false, read["0,0"].log.some((entry) => entry.turn === 1));
+    run.same("et la mémoire d'avant ne change pas", { hit: 1, log: [{ turn: 1, dealt: 500, taken: 0 }] }, old["0,0"]);
+    // Le front de rouge chez elle, au tour 10 : son QG et sa base, un char
+    // léger à elle à côté ; l'infanterie bleue au loin.
+    const home = { ...warzone({ units: [{ type: "light_tank", faction: 1, x: 2, y: 1 }] }), turn: 10 };
+    const frontOf = (state, fronts = {}) => {
+      const view = perceive(state, CONTENT, "red");
+      const sectors = sectorPostures(CONTENT, view, postureOf(CONTENT, view));
+      const objectives = objectivesOf(CONTENT, view);
+      const { assignments } = planOf(CONTENT, view, objectives);
+      const key = view.sectors.at(0, 1).key;
+      return frontsView(CONTENT, view, sectors, objectives, assignments, typeof fronts === "function" ? fronts(key) : fronts).find((front) => front.sector.key === key);
+    };
+    const quiet = frontOf(home);
+    run.same("chez elle, rien de menacé, jamais frappée : tenu", { held: true, threats: 0, calm: Infinity, exchange: null }, { held: quiet.held, threats: quiet.threats, calm: quiet.calm, exchange: quiet.exchange });
+    const hit = frontOf(home, (key) => ({ [key]: { hit: 9, log: [] } }));
+    run.same("frappée au tour d'avant : on s'y bat", { held: false, why: "fighting", calm: 1 }, { held: hit.held, why: hit.why, calm: hit.calm });
+    const losing = frontOf(home, (key) => ({ [key]: { hit: 7, log: [{ turn: 7, dealt: 100, taken: 300 }] } }));
+    run.same("calme depuis 3 tours, mais perdant : pas tenu", { held: false, why: "losing", calm: 3 }, { held: losing.held, why: losing.why, calm: losing.calm });
+    const winning = frontOf(home, (key) => ({ [key]: { hit: 7, log: [{ turn: 7, dealt: 300, taken: 100 }] } }));
+    run.same("calme depuis 3 tours, et gagnant : tenu", { held: true, exchange: 3 }, { held: winning.held, exchange: winning.exchange });
+    // Un tank lourd bleu près du QG rouge : plus de force ennemie que la
+    // sienne autour de ses zones.
+    const pressed = frontOf({ ...warzone({ units: [{ type: "heavy_tank", faction: 2, x: 3, y: 1 }] }), turn: 10 });
+    run.same("plus de force ennemie que la sienne autour : menacé", { held: false, why: "threat" }, { held: pressed.held, why: pressed.why });
+    // Au journal.
+    const lines = journalLines(CONTENT, thinkOf(home, CONTENT, "red", RULES));
+    run("au journal : ses fronts, sans effet", true, lines.includes("Fronts, sans effet encore :") && lines.some((line) => /^- Front en .+ : tenu ; jamais frappé, aucun échange, /.test(line)));
+    // La mémoire les tire de son journal, en fin de tour.
+    const played = playFactionTurn(home, CONTENT, RULES);
+    const memory = readMemory(played.state, CONTENT, "red");
+    run("le carnet garde ses fronts", true, typeof memory.fronts === "object" && memory.version === MEMORY_VERSION);
+    const broken = { ...played.state, notes: { ...played.state.notes, red: { ...played.state.notes.red, fronts: { "0,1": { hit: "hier", log: [] } } } } };
+    run.same("un front abîmé : le carnet est oublié", emptyMemory(), readMemory(broken, CONTENT, "red"));
   });
 
   run.section("le recrutement : la vitesse des capteurs", () => {

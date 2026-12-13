@@ -105,6 +105,12 @@ Ce qu'elle retient :
   Ajoutée en version 3.
 - **La posture de chaque secteur** où elle joue, de même (`doc/ai.md`/"Les
   secteurs"). Ajoutée en version 4.
+- **Ses fronts** : pour chaque secteur, le dernier tour où l'une de ses unités ou de
+  ses zones y a été frappée, et ce qu'elle y a infligé et perdu, tour par tour, sur
+  les `front.window` derniers tours (`doc/ai.md`/"Les fronts"). Tirés de son journal
+  en fin de tour (`ai/fronts.js`/`frontsOf`) : il raconte alors les tours des autres
+  depuis le sien, puis le sien, chaque évènement une seule fois d'un tour à l'autre.
+  Ajoutés en version 5.
 
 Une faction au clavier n'a pas de carnet : le journal du mode debug la montre sans
 mémoire.
@@ -546,6 +552,54 @@ d'ensemble (`--old sectors.play=false`) :
 
 Un léger gain, retenu : la posture par secteur ne fait pas bondir les résultats, mais
 elle tient chez elle et pousse là où elle est forte, comme on le lui demande.
+
+## Les fronts
+
+`ai/fronts.js`, **au journal seulement** pour l'instant : le premier pas vers la
+PERCÉE (« Ce qu'il lui manque »). Pour chacun de ses secteurs engagés, la faction juge
+s'il est **tenu**, d'après les signes qu'un joueur lit avant de pousser son avantage
+(idées de l'utilisateur, mesurées par `node tools/ai-fronts.js`). Une supériorité de
+force n'en est pas un : entre deux IA, elle n'arrive jamais d'elle-même. Un secteur est
+tenu quand :
+
+- elle y a une zone ;
+- aucune n'y est **menacée** : ni en alerte, ni dépassée par la force ennemie connue qui
+  peut l'atteindre d'ici `horizon` tours (chaque unité à sa valeur, divisée par ses
+  tours), comparée à la sienne : une zone couverte par assez de force ne l'est pas.
+  Compter toute garde qui a un ennemi à portée, comme d'abord, rendait menacé presque
+  tout secteur au contact, même gagnant 3 contre 1 ;
+- le **calme** y dure : rien de ce qui est à elle n'y a été frappé depuis `front.calm`
+  tours (3) ;
+- l'**échange** n'y tourne pas à son désavantage : ce qu'elle inflige sur ce qu'elle
+  perd, sur les `front.window` derniers tours (5), au moins `front.exchange` (1). Une
+  valeur : le coût de l'unité touchée, aux dégâts sur 100.
+
+Le calme et l'échange viennent de son journal (`core/history.js`), accumulés dans sa
+mémoire (« La mémoire », version 5), à jour au début de son tour : la mémoire plus ce
+que raconte son journal du moment, les tours des autres depuis le sien.
+
+Dans un secteur tenu, son **surplus** : ses unités qui s'y trouvent sans rien à faire à
+portée, en soutien, sans rôle, ou envoyées à plus de `horizon` tours (l'IA donne
+toujours un rôle, quitte à envoyer l'unité très loin) ; pas celles qui capturent en
+douce, guettent une occasion, ou servent le réapprovisionnement. C'est ce qu'elle
+pourrait rassembler pour pousser ailleurs.
+
+Le journal en dit une ligne par secteur où elle a une zone, sous « Fronts, sans effet
+encore » :
+
+> - Front en R - 1 (base rouge) : tenu ; calme depuis 8 tours, aucun échange, ma part
+>   des forces 82 % ; surplus antichar rouge 1, infanterie rouge 18, infanterie rouge
+>   22, infanterie rouge 26, infanterie rouge 28 (valeur 1 700).
+> - Front en S - 9 (base rouge) : pas tenu, on s'y bat ; calme depuis 2 tours, échange
+>   1,46 (1 120 infligés, 768 perdus), ma part des forces 58 %.
+
+Sur huit parties de 40 tours, les secteurs tenus se comptent par dizaines à centaines
+(mondialisation 147 tours de secteur sans brouillard, 192 avec ; les cols 88 et 76 ;
+pic royal 63 et 79 ; la plaine 10 et 20), surtout faute de combat récent ou à cause
+d'une menace. Le surplus est fait sur les grandes cartes : sur mondialisation, 119 des
+147 secteurs tenus en ont un, 470 de valeur en moyenne, surtout l'infanterie du
+recrutement minimal ; aux cols 78 sur 88. Sur pic royal, dense, presque jamais (2 sur
+63). Le calcul ne change aucun geste et ne coûte rien de mesurable.
 
 ## Les formations
 
@@ -1326,6 +1380,10 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   prise : les zones ennemies prises sont trop rares (deux ou trois par partie). La
   supériorité locale ne viendra donc pas d'elle-même : il faudra la CRÉER, en
   rassemblant le surplus des secteurs tenus sur un axe.
+- **Une menace fantôme dans le brouillard** (idée de l'utilisateur, si besoin) :
+  l'ennemi qu'elle ne voit pas ne compte pas, et elle se croit seule (la couverture
+  paraît au vert dans 30 à 41 % des relevés, contre 1 % sans brouillard). Une menace
+  moyenne, supposée là où elle ne voit pas, l'empêcherait de s'y croire en sûreté.
 - **Une réserve** (idée de l'utilisateur, pour après la percée) : garder une part des
   unités hors des formations, en surplus, étalée de la base vers le front, selon la
   posture (aucune en expansion, peu en attaque, un peu plus en défense) ; de quoi

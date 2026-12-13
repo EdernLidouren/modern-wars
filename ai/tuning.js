@@ -373,6 +373,11 @@ export const TUNING = {
   //             l'ennemi que de moi ; les autres, la capture ordinaire les
   //             prend.
   sneak: { play: true, reach: 8, falloff: 1, safety: 0.5, keep: 0.25, max: 1, margin: 0.5 },
+  // Les FRONTS (ai/fronts.js) : un secteur est TENU quand aucune de mes
+  // zones n'y est menacée, que rien ne m'y a frappé depuis `calm` tours, et
+  // que mes échanges n'y sont pas sous `exchange` (ce que j'inflige sur ce
+  // que je perds, sur les `window` derniers tours). Au journal seulement.
+  front: { window: 5, calm: 3, exchange: 1 },
   // Le CAPTEUR OPPORTUNISTE (ai/assign.js/planOf), idée de l'utilisateur :
   // un capteur vital nulle part ailleurs suit une formation qui avance, et
   // s'en détache pour prendre une zone que son avance a laissée sûre.

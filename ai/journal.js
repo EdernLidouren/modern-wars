@@ -13,6 +13,8 @@ import { dangersOf, forceSummary } from "./forces.js";
 import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
 import { siegeObjectives, sneakObjectives } from "./objectives.js";
+import { frontsOf, frontsView } from "./fronts.js";
+import { unitValue } from "./forces.js";
 import { AXES, temperOf, temperFactors } from "./temper.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
@@ -37,7 +39,10 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 //    ses unités peuvent frapper (ai/objectives.js/siegeObjectives), celles
 //    qui ne tombent pas comprises, que le journal compte ; `sneaks` : les
 //    captures discrètes (ai/objectives.js/sneakObjectives), pour le journal
-//    seulement, encore hors des objectifs.
+//    seulement, encore hors des objectifs ; `fronts` : chacun de ses
+//    secteurs engagés, tenu ou non, et son surplus (ai/fronts.js/
+//    frontsView), d'après sa mémoire et son journal du moment (les tours des
+//    autres depuis le sien), pour le journal seulement.
 export function thinkOf(state, content, factionId, rules) {
   // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
   // joué le repose pour ses gestes (ai/turn.js).
@@ -64,6 +69,7 @@ function thinkUnder(state, content, factionId, rules) {
       objectives,
       sieges: siegeObjectives(content, view),
       sneaks: sneakObjectives(content, view),
+      fronts: frontsView(content, view, sectors, objectives, assignments, frontsOf(content, view.memory.fronts, state.journals?.[factionId] ?? [], factionId, view.sectors.at, view.turn)),
       formations,
       assignments,
     };
@@ -117,6 +123,12 @@ export function journalLines(content, thought, names = {}) {
   if (thought.sectors !== undefined && thought.sectors.length > 1) {
     lines.push("Secteurs :");
     for (const entry of thought.sectors) lines.push(sectorText(entry, view.turn, name));
+  }
+  // Les fronts où j'ai une zone : les autres ne se tiennent pas.
+  const fronts = (thought.fronts ?? []).filter((front) => front.why !== "empty");
+  if (fronts.length > 0) {
+    lines.push("Fronts, sans effet encore :");
+    for (const front of fronts) lines.push(frontText(front, name, content));
   }
 
   if (dangers.length === 0) lines.push(`Craintes : aucune de mes unités n'est à portée ennemie d'ici ${TUNING.horizon} tours.`);
@@ -287,6 +299,25 @@ function sectorText({ sector, name: posture, since, signals, forced, inherited }
   const age = forced ? "forcée" : since === turn ? "depuis ce tour" : `depuis le tour ${since}`;
   const forces = signals.theirs === 0 ? `aucun ennemi connu n'y vient (ma force ${number(signals.mine)})` : `ma part des forces ${percent(signals.forces)} (${number(signals.mine)} contre ${number(signals.theirs)})`;
   return `${head} : ${POSTURE_NAMES[posture]}, ${age}. ${forces[0].toUpperCase()}${forces.slice(1)} ; zones neutres à portée ${percent(signals.neutral)}.`;
+}
+
+// Une ligne de front (ai/fronts.js/frontsView) : tenu ou non, et pourquoi ;
+// son calme et ses échanges ; dans un secteur tenu, son surplus.
+const WHY_NOT = { fighting: "on s'y bat", losing: "j'y perds plus que je n'inflige" };
+function frontText(front, name, content) {
+  const anchor = front.sector.anchors[0];
+  const head = `- Front en ${name.cell(anchor.x, anchor.y)} (${name.zone(anchor)})`;
+  const calm = front.calm === Infinity ? "jamais frappé" : front.calm === 0 ? "frappé ce tour-ci" : `calme depuis ${front.calm} ${front.calm > 1 ? "tours" : "tour"}`;
+  const exchange =
+    front.exchange === null ? "aucun échange" : front.exchange === Infinity ? `échange sans perte (${number(front.dealt)} infligés)` : `échange ${decimal(front.exchange)} (${number(front.dealt)} infligés, ${number(front.taken)} perdus)`;
+  const signs = `${calm}, ${exchange}, ma part des forces ${percent(front.cover)}`;
+  if (!front.held) {
+    const why = front.why === "threat" ? `${front.threats} ${front.threats > 1 ? "zones menacées" : "zone menacée"}` : WHY_NOT[front.why];
+    return `${head} : pas tenu, ${why} ; ${signs}.`;
+  }
+  const value = front.surplus.reduce((sum, unit) => sum + unitValue(content, unit), 0);
+  const surplus = front.surplus.length === 0 ? "aucun surplus" : `surplus ${front.surplus.map((unit) => name.unit(unit)).join(", ")} (valeur ${number(value)})`;
+  return `${head} : tenu ; ${signs} ; ${surplus}.`;
 }
 
 // Les captures discrètes que dit le journal, au plus.

@@ -15,12 +15,16 @@
 //   posture     : sa posture au tour précédent et depuis quand elle la
 //                 tient, { name, since }, ou null (ai/posture.js) ;
 //   sectors     : la posture de chaque secteur où elle joue, de même,
-//                 { <clé de secteur>: { name, since } } (core/sectors.js).
+//                 { <clé de secteur>: { name, since } } (core/sectors.js) ;
+//   fronts      : le calme et l'échange de chaque secteur, tirés de son
+//                 journal (ai/fronts.js/frontsOf), { <clé de secteur>: {
+//                 hit, log: [{ turn, dealt, taken }] } }.
 // Rien que ce que la faction a vu : la mémoire ne lit jamais une unité
 // qu'elle ne voit pas.
 
 import { TUNING } from "./tuning.js";
 import { POSTURES } from "./posture.js";
+import { frontsOf } from "./fronts.js";
 import { visibleUnits, canSee } from "../core/visibility.js";
 import { areAllied, isPlainObject } from "../core/game.js";
 
@@ -28,12 +32,13 @@ import { areAllied, isPlainObject } from "../core/game.js";
 //   1 : ennemis vus, affectations ;
 //   2 : le ralliement des formations ;
 //   3 : la posture ;
-//   4 : la posture de chaque secteur.
-export const MEMORY_VERSION = 4;
+//   4 : la posture de chaque secteur ;
+//   5 : les fronts.
+export const MEMORY_VERSION = 5;
 
 // Une mémoire vide.
 export function emptyMemory() {
-  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {}, posture: null, sectors: {} };
+  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {}, posture: null, sectors: {}, fronts: {} };
 }
 
 // La mémoire de `factionId` dans `state`, relue de son carnet : vide s'il
@@ -46,7 +51,7 @@ export function readMemory(state, content, factionId) {
 
 function isValidMemory(state, content, notes) {
   if (!isPlainObject(notes) || notes.version !== MEMORY_VERSION) return false;
-  if (!isPlainObject(notes.enemies) || !isPlainObject(notes.assignments) || !isPlainObject(notes.formations) || !isPlainObject(notes.sectors)) return false;
+  if (!isPlainObject(notes.enemies) || !isPlainObject(notes.assignments) || !isPlainObject(notes.formations) || !isPlainObject(notes.sectors) || !isPlainObject(notes.fronts)) return false;
   const width = state.terrain[0].length;
   const height = state.terrain.length;
   const factions = new Set(state.factions.map((faction) => faction.id));
@@ -61,6 +66,10 @@ function isValidMemory(state, content, notes) {
   const isStance = (stance) => isPlainObject(stance) && POSTURES.includes(stance.name) && integer(stance.since, 1, state.turn);
   if (notes.posture !== null && !isStance(notes.posture)) return false;
   if (!Object.entries(notes.sectors).every(([key, stance]) => /^\d+,\d+$/.test(key) && isStance(stance))) return false;
+  const amount = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
+  const isEntry = (entry) => isPlainObject(entry) && integer(entry.turn, 1, state.turn) && amount(entry.dealt) && amount(entry.taken);
+  const isFront = (front) => isPlainObject(front) && (front.hit === null || integer(front.hit, 1, state.turn)) && Array.isArray(front.log) && front.log.every(isEntry);
+  if (!Object.entries(notes.fronts).every(([key, front]) => /^\d+,\d+$/.test(key) && isFront(front))) return false;
   return Object.entries(notes.assignments).every(([id, key]) => /^\d+$/.test(id) && typeof key === "string");
 }
 
@@ -75,8 +84,12 @@ function isValidMemory(state, content, notes) {
 // début du ralliement, null pour garder ce qui est noté ; `posture` celle
 // du tour (ai/posture.js/postureOf), null pour garder celle notée ;
 // `sectors` les postures des secteurs (sectorPostures), dont on retient
-// celles où elle joue, null pour garder celles notées.
-export function updateMemory(state, content, factionId, memory, assignments = null, formations = null, posture = null, sectors = null) {
+// celles où elle joue, null pour garder celles notées ; `at(x, y)` le
+// secteur d'une case (core/sectors.js), pour tirer les fronts de son
+// journal (ai/fronts.js/frontsOf), null pour garder ceux notés. Appelée en
+// fin de tour : son journal raconte alors les tours des autres depuis le
+// sien, puis le sien, chaque évènement une seule fois d'un tour à l'autre.
+export function updateMemory(state, content, factionId, memory, assignments = null, formations = null, posture = null, sectors = null, at = null) {
   const enemies = {};
   const seen = visibleUnits(state, content, factionId).filter((unit) => !areAllied(state, unit.faction, factionId));
   const seenIds = new Set(seen.map((unit) => String(unit.id)));
@@ -101,7 +114,8 @@ export function updateMemory(state, content, factionId, memory, assignments = nu
     sectors === null
       ? memory.sectors
       : Object.fromEntries(sectors.filter((entry) => !entry.inherited).map((entry) => [entry.sector.key, { name: entry.name, since: entry.since }]));
-  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance, sectors: fronts };
+  const battles = at === null ? memory.fronts : frontsOf(content, memory.fronts, state.journals?.[factionId] ?? [], factionId, at, state.turn);
+  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance, sectors: fronts, fronts: battles };
 }
 
 // Les ennemis retenus sans être vus : des unités FANTÔMES, telles qu'au
