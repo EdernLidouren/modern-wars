@@ -1473,6 +1473,9 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   poussée ») : le surplus s'use au point de rassemblement sans rien prendre. Reste à
   prendre aussi sur ce qui n'est pas du surplus (des gardes de secteurs tenus, des
   unités d'un front calme), ou à chercher la percée ailleurs que dans la masse.
+  **Mise de côté** : l'avis de l'utilisateur est qu'elle ne viendra pas d'un code à
+  part, mais découlera en bonne partie des autres mécaniques de l'IA. Les fronts et
+  l'axe restent au journal pour le voir venir.
 - **Une menace fantôme dans le brouillard** (idée de l'utilisateur, si besoin) :
   l'ennemi qu'elle ne voit pas ne compte pas, et elle se croit seule (la couverture
   paraît au vert dans 30 à 41 % des relevés, contre 1 % sans brouillard). Une menace
