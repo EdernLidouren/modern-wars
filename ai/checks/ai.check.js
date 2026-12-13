@@ -38,7 +38,7 @@ import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
-import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf } from "../recruit.js";
+import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
@@ -1256,6 +1256,23 @@ function checkLayers(run) {
     const taken = warzone();
     const blueCity = { ...taken, zones: taken.zones.map((zone) => (zone.type === "city" ? { ...zone, faction: "blue", known: { red: "blue", blue: "blue" } } : zone)) };
     run.same("rien de neutre à prendre : aucune", { biker: 0, grenadier: 0 }, speedOf({ biker: { "5,0": 1, "9,1": 2 }, grenadier: { "5,0": 5, "9,1": 7 } }, { state: blueCity }));
+  });
+
+  run.section("le recrutement : la réserve", () => {
+    // Un classement écrit à la main : la base veut un tank lourd (0,5),
+    // l'aéroport un bombardier (0,3), puis un hélicoptère.
+    const base = { x: 1, y: 1 };
+    const airport = { x: 2, y: 1 };
+    const option = (zone, type, need, funds) => ({ zone, type, need, cost: CONTENT.units[type].cost, affordable: CONTENT.units[type].cost <= funds });
+    const ranked = (funds) => [option(base, "heavy_tank", 0.5, funds), option(airport, "bomber", 0.3, funds), option(airport, "attack_helicopter", 0.25, funds)];
+    const reserve = (funds, income, list = ranked(funds), share = 0.5) => withRecruit({ reserve: share === null ? null : { share } }, () => reserveOf(list, funds, income));
+    run.same("hors des fonds : ce qui manquera après un tour de revenu", { zone: airport, type: "bomber", amount: 2000 - 700 }, reserve(1500, 700));
+    run.same("peu de fonds : tous", { zone: airport, type: "bomber", amount: 800 }, reserve(800, 700));
+    run.same("dans les fonds : son prix, il sera pris ce tour-ci", { zone: airport, type: "bomber", amount: 2000 }, reserve(2500, 700));
+    run("trop loin, à plus de deux tours de revenu : aucune", null, reserve(100, 500));
+    run("un besoin sous la moitié du premier : aucune", null, reserve(1500, 700, [option(base, "heavy_tank", 0.5, 1500), option(airport, "bomber", 0.2, 1500)]));
+    run("la zone du premier choix n'en a pas besoin : aucune", null, reserve(1500, 700, [option(base, "heavy_tank", 0.5, 1500), option(base, "war_machine", 0.4, 1500)]));
+    run("sans réserve (null) : aucune", null, reserve(1500, 700, ranked(1500), null));
   });
 
   run.section("le recrutement : épargner pour le même rôle", () => {

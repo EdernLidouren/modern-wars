@@ -373,6 +373,9 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
   // (TUNING.recruit.together faux : zone par zone, comme avant, pour le
   // duel.)
   let open = recruitingZones(content, view);
+  // La réserve du tour (reserveOf), décidée au premier classement : null
+  // sans réserve, undefined pas encore décidée.
+  let wish;
   while (open.length > 0) {
     const mine = current.units.filter((unit) => unit.faction === view.factionId);
     const candidates = [];
@@ -408,13 +411,20 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     const top = [...new Map(ranked.map(({ type, need }) => [type, need])).entries()].slice(0, 3).map(([type, need]) => ({ type, need }));
     const funds = current.factions.find((faction) => faction.id === view.factionId).funds;
     const soon = (option) => option.cost - funds <= income * TUNING.recruit.saveTurns;
+    // LA RÉSERVE : le premier choix d'une zone, que les autres zones, au
+    // besoin plus fort, privaient de fonds (un bombardier à l'aéroport quand
+    // la base achète son tank lourd), garde sa part : les autres ne
+    // dépensent que ce qui dépasse.
+    if (wish === undefined) wish = reserveOf(ranked, funds, income);
+    const isWish = (option) => wish !== null && option.zone === wish.zone && option.type === wish.type;
+    const usable = ranked.filter((option) => isWish(option) || wish === null || option.cost <= funds - wish.amount);
     // Épargner ne se fait que pour un premier choix qui DOMINE : un besoin
     // d'au moins TUNING.recruit.saveDominance fois celui de la meilleure
     // recrue payable tout de suite, dans n'importe quelle zone ; sinon, elle
     // prend celle-ci. Le prix freine ainsi les unités chères, comme dans
     // l'ancienne IA, qui n'épargnait jamais, sans renoncer à un tank lourd
     // quand il le faut.
-    const wanted = ranked.find((option) => option.affordable || soon(option));
+    const wanted = usable.find((option) => option.affordable || soon(option));
     if (wanted === undefined && !TUNING.recruit.together) {
       open = open.slice(1);
       continue;
@@ -426,7 +436,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     // joueur attend un tour pour son tank lourd plutôt que d'acheter un
     // tank léger ; la dominance ne joue que contre un autre rôle.
     const sameRole = (option) => TUNING.recruit.saveForRole && groupsOf(option.type).some((group) => groupsOf(wanted.type).includes(group));
-    const payable = ranked.find((option) => option.affordable && (option === wanted || !sameRole(option)));
+    const payable = usable.find((option) => option.affordable && (option === wanted || !sameRole(option)));
     const { saveDominance } = TUNING.recruit;
     const chosen =
       wanted.affordable || payable === undefined || saveDominance === null || wanted.need >= saveDominance * payable.need ? wanted : payable;
@@ -448,6 +458,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       continue;
     }
     current = result.state;
+    if (isWish(chosen)) wish = null;
     if (holding) {
       // Cette garnison est tenue ; une garde fixe prend sa place dans la part
       // permise (ce que la recrue y ajoute déduit).
@@ -457,6 +468,32 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, breakdown: needs, unitId: result.unitId });
   }
   return { state: current, actions };
+}
+
+// La réserve d'un tour (TUNING.recruit.reserve), d'après le premier
+// classement `ranked` (recruitTurn), les fonds et le revenu d'un tour : le
+// premier choix d'une zone autre que celle du premier choix de la faction,
+// payable dans TUNING.recruit.saveTurns tours de revenu, au besoin d'au
+// moins `share` fois le premier ; le plus fort besoin d'abord. Elle garde
+// son prix s'il est dans les fonds (il sera pris ce tour-ci), sinon ce qui
+// manquera après un tour de revenu, dans la limite des fonds : il sera
+// payable au tour suivant, ou au plus tard dans `saveTurns` tours. Une
+// confiscation, mais ciblée (pour une recrue voulue, dans une zone), et
+// mesurée (ce qu'il faut, quand il le faut) ; elle tombe d'elle-même si le
+// premier choix de la zone change.
+// -> { zone, type, amount } ou null.
+export function reserveOf(ranked, funds, income) {
+  const { reserve, saveTurns } = TUNING.recruit;
+  if (reserve === null || ranked.length === 0) return null;
+  const firsts = new Map();
+  for (const option of ranked) if (!firsts.has(option.zone)) firsts.set(option.zone, option);
+  const best = ranked[0];
+  const wish = [...firsts.values()].find(
+    (option) => option.zone !== best.zone && option.cost - funds <= income * saveTurns && option.need >= reserve.share * best.need
+  );
+  if (wish === undefined) return null;
+  const amount = wish.affordable ? wish.cost : Math.min(funds, Math.max(0, wish.cost - income));
+  return { zone: wish.zone, type: wish.type, amount };
 }
 
 // L'adéquation du type `type` à un revenu d'un tour `income`, de 0 à 1 :

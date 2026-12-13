@@ -837,6 +837,45 @@ premier achat qu'elle peut payer, ou payer bientôt :
   fois, au milieu de partie sur pic royal) ;
 - trop cher même ainsi, elle passe au suivant.
 
+**La réserve** (`recruit.reserve`, `ai/recruit.js`/`reserveOf`). Toutes zones ensemble,
+la zone au plus fort besoin dépense d'abord : la base achetait son tank lourd, et
+l'aéroport, dont le premier choix était un bombardier, « épargnait » ensuite des fonds
+déjà vides, d'un tour à l'autre. La réserve garde sa part au premier choix d'une **autre
+zone** que celle du premier choix de la faction, s'il est payable dans `saveTurns` tours
+de revenu et que son besoin vaut au moins `share` (la moitié) de celui du premier : son
+prix s'il est dans les fonds (il sera pris ce tour-ci), sinon ce qui manquera après un
+tour de revenu, dans la limite des fonds ; les autres zones ne dépensent que ce qui
+dépasse. C'est la confiscation de l'ancienne IA de l'utilisateur (une part du revenu
+mise de côté au début du tour, rendue ensuite), mais **ciblée** (pour une recrue voulue,
+dans une zone) et **mesurée** (ce qu'il faut, quand il le faut) ; elle tombe d'elle-même
+si le premier choix de la zone change. En fin de partie (tours 26 à 60, par faction et
+par partie), le lance-roquettes passe de 0,6 à 0,8 sur pic royal et de 0,1 à 0,4 sur
+mondialisation ; l'archipel, de 3,8 à 5,6 croiseurs et de 2,1 à 2,9 patrouilleurs. En
+duel contre la même IA sans réserve (72 parties, les cinq cartes du banc et
+mondialisation, revenus 50, 100, 200) : 2 victoires partout, la plus grosse armée dans 39
+parties sans vainqueur contre 29, 996 zones contre 967 (mondialisation 300 contre 271).
+
+Le bombardier et le cuirassé restent rares : la réserve ne sert qu'un premier choix, et
+la qualité les en écarte (au-dessus du budget, `quality.beyond`). Essayés et écartés
+pour eux :
+
+- **le budget de la qualité porté aux fonds en main**, s'ils dépassent 1,5 tour de
+  revenu : les grosses unités viennent (1,0 bombardier sur pic royal), mais la machine
+  de guerre aussi, de 0,1 à 2,1 sur pic royal et de 0,5 à 2,0 sur mondialisation : le
+  prix seul ne distingue pas un cuirassé d'une machine de guerre ;
+- **la riposte renforcée contre un ennemi qui ne peut pas blesser la recrue** (19 des 22
+  unités qui craignent le bombardier ne le peuvent pas, 11 sur 20 pour le cuirassé, 2
+  sur 13 pour la machine de guerre) : la riposte pèse trop peu face à la qualité ; même
+  onze fois plus forte, aucun cuirassé, et l'artillerie monte ;
+- **la pénalité au-dessus du budget à proportion de la vulnérabilité** (la part de
+  l'armée ennemie connue qui peut blesser la recrue : on ne remplace pas ce qu'on ne
+  perd pas) : 0,3 bombardier sur pic royal, 0,1 cuirassé sur mondialisation, mais
+  l'intercepteur, que l'armée de terre ne touche pas, évince l'hélicoptère d'attaque
+  (de 4,0 à 1,5 sur mondialisation), alors qu'il ne peut rien contre elle ; avec la
+  réserve, en duel contre la réserve seule : neutre (984 zones partout, mondialisation
+  276 contre 309). À reprendre le jour où la qualité saura aussi ce qu'une recrue peut
+  frapper.
+
 Autrefois, chaque zone décidait seule, de la plus proche d'un ennemi connu à la plus
 lointaine (`recruit.together` faux, gardé pour le duel). Sur pic royal, dont les
 aéroports neutres sont au centre, l'aéroport passait alors souvent avant la base : sur

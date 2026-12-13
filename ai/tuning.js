@@ -222,6 +222,14 @@ export const TUNING = {
   //                 manque de capteurs si `scarce`. Un motard pour les zones
   //                 lointaines, un commando quand l'eau est le plus court
   //                 chemin ;
+  //   reserve     : la RÉSERVE : le premier choix d'une zone autre que celle
+  //                 du premier choix de la faction, payable dans `saveTurns`
+  //                 tours de revenu et au besoin d'au moins `share` fois le
+  //                 premier, garde son prix s'il est dans les fonds, sinon
+  //                 ce qui manquera après un tour de revenu ; les autres
+  //                 zones ne dépensent que ce qui dépasse (null : sans
+  //                 réserve). L'aéroport ou le port n'achètent plus avec
+  //                 les restes de la base ;
   //   bestGroup   : la doctrine d'un type de plusieurs groupes est le plus
   //                 fort manque des siens (faux : la moyenne des leurs) ;
   //   saveForRole : pour épargner, une unité moins bonne du même groupe que
@@ -287,6 +295,7 @@ export const TUNING = {
     together: true,
     quality: { need: 0.6, turns: 1.5, beyond: 2 },
     speed: { need: 0.5, delay: 0.3, grace: 2, scarce: true },
+    reserve: { share: 0.5 },
     saveForRole: true,
     bestGroup: true,
   },
