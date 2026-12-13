@@ -312,6 +312,34 @@ voit loin).
   (81 tours de ralliement sur 93 à mondialisation, au poids 4) ; elle part désormais
   comme une capture.
 
+- **Capturer en douce** (`sneak`, `ai/objectives.js`/`sneakObjectives`), idée de
+  l'utilisateur, **au journal seulement** pour l'instant : un capteur qui va prendre,
+  en marge, une zone que l'ennemi ne garde pas ; « sur un malentendu, ça passe », une
+  infanterie à laquelle on ne prête pas attention prend une zone. Ce qui compte n'est
+  pas la force autour de la zone, mais ce qui peut **intercepter** le capteur, en
+  route et pendant sa capture. Pour chaque zone neutre ou ennemie, le capteur le plus
+  proche, à `sneak.reach` tours au plus (8) ; son chemin, l'un des moins chers
+  (`ai/reach.js`/`pathTo`, remonté depuis l'arrivée) ; ses **arrêts**, la dernière
+  case de chaque tour de route, puis la zone, où il reste le temps de la prendre. Le
+  **risque** d'un arrêt : les ennemis connus qui peuvent l'y frapper d'ici son arrivée
+  (sur la zone, d'ici la fin de sa capture), chacun à sa valeur pesée par ses menaces,
+  divisée par ses tours pour le frapper (`sneak.falloff`, 1 : un ennemi lointain a
+  mieux à faire que de lui courir après). Sa **sûreté** : la valeur du capteur sur
+  elle plus le pire de ces risques, 1 sans rien qui l'intercepte. Note : comme la
+  capture, (valeur + tête de pont) × territoire, réduite par la route, puis par la
+  sûreté. Le journal dit les cinq mieux notées, à part des objectifs (« Captures
+  discrètes en vue, sans effet encore »), avec leur pire arrêt et qui l'y menace.
+
+  Sur huit parties de 40 tours (pic royal, mondialisation, les cols, la plaine), parmi
+  ces cinq : **sans brouillard**, une zone ennemie n'est sûre à plus de moitié que
+  pour une ruée sur un QG aux tours 2 et 3, quand l'ennemi n'a que des grenadiers ;
+  l'IA défend serré, et rien n'est laissé en marge. **Dans le brouillard**, au carré
+  des tours (`falloff` 2), 72 occasions sur pic royal, 48 sur mondialisation, 41 aux
+  cols, 11 sur la plaine : l'ennemi qu'elle ne voit pas ne compte pas, c'est bien « sur
+  un malentendu ». Au carré, un aéroport entouré de quatre unités à deux ou trois tours
+  passait pour sûr (53 %) : la division simple est retenue. Le calcul, fait à chaque
+  tour pour le journal, ne change aucun geste et coûte 7 % de temps.
+
 Chaque sorte d'objectif (capturer, défendre, détruire, assiéger) a un poids (`weights`, 1 par
 défaut) par lequel sa note est multipliée : ce que la posture fait varier. L'alerte et
 l'alerte rouge n'en ont pas.

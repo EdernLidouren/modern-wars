@@ -13,9 +13,9 @@
 
 import { playComputerTurns, aiJournal } from "../index.js";
 import { unitValue, threatLevel, dangersOf, groupsOf } from "../forces.js";
-import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
+import { reachField, turnsAt, turnsNear, strikeTurns, pathTo } from "../reach.js";
 import { perceive, depthOf } from "../perception.js";
-import { objectivesOf, zoneWorth, balance, siegeObjectives, siegeDamage, siegeFall } from "../objectives.js";
+import { objectivesOf, zoneWorth, balance, siegeObjectives, siegeDamage, siegeFall, sneakObjectives } from "../objectives.js";
 import { TUNING, withFactors } from "../tuning.js";
 import { postureOf, wantedPosture, sectorPostures, sectorObjectives, shiftOf, effectsOf } from "../posture.js";
 import { sectorsOf } from "../../core/sectors.js";
@@ -1318,6 +1318,44 @@ function checkLayers(run) {
     const done = { units: [{ ...capturing.units[0], status: "done" }] };
     run("le capteur a déjà joué : rien", null, valueOf(done, new Map(), { ...cityZone, capture: 50 }, plan(40)));
     run("sans unité qui la blesse, aucun siège", undefined, siegeAt(warzone({ zones: [{ type: "city", x: 6, y: 2, faction: 2 }] }), 6, 2));
+  });
+
+  run.section("les objectifs : la capture discrète", () => {
+    // Un chemin, remonté depuis l'arrivée : l'infanterie rouge en (2, 2),
+    // 3 de mouvement, vers (8, 2) sur la plaine.
+    const plain = warzone({ units: [{ type: "infantry", faction: 1, x: 2, y: 2 }] });
+    const runnerView = perceive(plain, CONTENT, "red");
+    const runner = runnerView.units.find((unit) => unit.type === "infantry");
+    const path = pathTo(runnerView.fields.get(runner.id), 8, 2);
+    run("le chemin : six cases, la dernière à l'arrivée", true, path.length === 6 && path.at(-1).x === 8 && path.at(-1).y === 2);
+    run.same("ses tours : 1, 1, 1, puis 2, 2, 2", [1, 1, 1, 2, 2, 2], path.map((cell) => cell.turns));
+    run.same("déjà sur place : aucun chemin", [], pathTo(runnerView.fields.get(runner.id), 2, 2));
+    // Une ville bleue en (6, 2) ; l'infanterie bleue en (9, 0) est loin.
+    const sneakAt = (state, x, y) => sneakObjectives(CONTENT, perceive(state, CONTENT, "red")).find((sneak) => sneak.x === x && sneak.y === y);
+    const quiet = warzone({ units: [{ type: "infantry", faction: 1, x: 3, y: 2 }], zones: [{ type: "city", x: 6, y: 2, faction: 2 }] });
+    const city = sneakAt(quiet, 6, 2);
+    run.same("le capteur : l'infanterie, à 1 tour ; 2 tours pour la prendre", ["infantry", 1, 2], [city.runner.unit.type, city.runner.turns, city.capture]);
+    // Un tank léger bleu à côté de la ville : il l'intercepte.
+    const watched = warzone({ units: [{ type: "infantry", faction: 1, x: 3, y: 2 }, { type: "light_tank", faction: 2, x: 7, y: 1 }], zones: [{ type: "city", x: 6, y: 2, faction: 2 }] });
+    const risky = sneakAt(watched, 6, 2);
+    run("un tank léger à côté : le pire arrêt est sur la zone, avec lui", true, risky.stops.at(-1).enemies.some((enemy) => enemy.type === "light_tank") && risky.risk === risky.stops.at(-1).risk);
+    run("moins sûre, moins bien notée", true, risky.safety < city.safety && risky.score < city.score);
+    run("la sûreté : la valeur du capteur sur elle plus le risque", unitValue(CONTENT, risky.runner.unit) / (unitValue(CONTENT, risky.runner.unit) + risky.risk), risky.safety);
+    // Au-delà de TUNING.sneak.reach tours : rien.
+    const far = (reach) => {
+      const saved = TUNING.sneak.reach;
+      TUNING.sneak.reach = reach;
+      try {
+        return sneakAt(quiet, 6, 2);
+      } finally {
+        TUNING.sneak.reach = saved;
+      }
+    };
+    run("hors d'atteinte (reach 0) : aucune", undefined, far(0));
+    run("ma propre base ne se capture pas", undefined, sneakAt(quiet, 1, 1));
+    const thought = thinkOf(quiet, CONTENT, "red", RULES);
+    run("au journal, à part", true, journalLines(CONTENT, thought).some((line) => line.startsWith("- Capturer en douce ")));
+    run("et pas parmi les objectifs", false, thought.objectives.some((objective) => objective.kind === "sneak"));
   });
 
   run.section("le recrutement : la vitesse des capteurs", () => {

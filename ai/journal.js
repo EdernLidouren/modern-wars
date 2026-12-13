@@ -12,7 +12,7 @@ import { perceive } from "./perception.js";
 import { dangersOf, forceSummary } from "./forces.js";
 import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
-import { siegeObjectives } from "./objectives.js";
+import { siegeObjectives, sneakObjectives } from "./objectives.js";
 import { AXES, temperOf, temperFactors } from "./temper.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
@@ -35,7 +35,9 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 // -> { view, temper, posture, sectors, dangers, objectives, sieges,
 //    formations, assignments } ; `sieges` : toutes les zones ennemies que
 //    ses unités peuvent frapper (ai/objectives.js/siegeObjectives), celles
-//    qui ne tombent pas comprises, que le journal compte.
+//    qui ne tombent pas comprises, que le journal compte ; `sneaks` : les
+//    captures discrètes (ai/objectives.js/sneakObjectives), pour le journal
+//    seulement, encore hors des objectifs.
 export function thinkOf(state, content, factionId, rules) {
   // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
   // joué le repose pour ses gestes (ai/turn.js).
@@ -54,7 +56,17 @@ function thinkUnder(state, content, factionId, rules) {
   return withFactors(effectsOf(posture), () => {
     const objectives = sectorObjectives(content, view, posture, sectors);
     const { formations, assignments } = planOf(content, view, objectives);
-    return { view, posture, sectors, dangers: dangersOf(content, view), objectives, sieges: siegeObjectives(content, view), formations, assignments };
+    return {
+      view,
+      posture,
+      sectors,
+      dangers: dangersOf(content, view),
+      objectives,
+      sieges: siegeObjectives(content, view),
+      sneaks: sneakObjectives(content, view),
+      formations,
+      assignments,
+    };
   });
 }
 
@@ -129,6 +141,13 @@ export function journalLines(content, thought, names = {}) {
   // sont pas des objectifs : une ligne les compte (leurs frappeurs ne
   // suffisent pas contre la réparation).
   const holding = (thought.sieges ?? []).filter((siege) => siege.fall === null).length;
+  // Les captures discrètes, à part : elles ne sont pas encore des
+  // objectifs, et rien ne les joue ; les mieux notées seulement.
+  const sneaks = (thought.sneaks ?? []).slice(0, SNEAKS_SHOWN);
+  if (sneaks.length > 0) {
+    lines.push(`Captures discrètes en vue, sans effet encore, les ${sneaks.length} mieux notées :`);
+    for (const sneak of sneaks) lines.push(`- ${sneakText(sneak, name, at)}`);
+  }
   if (holding > 0) lines.push(`Sièges impossibles d'ici ${TUNING.horizon} tours : ${holding} ${holding > 1 ? "zones ennemies" : "zone ennemie"} à ma portée.`);
 
   if (formations.length > 0) {
@@ -257,6 +276,20 @@ function sectorText({ sector, name: posture, since, signals, forced, inherited }
   const age = forced ? "forcée" : since === turn ? "depuis ce tour" : `depuis le tour ${since}`;
   const forces = signals.theirs === 0 ? `aucun ennemi connu n'y vient (ma force ${number(signals.mine)})` : `ma part des forces ${percent(signals.forces)} (${number(signals.mine)} contre ${number(signals.theirs)})`;
   return `${head} : ${POSTURE_NAMES[posture]}, ${age}. ${forces[0].toUpperCase()}${forces.slice(1)} ; zones neutres à portée ${percent(signals.neutral)}.`;
+}
+
+// Les captures discrètes que dit le journal, au plus.
+const SNEAKS_SHOWN = 5;
+
+// Une ligne de capture discrète : sa cible et sa note, son capteur, puis
+// sa sûreté et le pire de ses arrêts (où, quand, et qui l'y menace).
+function sneakText(sneak, name, at) {
+  const { unit, turns } = sneak.runner;
+  const head = `Capturer en douce ${name.zone(sneak.zone)} en ${at(sneak)} : ${number(sneak.score)}. Valeur ${number(sneak.worth)}${sneak.foothold > 0 ? `, tête de pont ${number(sneak.foothold)}` : ""}, territoire ${percent(sneak.territory)} ; ${name.unit(unit)} ${turnsText(turns)}, ${sneak.capture} ${sneak.capture > 1 ? "tours" : "tour"} pour la prendre`;
+  if (sneak.risk === 0) return `${head} ; sûreté 100 %, rien ne peut l'intercepter.`;
+  const worst = sneak.stops.reduce((most, stop) => (stop.risk > most.risk ? stop : most));
+  const where = worst === sneak.stops.at(-1) ? "sur la zone" : `en ${name.cell(worst.x, worst.y)}, ${turnsText(worst.turns)}`;
+  return `${head} ; sûreté ${percent(sneak.safety)}, pire arrêt ${where} : ${worst.enemies.map((enemy) => name.unit(enemy)).join(", ")}.`;
 }
 
 // Une ligne de siège : sa cible et sa note, sa chute, puis ses frappeurs

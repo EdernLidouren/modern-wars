@@ -353,6 +353,13 @@ export const TUNING = {
   // Hors de ces trois cas, une unité ne tire pas sur une zone : la
   // réparation effacerait ses dégâts.
   siege: { play: true, strike: 1, raze: 1, open: 1 },
+  // La CAPTURE DISCRÈTE (ai/objectives.js/sneakObjectives) : un capteur qui
+  // va prendre, en marge, une zone que l'ennemi ne garde pas, par un chemin
+  // où il ne peut pas l'intercepter. Au journal seulement, pour l'instant.
+  //   reach   : les tours de route au plus jusqu'à la zone ;
+  //   falloff : un ennemi qui peut l'intercepter compte pour sa valeur
+  //             divisée par ses tours pour le frapper, à cette puissance.
+  sneak: { reach: 8, falloff: 1 },
   // Les postures (ai/posture.js), choisies à chaque tour d'après la
   // situation :
   //   force    : le nom d'une posture à tenir quoi qu'il arrive, ou null

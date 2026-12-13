@@ -70,6 +70,35 @@ export function turnsNear(field, x, y) {
   return best;
 }
 
+// Un chemin de l'unité du champ jusqu'en (x, y) : les cases, de la
+// première après la sienne jusqu'à (x, y) comprise, chacune { x, y, turns }
+// (ses tours pour y arriver, turnsAt) ; [] si elle n'y arrive pas, ou si
+// elle y est. Remonté depuis l'arrivée, de voisine en voisine, par celle
+// qui coûte le moins (à égalité, la première dans l'ordre de lecture) : un
+// des chemins les moins chers, celui que l'unité suivrait à peu près.
+export function pathTo(field, x, y) {
+  const height = field.points.length / field.width;
+  let cell = y * field.width + x;
+  if (field.points[cell] === Infinity || field.points[cell] === 0) return [];
+  const cells = [];
+  while (field.points[cell] > 0) {
+    const cx = cell % field.width;
+    const cy = Math.floor(cell / field.width);
+    cells.push({ x: cx, y: cy, turns: turnsFor(field, field.points[cell]) });
+    let next = null;
+    for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= field.width || ny >= height) continue;
+      const index = ny * field.width + nx;
+      if (field.points[index] < field.points[cell] && (next === null || field.points[index] < field.points[next] || (field.points[index] === field.points[next] && index < next))) next = index;
+    }
+    if (next === null) return [];
+    cell = next;
+  }
+  return cells.reverse();
+}
+
 function turnsFor(field, points) {
   if (points === 0) return 0;
   if (points === Infinity) return Infinity;
