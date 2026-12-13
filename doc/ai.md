@@ -1309,6 +1309,27 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
 - **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
   tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une
   zone de feu, faute d'oser y entrer seule.
+- **Le front tient parce que les forces s'équilibrent partout** : la PERCÉE se prépare
+  (`node tools/ai-fronts.js`, les signes qu'un joueur lit avant de pousser son
+  avantage, idées de l'utilisateur). Sur huit parties de 40 tours (pic royal,
+  mondialisation, les cols, la plaine, revenu 100), sans brouillard, sa part des forces
+  autour d'un secteur disputé n'atteint 60 % que dans 0 à 1 % des relevés : nulle part
+  elle n'a la supériorité locale, l'IA en face (la même) répond partout à force égale.
+  La dispersion dépend de la carte : à portée du secteur le plus disputé, 71 % de
+  l'armée sur pic royal, 88 % sur la plaine, mais 36 % sur mondialisation et 40 % aux
+  cols. Le calme (au moins 3 tours sans coup reçu) est fréquent (25 à 83 %), l'échange
+  à 2 pour 1 rare (4 à 26 %), la saturation presque nulle (l'IA donne toujours un rôle,
+  quitte à envoyer l'unité très loin, sauf aux cols : 23 %), et un ennemi engagé
+  ailleurs ne se voit qu'à plusieurs (1 à 10 %). Une zone menacée bloque 17 à 54 % des
+  relevés. Dans le brouillard, la couverture paraît au vert dans 30 à 41 % des relevés :
+  l'ennemi qu'elle ne voit pas ne compte pas. Aucun mélange de signes n'annonce une
+  prise : les zones ennemies prises sont trop rares (deux ou trois par partie). La
+  supériorité locale ne viendra donc pas d'elle-même : il faudra la CRÉER, en
+  rassemblant le surplus des secteurs tenus sur un axe.
+- **Une réserve** (idée de l'utilisateur, pour après la percée) : garder une part des
+  unités hors des formations, en surplus, étalée de la base vers le front, selon la
+  posture (aucune en expansion, peu en attaque, un peu plus en défense) ; de quoi
+  boucher un trou ou nourrir une poussée sans dégarnir un front.
 
 ## Le journal
 

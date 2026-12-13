@@ -158,6 +158,42 @@ deux réglages est leur effet. Les six parties de pic royal (brouillard des deux
 trois revenus) prennent une vingtaine de secondes. Ensuite, le duel dit si le
 changement n'a pas rendu l'IA plus faible.
 
+## Les fronts de l'IA : `node tools/ai-fronts.js`
+
+Pour préparer la percée (`doc/ai.md`/« Ce qu'il lui manque ») : ce que chaque faction
+voit de ses secteurs disputés, tour par tour, quand l'IA joue toutes les factions d'une
+carte. Un secteur est disputé pour une faction quand elle y est engagée et qu'une force
+ennemie connue s'y trouve. Pour chacun, au début de son tour, d'après sa perception
+(brouillard compris), les signes qu'un joueur lit avant de pousser son avantage :
+
+- la **couverture**, sa part des forces autour du secteur (`forces` de sa posture) ;
+- ses zones **menacées** (une alerte, ou une garde avec des attaquants), qui bloquent
+  tout ;
+- la **saturation**, la part de ses unités du secteur sans rien à faire à portée : en
+  soutien, sans rôle, ou envoyées à plus de `horizon` tours ;
+- le **calme**, les tours depuis le dernier coup ennemi reçu dans le secteur ;
+- l'**échange**, la valeur infligée sur la valeur perdue dans le secteur, sur les cinq
+  derniers tours (le coût de la cible, aux dégâts sur 100) ;
+- l'**engagement** de son principal ennemi du secteur : la part de sa force connue qui
+  s'y trouve (sous la moitié, il a un autre front).
+
+Le calme et l'échange, l'outil les tire de toute la partie ; l'IA ne garde que son
+journal depuis son tour précédent. Et la **dispersion** : la part de son armée à portée
+de son secteur le plus disputé.
+
+- `--maps royal_peak,passes` : les cartes (par défaut pic royal, mondialisation, les
+  cols et la plaine) ; `--fog on`, `off` ou `both` (par défaut), `--incomes 50,100,200`
+  (par défaut le revenu de base des règles), `--turns 40` : comme le duel ;
+- `--set chemin=valeur` : un réglage de l'IA, répétable ;
+- `--verbose` : et une ligne par faction, secteur disputé et tour.
+
+Le bilan de chaque partie : la dispersion moyenne ; la part des relevés où chaque signe
+est au vert (couverture 60 %, saturation 30 %, calme 3 tours, échange 2 pour 1,
+engagement 50 % au plus) ; combien de signes à la fois, et la part suivie d'une zone
+ennemie prise dans le secteur d'ici cinq tours ; puis chaque zone ennemie prise, avec
+les signes de son secteur au tour où sa capture a commencé. Les huit parties par
+défaut prennent environ une minute.
+
 ## Textes
 
 - `python tools/check_i18n_parity.py` : parité fr/en, clés triées, typographie
