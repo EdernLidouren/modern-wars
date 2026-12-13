@@ -20,8 +20,8 @@
 //                 journal (ai/fronts.js/frontsOf), { <clé de secteur>: {
 //                 hit, log: [{ turn, dealt, taken }] } } ;
 //   axis        : son axe au tour précédent et depuis quand elle le tient,
-//                 { key, since } (la clé de son secteur), ou null
-//                 (ai/fronts.js/axisOf).
+//                 { key, since } (la case de sa zone cible, "x,y"), ou
+//                 null (ai/fronts.js/axisOf).
 // Rien que ce que la faction a vu : la mémoire ne lit jamais une unité
 // qu'elle ne voit pas.
 
@@ -37,8 +37,9 @@ import { areAllied, isPlainObject } from "../core/game.js";
 //   3 : la posture ;
 //   4 : la posture de chaque secteur ;
 //   5 : les fronts ;
-//   6 : l'axe.
-export const MEMORY_VERSION = 6;
+//   6 : l'axe, un secteur ;
+//   7 : l'axe, une zone.
+export const MEMORY_VERSION = 7;
 
 // Une mémoire vide.
 export function emptyMemory() {
@@ -123,7 +124,7 @@ export function updateMemory(state, content, factionId, memory, assignments = nu
       ? memory.sectors
       : Object.fromEntries(sectors.filter((entry) => !entry.inherited).map((entry) => [entry.sector.key, { name: entry.name, since: entry.since }]));
   const battles = at === null ? memory.fronts : frontsOf(content, memory.fronts, state.journals?.[factionId] ?? [], factionId, at, state.turn);
-  const push = axis === undefined || axis === null ? memory.axis : { key: axis.sector.key, since: axis.since };
+  const push = axis === undefined || axis === null ? memory.axis : { key: axis.key, since: axis.since };
   return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance, sectors: fronts, fronts: battles, axis: push };
 }
 

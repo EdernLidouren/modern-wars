@@ -606,44 +606,53 @@ recrutement minimal ; aux cols 78 sur 88. Sur pic royal, dense, presque jamais (
 
 ### L'axe
 
-`ai/fronts.js`/`axisOf`, au journal seulement : le secteur où pousser, choisi depuis
-les secteurs tenus. Les candidats : chaque secteur où l'ennemi a une zone, que le
-surplus peut atteindre d'ici `axis.reach` tours (6). Pour chacun, ce qu'on y gagne (la
-valeur de ses zones ennemies), ce qui le défend (la valeur de la force ennemie connue
-à `horizon` tours de ses zones), et ce que j'y aurais une fois rassemblé (la valeur de
-mes unités déjà à portée, plus le surplus qui peut venir) ; il est **prêt** quand ce
-que j'y amène fait `axis.ratio` fois (1,5) sa défense. Sa note : le gain, à ma part des
-forces. L'axe : d'abord un candidat prêt, puis le mieux noté. Classés par la note
-seule, un QG ennemi (3 400 à gagner) l'emportait toujours, imprenable ou non ; un
-joueur pousse là où il peut passer. L'axe du tour précédent, noté dans la mémoire,
-reste tant qu'il est aussi prêt que le meilleur et que sa note en fait `axis.keep`
-(80 %) : elle ne change pas de cible à chaque tour.
+`ai/fronts.js`/`axisOf`, au journal seulement : la ZONE ennemie où pousser, choisie
+depuis les secteurs tenus. Une zone, pas un secteur : la défense d'un secteur
+additionne tout ce qui entoure chacune de ses zones, l'armée de la base ennemie
+comprise (un secteur de QG l'emportait toujours, à 3 400 de gain, imprenable ou non),
+quand un joueur vise le point faible. Les candidates : chaque zone ennemie que le
+surplus peut atteindre d'ici `axis.reach` tours (6). Pour chacune :
 
-Le journal le dit sous les fronts, quand un secteur tenu a un surplus :
+- ce qu'on y gagne, sa valeur ;
+- ce qui la défend : la valeur de la force connue de son propriétaire et de ses alliés
+  à `horizon` tours d'elle. Pas celle de ses ennemis : à plusieurs, l'unité jaune près
+  d'une ville verte l'attaque, elle ne la défend pas (les compter faisait, sur
+  mondialisation, une ville défendue par une demi-armée) ;
+- ce que j'y aurais une fois **rassemblé** : la valeur de mes unités déjà à portée, plus
+  le surplus qui peut venir ; sans division par les tours, on rassemble avant de
+  pousser ;
+- un capteur parmi eux, pour la prendre.
 
-> Axe, sans effet encore : secteur en W - 8 (base neutre), depuis ce tour : à gagner
-> 2 500, défense 0, j'y amène 1 300, ma part 100 %, assez pour y aller ; note 2 500.
-> Surplus qui peut y venir : tank léger rouge 1, artillerie rouge 1.
+Elle est **prête** avec un capteur et `axis.ratio` fois (1,5) sa défense rassemblée ;
+sinon elle rassemble, et il manque la différence. Sa note : le gain, à ma part des
+forces. L'axe : d'abord une zone prête, puis la mieux notée. Celui du tour précédent,
+noté dans la mémoire, reste tant qu'il est aussi prêt que le meilleur et que sa note
+en fait `axis.keep` (80 %) : elle ne change pas de cible à chaque tour, et le
+rassemblement a le temps de se faire. Le journal le dit sous les fronts, quand un
+secteur tenu a un surplus, suivi des deux autres candidates les mieux classées :
 
-suivi des deux autres candidats les mieux classés.
+> Axe, sans effet encore : base jaune en K - 19, depuis le tour 13 : à gagner 700,
+> défense 3 838, rassemblé 3 300, ma part 46 %, je rassemble, il manque 2 457 ; note
+> 324. Surplus qui peut y venir : infanterie verte 2, grenadier vert 3.
 
 Ce qu'on y lit, sur huit parties de 40 tours (une ligne d'axe par tour où il y en a
 un) :
 
-| Carte | Axes, sans brouillard | dont prêts | Axes, avec | dont prêts |
-|---|---|---|---|---|
-| Mondialisation | 96 | 3 | 127 | 97 |
-| Les cols | 48 | 0 | 46 | 31 |
-| Pic royal | 2 | 0 | 9 | 9 |
-| La plaine | 4 | 0 | 10 | 10 |
+| Carte | Axes, sans brouillard | dont prêts | part moyenne | Axes, avec | dont prêts |
+|---|---|---|---|---|---|
+| Mondialisation | 87 | 1 | 42 % | 90 | 81 |
+| Les cols | 47 | 0 | 28 % | 40 | 9 |
+| Pic royal | 2 | 0 | 50 % | 9 | 9 |
+| La plaine | 4 | 0 | 37 % | 10 | 10 |
 
-L'axe tient sa cible : une dizaine de changements sur une centaine de tours.
-**Sans brouillard, il n'est presque jamais prêt** : même rassemblé en entier, le
-surplus n'atteint qu'un tiers environ de la force autour de la cible (ma part moyenne
-30 %, 46 % sur la plaine). Le surplus d'un secteur calme ne suffit pas à percer entre
-deux IA miroirs ; la poussée devra prendre plus que lui (« Ce qu'il lui manque »).
-**Avec brouillard, il l'est souvent**, mais parce que la défense ne se voit pas (ma
-part moyenne 72 à 90 %) : c'est là que la menace fantôme servirait.
+**Sans brouillard, l'axe n'est presque jamais prêt**, zone ou secteur : rassemblé en
+entier, le surplus fait 30 à 50 % des forces autour de la cible ; sur mondialisation,
+9 axes sur 86 atteignent la parité (50 %), 41 en approchent (44 %). Et le temps n'y
+aide pas : en miroir, la défense grossit aussi vite que le rassemblement (une base
+jaune visée par le vert du tour 13 au tour 30 : défense de 2 700 à 6 400, rassemblé
+de 2 000 à 4 000). L'ennemi répond là où elle masse. Aux cols, 17 axes sur 47 n'ont
+même pas de capteur. **Avec brouillard, il l'est souvent**, parce que la défense ne
+se voit pas (ma part 69 à 95 %) : c'est là que la menace fantôme servirait.
 
 ## Les formations
 
@@ -1425,10 +1434,12 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   supériorité locale ne viendra donc pas d'elle-même : il faudra la CRÉER, en
   rassemblant le surplus des secteurs tenus sur un axe. Les fronts et l'axe, au
   journal (« Les fronts »), montrent que ce surplus seul n'y suffit pas : rassemblé
-  en entier, il ne fait qu'un tiers environ de la force autour de la cible. Pousser
-  demandera de prendre aussi sur ce qui n'est pas du surplus (des gardes de secteurs
-  tenus, des unités d'un front calme), de laisser grossir le surplus quelques tours
-  (le recrutement minimal l'alimente), ou de viser plus petit qu'un secteur.
+  en entier, il fait 30 à 50 % de la force autour de la cible, zone ou secteur, et
+  la défense grossit aussi vite que lui. Viser une zone plutôt qu'un secteur, et
+  attendre en rassemblant, n'y suffisent pas. Restent : pousser à la parité, en
+  comptant sur le premier coup (à juger par un duel, pas au journal), ou prendre aussi
+  sur ce qui n'est pas du surplus (des gardes de secteurs tenus, des unités d'un front
+  calme).
 - **Une menace fantôme dans le brouillard** (idée de l'utilisateur, si besoin) :
   l'ennemi qu'elle ne voit pas ne compte pas, et elle se croit seule (la couverture
   paraît au vert dans 30 à 41 % des relevés, contre 1 % sans brouillard). Une menace

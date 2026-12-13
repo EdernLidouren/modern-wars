@@ -43,8 +43,8 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 //    secteurs engagés, tenu ou non, et son surplus (ai/fronts.js/
 //    frontsView), d'après sa mémoire et son journal du moment (les tours des
 //    autres depuis le sien), pour le journal seulement ; `axis` : le
-//    secteur où pousser, et les autres candidats (ai/fronts.js/axisOf), de
-//    même.
+//    zone ennemie où pousser, et les autres candidates (ai/fronts.js/
+//    axisOf), de même.
 export function thinkOf(state, content, factionId, rules) {
   // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
   // joué le repose pour ses gestes (ai/turn.js).
@@ -325,18 +325,20 @@ function frontText(front, name, content) {
   return `${head} : tenu ; ${signs} ; ${surplus}.`;
 }
 
-// Les lignes de l'axe (ai/fronts.js/axisOf) : le secteur où pousser, ce
-// qu'on y gagne, ce qui le défend, ce que j'y amène ; puis les autres
-// candidats, au plus AXES_SHOWN.
+// Les lignes de l'axe (ai/fronts.js/axisOf) : la zone où pousser, ce qu'on
+// y gagne, ce qui la défend, ce que j'y aurais une fois rassemblé, et s'il
+// faut encore rassembler ; puis les autres candidates, au plus AXES_SHOWN.
 const AXES_SHOWN = 2;
 function axisLines({ axis, candidates }, name, turn) {
-  const where = ({ sector }) => `secteur en ${name.cell(sector.anchors[0].x, sector.anchors[0].y)} (${name.zone(sector.anchors[0])})`;
+  const where = ({ zone }) => `${name.zone(zone)} en ${name.cell(zone.x, zone.y)}`;
+  const state = (candidate) =>
+    candidate.ready ? "prêt à y aller" : !candidate.capturer ? "aucun capteur" : `je rassemble, il manque ${number(candidate.missing)}`;
   const figures = (candidate) =>
-    `à gagner ${number(candidate.gain)}, défense ${number(candidate.defense)}, j'y amène ${number(candidate.mass)}, ma part ${percent(candidate.share)}, ${candidate.ready ? "assez pour y aller" : "pas assez pour y aller"} ; note ${number(candidate.score)}`;
+    `à gagner ${number(candidate.gain)}, défense ${number(candidate.defense)}, rassemblé ${number(candidate.mass)}, ma part ${percent(candidate.share)}, ${state(candidate)} ; note ${number(candidate.score)}`;
   if (axis === null) return ["Axe, sans effet encore : aucun, mon surplus n'atteint aucune zone ennemie."];
   const age = axis.since === turn ? "depuis ce tour" : `depuis le tour ${axis.since}`;
   const lines = [`Axe, sans effet encore : ${where(axis)}, ${age} : ${figures(axis)}. Surplus qui peut y venir : ${axis.units.map((unit) => name.unit(unit)).join(", ")}.`];
-  const others = candidates.filter((candidate) => candidate.sector !== axis.sector).slice(0, AXES_SHOWN);
+  const others = candidates.filter((candidate) => candidate.key !== axis.key).slice(0, AXES_SHOWN);
   if (others.length > 0) lines.push(`Autres axes : ${others.map((candidate) => `${where(candidate)}, ${figures(candidate)}`).join(" ; ")}.`);
   return lines;
 }

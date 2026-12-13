@@ -140,55 +140,68 @@ export function frontsView(content, view, sectors, objectives, assignments, fron
     });
 }
 
-// L'AXE : le secteur où pousser, choisi depuis les secteurs tenus (`fronts`,
-// frontsView). Au journal seulement, pour l'instant. Les candidats : chaque
-// secteur où l'ennemi a une zone, que le surplus des secteurs tenus peut
-// atteindre d'ici TUNING.axis.reach tours. Pour chacun :
-//   gain    : la valeur de ses zones ennemies (ai/objectives.js/zoneWorth) ;
-//   defense : la valeur de la force ennemie connue à portée de ses zones
-//             d'ici TUNING.horizon tours ;
-//   mass    : ce que j'y aurais une fois rassemblé : la valeur de mes
-//             unités déjà à portée de ses zones, et du surplus qui peut y
-//             venir d'ici `reach` tours. Pas de division par les tours : on
-//             rassemble avant de pousser, tout arrive ensemble ;
-//   share   : ma part, mass / (mass + defense) ;
-//   ready   : mass d'au moins TUNING.axis.ratio fois defense ;
-//   score   : gain × share.
-// L'axe : d'abord un candidat prêt (`ready`), puis le mieux noté : un QG
-// ennemi vaut tant qu'il l'emporterait toujours, même imprenable ; un
-// joueur pousse là où il peut passer. Celui du tour précédent (la mémoire,
-// `axis`) reste tant qu'il est aussi prêt que le meilleur et que sa note en
-// fait au moins TUNING.axis.keep fois : comme un joueur, elle ne change pas
-// de cible à chaque tour.
-// -> { axis, candidates } : `axis` { sector, gain, defense, mass, share,
-//    ready, score, since, units } ou null (aucun surplus, ou aucun
-//    candidat) ; `units` le surplus qui peut y venir ; `candidates` tous,
-//    du mieux noté au moindre.
+// L'AXE : la zone ennemie où pousser, choisie depuis les secteurs tenus
+// (`fronts`, frontsView). Au journal seulement, pour l'instant. Une ZONE et
+// non un secteur : la défense d'un secteur additionne tout ce qui entoure
+// chacune de ses zones, l'armée de la base ennemie comprise, quand un
+// joueur vise le point faible, une zone loin de leur gros. Les candidats :
+// chaque zone ennemie que le surplus des secteurs tenus peut atteindre
+// d'ici TUNING.axis.reach tours. Pour chacune :
+//   gain     : sa valeur (ai/objectives.js/zoneWorth) ;
+//   defense  : la valeur de la force connue de son propriétaire et de ses
+//              alliés à portée d'elle d'ici TUNING.horizon tours. Pas celle
+//              de ses ennemis : à plusieurs, l'unité jaune près d'une ville
+//              verte l'attaque, elle ne la défend pas ;
+//   mass     : ce que j'y aurais une fois RASSEMBLÉ : la valeur de mes
+//              unités déjà à portée d'elle d'ici TUNING.horizon tours, et
+//              du surplus qui peut y venir d'ici `reach` tours. Pas de
+//              division par les tours : on rassemble avant de pousser,
+//              tout arrive ensemble ;
+//   capturer : un capteur parmi eux, pour la prendre ;
+//   share    : ma part, mass / (mass + defense) ;
+//   ready    : un capteur, et mass d'au moins TUNING.axis.ratio fois
+//              defense : on peut y aller ; sinon on rassemble, et il manque
+//              `missing` ;
+//   score    : gain × share.
+// L'axe : d'abord une zone prête, puis la mieux notée : un QG ennemi vaut
+// tant qu'il l'emporterait toujours, même imprenable ; un joueur pousse là
+// où il peut passer. Celui du tour précédent (la mémoire, `axis`) reste
+// tant qu'il est aussi prêt que le meilleur et que sa note en fait au moins
+// TUNING.axis.keep fois : comme un joueur, elle ne change pas de cible à
+// chaque tour, et le rassemblement a le temps de se faire.
+// -> { axis, candidates } : `axis` { zone, key, gain, defense, mass,
+//    capturer, share, ready, missing, score, since, units } ou null (aucun
+//    surplus, ou aucun candidat) ; `key` "x,y" ; `units` le surplus qui
+//    peut y venir ; `candidates` tous, du mieux classé au moindre.
 export function axisOf(content, view, fronts) {
   const surplus = fronts.flatMap((front) => front.surplus);
   if (surplus.length === 0) return { axis: null, candidates: [] };
-  const sides = new Map(view.zones.map(({ zone, side }) => [zone, side]));
-  const turnsTo = (unit, sector) => Math.min(...sector.zones.map((zone) => turnsNear(view.fields.get(unit.id), zone.x, zone.y)));
-  const weight = (unit) => unitValue(content, unit);
+  const turnsTo = (unit, zone) => turnsNear(view.fields.get(unit.id), zone.x, zone.y);
+  const value = (units) => units.reduce((sum, unit) => sum + unitValue(content, unit), 0);
   const candidates = [];
-  for (const sector of view.sectors.sectors) {
-    const enemyZones = sector.zones.filter((zone) => sides.get(zone) === "enemy");
-    if (enemyZones.length === 0) continue;
-    const coming = surplus.map((unit) => ({ unit, turns: turnsTo(unit, sector) })).filter(({ turns }) => turns <= TUNING.axis.reach);
+  for (const { zone, side, owner } of view.zones) {
+    if (side !== "enemy") continue;
+    const coming = surplus.filter((unit) => turnsTo(unit, zone) <= TUNING.axis.reach);
     if (coming.length === 0) continue;
-    const spare = new Set(coming.map(({ unit }) => unit));
-    const there = view.units.filter((unit) => !spare.has(unit)).map((unit) => ({ unit, turns: turnsTo(unit, sector) })).filter(({ turns }) => turns <= TUNING.horizon);
-    const mass = [...coming, ...there].reduce((sum, { unit }) => sum + weight(unit), 0);
-    const defense = view.known.filter((unit) => turnsTo(unit, sector) <= TUNING.horizon).reduce((sum, unit) => sum + weight(unit), 0);
-    const gain = enemyZones.reduce((sum, zone) => sum + zoneWorth(content, zone), 0);
+    const spare = new Set(coming);
+    const there = view.units.filter((unit) => !spare.has(unit) && turnsTo(unit, zone) <= TUNING.horizon);
+    const gathered = [...coming, ...there];
+    const mass = value(gathered);
+    const defense = value(view.known.filter((unit) => view.allied(unit.faction, owner) && turnsTo(unit, zone) <= TUNING.horizon));
+    const capturer = gathered.some((unit) => content.units[unit.type].capture);
+    const gain = zoneWorth(content, zone);
     const share = mass + defense === 0 ? 0 : mass / (mass + defense);
-    candidates.push({ sector, gain, defense, mass, share, ready: mass >= TUNING.axis.ratio * defense, score: gain * share, units: coming.map(({ unit }) => unit) });
+    const missing = Math.max(0, TUNING.axis.ratio * defense - mass);
+    candidates.push({ zone, key: `${zone.x},${zone.y}`, gain, defense, mass, capturer, share, ready: capturer && missing === 0, missing, score: gain * share, units: coming });
   }
   if (candidates.length === 0) return { axis: null, candidates };
-  candidates.sort((a, b) => Number(b.ready) - Number(a.ready) || b.score - a.score || a.sector.index - b.sector.index);
+  candidates.sort((a, b) => Number(b.ready) - Number(a.ready) || b.score - a.score || a.zone.y - b.zone.y || a.zone.x - b.zone.x);
   const best = candidates[0];
   const previous = view.memory.axis;
-  const kept = previous === null ? undefined : candidates.find((candidate) => candidate.sector.key === previous.key);
-  const axis = kept !== undefined && kept.ready >= best.ready && kept.score >= TUNING.axis.keep * best.score ? { ...kept, since: previous.since } : { ...best, since: previous !== null && previous.key === best.sector.key ? previous.since : view.turn };
+  const kept = previous === null ? undefined : candidates.find((candidate) => candidate.key === previous.key);
+  const axis =
+    kept !== undefined && kept.ready >= best.ready && kept.score >= TUNING.axis.keep * best.score
+      ? { ...kept, since: previous.since }
+      : { ...best, since: previous !== null && previous.key === best.key ? previous.since : view.turn };
   return { axis, candidates };
 }
