@@ -873,8 +873,19 @@ pour eux :
   l'intercepteur, que l'armée de terre ne touche pas, évince l'hélicoptère d'attaque
   (de 4,0 à 1,5 sur mondialisation), alors qu'il ne peut rien contre elle ; avec la
   réserve, en duel contre la réserve seule : neutre (984 zones partout, mondialisation
-  276 contre 309). À reprendre le jour où la qualité saura aussi ce qu'une recrue peut
-  frapper.
+  276 contre 309) ;
+- **la pénalité au-dessus du budget allégée par l'efficacité** : ce que la recrue fait à
+  l'armée ennemie connue (chaque ennemi à sa valeur et aux dégâts de base de la
+  meilleure arme, sur 100), fois ce que celle-ci ne peut pas lui faire ; l'intercepteur,
+  qui égratigne les tanks, n'en profite plus. Mais les grosses unités ne viennent guère
+  plus (0,6 bombardier sur pic royal, 0,3 cuirassé sur l'archipel, 0,2 sur
+  mondialisation), et elles coûtent ce qui manque ailleurs : en duel contre la réserve
+  seule (72 parties, réserve au quart), 3 victoires partout, la plus grosse armée 29
+  contre 37, 928 zones contre 1 032 (pic royal 274 contre 305, mondialisation 256
+  contre 317). Les grosses unités rares ne sont donc pas, ou pas seulement, une erreur
+  de la qualité : tant que l'IA n'attaque pas les zones ennemies et ne sait pas mener
+  une unité précieuse à l'abri, un bombardier vaut moins pour elle que trois
+  hélicoptères.
 
 Autrefois, chaque zone décidait seule, de la plus proche d'un ennemi connu à la plus
 lointaine (`recruit.together` faux, gardé pour le duel). Sur pic royal, dont les
