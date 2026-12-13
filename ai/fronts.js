@@ -18,7 +18,8 @@
 
 import { TUNING } from "./tuning.js";
 import { unitValue } from "./forces.js";
-import { turnsNear } from "./reach.js";
+import { turnsNear, pathTo } from "./reach.js";
+import { around } from "./assign.js";
 import { zoneWorth } from "./objectives.js";
 
 // Les fronts `fronts` (la mémoire) augmentés de ce que raconte `journal`
@@ -106,12 +107,12 @@ export function frontsView(content, view, sectors, objectives, assignments, fron
   const alerted = new Set(objectives.filter((objective) => objective.kind === "red" || objective.kind === "alert").map((objective) => objective.zone));
   const threatened = (zone) => alerted.has(zone) || forceNear(view.known, zone) > forceNear(view.units, zone);
   const roles = new Map(assignments.map((assignment) => [assignment.unit.id, assignment]));
-  const busy = ["sneak", "seize", "follow", "resupply", "supply"];
+  const busy = ["sneak", "seize", "follow", "resupply", "supply", ...PUSH_ROLES];
   const spare = (unit) => {
     const assignment = roles.get(unit.id);
     if (assignment === undefined) return true;
     if (busy.includes(assignment.role)) return false;
-    return assignment.role === "support" || assignment.role === "idle" || (assignment.turns !== null && assignment.turns > TUNING.horizon);
+    return assignment.role === "support" || assignment.role === "idle" || (TUNING.front.far && assignment.turns !== null && assignment.turns > TUNING.horizon);
   };
   return sectors
     .filter((entry) => !entry.inherited)
@@ -140,13 +141,27 @@ export function frontsView(content, view, sectors, objectives, assignments, fron
     });
 }
 
+// Les rôles de la poussée (pushOf) : rassembler, pousser, et prendre la
+// zone (l'assaut, son capteur).
+export const PUSH_ROLES = ["gather", "push", "assault"];
+
+// Les unités ENGAGÉES dans la poussée : celles que la mémoire dit affectées
+// à une poussée au tour précédent (objectiveKey "push:x,y"), hors d'une
+// alerte ce tour-ci. Sorties de leur secteur tenu, elles ne sont plus du
+// surplus : sans elles, la poussée se déferait d'un tour à l'autre.
+function committedOf(view, assignments) {
+  const urgent = new Set(assignments.filter(({ role }) => role === "red" || role === "alert").map(({ unit }) => unit.id));
+  return view.units.filter((unit) => !urgent.has(unit.id) && (view.memory.assignments[unit.id] ?? "").startsWith("push:"));
+}
+
 // L'AXE : la zone ennemie où pousser, choisie depuis les secteurs tenus
 // (`fronts`, frontsView). Au journal seulement, pour l'instant. Une ZONE et
 // non un secteur : la défense d'un secteur additionne tout ce qui entoure
 // chacune de ses zones, l'armée de la base ennemie comprise, quand un
 // joueur vise le point faible, une zone loin de leur gros. Les candidats :
 // chaque zone ennemie que le surplus des secteurs tenus peut atteindre
-// d'ici TUNING.axis.reach tours. Pour chacune :
+// d'ici TUNING.axis.reach tours, avec les unités déjà engagées dans la
+// poussée (committedOf). Pour chacune :
 //   gain     : sa valeur (ai/objectives.js/zoneWorth) ;
 //   defense  : la valeur de la force connue de son propriétaire et de ses
 //              alliés à portée d'elle d'ici TUNING.horizon tours. Pas celle
@@ -159,9 +174,11 @@ export function frontsView(content, view, sectors, objectives, assignments, fron
 //              tout arrive ensemble ;
 //   capturer : un capteur parmi eux, pour la prendre ;
 //   share    : ma part, mass / (mass + defense) ;
-//   ready    : un capteur, et mass d'au moins TUNING.axis.ratio fois
-//              defense : on peut y aller ; sinon on rassemble, et il manque
-//              `missing` ;
+//   assembled: ce qui est déjà RASSEMBLÉ, la valeur de mes unités à
+//              TUNING.axis.stage tours d'elle au plus ;
+//   ready    : un capteur rassemblé, et `assembled` d'au moins
+//              TUNING.axis.ratio fois defense : on peut y aller ; sinon on
+//              rassemble, et il manque `missing` ;
 //   score    : gain × share.
 // L'axe : d'abord une zone prête, puis la mieux notée : un QG ennemi vaut
 // tant qu'il l'emporterait toujours, même imprenable ; un joueur pousse là
@@ -170,11 +187,13 @@ export function frontsView(content, view, sectors, objectives, assignments, fron
 // TUNING.axis.keep fois : comme un joueur, elle ne change pas de cible à
 // chaque tour, et le rassemblement a le temps de se faire.
 // -> { axis, candidates } : `axis` { zone, key, gain, defense, mass,
-//    capturer, share, ready, missing, score, since, units } ou null (aucun
+//    capturer, share, assembled, ready, missing, score, since, units } ou
+//    null (aucun
 //    surplus, ou aucun candidat) ; `key` "x,y" ; `units` le surplus qui
 //    peut y venir ; `candidates` tous, du mieux classé au moindre.
-export function axisOf(content, view, fronts) {
-  const surplus = fronts.flatMap((front) => front.surplus);
+export function axisOf(content, view, fronts, assignments = []) {
+  const spare = fronts.flatMap((front) => front.surplus);
+  const surplus = [...spare, ...committedOf(view, assignments).filter((unit) => !spare.includes(unit))];
   if (surplus.length === 0) return { axis: null, candidates: [] };
   const turnsTo = (unit, zone) => turnsNear(view.fields.get(unit.id), zone.x, zone.y);
   const value = (units) => units.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -183,16 +202,20 @@ export function axisOf(content, view, fronts) {
     if (side !== "enemy") continue;
     const coming = surplus.filter((unit) => turnsTo(unit, zone) <= TUNING.axis.reach);
     if (coming.length === 0) continue;
-    const spare = new Set(coming);
-    const there = view.units.filter((unit) => !spare.has(unit) && turnsTo(unit, zone) <= TUNING.horizon);
+    const pool = new Set(coming);
+    const there = view.units.filter((unit) => !pool.has(unit) && turnsTo(unit, zone) <= TUNING.horizon);
     const gathered = [...coming, ...there];
     const mass = value(gathered);
     const defense = value(view.known.filter((unit) => view.allied(unit.faction, owner) && turnsTo(unit, zone) <= TUNING.horizon));
-    const capturer = gathered.some((unit) => content.units[unit.type].capture);
+    const isCapturer = (unit) => content.units[unit.type].capture;
+    const capturer = gathered.some(isCapturer);
+    const near = gathered.filter((unit) => turnsTo(unit, zone) <= TUNING.axis.stage);
+    const assembled = value(near);
     const gain = zoneWorth(content, zone);
     const share = mass + defense === 0 ? 0 : mass / (mass + defense);
-    const missing = Math.max(0, TUNING.axis.ratio * defense - mass);
-    candidates.push({ zone, key: `${zone.x},${zone.y}`, gain, defense, mass, capturer, share, ready: capturer && missing === 0, missing, score: gain * share, units: coming });
+    const missing = Math.max(0, TUNING.axis.ratio * defense - assembled);
+    const ready = near.some(isCapturer) && missing === 0;
+    candidates.push({ zone, key: `${zone.x},${zone.y}`, gain, defense, mass, capturer, share, assembled, ready, missing, score: gain * share, units: coming });
   }
   if (candidates.length === 0) return { axis: null, candidates };
   candidates.sort((a, b) => Number(b.ready) - Number(a.ready) || b.score - a.score || a.zone.y - b.zone.y || a.zone.x - b.zone.x);
@@ -204,4 +227,44 @@ export function axisOf(content, view, fronts) {
       ? { ...kept, since: previous.since }
       : { ...best, since: previous !== null && previous.key === best.key ? previous.since : view.turn };
   return { axis, candidates };
+}
+
+// LA POUSSÉE (TUNING.axis.play) : les affectations `assignments` du tour,
+// où celles du surplus de l'axe (`axis`, axisOf, ses `units`) cèdent la
+// place à la poussée. L'objectif de chacune : { kind: "push", x, y, zone,
+// ready }, gardé en mémoire ("push:x,y") pour qu'elles y restent.
+//   - pas prête : chacune RASSEMBLE (rôle "gather") : elle avance vers la
+//     zone et s'arrête à TUNING.axis.stage tours d'elle, sur sa route
+//     (ai/reach.js/pathTo) ; déjà assez près, elle reste où elle est ;
+//   - prête : le capteur le plus proche part à l'ASSAUT (rôle "assault") :
+//     il va sur la zone et la prend ; les autres POUSSENT (rôle "push") :
+//     ils vont autour d'elle et frappent ce qui s'y trouve.
+// Une unité en alerte (rouge comprise) n'en est pas : sa base d'abord.
+export function pushOf(content, view, axis, assignments) {
+  if (!TUNING.axis.play || axis === null) return assignments;
+  const { zone } = axis;
+  const turnsTo = (unit) => turnsNear(view.fields.get(unit.id), zone.x, zone.y);
+  const members = new Set(axis.units.map((unit) => unit.id));
+  const urgent = (assignment) => assignment.role === "red" || assignment.role === "alert";
+  const capturers = axis.units.filter((unit) => content.units[unit.type].capture).sort((a, b) => turnsTo(a) - turnsTo(b) || a.id - b.id);
+  const lead = axis.ready ? capturers[0] : undefined;
+  const objective = { kind: "push", x: zone.x, y: zone.y, zone, ready: axis.ready };
+  const stageOf = (unit) => {
+    const path = pathTo(view.fields.get(unit.id), zone.x, zone.y);
+    if (path.length === 0) return { x: unit.x, y: unit.y };
+    const total = path[path.length - 1].turns;
+    const stops = path.filter((cell) => cell.turns <= total - TUNING.axis.stage);
+    return stops.length === 0 ? { x: unit.x, y: unit.y } : stops[stops.length - 1];
+  };
+  return assignments.map((assignment) => {
+    const { unit } = assignment;
+    if (!members.has(unit.id) || urgent(assignment)) return assignment;
+    const turns = turnsTo(unit);
+    if (!axis.ready) {
+      const stage = stageOf(unit);
+      return { unit, role: "gather", objective, goals: [{ x: stage.x, y: stage.y }], turns, formation: null };
+    }
+    if (unit === lead) return { unit, role: "assault", objective, goals: [{ x: zone.x, y: zone.y }], turns, formation: null };
+    return { unit, role: "push", objective, goals: around(view, zone), turns, formation: null };
+  });
 }

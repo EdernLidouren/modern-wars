@@ -583,9 +583,10 @@ que raconte son journal du moment, les tours des autres depuis le sien.
 
 Dans un secteur tenu, son **surplus** : ses unités qui s'y trouvent sans rien à faire à
 portée, en soutien, sans rôle, ou envoyées à plus de `horizon` tours (l'IA donne
-toujours un rôle, quitte à envoyer l'unité très loin) ; pas celles qui capturent en
-douce, guettent une occasion, ou servent le réapprovisionnement. C'est ce qu'elle
-pourrait rassembler pour pousser ailleurs.
+toujours un rôle, quitte à envoyer l'unité très loin ; `front.far` à faux les en
+retire) ; pas celles qui capturent en douce, guettent une occasion, servent le
+réapprovisionnement ou sont déjà engagées dans la poussée. C'est ce qu'elle pourrait
+rassembler pour pousser ailleurs.
 
 Le journal en dit une ligne par secteur où elle a une zone, sous « Fronts, sans effet
 encore » :
@@ -653,6 +654,38 @@ jaune visée par le vert du tour 13 au tour 30 : défense de 2 700 à 6 400, ras
 de 2 000 à 4 000). L'ennemi répond là où elle masse. Aux cols, 17 axes sur 47 n'ont
 même pas de capteur. **Avec brouillard, il l'est souvent**, parce que la défense ne
 se voit pas (ma part 69 à 95 %) : c'est là que la menace fantôme servirait.
+
+### La poussée
+
+`ai/fronts.js`/`pushOf`, **éteinte** (`axis.play: false`) : essayée, elle perd. Jouée,
+elle reprend les affectations du surplus de l'axe, et de celles de ses unités qui y
+étaient engagées au tour d'avant (la mémoire, objectif `push:x,y`) : sorties de leur
+secteur tenu, elles ne sont plus du surplus, et la poussée se déferait sans elles.
+Tant que l'axe n'est pas prêt, chacune **rassemble** : elle s'avance vers la zone, sur
+sa route, et s'arrête à `axis.stage` tours d'elle (2). Ce qui est déjà à cette
+distance compte pour rassemblé ; prêt, à la parité (`axis.ratio` 1) avec un capteur
+rassemblé, le capteur le plus proche part à l'**assaut** de la zone, les autres
+**poussent** autour d'elle. Une unité en alerte n'en est jamais.
+
+Le duel de 72 parties, poussée jouée contre éteinte :
+
+| Version | Victoires | Plus grosse armée, sans vainqueur | Zones (mondialisation) |
+|---|---|---|---|
+| Surplus avec les unités envoyées loin | 5 contre 5 | 24 contre 36 | 890 contre 1 097 (225 contre 377) |
+| Surplus sans elles (`front.far: false`) | 4 contre 7 | 27 contre 32 | 922 contre 1 073 (238 contre 366) |
+
+Ce que deviennent ses unités, sur une partie de 40 tours de mondialisation (revenu
+100) : sans brouillard, 422 tours d'unités à rassembler, 21 unités perdues (5 % par
+tour, deux fois le taux d'une garde) et aucune zone prise ; 3 tours d'assaut, rien de
+pris. Avec brouillard, l'assaut est un suicide contre une défense qu'elle ne voit pas :
+43 tours d'unités, 14 pertes (33 % par tour), aucune zone prise. Éteinte, les mêmes
+unités capturent, escortent et frappent. Le surplus garé à deux tours de la cible
+s'use sous les coups de la défense, qui grossit à mesure qu'il arrive, sans jamais
+atteindre la parité ; et quand il l'atteint, c'est surtout dans le brouillard, à tort.
+
+Le code reste, pour la rejouer avec ce qui lui manque : une menace fantôme dans le
+brouillard, une réserve, ou des renforts pris hors du surplus (« Ce qu'il lui
+manque »).
 
 ## Les formations
 
@@ -1436,10 +1469,10 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   journal (« Les fronts »), montrent que ce surplus seul n'y suffit pas : rassemblé
   en entier, il fait 30 à 50 % de la force autour de la cible, zone ou secteur, et
   la défense grossit aussi vite que lui. Viser une zone plutôt qu'un secteur, et
-  attendre en rassemblant, n'y suffisent pas. Restent : pousser à la parité, en
-  comptant sur le premier coup (à juger par un duel, pas au journal), ou prendre aussi
-  sur ce qui n'est pas du surplus (des gardes de secteurs tenus, des unités d'un front
-  calme).
+  attendre en rassemblant, n'y suffisent pas ; pousser à la parité, essayé, perd (« La
+  poussée ») : le surplus s'use au point de rassemblement sans rien prendre. Reste à
+  prendre aussi sur ce qui n'est pas du surplus (des gardes de secteurs tenus, des
+  unités d'un front calme), ou à chercher la percée ailleurs que dans la masse.
 - **Une menace fantôme dans le brouillard** (idée de l'utilisateur, si besoin) :
   l'ennemi qu'elle ne voit pas ne compte pas, et elle se croit seule (la couverture
   paraît au vert dans 30 à 41 % des relevés, contre 1 % sans brouillard). Une menace

@@ -376,14 +376,20 @@ export const TUNING = {
   // Les FRONTS (ai/fronts.js) : un secteur est TENU quand aucune de mes
   // zones n'y est menacée, que rien ne m'y a frappé depuis `calm` tours, et
   // que mes échanges n'y sont pas sous `exchange` (ce que j'inflige sur ce
-  // que je perds, sur les `window` derniers tours). Au journal seulement.
-  front: { window: 5, calm: 3, exchange: 1 },
+  // que je perds, sur les `window` derniers tours).
+  // `far` : une unité envoyée à plus de TUNING.horizon tours compte dans le
+  // surplus (sinon, seules celles en soutien ou sans rôle).
+  front: { window: 5, calm: 3, exchange: 1, far: true },
   // L'AXE (ai/fronts.js/axisOf) : la zone ennemie où pousser, que le
   // surplus des secteurs tenus atteint d'ici `reach` tours ; `ratio` : ce
   // qu'il faut y rassembler, en fois sa défense, pour y aller ; `keep` : l'axe
   // du tour précédent reste tant que sa note fait au moins cette part de la
-  // meilleure. Au journal seulement.
-  axis: { reach: 6, ratio: 1.5, keep: 0.8 },
+  // meilleure.
+  // `stage` : à combien de tours de la zone on rassemble, et ce qui compte
+  // pour rassemblé ; `play` : la poussée se joue (ai/fronts.js/pushOf).
+  // Éteinte : jouée, elle perd ses unités sans rien prendre (doc/ai.md/"La
+  // poussée"). L'axe reste au journal.
+  axis: { play: false, reach: 6, ratio: 1, keep: 0.8, stage: 2 },
   // Le CAPTEUR OPPORTUNISTE (ai/assign.js/planOf), idée de l'utilisateur :
   // un capteur vital nulle part ailleurs suit une formation qui avance, et
   // s'en détache pour prendre une zone que son avance a laissée sûre.

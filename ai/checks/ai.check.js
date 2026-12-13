@@ -29,7 +29,7 @@ import { playFactionTurn } from "../turn.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus, zoneValue } from "../attack.js";
 import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
 import { thinkOf, journalLines, actionLines } from "../journal.js";
-import { frontsOf, frontsView, axisOf } from "../fronts.js";
+import { frontsOf, frontsView, axisOf, pushOf } from "../fronts.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn, writeNotes } from "../../core/turn.js";
@@ -60,6 +60,9 @@ const noSneak = (play) => patched(TUNING.sneak, { play: false }, play);
 // Sans le minimum de recrutement (TUNING.recruit.floor) : pour vérifier
 // la décision d'épargner, à laquelle il ajoute sinon une infanterie.
 const noFloor = (play) => patched(TUNING.recruit, { floor: null }, play);
+// Sans la poussée (TUNING.axis.play) : pour vérifier l'affectation seule,
+// dont elle reprend le surplus.
+const noPush = (play) => patched(TUNING.axis, { play: false }, play);
 
 const content = validateContent({
   factions: { red: {}, blue: {}, yellow: {} },
@@ -699,7 +702,7 @@ function checkLayers(run) {
     run.same("il ne change pas l'état", JSON.stringify(field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "tank", faction: 2, x: 9, y: 1 }], zones: [{ type: "town", x: 3, y: 0 }] })), JSON.stringify(state));
   });
 
-  run.section("l'affectation", () => noSneak(() => {
+  run.section("l'affectation", () => noSneak(() => noPush(() => {
     const towns = [{ type: "town", x: 3, y: 0 }, { type: "town", x: 3, y: 2 }];
     const state = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 0 }, { type: "grunt", faction: 1, x: 2, y: 2 }, { type: "tank", faction: 1, x: 1, y: 1 }], zones: towns });
     const plan = thinkOf(state, thinking, "red", RULES).assignments;
@@ -716,7 +719,7 @@ function checkLayers(run) {
     const lonely = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }], rocks: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }] });
     const view = perceive(lonely, thinking, "red");
     run("sans objectif à sa portée : sans rôle", "idle", assignmentsOf(thinking, view, objectivesOf(thinking, view))[0].role);
-  }));
+  })));
 
   run.section("le déplacement", () => {
     const state = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }] });
@@ -1505,7 +1508,7 @@ function checkLayers(run) {
     run.same("plus de force ennemie que la sienne autour : menacé", { held: false, why: "threat" }, { held: pressed.held, why: pressed.why });
     // Au journal.
     const lines = journalLines(CONTENT, thinkOf(home, CONTENT, "red", RULES));
-    run("au journal : ses fronts, sans effet", true, lines.includes("Fronts, sans effet encore :") && lines.some((line) => /^- Front en .+ : tenu ; jamais frappé, aucun échange, /.test(line)));
+    run("au journal : ses fronts", true, lines.includes(TUNING.axis.play ? "Fronts :" : "Fronts, sans effet encore :") && lines.some((line) => /^- Front en .+ : tenu ; jamais frappé, aucun échange, /.test(line)));
     // La mémoire les tire de son journal, en fin de tour.
     const played = playFactionTurn(home, CONTENT, RULES);
     const memory = readMemory(played.state, CONTENT, "red");
@@ -1557,8 +1560,47 @@ function checkLayers(run) {
     // Deux tanks lourds bleus près de la ville : elle n'est plus prête.
     const guarded = axisIn(withGrunt([{ type: "heavy_tank", faction: 2, x: 8, y: 0 }, { type: "heavy_tank", faction: 2, x: 8, y: 2 }]));
     const cityThen = guarded.candidates.find((candidate) => candidate.key === "6,0");
-    run.same("gardée par deux tanks lourds : je rassemble, il en manque", { ready: false, missing: 1.5 * cityThen.defense - cityThen.mass }, { ready: cityThen.ready, missing: cityThen.missing });
+    run.same("gardée par deux tanks lourds : je rassemble, il en manque", { ready: false, missing: TUNING.axis.ratio * cityThen.defense - cityThen.assembled }, { ready: cityThen.ready, missing: cityThen.missing });
     run("une zone prête passe devant une mieux notée qui ne l'est pas", true, guarded.candidates.every((candidate, index) => index === 0 || !candidate.ready || guarded.candidates[index - 1].ready));
+    // La poussée : le surplus de l'axe y cède ses affectations.
+    const pushIn = (state, play = true) =>
+      patched(TUNING.axis, { play }, () => {
+        const view = perceive(state, CONTENT, "red");
+        const idle = view.units.map((unit) => ({ unit, role: "support", objective: null, goals: [], turns: null, formation: null }));
+        const spare = view.units.filter((unit) => unit.type === "light_tank" || unit.type === "infantry");
+        const { axis: chosen } = axisOf(CONTENT, view, [{ surplus: spare }]);
+        return { chosen, plan: pushOf(CONTENT, view, chosen, idle) };
+      });
+    const ready = pushIn(withGrunt());
+    const roleOf = (plan, type) => plan.find((assignment) => assignment.unit.type === type);
+    run.same("prête : l'infanterie part à l'assaut de la ville", { role: "assault", goals: [{ x: 6, y: 0 }], key: "push:6,0" }, (({ role, goals, objective }) => ({ role, goals, key: objectiveKey(objective) }))(roleOf(ready.plan, "infantry")));
+    run.same("le char pousse autour d'elle", { role: "push", goals: around(perceive(withGrunt(), CONTENT, "red"), { x: 6, y: 0 }) }, (({ role, goals }) => ({ role, goals }))(roleOf(ready.plan, "light_tank")));
+    run.same("sans la poussée jouée : les affectations ne changent pas", ["support", "support"], pushIn(withGrunt(), false).plan.map(({ role }) => role));
+    // Loin : le char rouge près de son QG, la ville bleue gardée de deux
+    // tanks lourds : rien n'est prêt, le surplus qui peut venir rassemble, à
+    // 2 tours de la zone de l'axe, sur sa route.
+    const far = plain([{ type: "heavy_tank", faction: 2, x: 8, y: 0 }, { type: "heavy_tank", faction: 2, x: 8, y: 2 }]);
+    const away = { ...far, units: far.units.map((unit) => (unit.type === "light_tank" && unit.faction === "red" ? { ...unit, x: 1, y: 0 } : unit)) };
+    const gathering = pushIn(away);
+    const tank = roleOf(gathering.plan, "light_tank");
+    const tankField = perceive(away, CONTENT, "red").fields.get(tank.unit.id);
+    run.same("pas prête : le char rassemble", { ready: false, role: "gather" }, { ready: gathering.chosen.ready, role: tank.role });
+    const { zone } = gathering.chosen;
+    run(
+      "il se poste à 2 tours de la zone, pas plus près",
+      true,
+      tank.goals.length === 1 && turnsNear(tankField, zone.x, zone.y) - turnsAt(tankField, tank.goals[0].x, tank.goals[0].y) >= TUNING.axis.stage
+    );
+    // Engagée au tour d'avant, hors de son secteur tenu : elle reste de la
+    // poussée.
+    const engaged = (() => {
+      const view = perceive(withGrunt(), CONTENT, "red");
+      const grunt = view.units.find((unit) => unit.type === "infantry");
+      const remembered = { ...view, memory: { ...view.memory, assignments: { [grunt.id]: "push:6,0" } } };
+      return axisOf(CONTENT, remembered, [{ surplus: [] }], []).axis;
+    })();
+    run.same("engagée au tour d'avant : sans surplus, la poussée continue avec elle", ["infantry"], engaged?.units.map((unit) => unit.type));
+
     // Au carnet : l'axe du tour, gardé un tour sans surplus.
     const memory = updateMemory(plain(), CONTENT, "red", emptyMemory(), null, null, null, null, null, axis);
     run.same("le carnet note l'axe", { key: "6,0", since: 1 }, memory.axis);

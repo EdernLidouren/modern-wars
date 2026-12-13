@@ -13,7 +13,7 @@ import { dangersOf, forceSummary } from "./forces.js";
 import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
 import { siegeObjectives, sneakObjectives } from "./objectives.js";
-import { frontsOf, frontsView, axisOf } from "./fronts.js";
+import { frontsOf, frontsView, axisOf, pushOf } from "./fronts.js";
 import { unitValue } from "./forces.js";
 import { AXES, temperOf, temperFactors } from "./temper.js";
 
@@ -62,8 +62,12 @@ function thinkUnder(state, content, factionId, rules) {
   const sectors = sectorPostures(content, view, posture);
   return withFactors(effectsOf(posture), () => {
     const objectives = sectorObjectives(content, view, posture, sectors);
-    const { formations, assignments } = planOf(content, view, objectives);
-    const fronts = frontsView(content, view, sectors, objectives, assignments, frontsOf(content, view.memory.fronts, state.journals?.[factionId] ?? [], factionId, view.sectors.at, view.turn));
+    const { formations, assignments: planned } = planOf(content, view, objectives);
+    const fronts = frontsView(content, view, sectors, objectives, planned, frontsOf(content, view.memory.fronts, state.journals?.[factionId] ?? [], factionId, view.sectors.at, view.turn));
+    // L'axe, puis la poussée qui le joue (TUNING.axis.play) : le surplus
+    // des secteurs tenus y cède ses affectations.
+    const axis = axisOf(content, view, fronts, planned);
+    const assignments = pushOf(content, view, axis.axis, planned);
     return {
       view,
       posture,
@@ -73,7 +77,7 @@ function thinkUnder(state, content, factionId, rules) {
       sieges: siegeObjectives(content, view),
       sneaks: sneakObjectives(content, view),
       fronts,
-      axis: axisOf(content, view, fronts),
+      axis,
       formations,
       assignments,
     };
@@ -131,10 +135,11 @@ export function journalLines(content, thought, names = {}) {
   // Les fronts où j'ai une zone : les autres ne se tiennent pas.
   const fronts = (thought.fronts ?? []).filter((front) => front.why !== "empty");
   if (fronts.length > 0) {
-    lines.push("Fronts, sans effet encore :");
+    lines.push(TUNING.axis.play ? "Fronts :" : "Fronts, sans effet encore :");
     for (const front of fronts) lines.push(frontText(front, name, content));
   }
-  if (thought.axis !== undefined && fronts.some((front) => front.surplus.length > 0)) lines.push(...axisLines(thought.axis, name, view.turn));
+  // L'axe, quand j'ai un surplus ou une poussée en cours.
+  if (thought.axis !== undefined && (thought.axis.axis !== null || fronts.some((front) => front.surplus.length > 0))) lines.push(...axisLines(thought.axis, name, view.turn));
 
   if (dangers.length === 0) lines.push(`Craintes : aucune de mes unités n'est à portée ennemie d'ici ${TUNING.horizon} tours.`);
   else {
@@ -181,7 +186,11 @@ export function journalLines(content, thought, names = {}) {
     lines.push("Affectations, dans l'ordre où elles jouent :");
     for (const { unit, role, objective, turns, goals, patrol, target, follows } of assignments) {
       if (role === "idle") lines.push(`- ${unitAt(unit)} : aucun objectif à sa portée.`);
-      else if (role === "resupply") lines.push(`- ${unitAt(unit)} : à sec, va se réapprovisionner en ${goals.map(at).join(", ")}, ${turnsText(turns)}.`);
+      else if (role === "gather" || role === "push" || role === "assault") {
+        const what = role === "gather" ? `rassemble pour l'axe, ${name.zone(objective.zone)} en ${at(objective)}, se poste en ${at(goals[0])}` : role === "assault" ? `assaut sur l'axe, prend ${name.zone(objective.zone)} en ${at(objective)}` : `pousse sur l'axe, ${name.zone(objective.zone)} en ${at(objective)}`;
+        const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
+        lines.push(`- ${unitAt(unit)} : ${what}, ${turnsText(turns)}${kept}.`);
+      } else if (role === "resupply") lines.push(`- ${unitAt(unit)} : à sec, va se réapprovisionner en ${goals.map(at).join(", ")}, ${turnsText(turns)}.`);
       else if (role === "seize") {
         const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
         lines.push(`- ${unitAt(unit)} : saisit l'occasion, ${name.zone(objective.zone)} en ${at(objective)}, ${turnsText(turns)}, sûreté ${percent(objective.safety)}${kept}.`);
@@ -332,12 +341,13 @@ const AXES_SHOWN = 2;
 function axisLines({ axis, candidates }, name, turn) {
   const where = ({ zone }) => `${name.zone(zone)} en ${name.cell(zone.x, zone.y)}`;
   const state = (candidate) =>
-    candidate.ready ? "prêt à y aller" : !candidate.capturer ? "aucun capteur" : `je rassemble, il manque ${number(candidate.missing)}`;
+    candidate.ready ? "prêt à y aller" : !candidate.capturer ? "aucun capteur" : candidate.missing === 0 ? "je rassemble, aucun capteur encore là" : `je rassemble, il manque ${number(candidate.missing)}`;
   const figures = (candidate) =>
-    `à gagner ${number(candidate.gain)}, défense ${number(candidate.defense)}, rassemblé ${number(candidate.mass)}, ma part ${percent(candidate.share)}, ${state(candidate)} ; note ${number(candidate.score)}`;
-  if (axis === null) return ["Axe, sans effet encore : aucun, mon surplus n'atteint aucune zone ennemie."];
+    `à gagner ${number(candidate.gain)}, défense ${number(candidate.defense)}, rassemblé ${number(candidate.assembled)} sur ${number(candidate.mass)} possibles, ma part ${percent(candidate.share)}, ${state(candidate)} ; note ${number(candidate.score)}`;
+  const head = TUNING.axis.play ? "Axe" : "Axe, sans effet encore";
+  if (axis === null) return [`${head} : aucun, mon surplus n'atteint aucune zone ennemie.`];
   const age = axis.since === turn ? "depuis ce tour" : `depuis le tour ${axis.since}`;
-  const lines = [`Axe, sans effet encore : ${where(axis)}, ${age} : ${figures(axis)}. Surplus qui peut y venir : ${axis.units.map((unit) => name.unit(unit)).join(", ")}.`];
+  const lines = [`${head} : ${where(axis)}, ${age} : ${figures(axis)}. Surplus qui peut y venir : ${axis.units.map((unit) => name.unit(unit)).join(", ")}.`];
   const others = candidates.filter((candidate) => candidate.key !== axis.key).slice(0, AXES_SHOWN);
   if (others.length > 0) lines.push(`Autres axes : ${others.map((candidate) => `${where(candidate)}, ${figures(candidate)}`).join(" ; ")}.`);
   return lines;

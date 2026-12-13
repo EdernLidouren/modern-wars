@@ -56,7 +56,7 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
   const result = (cell, reason) => (cell.x === unit.x && cell.y === unit.y ? null : { x: cell.x, y: cell.y, reason });
 
   // 1. Se faire réparer.
-  const capturing = (role === "capture" || role === "sneak" || role === "seize") && cells.some((cell) => remaining(cell) === 0);
+  const capturing = (role === "capture" || role === "sneak" || role === "seize" || role === "assault") && cells.some((cell) => remaining(cell) === 0);
   // En alerte rouge, elle fonce : ni réparation, ni abri.
   const rushing = role === "red";
   if (!capturing && !rushing) {
