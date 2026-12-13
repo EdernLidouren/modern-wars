@@ -25,10 +25,10 @@
 //   --verbose                                      -> une ligne par partie
 //
 // Une valeur se lit en JSON (0.5, true, ["capture","destroy"]), sinon comme
-// un texte ; un chemin doit exister dans TUNING. Chaque partie se joue deux
-// fois, les camps échangés : la nouvelle IA prend les factions de rang pair
-// (la première, la troisième…), puis celles de rang impair, pour que la
-// place de départ ne décide pas. Sur une carte à plus de deux factions
+// un texte ; un chemin doit exister dans TUNING (tools/tuning-overrides.js).
+// Chaque partie se joue deux fois, les camps échangés : la nouvelle IA prend
+// les factions de rang pair (la première, la troisième…), puis celles de
+// rang impair, pour que la place de départ ne décide pas. Sur une carte à plus de deux factions
 // sans équipes, les factions d'une même IA se battent aussi entre elles.
 //
 // Le bilan : les victoires de chaque IA, et pour les parties sans
@@ -37,6 +37,7 @@
 // preuve que le duel ne favorise aucun camp.
 
 import { installFileFetch } from "./node-fetch.js";
+import { parseOverride, withTuning, describeOverrides } from "./tuning-overrides.js";
 
 installFileFetch();
 const { CONTENT } = await import("../data/content/index.js");
@@ -58,28 +59,6 @@ function fail(message) {
   process.exit(1);
 }
 
-// Un réglage `chemin=valeur` -> { path: [clés], value }, ou une erreur si le
-// chemin n'existe pas dans TUNING.
-function parseOverride(text) {
-  const at = text.indexOf("=");
-  if (at <= 0) fail(`Réglage illisible : ${text}. Attendu : chemin=valeur, par exemple recruit.fill=0.`);
-  const path = text.slice(0, at).split(".");
-  const raw = text.slice(at + 1);
-  let value;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    value = raw;
-  }
-  let node = TUNING;
-  for (const key of path.slice(0, -1)) {
-    node = node?.[key];
-    if (node === null || typeof node !== "object") fail(`Réglage inconnu : ${path.join(".")}.`);
-  }
-  if (!Object.hasOwn(node, path.at(-1))) fail(`Réglage inconnu : ${path.join(".")}.`);
-  return { path, value };
-}
-
 const args = process.argv.slice(2);
 const overrides = { new: [], old: [] };
 let maps = DEFAULT_MAPS;
@@ -94,7 +73,7 @@ for (let i = 0; i < args.length; i += 1) {
     i += 1;
     return args[i];
   };
-  if (arg === "--new" || arg === "--old") overrides[arg.slice(2)].push(parseOverride(next()));
+  if (arg === "--new" || arg === "--old") overrides[arg.slice(2)].push(parseOverride(TUNING, next(), fail));
   else if (arg === "--maps") maps = next().split(",");
   else if (arg === "--fog") {
     const fog = next();
@@ -115,25 +94,6 @@ for (let i = 0; i < args.length; i += 1) {
 const unknownMaps = maps.filter((id) => !(id in MAPS));
 if (unknownMaps.length > 0) fail(`Carte inconnue : ${unknownMaps.join(", ")}. Cartes : ${Object.keys(MAPS).join(", ")}.`);
 
-// --- Les réglages de chaque IA ----------------------------------------------
-
-// Pose des réglages dans TUNING le temps d'un tour, puis remet ceux du
-// fichier : l'IA lit TUNING à chaque tour, jamais une copie.
-function withTuning(list, play) {
-  const saved = list.map(({ path }) => {
-    const node = path.slice(0, -1).reduce((object, key) => object[key], TUNING);
-    return { node, key: path.at(-1), value: node[path.at(-1)] };
-  });
-  list.forEach(({ value }, index) => {
-    saved[index].node[saved[index].key] = structuredClone(value);
-  });
-  try {
-    return play();
-  } finally {
-    for (const { node, key, value } of saved.reverse()) node[key] = value;
-  }
-}
-
 // --- Une partie ---------------------------------------------------------------
 
 // Une partie de `id`, au revenu de base `income`, la nouvelle IA aux
@@ -149,7 +109,7 @@ function duel(id, fog, income, parity) {
   const sideOf = (factionId) => (ids.indexOf(factionId) % 2 === parity ? "new" : "old");
   let winner = null;
   while (winner === null && state.turn <= turns) {
-    const turn = withTuning(overrides[sideOf(state.currentFaction)], () => playFactionTurn(state, CONTENT, RULES));
+    const turn = withTuning(TUNING, overrides[sideOf(state.currentFaction)], () => playFactionTurn(state, CONTENT, RULES));
     if (winningTeam(turn.state) !== null) {
       state = turn.state;
       winner = winningTeam(turn.state);
@@ -173,8 +133,7 @@ function duel(id, fog, income, parity) {
 
 // --- Le duel ------------------------------------------------------------------
 
-const describe = (list) => (list.length === 0 ? "les réglages du fichier" : list.map(({ path, value }) => `${path.join(".")}=${JSON.stringify(value)}`).join(", "));
-console.log(`Nouvelle : ${describe(overrides.new)}. Ancienne : ${describe(overrides.old)}.`);
+console.log(`Nouvelle : ${describeOverrides(overrides.new)}. Ancienne : ${describeOverrides(overrides.old)}.`);
 console.log(
   `Cartes : ${maps.join(", ")} ; brouillard : ${fogs.map((fog) => (fog ? "avec" : "sans")).join(" et ")} ; revenu de base : ${incomes.join(", ")} ; ${turns} tours au plus.`
 );

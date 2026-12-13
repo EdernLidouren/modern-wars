@@ -69,8 +69,9 @@ import { around } from "./assign.js";
 //                                         si elle frappe pour achever la
 //                                         cible à plusieurs ;
 //   { kind: "capture", unit, zone, progress, threshold, complete } ;
-//   { kind: "recruit", zone, type, cost, need, needs, unitId } et
-//   { kind: "save", zone, type, cost, funds, income, needs } : ai/recruit.js ;
+//   { kind: "recruit", zone, type, cost, need, needs, breakdown, unitId } et
+//   { kind: "save", zone, type, cost, funds, income, needs, breakdown } :
+//                                         ai/recruit.js ;
 //   { kind: "refused", unit, gesture, status } : un geste que le core a
 //                                         refusé, une décision à revoir (un
 //                                         recrutement refusé porte `zone` et

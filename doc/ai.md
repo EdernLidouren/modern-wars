@@ -940,6 +940,9 @@ cases, factions) lui sont fournis par qui l'affiche. Entrées : `ai/index.js`/
   partie entière, toutes les factions jouées par l'IA, tour après tour.
 - Pour juger un réglage : `node tools/ai-duel.js` (`doc/tools.md`), une IA contre une
   autre qui ne diffère que par ce réglage.
+- Pour voir l'armée que donne le recrutement : `node tools/ai-recruits.js`
+  (`doc/tools.md`), ses recrues par phase de partie, et avec `--needs`, terme par terme,
+  pourquoi un type est pris ou non.
 - En jeu : en mode debug (Ctrl+D), la touche J (`doc/interface.md`/"Le mode debug").
 
 ## Où en est-elle

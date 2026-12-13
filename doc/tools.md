@@ -112,6 +112,46 @@ Sans réglage, `node tools/ai-duel.js` est le **banc témoin** : la même IA des
 doit sortir à égalité parfaite, preuve que le duel ne favorise aucun camp. Seize parties
 de 60 tours prennent une à deux minutes.
 
+La lecture des réglages surchargés (`chemin=valeur`) et leur pose dans `TUNING` le temps
+d'un tour sont communes au duel et aux recrues : `tools/tuning-overrides.js`.
+
+## Les recrues de l'IA : `node tools/ai-recruits.js`
+
+Pour régler le recrutement (`doc/ai.md`/"Le recrutement") d'après l'armée qu'il donne,
+là où le duel dit seulement si l'IA gagne. L'IA joue toutes les factions de la carte,
+équilibrées, et l'outil fait le bilan par phase de partie :
+
+- les **recrues** de chaque type, par faction et par partie (une faction battue compte
+  jusqu'au bout), du plus recruté au moins recruté ;
+- les **épargnes** : le type pour lequel elle a gardé ses fonds, et combien de fois ;
+- la **part de chaque groupe** (`ai/tuning.js`/`recruit.groups`) dans la valeur des
+  recrues, un type de plusieurs groupes partagé entre eux à parts égales ;
+- les **unités en vie** à la fin de la phase, et leur part de la valeur de l'armée : ce
+  qui survit, à lire avec ce qui se recrute (une unité qui ne meurt pas se rachète peu) ;
+- le **revenu** moyen d'un tour et les **fonds** qui restent après le recrutement.
+
+Les options :
+
+- `--maps royal_peak,passes` : les cartes, chacune son bilan (par défaut pic royal, qui
+  part sans unités, avec une base par faction et des aéroports neutres) ;
+- `--fog on`, `off` ou `both` (par défaut), `--incomes 50,100,200` (par défaut le revenu
+  de base des règles), `--turns 60` : comme le duel ;
+- `--phases 10,25` : les derniers tours des phases (par défaut : tours 1 à 10, 11 à 25,
+  26 à la fin) ;
+- `--set recruit.perPrice=null` : un réglage de l'IA, répétable, lu comme dans le duel ;
+- `--needs` : et pour chaque phase et chaque sorte de zone, les **besoins moyens** de
+  chaque type au moment où la zone recrute ou épargne, terme par terme tels qu'ils
+  entrent dans la somme (la doctrine et la riposte à leur part de `specialize`, la
+  variété en moins), puis combien de fois il était premier choix, payable, pris ou
+  épargné. Ce qui dit pourquoi un type n'est pas pris : jamais payable, ou toujours
+  devancé. Les besoins viennent des actions de recrutement (`breakdown`, `ai/recruit.js`/
+  `recruitTurn`) : une zone qui ne décide rien n'y compte pas.
+
+Le jeu n'a pas d'aléa : une même commande redonne les mêmes chiffres, et l'écart entre
+deux réglages est leur effet. Les six parties de pic royal (brouillard des deux sortes,
+trois revenus) prennent une vingtaine de secondes. Ensuite, le duel dit si le
+changement n'a pas rendu l'IA plus faible.
+
 ## Textes
 
 - `python tools/check_i18n_parity.py` : parité fr/en, clés triées, typographie

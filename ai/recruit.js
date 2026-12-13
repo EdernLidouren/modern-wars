@@ -259,7 +259,10 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
 //    besoins de la zone, [{ type, need }], `fills` l'objectif de la
 //    formation qu'elle comble le plus, ou null ; `holds` celui de la
 //    garnison qu'elle tiendra, ou null (une recrue tient une garnison
-//    plutôt qu'elle ne comble une formation : le plus fort des deux).
+//    plutôt qu'elle ne comble une formation : le plus fort des deux) ;
+//    `breakdown` les besoins de tous les types de la zone, en détail
+//    (needsOf), pour qui veut savoir pourquoi un type n'est pas pris
+//    (tools/ai-recruits.js).
 export function recruitTurn(state, content, view, objectives, rules, recruitAt, formations = []) {
   const gaps = gapsOf(formations);
   const vacancies = vacanciesOf(content, view, objectives, formations);
@@ -326,7 +329,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     const fills = hole === null || holding ? null : hole.objective;
     const holds = holding ? post.objective : null;
     if (!chosen.affordable) {
-      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills, holds });
+      actions.push({ kind: "save", zone, type: chosen.type, cost: chosen.cost, funds, income, needs: top, fills, holds, breakdown: needs });
       break;
     }
     const result = recruitAt(current, zone, chosen.type);
@@ -341,7 +344,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       vacancies.vacant.splice(vacancies.vacant.indexOf(post), 1);
       if (!TUNING.garrison.patrols.includes(chosen.type) || !view.fog) vacancies.room -= chosen.cost * (1 - TUNING.garrison.share);
     } else if (hole !== null) hole.gap -= content.units[chosen.type].cost / hole.wanted;
-    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, unitId: result.unitId });
+    actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, breakdown: needs, unitId: result.unitId });
   }
   return { state: current, actions };
 }
