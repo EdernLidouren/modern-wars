@@ -7,6 +7,8 @@
 //   defend  : garder une de ses zones qu'un ennemi peut atteindre, ou
 //             qui mérite une garnison (une garde permanente) ;
 //   destroy : détruire une unité ennemie qu'elle voit et peut frapper.
+// Une sixième, à part, ne sert encore qu'au journal (siegeObjectives) :
+//   siege   : raser une zone ennemie, pour en priver son propriétaire.
 // Toute note part de ce que vaut la cible (une zone : ai/objectives.js/
 // zoneWorth ; une unité : ai/forces.js/unitValue), puis la pèse par les
 // forces en présence, en tours (ai/reach.js), jamais au-delà de
@@ -14,8 +16,11 @@
 
 import { TUNING } from "./tuning.js";
 import { unitValue, canDamage, threatFactor } from "./forces.js";
-import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
+import { turnsAt, turnsNear, strikeTurns, strikeClassTurns } from "./reach.js";
 import { captureThreshold } from "../core/game.js";
+import { WEAPON_SLOTS } from "../core/content.js";
+import { zoneBonuses, bonusTotal } from "../core/bonuses.js";
+import { RULES } from "../config/rules.js";
 import { depthOf } from "./perception.js";
 
 // Ce que vaut une zone : son quartier général, son recrutement, sa
@@ -53,7 +58,7 @@ export function objectivesOf(content, view) {
 
 // L'ordre des objectifs : la meilleure note d'abord, puis la sorte (l'alerte
 // rouge avant tout), puis l'ordre de lecture.
-const KINDS = ["red", "alert", "capture", "defend", "destroy"];
+const KINDS = ["red", "alert", "capture", "defend", "destroy", "siege"];
 export function byScore(a, b) {
   return b.score - a.score || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.y - b.y || a.x - b.x;
 }
@@ -205,6 +210,96 @@ function captureObjectives(content, view) {
     objectives.push(objective);
   }
   return objectives;
+}
+
+// Assiéger : chaque zone ennemie connue qui vaut quelque chose, et que
+// mes unités peuvent frapper d'ici TUNING.horizon tours. La raser (la
+// laisser à 0) la rend neutre : son propriétaire perd sa production, son
+// recrutement, ses réparations ; d'où sa valeur, celle de la capture
+// (zoneWorth), sans réduction de territoire : la perte est la même pour
+// l'ennemi, au fond de chez lui ou au front, et l'opposition dit déjà ce
+// qu'il en coûte d'y aller.
+// Ne sert encore qu'au journal (doc/ai.md/"Les objectifs") : aucune
+// formation, aucun tir ; on lit d'abord ce qu'elle voudrait assiéger.
+//   integrity : son intégrité ;
+//   guard     : l'unité ennemie connue posée dessus, ou null : elle la
+//               protège (c'est elle qu'on vise) et retarde le siège d'un
+//               tour, le temps de la déloger ;
+//   strikers  : mes unités qui peuvent la frapper, [{ unit, turns, damage }],
+//               les plus tôt d'abord : `turns` le tour où elle tire
+//               (ai/reach.js/strikeClassTurns), `damage` ses dégâts par tir
+//               (siegeDamage) ;
+//   repair    : ce que la zone regagne à chaque tour de sa faction ;
+//   fall      : le tour où elle tombe à 0, ou null si pas d'ici
+//               TUNING.horizon tours (siegeFall) ;
+//   headquarters : un QG ne devient jamais neutre : le raser ne sert qu'à
+//               le prendre en un tour ;
+//   opposition: la force ennemie qui peut frapper sur la zone mon premier
+//               frappeur (le plus fort), pesée par ses menaces ; support :
+//               mes autres unités qui peuvent venir sur elle ou à côté ;
+//   score     : valeur × la route jusqu'à sa chute (TUNING.delay) × le
+//               rapport des forces (TUNING.opposition) ; 0 si elle ne
+//               tombe pas, ou pour un QG.
+export function siegeObjectives(content, view) {
+  const objectives = [];
+  const repair = RULES.repairAmount;
+  for (const { zone, side } of view.zones) {
+    if (side !== "enemy") continue;
+    const worth = zoneWorth(content, zone);
+    if (worth === 0) continue;
+    const zoneClass = content.zones[zone.type].class;
+    const strikers = [];
+    for (const unit of view.units) {
+      const damage = siegeDamage(content, unit, zone);
+      if (damage === 0) continue;
+      const turns = strikeClassTurns(content, view.fields.get(unit.id), zone.x, zone.y, zoneClass, view.factionId);
+      if (turns <= TUNING.horizon) strikers.push({ unit, turns, damage });
+    }
+    if (strikers.length === 0) continue;
+    strikers.sort((a, b) => a.turns - b.turns || b.damage - a.damage);
+    const guard = view.known.find((enemy) => enemy.x === zone.x && enemy.y === zone.y) ?? null;
+    const fall = siegeFall(zone.integrity, strikers, guard === null ? 0 : 1, repair);
+    const headquarters = content.zones[zone.type].headquarters;
+    const lead = strikers.reduce((best, striker) => (striker.damage > best.damage ? striker : best)).unit;
+    const opposition = forceAround(content, view.known, (enemy) => strikeTurns(content, view.fields.get(enemy.id), zone.x, zone.y, lead.type, view.factionId), (enemy) => threatFactor(content, enemy.type, lead.type));
+    const engaged = new Set(strikers.map(({ unit }) => unit));
+    const support = forceAround(content, view.units.filter((unit) => !engaged.has(unit)), (unit) => turnsNear(view.fields.get(unit.id), zone.x, zone.y));
+    let score = 0;
+    if (fall !== null && !headquarters) {
+      const route = 1 / (1 + TUNING.delay * (fall - 1));
+      score = worth * route * (1 - TUNING.opposition * (1 - balance(support.force, opposition.force)));
+    }
+    objectives.push({ kind: "siege", x: zone.x, y: zone.y, zone, worth, integrity: zone.integrity, guard, strikers, repair, fall, headquarters, opposition, support, score });
+  }
+  return objectives.sort(byScore);
+}
+
+// Les dégâts estimés d'un tir de `unit` sur `zone` : les dégâts de base de
+// sa meilleure arme contre la classe de la zone (munitions comptées), à
+// son intégrité, moins les fortifications de la zone contre sa classe
+// (core/combat.js/damageOf, sans les bonus d'attaque : une estimation).
+// 0 si elle ne peut pas la blesser.
+export function siegeDamage(content, unit, zone) {
+  const zoneClass = content.zones[zone.type].class;
+  const weapons = content.units[unit.type].weapons;
+  const base = Math.max(0, ...WEAPON_SLOTS.map((slot) => weapons[slot]).filter((weapon) => weapon && unit.ammo >= weapon.ammoCost).map((weapon) => weapon.damage[zoneClass] ?? 0));
+  const defense = Math.min(100, Math.max(0, bonusTotal(zoneBonuses(content, zone), "defense", content.units[unit.type].class)));
+  return Math.round((base * unit.integrity * (100 - defense)) / (100 * 100));
+}
+
+// Le tour où une zone d'intégrité `integrity` tombe à 0 sous `strikers`
+// ([{ turns, damage }]) : chacun tire une fois par tour dès son tour
+// `turns`, et pas avant le tour `delay` + 1 (une unité ennemie à déloger) ;
+// la zone regagne `repair` entre deux tours, au plus 100. -> son tour, ou
+// null si elle tient d'ici TUNING.horizon tours.
+export function siegeFall(integrity, strikers, delay, repair) {
+  let left = integrity;
+  for (let turn = 1; turn <= TUNING.horizon; turn += 1) {
+    if (turn > delay) left -= strikers.filter((striker) => striker.turns <= turn).reduce((sum, striker) => sum + striker.damage, 0);
+    if (left <= 0) return turn;
+    left = Math.min(100, left + repair);
+  }
+  return null;
 }
 
 // La tête de pont d'une zone (captureObjectives) : pour une zone neutre qui

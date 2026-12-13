@@ -85,8 +85,13 @@ function turnsFor(field, points) {
 // pour une unité de la faction `viewer` seulement (celles de l'ennemi, elle
 // ne les connaît pas). -> Infinity si elle ne le peut pas.
 export function strikeTurns(content, field, x, y, victimType, viewer) {
+  return strikeClassTurns(content, field, x, y, content.units[victimType].class, viewer);
+}
+
+// La même chose contre une cible de classe `victimClass`, unité ou zone
+// (une zone a sa classe : structure légère ou fortifiée).
+export function strikeClassTurns(content, field, x, y, victimClass, viewer) {
   const { unit } = field;
-  const victimClass = content.units[victimType].class;
   const height = field.points.length / field.width;
   let best = Infinity;
   for (const slot of WEAPON_SLOTS) {

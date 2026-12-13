@@ -12,6 +12,7 @@ import { perceive } from "./perception.js";
 import { dangersOf, forceSummary } from "./forces.js";
 import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
+import { siegeObjectives } from "./objectives.js";
 import { AXES, temperOf, temperFactors } from "./temper.js";
 
 // Les noms par défaut : les identifiants, pour un appelant qui n'en a pas.
@@ -31,8 +32,10 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 // dans son carnet), ses craintes, ses objectifs, ses formations et ses
 // affectations (ai/assign.js/planOf), sa posture et celle de chaque secteur
 // (ai/posture.js), le tout sous son tempérament (ai/temper.js).
-// -> { view, temper, posture, sectors, dangers, objectives, formations,
-//    assignments }.
+// -> { view, temper, posture, sectors, dangers, objectives, sieges,
+//    formations, assignments } ; `sieges` : les zones ennemies qu'elle
+//    pourrait raser (ai/objectives.js/siegeObjectives), pour le journal
+//    seulement, encore hors des objectifs.
 export function thinkOf(state, content, factionId, rules) {
   // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
   // joué le repose pour ses gestes (ai/turn.js).
@@ -51,7 +54,7 @@ function thinkUnder(state, content, factionId, rules) {
   return withFactors(effectsOf(posture), () => {
     const objectives = sectorObjectives(content, view, posture, sectors);
     const { formations, assignments } = planOf(content, view, objectives);
-    return { view, posture, sectors, dangers: dangersOf(content, view), objectives, formations, assignments };
+    return { view, posture, sectors, dangers: dangersOf(content, view), objectives, sieges: siegeObjectives(content, view), formations, assignments };
   });
 }
 
@@ -120,6 +123,19 @@ export function journalLines(content, thought, names = {}) {
       objective.stance === undefined || objective.stance === thought.posture?.name ? "" : ` Secteur en posture ${POSTURE_NAMES[objective.stance]}.`;
     objectives.forEach((objective, i) => lines.push(`${i + 1}. ${objectiveText(objective, name, at, unitAt)}${stance(objective)}`));
   }
+
+  // Les sièges en vue, à part : ils ne sont pas encore des objectifs, et
+  // rien ne les joue.
+  // Ceux qui ne tombent pas d'ici l'horizon, les plus nombreux, tiennent en
+  // une ligne : leurs frappeurs ne suffisent pas contre la réparation.
+  const { sieges = [] } = thought;
+  const falling = sieges.filter((siege) => siege.fall !== null);
+  const holding = sieges.length - falling.length;
+  if (falling.length > 0) {
+    lines.push("Sièges en vue, sans effet encore, du mieux noté au moins bien noté :");
+    for (const siege of falling) lines.push(`- ${siegeText(siege, name, at)}`);
+  }
+  if (holding > 0) lines.push(`${falling.length > 0 ? "Et" : "Sièges en vue : aucun ;"} ${holding} ${holding > 1 ? "zones ennemies" : "zone ennemie"} à ma portée qui ne ${holding > 1 ? "tombent" : "tombe"} pas d'ici ${TUNING.horizon} tours.`);
 
   if (formations.length > 0) {
     lines.push("Formations, de la mieux notée à la moindre :");
@@ -243,6 +259,17 @@ function sectorText({ sector, name: posture, since, signals, forced, inherited }
   const age = forced ? "forcée" : since === turn ? "depuis ce tour" : `depuis le tour ${since}`;
   const forces = signals.theirs === 0 ? `aucun ennemi connu n'y vient (ma force ${number(signals.mine)})` : `ma part des forces ${percent(signals.forces)} (${number(signals.mine)} contre ${number(signals.theirs)})`;
   return `${head} : ${POSTURE_NAMES[posture]}, ${age}. ${forces[0].toUpperCase()}${forces.slice(1)} ; zones neutres à portée ${percent(signals.neutral)}.`;
+}
+
+// Une ligne de siège qui tombe : sa cible et sa note, sa chute, puis ses
+// frappeurs et le rapport des forces.
+function siegeText(siege, name, at) {
+  const forces = (force) => (force.units.length === 0 ? "aucune" : `${number(force.force)} (${force.units.length} ${force.units.length > 1 ? "unités" : "unité"})`);
+  const fall = siege.fall === 1 ? "rasée ce tour-ci" : `rasée en ${siege.fall} tours`;
+  const hq = siege.headquarters ? " ; un QG ne devient pas neutre : à prendre" : "";
+  const guard = siege.guard === null ? "" : ` ; protégée par ${name.unit(siege.guard)}, à déloger d'abord`;
+  const strikers = siege.strikers.map(({ unit, turns, damage }) => `${name.unit(unit)} ${turnsText(turns)}, ${number(damage)}`);
+  return `Assiéger ${name.zone(siege.zone)} en ${at(siege)} : ${number(siege.score)}. Valeur ${number(siege.worth)}, intégrité ${number(siege.integrity)}, ${fall} (réparation ${number(siege.repair)} par tour)${hq}${guard}. Frappeurs : ${strikers.join(" ; ")}. Opposition ${forces(siege.opposition)}, soutien ${forces(siege.support)}.`;
 }
 
 // Une ligne d'objectif : sa sorte, sa cible, sa note, puis le détail de la

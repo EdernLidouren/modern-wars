@@ -15,7 +15,7 @@ import { playComputerTurns, aiJournal } from "../index.js";
 import { unitValue, threatLevel, dangersOf, groupsOf } from "../forces.js";
 import { reachField, turnsAt, turnsNear, strikeTurns } from "../reach.js";
 import { perceive, depthOf } from "../perception.js";
-import { objectivesOf, zoneWorth, balance } from "../objectives.js";
+import { objectivesOf, zoneWorth, balance, siegeObjectives, siegeDamage, siegeFall } from "../objectives.js";
 import { TUNING, withFactors } from "../tuning.js";
 import { postureOf, wantedPosture, sectorPostures, sectorObjectives, shiftOf, effectsOf } from "../posture.js";
 import { sectorsOf } from "../../core/sectors.js";
@@ -1223,6 +1223,48 @@ function checkLayers(run) {
     const blue = (state, type) => ({ ...state, zones: state.zones.map((zone) => (zone.type === type && zone.x === 5 ? { ...zone, faction: "blue", known: { red: "blue", blue: "blue" } } : zone)) });
     run("la ville déjà prise : plus rien à ouvrir", 0, captureAt(blue(open, "city"), 5, 2).foothold);
     run("une base ennemie n'est pas une tête de pont", 0, captureAt(blue(open, "base"), 5, 2).foothold);
+  });
+
+  run.section("les objectifs : le siège", () => {
+    // La chute, à la main : 100 d'intégrité, 20 de réparation par tour,
+    // à l'horizon de 3 tours.
+    const fall = (strikers, delay = 0) => siegeFall(100, strikers, delay, 20);
+    run("deux tirs de 50 le même tour : rasée ce tour-ci", 1, fall([{ turns: 1, damage: 50 }, { turns: 1, damage: 50 }]));
+    run("un tir de 60 par tour : 40, réparée à 60, puis 0 au deuxième tour", 2, fall([{ turns: 1, damage: 60 }]));
+    run("un tir de 45 par tour : la réparation la tient au-delà de l'horizon", null, fall([{ turns: 1, damage: 45 }]));
+    run("un frappeur qui n'arrive qu'au deuxième tour", 2, fall([{ turns: 2, damage: 100 }]));
+    run("une unité à déloger d'abord : un tour de plus", 2, fall([{ turns: 1, damage: 50 }, { turns: 1, damage: 50 }], 1));
+    run("sous 20 par tour, la réparation efface tout", null, fall([{ turns: 1, damage: 20 }]));
+    // Les dégâts d'un tir : la meilleure arme contre la classe de la zone, à
+    // l'intégrité du tireur, moins les fortifications.
+    const shooter = (type, integrity = 100) => ({ type, integrity, ammo: CONTENT.units[type].ammo });
+    run("l'artillerie contre une base (structure fortifiée)", 45, siegeDamage(CONTENT, shooter("artillery"), { type: "base" }));
+    run("contre une ville (structure légère)", 60, siegeDamage(CONTENT, shooter("artillery"), { type: "city" }));
+    run("à moitié détruite, moitié moins (arrondi)", 30, siegeDamage(CONTENT, shooter("artillery", 50), { type: "city" }));
+    run("le QG, fortifié de 20 % : 45 × 0,8", 36, siegeDamage(CONTENT, shooter("artillery"), { type: "headquarters" }));
+    run("l'infanterie ne rase pas", 0, siegeDamage(CONTENT, shooter("infantry"), { type: "city" }));
+    run("sans munitions, plus rien", 0, siegeDamage(CONTENT, { ...shooter("artillery"), ammo: 0 }, { type: "city" }));
+    // Une ville bleue en (6, 2), une artillerie rouge à portée en (3, 2).
+    const besieged = warzone({ units: [{ type: "artillery", faction: 1, x: 3, y: 2 }], zones: [{ type: "city", x: 6, y: 2, faction: 2 }] });
+    const siegeAt = (state, x, y) => siegeObjectives(CONTENT, perceive(state, CONTENT, "red")).find((siege) => siege.x === x && siege.y === y);
+    const city = siegeAt(besieged, 6, 2);
+    run("la ville bleue : un siège, à la valeur de sa capture", zoneWorth(CONTENT, { type: "city" }), city.worth);
+    run.same("son frappeur, l'artillerie, à 60", ["artillery", 60], [city.strikers[0].unit.type, city.strikers[0].damage]);
+    run("rasée en 2 tours, une note", true, city.fall === 2 && city.score > 0);
+    run("la ville neutre ne s'assiège pas", undefined, siegeAt(besieged, 5, 0));
+    run("ma propre base non plus", undefined, siegeAt(besieged, 1, 1));
+    // Une infanterie bleue sur la ville : elle la protège, un tour de plus.
+    const guarded = warzone({ units: [{ type: "artillery", faction: 1, x: 3, y: 2 }, { type: "infantry", faction: 2, x: 6, y: 2 }], zones: [{ type: "city", x: 6, y: 2, faction: 2 }] });
+    const held = siegeAt(guarded, 6, 2);
+    run.same("protégée par l'infanterie, rasée un tour plus tard", ["infantry", 3], [held.guard?.type, held.fall]);
+    // Le QG bleu, sous l'artillerie et un lance-roquettes : il tombe à 0,
+    // mais ne devient pas neutre ; seule sa prise compte.
+    const hq = siegeAt(warzone({ units: [{ type: "artillery", faction: 1, x: 7, y: 1 }, { type: "rocket_launcher", faction: 1, x: 6, y: 1 }] }), 9, 1);
+    run("le QG tombe, mais sa note est nulle : à prendre", true, hq.headquarters && hq.fall !== null && hq.score === 0);
+    const lines = journalLines(CONTENT, thinkOf(besieged, CONTENT, "red", RULES));
+    run("le journal le dit, à part des objectifs", true, lines.some((line) => line.startsWith("- Assiéger ")) && lines.includes("Sièges en vue, sans effet encore, du mieux noté au moins bien noté :"));
+    run("et aucun objectif de siège n'est joué", false, thinkOf(besieged, CONTENT, "red", RULES).objectives.some((objective) => objective.kind === "siege"));
+    run("sans unité qui la blesse, aucun siège", undefined, siegeAt(warzone({ zones: [{ type: "city", x: 6, y: 2, faction: 2 }] }), 6, 2));
   });
 
   run.section("le recrutement : la vitesse des capteurs", () => {

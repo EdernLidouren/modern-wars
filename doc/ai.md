@@ -263,6 +263,41 @@ voit loin).
   sa couverture (les ennemis qui peuvent venir à son aide). Une unité isolée, à portée
   de ce qu'elle craint, est une proie.
 
+- **Assiéger** (`siege`, `ai/objectives.js`/`siegeObjectives`), **au journal
+  seulement** pour l'instant : aucune formation, aucun tir ; on lit d'abord ce qu'elle
+  voudrait raser. Une zone ennemie connue, que mes unités peuvent frapper d'ici
+  l'horizon. La raser (la laisser à 0) la rend neutre : son propriétaire perd sa
+  production, son recrutement, ses réparations. Sa valeur est donc celle de la capture,
+  sans réduction de territoire (la perte est la même pour l'ennemi, au front ou au fond
+  de chez lui ; l'opposition dit ce qu'il en coûte d'y aller). Sa **chute** se compte
+  tour par tour (`siegeFall`) : chacun de mes frappeurs tire une fois par tour dès qu'il
+  est à portée (`ai/reach.js`/`strikeClassTurns`), à ses dégâts estimés (`siegeDamage` :
+  la meilleure arme contre la classe de la zone, munitions comptées, à son intégrité,
+  moins les fortifications de la zone, sans les bonus d'attaque), et la zone regagne 20
+  entre deux tours (`RULES.repairAmount`, au plus 100). Une unité ennemie posée dessus
+  la protège : un tour de plus, le temps de la déloger. Note : valeur × la route jusqu'à
+  la chute (`delay`, comme la capture) × le rapport entre l'opposition (les ennemis qui
+  peuvent frapper sur la zone mon frappeur le plus fort) et le soutien (mes autres
+  unités qui peuvent venir) ; 0 si elle ne tombe pas d'ici l'horizon, et pour un QG, qui
+  ne devient jamais neutre : le raser ne sert qu'à le prendre (le lien avec la capture
+  viendra ensuite). Une estimation : chaque frappeur compte pour chaque zone à sa portée,
+  comme s'il ne tirait que sur elle.
+
+  Le journal les dit à part des objectifs (« Sièges en vue, sans effet encore »), ceux
+  qui tombent un par un, avec leurs frappeurs ; ceux qui ne tombent pas, les plus
+  nombreux, en une ligne. Sur six parties de 40 tours (pic royal, mondialisation, les
+  cols), un siège sur cinq listé tombe d'ici trois tours (994 sur 4 955), presque
+  toujours en trois, jamais en un : les frappeurs sont surtout des tanks légers (15
+  contre une structure fortifiée, moins que la réparation), avec peu d'artillerie.
+  Le mieux noté est souvent la tour de communication (900, une structure légère).
+
+  Ce que permettent les dégâts actuels, seul et à 100 d'intégrité : une ville tombe en
+  2 tours sous n'importe quel spécialiste (artillerie 60, lance-roquettes et cuirassé
+  70, bombardier 80) ; une structure fortifiée en 2 sous le bombardier (60), 3 sous le
+  lance-roquettes ou le cuirassé (50), 4 sous l'artillerie (45) ; deux spécialistes la
+  rasent en un tour. Sous 20 par tour (les tanks légers, l'infanterie lourde), la
+  réparation efface tout : un siège est l'affaire de quelques spécialistes ensemble.
+
 Chaque sorte d'objectif (capturer, défendre, détruire) a un poids (`weights`, 1 par
 défaut) par lequel sa note est multipliée : ce que la posture fait varier. L'alerte et
 l'alerte rouge n'en ont pas.
@@ -1123,7 +1158,7 @@ Ce que pense l'IA, en texte, pour la regarder réfléchir et régler ses poids :
 et celle de l'ennemi, ses forces et celles qu'elle voit (valeur par famille), ce que
 craint chacune de ses unités (de la pire menace à la moindre, avec son niveau et ses
 tours), ses objectifs du mieux noté au moins bien noté, chacun avec le détail de sa
-note, puis ses affectations, dans l'ordre où elles jouent. Après un tour joué
+note, les sièges qu'elle voit (pas encore des objectifs), puis ses affectations, dans l'ordre où elles jouent. Après un tour joué
 (`ai/index.js`/`playComputerTurns`, ses `reports`), ses gestes : déplacements,
 attaques (dégâts, riposte, ce qui reste à chacun), captures, et tout geste que le core
 aurait refusé ; un déplacement dit s'il s'est fait à l'abri, pour se faire réparer ou
