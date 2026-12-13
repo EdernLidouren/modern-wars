@@ -163,6 +163,9 @@ export const TUNING = {
       capture: { escorts: ["basic", "recon", "antiAir", "air"], max: 3 },
       defend: { escorts: ["basic", "indirect", "antiAir"], max: 3 },
       destroy: { escorts: ["basic", "air", "indirect", "antiAir"], max: 4 },
+      // Les frappeurs d'abord (le tir indirect, l'aérien, le naval), puis de
+      // quoi les protéger.
+      siege: { escorts: ["indirect", "air", "naval", "basic", "antiAir"], max: 4 },
     },
   },
   // Le recrutement (ai/recruit.js).
@@ -335,7 +338,21 @@ export const TUNING = {
   // Le poids de chaque sorte d'objectif (ai/objectives.js) : la note y est
   // multipliée. 1 partout : ce que les postures font varier. L'alerte et
   // l'alerte rouge n'en ont pas, elles passent toujours devant.
-  weights: { capture: 1, defend: 1, destroy: 1 },
+  weights: { capture: 1, defend: 1, destroy: 1, siege: 1 },
+  // Le siège (ai/objectives.js/siegeObjectives, ai/turn.js) : raser une
+  // zone ennemie, la laisser à 0, pour en priver son propriétaire.
+  //   play   : les sièges sont-ils des objectifs joués ? Faux : le journal
+  //            seul les dit (pour le duel) ;
+  //   strike : un tir d'une unité d'une formation de siège sur sa zone vaut
+  //            `strike` fois la valeur de la zone, à proportion des dégâts
+  //            sur 100 ;
+  //   raze   : un tir qui rase une zone ce tour-ci, de n'importe quelle
+  //            unité, vaut `raze` fois sa valeur ;
+  //   open   : un tir qui permet à mon unité qui capture la zone d'en
+  //            achever la capture ce tour-ci vaut `open` fois sa valeur.
+  // Hors de ces trois cas, une unité ne tire pas sur une zone : la
+  // réparation effacerait ses dégâts.
+  siege: { play: true, strike: 1, raze: 1, open: 1 },
   // Les postures (ai/posture.js), choisies à chaque tour d'après la
   // situation :
   //   force    : le nom d'une posture à tenir quoi qu'il arrive, ou null

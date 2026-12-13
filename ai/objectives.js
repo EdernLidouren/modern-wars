@@ -1,14 +1,15 @@
 // LES OBJECTIFS — ce que la faction pourrait viser ce tour-ci, chacun noté
 // (doc/ai.md/"Les objectifs"). Rien n'est encore joué : ces notes sont ce
-// que l'affectation des unités lira, et ce que dit le journal. Cinq sortes :
+// que l'affectation des unités lira, et ce que dit le journal. Six sortes :
 //   red     : l'alerte rouge, un de mes QG qui peut tomber sous peu ;
 //   alert   : sauver une zone à moi ou à un allié qu'un ennemi capture ;
 //   capture : prendre une zone neutre ou ennemie ;
 //   defend  : garder une de ses zones qu'un ennemi peut atteindre, ou
 //             qui mérite une garnison (une garde permanente) ;
 //   destroy : détruire une unité ennemie qu'elle voit et peut frapper.
-// Une sixième, à part, ne sert encore qu'au journal (siegeObjectives) :
-//   siege   : raser une zone ennemie, pour en priver son propriétaire.
+//   siege   : raser une zone ennemie, pour en priver son propriétaire
+//             (seulement celles qui tombent d'ici TUNING.horizon tours ;
+//             toutes, pour le journal : siegeObjectives).
 // Toute note part de ce que vaut la cible (une zone : ai/objectives.js/
 // zoneWorth ; une unité : ai/forces.js/unitValue), puis la pèse par les
 // forces en présence, en tours (ai/reach.js), jamais au-delà de
@@ -50,7 +51,8 @@ export function objectivesOf(content, view) {
   const red = new Set(reds.map((objective) => objective.zone));
   const alerts = alertObjectives(content, view).filter((alert) => !red.has(alert.zone));
   const alerted = new Set([...red, ...alerts.map((alert) => alert.zone)]);
-  const all = [...reds, ...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view)];
+  const sieges = TUNING.siege.play ? siegeObjectives(content, view).filter((siege) => siege.fall !== null) : [];
+  const all = [...reds, ...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view), ...sieges];
   // Le poids de la sorte (TUNING.weights, ce que la posture fait varier).
   for (const objective of all) objective.score *= TUNING.weights[objective.kind] ?? 1;
   return all.sort(byScore);
@@ -219,8 +221,8 @@ function captureObjectives(content, view) {
 // (zoneWorth), sans réduction de territoire : la perte est la même pour
 // l'ennemi, au fond de chez lui ou au front, et l'opposition dit déjà ce
 // qu'il en coûte d'y aller.
-// Ne sert encore qu'au journal (doc/ai.md/"Les objectifs") : aucune
-// formation, aucun tir ; on lit d'abord ce qu'elle voudrait assiéger.
+// Seuls ceux qui tombent sont des objectifs (objectivesOf) ; le journal
+// compte les autres.
 //   integrity : son intégrité ;
 //   guard     : l'unité ennemie connue posée dessus, ou null : elle la
 //               protège (c'est elle qu'on vise) et retarde le siège d'un
@@ -236,7 +238,8 @@ function captureObjectives(content, view) {
 //               le prendre en un tour ;
 //   opposition: la force ennemie qui peut frapper sur la zone mon premier
 //               frappeur (le plus fort), pesée par ses menaces ; support :
-//               mes autres unités qui peuvent venir sur elle ou à côté ;
+//               mes autres unités, frappeurs compris, qui peuvent venir sur
+//               elle ou à côté (comme pour la capture, hors du capteur) ;
 //   score     : valeur × la route jusqu'à sa chute (TUNING.delay) × le
 //               rapport des forces (TUNING.opposition) ; 0 si elle ne
 //               tombe pas, ou pour un QG.
@@ -262,8 +265,7 @@ export function siegeObjectives(content, view) {
     const headquarters = content.zones[zone.type].headquarters;
     const lead = strikers.reduce((best, striker) => (striker.damage > best.damage ? striker : best)).unit;
     const opposition = forceAround(content, view.known, (enemy) => strikeTurns(content, view.fields.get(enemy.id), zone.x, zone.y, lead.type, view.factionId), (enemy) => threatFactor(content, enemy.type, lead.type));
-    const engaged = new Set(strikers.map(({ unit }) => unit));
-    const support = forceAround(content, view.units.filter((unit) => !engaged.has(unit)), (unit) => turnsNear(view.fields.get(unit.id), zone.x, zone.y));
+    const support = forceAround(content, view.units.filter((unit) => unit !== lead), (unit) => turnsNear(view.fields.get(unit.id), zone.x, zone.y));
     let score = 0;
     if (fall !== null && !headquarters) {
       const route = 1 / (1 + TUNING.delay * (fall - 1));

@@ -33,9 +33,9 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 // affectations (ai/assign.js/planOf), sa posture et celle de chaque secteur
 // (ai/posture.js), le tout sous son tempérament (ai/temper.js).
 // -> { view, temper, posture, sectors, dangers, objectives, sieges,
-//    formations, assignments } ; `sieges` : les zones ennemies qu'elle
-//    pourrait raser (ai/objectives.js/siegeObjectives), pour le journal
-//    seulement, encore hors des objectifs.
+//    formations, assignments } ; `sieges` : toutes les zones ennemies que
+//    ses unités peuvent frapper (ai/objectives.js/siegeObjectives), celles
+//    qui ne tombent pas comprises, que le journal compte.
 export function thinkOf(state, content, factionId, rules) {
   // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
   // joué le repose pour ses gestes (ai/turn.js).
@@ -65,8 +65,9 @@ const percent = (value) => `${Math.round(value * 100)} %`;
 // prochain tour de jeu (ce tour-ci pour les miennes).
 const turnsText = (turns) => (turns === 0 ? "sur place" : turns === 1 ? "à 1 tour" : `à ${turns} tours`);
 const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire" };
-const ROLES = { red: "alerte rouge", alert: "alerte", capture: "capture", defend: "garde", destroy: "destruction", escort: "escorte", support: "soutien" };
-const KINDS = { red: "Alerte rouge", alert: "Alerte", capture: "Capture", defend: "Garde", destroy: "Destruction" };
+const ROLES = { red: "alerte rouge", alert: "alerte", capture: "capture", defend: "garde", destroy: "destruction", siege: "siège", escort: "escorte", support: "soutien" };
+const KINDS = { red: "Alerte rouge", alert: "Alerte", capture: "Capture", defend: "Garde", destroy: "Destruction", siege: "Siège" };
+const WHY = { siege: "pour le siège", raze: "pour la raser", open: "pour en achever la capture" };
 
 // Le journal de ce que pense une faction (thinkOf), en lignes de texte.
 // `names` : { faction, unit, type, zone, cell }, des fonctions
@@ -124,18 +125,11 @@ export function journalLines(content, thought, names = {}) {
     objectives.forEach((objective, i) => lines.push(`${i + 1}. ${objectiveText(objective, name, at, unitAt)}${stance(objective)}`));
   }
 
-  // Les sièges en vue, à part : ils ne sont pas encore des objectifs, et
-  // rien ne les joue.
-  // Ceux qui ne tombent pas d'ici l'horizon, les plus nombreux, tiennent en
-  // une ligne : leurs frappeurs ne suffisent pas contre la réparation.
-  const { sieges = [] } = thought;
-  const falling = sieges.filter((siege) => siege.fall !== null);
-  const holding = sieges.length - falling.length;
-  if (falling.length > 0) {
-    lines.push("Sièges en vue, sans effet encore, du mieux noté au moins bien noté :");
-    for (const siege of falling) lines.push(`- ${siegeText(siege, name, at)}`);
-  }
-  if (holding > 0) lines.push(`${falling.length > 0 ? "Et" : "Sièges en vue : aucun ;"} ${holding} ${holding > 1 ? "zones ennemies" : "zone ennemie"} à ma portée qui ne ${holding > 1 ? "tombent" : "tombe"} pas d'ici ${TUNING.horizon} tours.`);
+  // Les sièges qui ne tombent pas d'ici l'horizon, les plus nombreux, ne
+  // sont pas des objectifs : une ligne les compte (leurs frappeurs ne
+  // suffisent pas contre la réparation).
+  const holding = (thought.sieges ?? []).filter((siege) => siege.fall === null).length;
+  if (holding > 0) lines.push(`Sièges impossibles d'ici ${TUNING.horizon} tours : ${holding} ${holding > 1 ? "zones ennemies" : "zone ennemie"} à ma portée.`);
 
   if (formations.length > 0) {
     lines.push("Formations, de la mieux notée à la moindre :");
@@ -208,6 +202,10 @@ export function actionLines(actions, names = {}) {
       const back = riposte === null ? "pas de riposte" : `riposte ${riposte.damage}${riposte.after === 0 ? ", détruit" : `, ${riposte.after} restants`}`;
       const together = action.focus ? ", pour l'achever à plusieurs" : "";
       lines.push(`- ${who} attaque ${name.unit(action.target)} depuis ${name.cell(action.unit.x, action.unit.y)}${together} : ${attack.damage} de dégâts (${result}) ; ${back}.`);
+    } else if (action.kind === "zoneAttack") {
+      const { attack } = action;
+      const result = attack.neutralized ? "rasée, neutre" : attack.after === 0 ? "à 0, toujours à son propriétaire" : `${attack.after} restants`;
+      lines.push(`- ${who} attaque ${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)} depuis ${name.cell(action.unit.x, action.unit.y)}, ${WHY[action.why]} : ${attack.damage} de dégâts (${result}).`);
     } else if (action.kind === "capture") {
       const zone = `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}`;
       lines.push(action.complete ? `- ${who} prend ${zone}.` : `- ${who} capture ${zone} : ${action.progress} sur ${action.threshold}.`);
@@ -261,8 +259,8 @@ function sectorText({ sector, name: posture, since, signals, forced, inherited }
   return `${head} : ${POSTURE_NAMES[posture]}, ${age}. ${forces[0].toUpperCase()}${forces.slice(1)} ; zones neutres à portée ${percent(signals.neutral)}.`;
 }
 
-// Une ligne de siège qui tombe : sa cible et sa note, sa chute, puis ses
-// frappeurs et le rapport des forces.
+// Une ligne de siège : sa cible et sa note, sa chute, puis ses frappeurs
+// et le rapport des forces.
 function siegeText(siege, name, at) {
   const forces = (force) => (force.units.length === 0 ? "aucune" : `${number(force.force)} (${force.units.length} ${force.units.length > 1 ? "unités" : "unité"})`);
   const fall = siege.fall === 1 ? "rasée ce tour-ci" : `rasée en ${siege.fall} tours`;
@@ -298,5 +296,6 @@ function objectiveText(objective, name, at, unitAt) {
     const list = objective.attackers.map(({ unit, turns, capturer }) => `${name.unit(unit)} ${turnsText(turns)}${capturer ? ", qui capture" : ""}`);
     return `Défendre ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, pression ${decimal(objective.pressure)} : ${list.join(" ; ")}.`;
   }
+  if (objective.kind === "siege") return siegeText(objective, name, at);
   return `Détruire ${unitAt(objective.unit)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, ma frappe ${forces(objective.strike)}, sa couverture ${forces(objective.cover)}.`;
 }

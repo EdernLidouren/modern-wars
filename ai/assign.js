@@ -53,7 +53,8 @@
 //            au plus rapide.
 
 import { TUNING, withFactors } from "./tuning.js";
-import { turnsAt, turnsNear, strikeTurns } from "./reach.js";
+import { turnsAt, turnsNear, strikeTurns, strikeClassTurns } from "./reach.js";
+import { siegeDamage } from "./objectives.js";
 import { unitValue, canDamage, groupsOf } from "./forces.js";
 import { distance } from "../core/combat.js";
 import { WEAPON_SLOTS } from "../core/content.js";
@@ -62,7 +63,7 @@ import { objectiveKey } from "./memory.js";
 import { depthOf } from "./perception.js";
 import { stranded, supplyGoal, isSupplier, supplyTarget } from "./supply.js";
 
-const LEADS = ["alert", "capture", "defend", "destroy"];
+const LEADS = ["alert", "capture", "defend", "destroy", "siege"];
 
 // Les affectations de la faction (planOf).
 export function assignmentsOf(content, view, objectives) {
@@ -144,6 +145,8 @@ export function planOf(content, view, objectives) {
     for (const unit of view.units) {
       const capturer = content.units[unit.type].capture;
       if (objective.kind === "capture" && !capturer) continue;
+      // La tête d'un siège le fait tomber : ses tirs passent la réparation.
+      if (objective.kind === "siege" && siegeDamage(content, unit, objective.zone) <= objective.repair) continue;
       const turns = reachTurns(content, view, unit, objective);
       if (turns === Infinity) continue;
       const weight = objective.kind === "defend" ? guardWeight(content, view, unit.type) : 1;
@@ -274,7 +277,7 @@ function rally(content, view, objective, rank, free, assignments) {
     formation.members.push({ unit: member.unit, role: "escort" });
     formation.force += unitValue(content, member.unit);
     const striking = member.best !== null;
-    const goals = striking ? strikeCells(content, view, member.unit, member.best.threat) : around(view, objective);
+    const goals = striking ? strikeCells(content, view, member.unit, member.best.threat.x, member.best.threat.y, content.units[member.best.threat.type].class) : around(view, objective);
     assignments.push({ unit: member.unit, role: "red", objective, goals, turns: striking ? member.best.turns : member.near, formation: formation.key, striking });
   }
   return formation;
@@ -452,12 +455,15 @@ function striking(objective) {
 }
 
 // Les tours qu'il faut à `unit` pour servir `objective` : le frapper s'il
-// y a une cible, sinon y arriver (`near` : sur la case ou à côté, pour une
-// escorte).
+// y a une cible, ou la zone d'un siège s'il le peut, sinon y arriver
+// (`near` : sur la case ou à côté, pour une escorte).
 function reachTurns(content, view, unit, objective, near = false) {
   const field = view.fields.get(unit.id);
   const target = striking(objective);
   if (target !== null) return strikeTurns(content, field, target.x, target.y, target.type, view.factionId);
+  if (objective.kind === "siege" && siegeDamage(content, unit, objective.zone) > 0) {
+    return strikeClassTurns(content, field, objective.x, objective.y, content.zones[objective.zone.type].class, view.factionId);
+  }
   return near ? turnsNear(field, objective.x, objective.y) : turnsAt(field, objective.x, objective.y);
 }
 
@@ -475,11 +481,12 @@ function sizeOf(content, objective) {
 //             par ses tours ;
 //   alert   : la force ennemie autour de la zone, le capteur compris ;
 //   destroy : de quoi l'abattre (TUNING.killStrike fois sa valeur) et sa
-//             couverture.
+//             couverture ;
+//   siege   : l'opposition à mon frappeur le plus fort.
 // 0 : la tête suffit.
 export function wantedForce(content, objective) {
   const { ratio } = TUNING.formations;
-  if (objective.kind === "capture") return ratio * (objective.opposition?.force ?? 0);
+  if (objective.kind === "capture" || objective.kind === "siege") return ratio * (objective.opposition?.force ?? 0);
   if (objective.kind === "defend") return ratio * objective.attackers.reduce((sum, { unit, turns }) => sum + unitValue(content, unit) / Math.max(1, turns), 0);
   if (objective.kind === "alert") return ratio * objective.threat.force;
   if (objective.kind === "destroy") return TUNING.killStrike * objective.worth + objective.cover.force;
@@ -487,22 +494,25 @@ export function wantedForce(content, objective) {
 }
 
 // Les buts d'une unité dans sa formation : les cases d'où frapper la cible
-// (alerte, destruction) ; pour la tête, la zone à prendre, ou la zone à
-// garder (ses voisines si elle recrute) ; pour une escorte, les voisines de
-// la zone (ne pas la barrer à la tête).
+// (alerte, destruction), ou la zone d'un siège si elle le peut ; pour la
+// tête, la zone à prendre, ou la zone à garder (ses voisines si elle
+// recrute) ; pour une escorte, les voisines de la zone (ne pas la barrer à
+// la tête ; autour d'une zone assiégée : la protéger).
 function goalsOf(content, view, unit, objective, role) {
   const target = striking(objective);
-  if (target !== null) return strikeCells(content, view, unit, target);
+  if (target !== null) return strikeCells(content, view, unit, target.x, target.y, content.units[target.type].class);
+  if (objective.kind === "siege" && siegeDamage(content, unit, objective.zone) > 0) {
+    return strikeCells(content, view, unit, objective.x, objective.y, content.zones[objective.zone.type].class);
+  }
   if (role === "escort") return around(view, objective);
   if (objective.kind === "defend" && content.zones[objective.zone.type].recruits.length > 0) return around(view, objective);
   return [{ x: objective.x, y: objective.y }];
 }
 
-// Les cases d'où les armes de `unit` qui blessent `target` l'atteignent (à
-// la portée de chacune), sur la carte, sa case exclue.
-function strikeCells(content, view, unit, target) {
-  const { x, y } = target;
-  const victimClass = content.units[target.type].class;
+// Les cases d'où les armes de `unit` qui blessent une cible de classe
+// `victimClass` en (x, y), unité ou zone, l'atteignent (à la portée de
+// chacune), sur la carte, sa case exclue.
+function strikeCells(content, view, unit, x, y, victimClass) {
   const seen = new Set();
   const cells = [];
   for (const slot of WEAPON_SLOTS) {

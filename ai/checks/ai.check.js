@@ -26,13 +26,13 @@ import { TEMPERS } from "../../config/tempers.js";
 import { assignmentsOf, planOf, escortRank, around } from "../assign.js";
 import { destinationOf } from "../move.js";
 import { playFactionTurn } from "../turn.js";
-import { bestAttack, alertBonus, strikeDamages, focusBonus } from "../attack.js";
+import { bestAttack, alertBonus, strikeDamages, focusBonus, zoneValue } from "../attack.js";
 import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
 import { thinkOf, journalLines, actionLines } from "../journal.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn, writeNotes } from "../../core/turn.js";
-import { unitById } from "../../core/game.js";
+import { unitById, zoneAt } from "../../core/game.js";
 import { distance } from "../../core/combat.js";
 import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
@@ -1261,9 +1261,62 @@ function checkLayers(run) {
     // mais ne devient pas neutre ; seule sa prise compte.
     const hq = siegeAt(warzone({ units: [{ type: "artillery", faction: 1, x: 7, y: 1 }, { type: "rocket_launcher", faction: 1, x: 6, y: 1 }] }), 9, 1);
     run("le QG tombe, mais sa note est nulle : à prendre", true, hq.headquarters && hq.fall !== null && hq.score === 0);
-    const lines = journalLines(CONTENT, thinkOf(besieged, CONTENT, "red", RULES));
-    run("le journal le dit, à part des objectifs", true, lines.some((line) => line.startsWith("- Assiéger ")) && lines.includes("Sièges en vue, sans effet encore, du mieux noté au moins bien noté :"));
-    run("et aucun objectif de siège n'est joué", false, thinkOf(besieged, CONTENT, "red", RULES).objectives.some((objective) => objective.kind === "siege"));
+    // Les sièges joués, ou le journal seul (TUNING.siege.play).
+    const withSiege = (patch, play) => {
+      const saved = { ...TUNING.siege };
+      Object.assign(TUNING.siege, patch);
+      try {
+        return play();
+      } finally {
+        Object.assign(TUNING.siege, saved);
+      }
+    };
+    // Rien d'autre à faire : la garde du QG, que l'infanterie bleue menace,
+    // et sa destruction passent sinon avant le siège.
+    const siegeOnly = (play) => {
+      const saved = { ...TUNING.weights };
+      Object.assign(TUNING.weights, { defend: 0, destroy: 0, capture: 0 });
+      try {
+        return play();
+      } finally {
+        Object.assign(TUNING.weights, saved);
+      }
+    };
+    const thought = siegeOnly(() => thinkOf(besieged, CONTENT, "red", RULES));
+    run("un objectif parmi les autres, que le journal dit", true, thought.objectives.some((objective) => objective.kind === "siege") && journalLines(CONTENT, thought).some((line) => /^\d+\. Assiéger /.test(line)));
+    run("sièges non joués : aucun objectif de siège", false, withSiege({ play: false }, () => thinkOf(besieged, CONTENT, "red", RULES).objectives.some((objective) => objective.kind === "siege")));
+    // L'artillerie le mène, et va là d'où tirer sur la ville (à 2 ou 3 pas).
+    const led = thought.assignments.find((assignment) => assignment.unit.type === "artillery");
+    run("l'artillerie mène le siège de la ville", true, led.role === "siege" && led.objective.x === 6 && led.objective.y === 2);
+    run("ses buts : les cases à sa portée de tir de la ville", true, led.goals.length > 0 && led.goals.every((goal) => [2, 3].includes(distance(goal, { x: 6, y: 2 }))));
+    // Un tank léger ne mène pas le siège d'une base : 15 par tir, moins que
+    // la réparation.
+    const fort = warzone({ units: [{ type: "light_tank", faction: 1, x: 5, y: 2 }], zones: [{ type: "base", x: 6, y: 2, faction: 2 }] });
+    run("un tank léger ne mène pas le siège d'une base", false, siegeOnly(() => thinkOf(fort, CONTENT, "red", RULES)).assignments.some((assignment) => assignment.role === "siege"));
+    // Au tour : l'artillerie, déjà à portée, tire sur la ville.
+    const played = siegeOnly(() => playFactionTurn(besieged, CONTENT, RULES));
+    const shot = played.actions.find((action) => action.kind === "zoneAttack");
+    run.same("au tour, l'artillerie tire sur la ville, pour le siège", ["artillery", 6, 2, "siege", 60], [shot?.unit.type, shot?.zone.x, shot?.zone.y, shot?.why, shot?.attack.damage]);
+    run("la ville en garde la trace", 40, zoneAt(played.state, 6, 2).integrity);
+    run("sièges non joués : aucun tir sur zone", false, withSiege({ play: false }, () => siegeOnly(() => playFactionTurn(besieged, CONTENT, RULES)).actions.some((action) => action.kind === "zoneAttack")));
+    // Ce que vaut un tir sur zone (zoneValue), à la main.
+    const cityZone = { type: "city", x: 6, y: 2, faction: "blue", integrity: 100, capture: 0 };
+    const gunner = { id: 7, type: "artillery", faction: "red" };
+    const worth = () => 400;
+    const plan = (after, neutralized = false) => ({ before: 100, after, neutralized });
+    const valueOf = (state, sieges, zone, p) => withSiege({ strike: 1, raze: 1, open: 1 }, () => zoneValue(state, CONTENT, sieges, worth)(zone, p, gunner));
+    const nobody = { units: [] };
+    run("hors des trois cas : rien", null, valueOf(nobody, new Map(), cityZone, plan(40)));
+    run.same("pour son siège : la valeur à proportion des dégâts", { value: 240, why: "siege" }, valueOf(nobody, new Map([[7, { x: 6, y: 2 }]]), cityZone, plan(40)));
+    run("un siège ailleurs ne compte pas", null, valueOf(nobody, new Map([[7, { x: 5, y: 0 }]]), cityZone, plan(40)));
+    run.same("la raser : sa valeur entière", { value: 400, why: "raze" }, valueOf(nobody, new Map(), { ...cityZone, integrity: 60 }, { before: 60, after: 0, neutralized: true }));
+    // Mon infanterie sur la ville, jauge à 50 : 150, il lui faut 200 ; à 40
+    // d'intégrité, 140 : elle l'achève ce tour-ci.
+    const capturing = { units: [{ id: 8, type: "infantry", faction: "red", x: 6, y: 2, integrity: 100, status: "ready" }] };
+    run.same("ouvrir la capture : sa valeur entière", { value: 400, why: "open" }, valueOf(capturing, new Map(), { ...cityZone, capture: 50 }, plan(40)));
+    run("jauge trop basse : rien", null, valueOf(capturing, new Map(), cityZone, plan(40)));
+    const done = { units: [{ ...capturing.units[0], status: "done" }] };
+    run("le capteur a déjà joué : rien", null, valueOf(done, new Map(), { ...cityZone, capture: 50 }, plan(40)));
     run("sans unité qui la blesse, aucun siège", undefined, siegeAt(warzone({ zones: [{ type: "city", x: 6, y: 2, faction: 2 }] }), 6, 2));
   });
 

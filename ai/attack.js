@@ -18,8 +18,8 @@
 import { TUNING } from "./tuning.js";
 import { threatFactor } from "./forces.js";
 import { strikeTurns } from "./reach.js";
-import { forecast, distance } from "../core/combat.js";
-import { unitById } from "../core/game.js";
+import { forecast, zoneForecast, distance } from "../core/combat.js";
+import { unitById, captureThreshold } from "../core/game.js";
 
 // La meilleure attaque de `unit` (à la faction qui joue) depuis l'une des
 // cases `cells` ([{ x, y, cost }], sa propre case comprise, à coût 0), sur
@@ -62,6 +62,75 @@ export function bestAttack(state, content, unit, cells, view, allow = () => true
     }
   }
   return best;
+}
+
+// LE TIR SUR ZONE : la meilleure attaque de `unit` sur une zone ennemie,
+// depuis l'une des cases `cells` (comme bestAttack), par la prévision du
+// core (core/combat.js/zoneForecast : la zone vue, sans unité ennemie
+// dessus), ou null. `worthOf(zone, plan, unit)` dit ce que vaut le tir
+// (zoneValue), { value, why } ou null ; `allow(zone, cell)` comme pour
+// bestAttack. -> { to, cost, zone, forecast, value, why, exposure }.
+export function bestZoneAttack(state, content, unit, cells, view, worthOf, allow = () => true) {
+  const weapons = Object.values(content.units[unit.type].weapons);
+  if (weapons.length === 0) return null;
+  const reach = Math.max(...weapons.map((weapon) => weapon.maxRange));
+  const zones = view.zones.filter(({ side }) => side === "enemy").map(({ zone }) => zone);
+  let best = null;
+  for (const cell of cells) {
+    const near = zones.filter((zone) => distance(cell, zone) <= reach);
+    if (near.length === 0) continue;
+    const moved = cell.x !== unit.x || cell.y !== unit.y;
+    const placed = moved ? { ...unit, x: cell.x, y: cell.y, status: "moved", spent: unit.spent + cell.cost } : unit;
+    const virtual = moved ? { ...state, units: state.units.map((other) => (other.id === unit.id ? placed : other)) } : state;
+    let exposure = null;
+    for (const zone of near) {
+      if (!allow(zone, cell)) continue;
+      const plan = zoneForecast(virtual, content, unit.id, zone.x, zone.y);
+      if (!plan || plan.damage === 0) continue;
+      const worth = worthOf(zone, plan, unit);
+      if (worth === null || worth.value <= 0) continue;
+      exposure ??= exposureAt(content, view, state, cell, unit.type);
+      const option = { to: { x: cell.x, y: cell.y }, cost: cell.cost, zone, forecast: plan, value: worth.value, why: worth.why, exposure };
+      if (best === null || betterZone(option, best)) best = option;
+    }
+  }
+  return best;
+}
+
+// Ce que vaut un tir sur une zone (TUNING.siege), le plus fort des trois
+// cas, ou null : hors d'eux, la réparation effacerait les dégâts.
+//   "siege" : `unit` est d'une formation de siège sur cette zone :
+//             `strike` × sa valeur × les dégâts sur 100 ;
+//   "raze"  : le tir la rase (elle devient neutre) : `raze` × sa valeur ;
+//   "open"  : une de mes unités qui capture, posée sur la zone et qui n'a
+//             pas joué, l'achève ce tour-ci grâce au tir, et ne le
+//             pouvait pas avant : `open` × sa valeur.
+// `state` : l'état du moment ; `sieges` : Map id d'unité -> l'objectif
+// de siège de sa formation ; `worth(zone)` : la valeur d'une zone
+// (ai/objectives.js/zoneWorth). -> worthOf(zone, plan, unit).
+export function zoneValue(state, content, sieges, worth) {
+  const { strike, raze, open } = TUNING.siege;
+  return (zone, plan, unit) => {
+    const options = [];
+    const siege = sieges.get(unit.id);
+    if (siege !== undefined && siege.x === zone.x && siege.y === zone.y) options.push({ value: (strike * worth(zone) * (plan.before - plan.after)) / 100, why: "siege" });
+    if (plan.neutralized) options.push({ value: raze * worth(zone), why: "raze" });
+    const capturer = state.units.find((other) => other.faction === unit.faction && other.x === zone.x && other.y === zone.y && other.status !== "done" && content.units[other.type].capture);
+    if (capturer !== undefined) {
+      const reaches = (integrity) => zone.capture + capturer.integrity >= captureThreshold({ ...zone, integrity });
+      if (!reaches(plan.before) && reaches(plan.after)) options.push({ value: open * worth(zone), why: "open" });
+    }
+    if (options.length === 0) return null;
+    return options.reduce((best, option) => (option.value > best.value ? option : best));
+  };
+}
+
+// L'ordre des tirs sur zone, comme celui des attaques (better).
+function betterZone(a, b) {
+  if (a.value !== b.value) return a.value > b.value;
+  if (a.exposure !== b.exposure) return a.exposure < b.exposure;
+  if (a.cost !== b.cost) return a.cost < b.cost;
+  return a.zone.y * 1000 + a.zone.x < b.zone.y * 1000 + b.zone.x || (a.zone === b.zone && a.to.y * 1000 + a.to.x < b.to.y * 1000 + b.to.x);
 }
 
 // Les meilleurs dégâts que `unit` peut faire à chaque ennemi vu ce tour-ci,

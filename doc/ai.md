@@ -263,9 +263,7 @@ voit loin).
   sa couverture (les ennemis qui peuvent venir à son aide). Une unité isolée, à portée
   de ce qu'elle craint, est une proie.
 
-- **Assiéger** (`siege`, `ai/objectives.js`/`siegeObjectives`), **au journal
-  seulement** pour l'instant : aucune formation, aucun tir ; on lit d'abord ce qu'elle
-  voudrait raser. Une zone ennemie connue, que mes unités peuvent frapper d'ici
+- **Assiéger** (`siege`, `ai/objectives.js`/`siegeObjectives`) une zone ennemie connue, que mes unités peuvent frapper d'ici
   l'horizon. La raser (la laisser à 0) la rend neutre : son propriétaire perd sa
   production, son recrutement, ses réparations. Sa valeur est donc celle de la capture,
   sans réduction de territoire (la perte est la même pour l'ennemi, au front ou au fond
@@ -278,14 +276,16 @@ voit loin).
   la protège : un tour de plus, le temps de la déloger. Note : valeur × la route jusqu'à
   la chute (`delay`, comme la capture) × le rapport entre l'opposition (les ennemis qui
   peuvent frapper sur la zone mon frappeur le plus fort) et le soutien (mes autres
-  unités qui peuvent venir) ; 0 si elle ne tombe pas d'ici l'horizon, et pour un QG, qui
+  unités qui peuvent venir, frappeurs compris) ; seule une zone qui tombe d'ici
+  l'horizon est un objectif, et pour un QG, qui
   ne devient jamais neutre : le raser ne sert qu'à le prendre (le lien avec la capture
   viendra ensuite). Une estimation : chaque frappeur compte pour chaque zone à sa portée,
   comme s'il ne tirait que sur elle.
 
-  Le journal les dit à part des objectifs (« Sièges en vue, sans effet encore »), ceux
-  qui tombent un par un, avec leurs frappeurs ; ceux qui ne tombent pas, les plus
-  nombreux, en une ligne. Sur six parties de 40 tours (pic royal, mondialisation, les
+  Le journal dit chaque siège parmi les objectifs, avec ses frappeurs ; ceux qui ne
+  tombent pas, les plus nombreux, en une ligne (« Sièges impossibles d'ici 3 tours »).
+  Sa formation et ses tirs : `doc/ai.md`/"Les formations" et "L'attaque". Avant qu'ils
+  ne soient joués, sur six parties de 40 tours (pic royal, mondialisation, les
   cols), un siège sur cinq listé tombe d'ici trois tours (994 sur 4 955), presque
   toujours en trois, jamais en un : les frappeurs sont surtout des tanks légers (15
   contre une structure fortifiée, moins que la réparation), avec peu d'artillerie.
@@ -298,7 +298,21 @@ voit loin).
   rasent en un tour. Sous 20 par tour (les tanks légers, l'infanterie lourde), la
   réparation efface tout : un siège est l'affaire de quelques spécialistes ensemble.
 
-Chaque sorte d'objectif (capturer, défendre, détruire) a un poids (`weights`, 1 par
+  Joué, au poids 1 (`weights.siege`), sur des parties de 40 tours : mondialisation, 25
+  tours de formation de siège et 19 tirs, dont une base rouge usée sur plusieurs tours
+  par une artillerie et deux hélicoptères, puis rasée par un tank léger ; pic royal
+  et les cols, à peine (la défense y prend tout) ; la plaine, rien. En duel contre la
+  même IA qui ne les joue pas (`siege.play` faux ; 72 parties, les cinq cartes du banc
+  et mondialisation, revenus 50, 100, 200) : 3 victoires partout, la plus grosse armée
+  dans 30 parties sans vainqueur contre 36, 1 003 zones contre 977 (la plaine 28 contre
+  36). Au poids 2 : 4 victoires partout, 25 contre 39, 992 zones contre 980. Neutre :
+  raser seul ne fait que priver l'ennemi, que reprendre une zone rasée remet d'aplomb ;
+  il pèsera avec la capture qui la suit. D'abord, la formation de siège se ralliait
+  comme une destruction : sa tête, seule, attendait des escortes qui ne venaient pas
+  (81 tours de ralliement sur 93 à mondialisation, au poids 4) ; elle part désormais
+  comme une capture.
+
+Chaque sorte d'objectif (capturer, défendre, détruire, assiéger) a un poids (`weights`, 1 par
 défaut) par lequel sa note est multipliée : ce que la posture fait varier. L'alerte et
 l'alerte rouge n'en ont pas.
 
@@ -449,20 +463,24 @@ aux groupes du tableau général du recrutement.)
 
 Une **formation** sert un objectif : une **tête**, et des **escortes** qui la rejoignent
 tant qu'elle n'a pas la **force voulue**, `ratio` fois ce qui s'y oppose (l'opposition
-au capteur, les ennemis qui menacent la zone, la force autour d'une zone en alerte, ou
-de quoi abattre une cible et sa couverture), et qu'elle a de la place.
+au capteur, les ennemis qui menacent la zone, la force autour d'une zone en alerte, de
+quoi abattre une cible et sa couverture, ou l'opposition au frappeur d'un siège), et
+qu'elle a de la place.
 
 - **Les têtes** : **alerte**, une unité qui peut frapper le capteur ; **capture**, une
   unité qui capture ; **garde**, une unité qui se pose sur la zone (un ennemi ne
   capture pas une zone occupée), à côté d'une zone qui recrute, qu'elle ne doit pas
   bloquer (la recrue de fin de tour l'occupera), de préférence une garde fixe ;
   **destruction**, une unité qui peut
-  frapper la cible.
+  frapper la cible ; **siège**, une unité dont un tir passe la réparation de la zone
+  (plus de 20 : pas un tank léger contre une base, à 15).
 - **Les escortes** : des unités armées dont le groupe du tableau général est admis par
   le **modèle** de la sorte d'objectif (`templates` : les groupes admis, du préféré au
   moindre, et la taille au plus) ; une escorte d'alerte ou de destruction doit pouvoir
   blesser la cible. Elles vont là d'où frapper la cible, ou autour de la zone (jamais
-  dessus, pour ne pas la barrer à la tête).
+  dessus, pour ne pas la barrer à la tête). Au siège, les frappeurs d'abord (tir
+  indirect, aérien, naval), puis de quoi les protéger : qui peut blesser la zone va là
+  d'où la frapper, les autres autour d'elle.
 - **Une seule file** : têtes et escortes se servent ensemble, de la meilleure place
   (unité, formation) à la moindre, la note de l'objectif divisée par les tours de
   l'unité (pour frapper : les tours qu'il lui faut pour le pouvoir). Une formation qui
@@ -677,7 +695,26 @@ appelée par une **alerte** ne frappe que les ennemis autour de la zone. Une uni
 déplacement tourne court (une unité cachée repérée en chemin) ne retente pas sa chance
 ce tour-ci.
 
-Pas encore : attaquer les zones, compter qu'une cible sur une zone alliée sera réparée,
+**Le tir sur zone** (`ai/attack.js`/`bestZoneAttack`, `zoneValue`) : une zone ennemie
+vue, sans unité ennemie dessus, se frappe par la prévision du core
+(`core/combat.js`/`zoneForecast`), dans la même file que les attaques d'unités, à
+valeur comparable, mais seulement dans trois cas, la réparation effaçant sinon les
+dégâts (`TUNING.siege`) :
+
+- pour le **siège** de sa formation : `strike` × la valeur de la zone × les dégâts sur
+  100 ;
+- pour la **raser** ce tour-ci (elle devient neutre), de n'importe quelle unité :
+  `raze` × sa valeur ;
+- pour **achever une capture** : mon unité qui capture, posée sur la zone et pas
+  encore jouée, la prend ce tour-ci grâce au tir, et ne le pouvait pas avant : `open` ×
+  sa valeur. Les attaques jouent avant les captures : le tir baisse le seuil, puis
+  l'infanterie conclut.
+
+Le journal dit pourquoi (« attaque base rouge en I - 1 depuis K - 2, pour le siège : 45
+de dégâts (41 restants) »). Une garde ne frappe une zone que depuis la sienne, une
+unité d'alerte jamais.
+
+Pas encore : compter qu'une cible sur une zone alliée sera réparée,
 concentrer plusieurs unités sur une même cible exprès (elles s'y retrouvent quand c'est
 la meilleure attaque à chaque fois), ni préférer une case d'attaque qui couvre ou
 cache.
@@ -1183,7 +1220,8 @@ Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, atta
 déplace à l'abri et capture, se fait réparer et se réapprovisionne (le génie va
 au-devant des unités à court), accourt quand on lui prend une zone, et se
 souvient d'un tour à l'autre, recrute (en comblant ses formations et ses garnisons), forme des
-formations qui se rallient et marchent au pas du plus lent, et concentre son feu ; son
+formations qui se rallient et marchent au pas du plus lent, concentre son feu, et
+assiège les zones ennemies qu'elle peut raser ; son
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
 formations de destruction entrent ensemble à portée de leur cible, toutes ses unités
 accourent quand son QG peut tomber (l'alerte rouge), et elle prend une posture

@@ -22,7 +22,9 @@
 //      qui peut capturer ce tour-ci capture plutôt, une garde ne frappe que
 //      depuis la zone qu'elle garde, ou l'un des ennemis qui la menacent, une
 //      unité appelée par une alerte, que les ennemis autour de la zone ;
-//      frapper le capteur d'une zone en alerte vaut plus ;
+//      frapper le capteur d'une zone en alerte vaut plus ; une zone ennemie
+//      ne se frappe que pour un siège de sa formation, pour la raser ce
+//      tour-ci ou pour achever une capture (ai/attack.js/zoneValue) ;
 //   2. les autres unités, dans l'ordre des affectations : chacune se déplace
 //      vers ses buts à l'abri, ou va se faire réparer ou se réapprovisionner
 //      (ai/move.js), puis capture ; les unités de soutien en dernier, à côté
@@ -40,14 +42,15 @@ import { distance } from "../core/combat.js";
 import { TUNING, withFactors } from "./tuning.js";
 import { effectsOf } from "./posture.js";
 import { temperFactors } from "./temper.js";
-import { moveUnit, captureZone, attackUnit, recruitUnit, writeNotes } from "../core/turn.js";
+import { moveUnit, captureZone, attackUnit, attackZone, recruitUnit, writeNotes } from "../core/turn.js";
 import { captureForecast } from "../core/capture.js";
 import { reachableCells } from "../core/movement.js";
 import { strikeTurns } from "./reach.js";
 import { unitValue } from "./forces.js";
 import { thinkOf } from "./journal.js";
 import { destinationOf } from "./move.js";
-import { bestAttack, alertBonus, strikeDamages, focusBonus } from "./attack.js";
+import { bestAttack, bestZoneAttack, zoneValue, alertBonus, strikeDamages, focusBonus } from "./attack.js";
+import { zoneWorth } from "./objectives.js";
 import { updateMemory } from "./memory.js";
 import { recruitTurn } from "./recruit.js";
 import { around } from "./assign.js";
@@ -68,6 +71,11 @@ import { around } from "./assign.js";
 //                                         attackUnit les dit, `focus` vrai
 //                                         si elle frappe pour achever la
 //                                         cible à plusieurs ;
+//   { kind: "zoneAttack", unit, zone, attack, why } : `unit` et `zone`
+//                                         telles qu'avant le tir, `attack`
+//                                         comme attackZone le dit, `why`
+//                                         le cas qui l'a permis
+//                                         (ai/attack.js/zoneValue) ;
 //   { kind: "capture", unit, zone, progress, threshold, complete } ;
 //   { kind: "recruit", zone, type, cost, need, needs, breakdown, unitId } et
 //   { kind: "save", zone, type, cost, funds, income, needs, breakdown } :
@@ -173,6 +181,10 @@ function playThought(state, content, rules, thought) {
   // retente pas sa chance ce tour-ci.
   const tried = new Set();
   const bonus = alertBonus(thought.objectives);
+  // Les unités d'une formation de siège (sa tête et ses escortes), et
+  // l'objectif qu'elles servent.
+  const sieges = new Map(plan.filter(({ objective, role }) => objective?.kind === "siege" && role !== "support").map(({ unit, objective }) => [unit.id, objective]));
+  const worthOf = (zone) => zoneWorth(content, zone);
   while (!over) {
     // Qui peut encore frapper, d'où, et quels dégâts sur chaque cible : de
     // quoi savoir quelles cibles s'achèvent à plusieurs (focusBonus).
@@ -188,9 +200,13 @@ function playThought(state, content, rules, thought) {
       strikers.map(({ unit, assignment, cells }) => [unit.id, strikeDamages(current, content, unit, cells, sight, allowedBy(assignment))])
     );
     let chosen = null;
+    const valueZone = zoneValue(current, content, sieges, worthOf);
     for (const { unit, assignment, cells } of strikers) {
       const option = bestAttack(current, content, unit, cells, sight, allowedBy(assignment), bonus, focusBonus(content, unit.id, damages));
       if (option !== null && (chosen === null || option.value > chosen.option.value)) chosen = { unit, option };
+      if (!TUNING.siege.play) continue;
+      const shot = bestZoneAttack(current, content, unit, cells, sight, valueZone, allowedBy(assignment));
+      if (shot !== null && (chosen === null || shot.value > chosen.option.value)) chosen = { unit, option: shot };
     }
     if (chosen === null) break;
     const { unit, option } = chosen;
@@ -198,6 +214,17 @@ function playThought(state, content, rules, thought) {
     if ((option.to.x !== unit.x || option.to.y !== unit.y) && !move(unit, option.to)) continue;
     if (over) break;
     const shooter = unitById(current, unit.id);
+    if (option.zone !== undefined) {
+      const result = attackZone(current, content, unit.id, option.zone.x, option.zone.y);
+      if (result.status !== "ok") {
+        actions.push({ kind: "refused", unit: shooter, gesture: "attackZone", status: result.status });
+        continue;
+      }
+      current = result.state;
+      actions.push({ kind: "zoneAttack", unit: shooter, zone: result.zone, attack: result.attack, why: option.why });
+      after(result);
+      continue;
+    }
     const result = attackUnit(current, content, unit.id, option.target.id);
     if (result.status !== "ok") {
       actions.push({ kind: "refused", unit: shooter, gesture: "attack", status: result.status });

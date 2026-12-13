@@ -81,6 +81,10 @@ jusqu'au tour 20 ou à la victoire : pour chaque tour de chaque faction, son jou
 ses gestes (`--brief` : les gestes seulement), puis le bilan (vainqueur, unités, zones
 et fonds de chacune).
 
+`--set chemin=valeur` pose un réglage de l'IA le temps du journal, comme pour le duel
+(répétable ; `--set weights.siege=2`) : pour lire ce que change un réglage, geste par
+geste.
+
 ## Le duel de l'IA : `node tools/ai-duel.js`
 
 Pour juger un réglage de l'IA (`ai/tuning.js`). Dans une partie où la même IA joue tous
