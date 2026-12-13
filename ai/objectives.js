@@ -360,32 +360,57 @@ export function sneakObjectives(content, view) {
       engaged = engaged || mine;
     }
     if (runner === null) continue;
-    const { unit } = runner;
-    const capture = Math.max(1, Math.ceil((captureThreshold(zone) - (runner.turns === 0 ? zone.capture : 0)) / unit.integrity));
-    // Ses arrêts : la dernière case de chaque tour de route, puis la zone,
-    // où il reste le temps de la prendre.
-    const path = pathTo(view.fields.get(unit.id), zone.x, zone.y);
-    const stops = path.filter((cell, i) => i === path.length - 1 || path[i + 1].turns !== cell.turns);
-    if (stops.length === 0) stops.push({ x: zone.x, y: zone.y, turns: 0 });
-    const last = stops.length - 1;
-    for (const [i, stop] of stops.entries()) {
-      const until = i === last ? stop.turns + capture - 1 : stop.turns;
-      const reaching = view.known
-        .map((enemy) => ({ enemy, turns: strikeTurns(content, view.fields.get(enemy.id), stop.x, stop.y, unit.type, view.factionId) }))
-        .filter(({ turns }) => turns <= Math.max(1, until));
-      stop.enemies = reaching.map(({ enemy }) => enemy);
-      stop.risk = reaching.reduce((sum, { enemy, turns }) => sum + (unitValue(content, enemy) * threatFactor(content, enemy.type, unit.type)) / Math.max(1, turns) ** TUNING.sneak.falloff, 0);
-    }
-    const risk = Math.max(...stops.map((stop) => stop.risk));
-    const value = unitValue(content, unit);
-    const safety = value + risk === 0 ? 1 : value / (value + risk);
-    const territory = depthOf(view, zone);
-    const foothold = footholdOf(content, view, zone, sides);
-    const route = 1 / (1 + TUNING.delay * Math.max(0, runner.turns - 1));
-    const score = (worth + foothold) * (1 - TUNING.territory * territory) * route * safety;
-    objectives.push({ kind: "sneak", x: zone.x, y: zone.y, zone, side, worth, foothold, territory, runner, engaged, capture, stops, risk, safety, score });
+    objectives.push({ kind: "sneak", engaged, ...quietCapture(content, view, zone, side, runner, sides) });
   }
   return objectives.sort(byScore);
+}
+
+// La prise d'une OCCASION par un capteur opportuniste (ai/assign.js : il
+// suit une formation qui avance, et s'en détache) : la zone `zone`, de côté
+// `side`, par `unit` à `turns` tours, notée comme une capture discrète
+// (quietCapture), à ceci près que ce qui l'intercepterait doit d'abord
+// passer mes unités autour : `cover`, la valeur de mes autres unités à 1
+// tour au plus de la zone (sur elle ou à côté), se retranche du risque.
+// -> { kind: "seize", cover, ... }.
+export function seizeOf(content, view, zone, side, unit, turns) {
+  const sides = new Map(view.zones.map((entry) => [entry.zone, entry.side]));
+  const cover = view.units
+    .filter((other) => other !== unit && turnsNear(view.fields.get(other.id), zone.x, zone.y) <= 1)
+    .reduce((sum, other) => sum + unitValue(content, other), 0);
+  return { kind: "seize", cover, ...quietCapture(content, view, zone, side, { unit, turns }, sides, cover) };
+}
+
+// Une capture sans escorte de `zone` (de côté `side`) par `runner`, {
+// unit, turns } : ses arrêts, son risque, sa sûreté et sa note
+// (sneakObjectives dit chacun). `sides` : le côté de chaque zone ; `cover`
+// ce qui se retranche du risque pour la sûreté (seizeOf), 0 sinon.
+function quietCapture(content, view, zone, side, runner, sides, cover = 0) {
+  const { unit } = runner;
+  const worth = zoneWorth(content, zone);
+  const capture = Math.max(1, Math.ceil((captureThreshold(zone) - (runner.turns === 0 ? zone.capture : 0)) / unit.integrity));
+  // Ses arrêts : la dernière case de chaque tour de route, puis la zone,
+  // où il reste le temps de la prendre.
+  const path = pathTo(view.fields.get(unit.id), zone.x, zone.y);
+  const stops = path.filter((cell, i) => i === path.length - 1 || path[i + 1].turns !== cell.turns);
+  if (stops.length === 0) stops.push({ x: zone.x, y: zone.y, turns: 0 });
+  const last = stops.length - 1;
+  for (const [i, stop] of stops.entries()) {
+    const until = i === last ? stop.turns + capture - 1 : stop.turns;
+    const reaching = view.known
+      .map((enemy) => ({ enemy, turns: strikeTurns(content, view.fields.get(enemy.id), stop.x, stop.y, unit.type, view.factionId) }))
+      .filter(({ turns }) => turns <= Math.max(1, until));
+    stop.enemies = reaching.map(({ enemy }) => enemy);
+    stop.risk = reaching.reduce((sum, { enemy, turns }) => sum + (unitValue(content, enemy) * threatFactor(content, enemy.type, unit.type)) / Math.max(1, turns) ** TUNING.sneak.falloff, 0);
+  }
+  const risk = Math.max(...stops.map((stop) => stop.risk));
+  const value = unitValue(content, unit);
+  const exposed = Math.max(0, risk - cover);
+  const safety = value + exposed === 0 ? 1 : value / (value + exposed);
+  const territory = depthOf(view, zone);
+  const foothold = footholdOf(content, view, zone, sides);
+  const route = 1 / (1 + TUNING.delay * Math.max(0, runner.turns - 1));
+  const score = (worth + foothold) * (1 - TUNING.territory * territory) * route * safety;
+  return { x: zone.x, y: zone.y, zone, side, worth, foothold, territory, runner, capture, stops, risk, safety, score };
 }
 
 // La tête de pont d'une zone (captureObjectives) : pour une zone neutre qui

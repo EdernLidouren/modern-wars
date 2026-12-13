@@ -373,6 +373,17 @@ export const TUNING = {
   //             l'ennemi que de moi ; les autres, la capture ordinaire les
   //             prend.
   sneak: { play: true, reach: 8, falloff: 1, safety: 0.5, keep: 0.25, max: 1, margin: 0.5 },
+  // Le CAPTEUR OPPORTUNISTE (ai/assign.js/planOf), idée de l'utilisateur :
+  // un capteur vital nulle part ailleurs suit une formation qui avance, et
+  // s'en détache pour prendre une zone que son avance a laissée sûre.
+  //   play   : le jouer ;
+  //   follow : les sortes de formations qu'il suit, en marche ;
+  //   leash  : les tours au plus jusqu'à la tête de celle qu'il suit ;
+  //   reach  : les tours au plus jusqu'à une occasion ;
+  //   safety : la sûreté qu'il faut pour la saisir (ai/objectives.js/
+  //            seizeOf, comme la capture discrète), keep pour continuer ;
+  //   max    : les opportunistes à la fois, au plus.
+  opportunist: { play: true, follow: ["destroy", "siege"], leash: 4, reach: 2, safety: 0.5, keep: 0.25, max: 2 },
   // Les postures (ai/posture.js), choisies à chaque tour d'après la
   // situation :
   //   force    : le nom d'une posture à tenir quoi qu'il arrive, ou null

@@ -15,7 +15,7 @@ import { playComputerTurns, aiJournal } from "../index.js";
 import { unitValue, threatLevel, dangersOf, groupsOf } from "../forces.js";
 import { reachField, turnsAt, turnsNear, strikeTurns, pathTo } from "../reach.js";
 import { perceive, depthOf } from "../perception.js";
-import { objectivesOf, zoneWorth, balance, siegeObjectives, siegeDamage, siegeFall, sneakObjectives } from "../objectives.js";
+import { objectivesOf, zoneWorth, balance, siegeObjectives, siegeDamage, siegeFall, sneakObjectives, seizeOf } from "../objectives.js";
 import { TUNING, withFactors } from "../tuning.js";
 import { postureOf, wantedPosture, sectorPostures, sectorObjectives, shiftOf, effectsOf } from "../posture.js";
 import { sectorsOf } from "../../core/sectors.js";
@@ -1411,6 +1411,46 @@ function checkLayers(run) {
     const played = sneakOnly(() => playFactionTurn(next, CONTENT, RULES));
     run("au tour : sur la ville, sa capture commencée", true, zoneAt(played.state, 6, 2).capture > 0);
     run("et il ne tire pas", false, played.actions.some((action) => action.kind === "attack" || action.kind === "zoneAttack"));
+  });
+
+  run.section("les objectifs : le capteur opportuniste", () => {
+    // Un tank léger rouge en (6, 1) va détruire l'infanterie bleue en
+    // (9, 0) ; une infanterie rouge plus loin. Rien d'autre ne la retient :
+    // ni capture ordinaire, ni garde, ni capture discrète.
+    const alone = (play) => patched(TUNING.weights, { capture: 0, defend: 0 }, () => noSneak(play));
+    const scene = (x, y) => warzone({ units: [{ type: "light_tank", faction: 1, x: 6, y: 1 }, { type: "infantry", faction: 1, x, y }] });
+    const roleOf = (thought) => thought.assignments.find((assignment) => assignment.unit.type === "infantry");
+    // En (0, 2), la ville neutre en (5, 0) est à 3 tours : trop loin pour
+    // une occasion ; elle suit le tank, autour de lui.
+    const behind = alone(() => thinkOf(scene(0, 2), CONTENT, "red", RULES));
+    const follower = roleOf(behind);
+    const destroy = behind.formations.find((formation) => formation.kind === "destroy");
+    run.same("loin de toute occasion : elle suit la formation de destruction", { role: "follow", follows: destroy.key }, { role: follower.role, follows: follower.follows });
+    run.same("autour de sa tête", around(behind.view, { x: 6, y: 1 }), follower.goals);
+    run("sans en être", false, destroy.members.some(({ unit }) => unit.type === "infantry"));
+    run("le journal le dit", true, journalLines(CONTENT, behind).some((line) => / : suit la formation de destruction vers .+, à l'affût d'une zone à prendre, /.test(line)));
+    // En (2, 2), la ville est à 2 tours : elle la saisit. L'infanterie bleue
+    // pourrait l'y frapper, mais le tank, à côté, la couvre.
+    const near = alone(() => thinkOf(scene(2, 2), CONTENT, "red", RULES));
+    const seizer = roleOf(near);
+    run.same("une occasion à 2 tours : elle la saisit", { role: "seize", goals: [{ x: 5, y: 0 }] }, { role: seizer.role, goals: seizer.goals });
+    run("le journal le dit", true, journalLines(CONTENT, near).some((line) => / : saisit l'occasion, .+ en .+, à 2 tours, sûreté 100 %\./.test(line)));
+    const city = near.view.zones.find(({ zone }) => zone.x === 5 && zone.y === 0);
+    const infantry = seizer.unit;
+    const covered = seizeOf(CONTENT, near.view, city.zone, city.side, infantry, 2);
+    run("le tank la couvre : sa valeur se retranche du risque", true, covered.cover > 0 && covered.risk > 0 && covered.safety === 1);
+    // Sans le tank, la même prise est exposée.
+    const bare = warzone({ units: [{ type: "infantry", faction: 1, x: 2, y: 2 }] });
+    const bareView = perceive(bare, CONTENT, "red");
+    const bareCity = bareView.zones.find(({ zone }) => zone.x === 5 && zone.y === 0);
+    const exposed = seizeOf(CONTENT, bareView, bareCity.zone, bareCity.side, bareView.units.find((unit) => unit.type === "infantry"), 2);
+    run("sans couverture : moins sûre", true, exposed.cover === 0 && exposed.safety < 1);
+    // Non joué : elle soutient.
+    const off = patched(TUNING.opportunist, { play: false }, () => alone(() => thinkOf(scene(0, 2), CONTENT, "red", RULES)));
+    run("non joué : ni suite ni occasion", false, ["follow", "seize"].includes(roleOf(off).role));
+    // Au tour : elle ne tire pas.
+    const played = alone(() => playFactionTurn(scene(2, 2), CONTENT, RULES));
+    run("au tour, elle ne tire pas", false, played.actions.some((action) => action.kind === "attack" && action.unit.type === "infantry"));
   });
 
   run.section("le recrutement : la vitesse des capteurs", () => {

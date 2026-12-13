@@ -54,7 +54,7 @@
 
 import { TUNING, withFactors } from "./tuning.js";
 import { turnsAt, turnsNear, strikeTurns, strikeClassTurns } from "./reach.js";
-import { siegeDamage } from "./objectives.js";
+import { siegeDamage, seizeOf, zoneWorth } from "./objectives.js";
 import { unitValue, canDamage, groupsOf } from "./forces.js";
 import { distance } from "../core/combat.js";
 import { WEAPON_SLOTS } from "../core/content.js";
@@ -242,6 +242,80 @@ export function planOf(content, view, objectives) {
   formations.push(...[...led.values()].sort((a, b) => a.rank - b.rank));
   formations.sort((a, b) => a.rank - b.rank);
   for (const formation of formations) if (formation.kind !== "red") settle(content, view, formation, assignments);
+
+  // 1 bis. LES OPPORTUNISTES (TUNING.opportunist) : au plus `max` capteurs
+  // vitaux nulle part ailleurs, les moins précieux d'abord : ceux restés
+  // libres, et ceux qui mènent SEULS une capture au-delà de TUNING.horizon
+  // tours (ces expéditions changent de cible presque à chaque tour et
+  // meurent en route : doc/ai.md/"Ce qu'il lui manque") ; leur formation
+  // est défaite s'ils trouvent mieux. Chacun
+  // saisit l'occasion qu'il tenait au tour précédent, si elle reste assez
+  // sûre ; sinon la meilleure zone neutre ou ennemie (pas un QG) à `reach`
+  // tours, assez sûre et que rien d'autre ne vise ; sinon il suit la
+  // formation qui avance la plus proche (en marche ou sans attendre ; sa
+  // tête à `leash` tours au plus),
+  // sans en être : il reste derrière elle, prêt. Ni l'un ni l'autre ne se
+  // bat (ai/turn.js) : il est là pour prendre.
+  if (TUNING.opportunist.play) {
+    const { follow, leash, reach, safety, keep, max } = TUNING.opportunist;
+    // Les zones déjà visées : en douce, ou par une capture dont la tête est
+    // à TUNING.horizon tours au plus (une expédition lointaine n'en prive
+    // pas l'opportuniste : il y sera avant elle).
+    const near = (formation) => assignments.find((assignment) => assignment.unit === formation.members[0].unit).turns <= TUNING.horizon;
+    const aimed = new Set([...sneaked, ...formations.filter((formation) => formation.kind === "capture" && near(formation)).map((formation) => formation.objective.zone)]);
+    const moving = formations.filter((formation) => follow.includes(formation.kind) && formation.state !== "gather");
+    const seizable = view.zones.filter(({ zone, side }) => (side === "neutral" || side === "enemy") && !content.zones[zone.type].headquarters && zoneWorth(content, zone) > 0);
+    // Les expéditions lointaines : unité -> sa formation.
+    const far = new Map(
+      formations
+        .filter((formation) => formation.kind === "capture" && formation.members.length === 1)
+        .map((formation) => [formation.members[0].unit, formation])
+        .filter(([unit]) => assignments.find((assignment) => assignment.unit === unit).turns > TUNING.horizon)
+    );
+    const candidates = [...free, ...far.keys()]
+      .filter((unit) => content.units[unit.type].capture && !vital.has(unit))
+      .sort((a, b) => unitValue(content, a) - unitValue(content, b) || a.id - b.id);
+    // Celui qui menait une expédition la quitte : sa formation disparaît.
+    const release = (unit) => {
+      free.delete(unit);
+      const formation = far.get(unit);
+      if (formation === undefined) return;
+      formations.splice(formations.indexOf(formation), 1);
+      assignments.splice(assignments.findIndex((assignment) => assignment.unit === unit), 1);
+    };
+    let opportunists = 0;
+    for (const unit of candidates) {
+      if (opportunists >= max) break;
+      const seizeAt = ({ zone, side }) => seizeOf(content, view, zone, side, unit, turnsAt(field(unit), zone.x, zone.y));
+      const held = seizable.find(({ zone }) => previous[unit.id] === `seize:${zone.x},${zone.y}` && !aimed.has(zone));
+      const kept = held === undefined || turnsAt(field(unit), held.zone.x, held.zone.y) === Infinity ? null : seizeAt(held);
+      let chance = kept !== null && kept.safety >= keep ? kept : null;
+      if (chance === null) {
+        for (const entry of seizable) {
+          if (aimed.has(entry.zone) || turnsAt(field(unit), entry.zone.x, entry.zone.y) > reach) continue;
+          const option = seizeAt(entry);
+          if (option.safety >= safety && (chance === null || option.score > chance.score)) chance = option;
+        }
+      }
+      if (chance !== null) {
+        release(unit);
+        aimed.add(chance.zone);
+        opportunists += 1;
+        assignments.push({ unit, role: "seize", objective: chance, goals: [{ x: chance.x, y: chance.y }], turns: chance.runner.turns, formation: null });
+        continue;
+      }
+      let followed = null;
+      for (const formation of moving) {
+        const lead = formation.members[0].unit;
+        const turns = turnsNear(field(unit), lead.x, lead.y);
+        if (turns <= leash && (followed === null || turns < followed.turns)) followed = { formation, lead, turns };
+      }
+      if (followed === null) continue;
+      release(unit);
+      opportunists += 1;
+      assignments.push({ unit, role: "follow", objective: followed.formation.objective, goals: around(view, followed.lead), turns: followed.turns, formation: null, follows: followed.formation.key });
+    }
+  }
 
   // Une unité rejoint une formation, à sa place.
   function join(formation, unit, role, turns) {

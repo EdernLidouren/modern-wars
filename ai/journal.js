@@ -162,10 +162,17 @@ export function journalLines(content, thought, names = {}) {
 
   if (assignments.length > 0) {
     lines.push("Affectations, dans l'ordre où elles jouent :");
-    for (const { unit, role, objective, turns, goals, patrol, target } of assignments) {
+    for (const { unit, role, objective, turns, goals, patrol, target, follows } of assignments) {
       if (role === "idle") lines.push(`- ${unitAt(unit)} : aucun objectif à sa portée.`);
       else if (role === "resupply") lines.push(`- ${unitAt(unit)} : à sec, va se réapprovisionner en ${goals.map(at).join(", ")}, ${turnsText(turns)}.`);
-      else if (role === "supply") lines.push(`- ${unitAt(unit)} : soutien de ${unitAt(view.units.find((other) => other.id === target) ?? view.allies.find((other) => other.id === target))}, ${turnsText(turns)}.`);
+      else if (role === "seize") {
+        const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
+        lines.push(`- ${unitAt(unit)} : saisit l'occasion, ${name.zone(objective.zone)} en ${at(objective)}, ${turnsText(turns)}, sûreté ${percent(objective.safety)}${kept}.`);
+      } else if (role === "follow") {
+        const formation = formations.find((other) => other.key === follows);
+        const near = turns === 0 ? "à côté de sa tête" : `${turnsText(turns)} de sa tête`;
+        lines.push(`- ${unitAt(unit)} : suit la formation de ${KINDS[formation.kind].toLowerCase()} vers ${targetText(formation.objective, name, at)}, à l'affût d'une zone à prendre, ${near}.`);
+      } else if (role === "supply") lines.push(`- ${unitAt(unit)} : soutien de ${unitAt(view.units.find((other) => other.id === target) ?? view.allies.find((other) => other.id === target))}, ${turnsText(turns)}.`);
       else {
         const kept = view.memory.assignments[unit.id] === objectiveKey(objective) ? ", maintenu" : "";
         const post = patrol ? ` en patrouille, poste en ${at(goals[0])}` : "";

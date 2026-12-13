@@ -360,6 +360,39 @@ voit loin).
   zones ennemies que rien d'autre ne prenait (pic royal 2 au lieu de 1, mondialisation
   1 au lieu de 0) : « sur un malentendu », peu souvent.
 
+- **Le capteur opportuniste** (`opportunist`, `ai/assign.js`/`planOf`), idée de
+  l'utilisateur : un capteur vital nulle part ailleurs suit une formation qui avance, et
+  s'en détache pour prendre une zone que son avance a laissée sûre. Il n'est pas un
+  objectif : après les têtes et les escortes, au plus `opportunist.max` capteurs (2),
+  les moins précieux d'abord, parmi ceux restés libres et ceux qui menaient **seuls**
+  une capture au-delà de `horizon` tours (les expéditions du diagnostic, « Ce qu'il lui
+  manque » : leur formation est défaite s'ils trouvent mieux). Chacun, dans l'ordre :
+  - **saisit l'occasion** (rôle `seize`) qu'il tenait au tour précédent, si sa sûreté
+    reste d'au moins `keep` (25 %) ; sinon la mieux notée des zones neutres ou ennemies
+    (pas un QG) à `reach` tours (2), sûre d'au moins `safety` (50 %), que ni une
+    capture discrète ni une capture menée de près ne vise. La prise se note comme une
+    capture discrète (`ai/objectives.js`/`seizeOf`), à ceci près que mes autres unités
+    à 1 tour de la zone la **couvrent** : leur valeur (`cover`) se retranche du risque.
+    Sans elle, aucune occasion ne passait : derrière une formation, la zone est au
+    front, et sa sûreté ne dépassait pas 23 % ;
+  - sinon **suit** (rôle `follow`) la formation de `opportunist.follow` (destruction,
+    siège) qui avance la plus proche, sa tête à `leash` tours au plus (4) : ses buts
+    sont les cases autour de la tête, sans être de la formation (sa force ne compte
+    pas).
+
+  Ni l'un ni l'autre ne tire (`ai/turn.js`) : il est là pour prendre. Avant que
+  l'expédition lointaine ne compte, aucun capteur n'était libre après les têtes : sur
+  mondialisation, de 40 tours dans le brouillard, tous menaient une capture, une garde
+  ou une destruction.
+
+  En duel contre `opportunist.play` à `false` (72 parties) : **neutre, un peu
+  favorable**, 4 victoires contre 5, la plus grosse armée 35 fois contre 26, zones
+  1 001 contre 984 (sans brouillard 486 contre 496, dans le brouillard 515 contre 488 ;
+  mondialisation 321 contre 290). Sur quatre parties de 40 tours dans le brouillard,
+  de 10 à 101 tours de suite par partie, mais peu d'occasions saisies (6 sur pic royal,
+  dont 2 zones ennemies prises, 1 sur mondialisation, aucune aux cols ni sur la
+  plaine) : le front avance peu, et laisse peu de zones derrière lui.
+
   Sur huit parties de 40 tours (pic royal, mondialisation, les cols, la plaine), parmi
   ces cinq : **sans brouillard**, une zone ennemie n'est sûre à plus de moitié que
   pour une ruée sur un QG aux tours 2 et 3, quand l'ennemi n'a que des grenadiers ;
