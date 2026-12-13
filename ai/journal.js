@@ -13,7 +13,7 @@ import { dangersOf, forceSummary } from "./forces.js";
 import { planOf, isGarrison } from "./assign.js";
 import { readMemory, objectiveKey } from "./memory.js";
 import { siegeObjectives, sneakObjectives } from "./objectives.js";
-import { frontsOf, frontsView } from "./fronts.js";
+import { frontsOf, frontsView, axisOf } from "./fronts.js";
 import { unitValue } from "./forces.js";
 import { AXES, temperOf, temperFactors } from "./temper.js";
 
@@ -42,7 +42,9 @@ const FAMILIES = { land: "terrestre", air: "aérienne", sea: "navale" };
 //    seulement, encore hors des objectifs ; `fronts` : chacun de ses
 //    secteurs engagés, tenu ou non, et son surplus (ai/fronts.js/
 //    frontsView), d'après sa mémoire et son journal du moment (les tours des
-//    autres depuis le sien), pour le journal seulement.
+//    autres depuis le sien), pour le journal seulement ; `axis` : le
+//    secteur où pousser, et les autres candidats (ai/fronts.js/axisOf), de
+//    même.
 export function thinkOf(state, content, factionId, rules) {
   // Le tempérament pèse sur tout, les seuils des postures compris ; le tour
   // joué le repose pour ses gestes (ai/turn.js).
@@ -61,6 +63,7 @@ function thinkUnder(state, content, factionId, rules) {
   return withFactors(effectsOf(posture), () => {
     const objectives = sectorObjectives(content, view, posture, sectors);
     const { formations, assignments } = planOf(content, view, objectives);
+    const fronts = frontsView(content, view, sectors, objectives, assignments, frontsOf(content, view.memory.fronts, state.journals?.[factionId] ?? [], factionId, view.sectors.at, view.turn));
     return {
       view,
       posture,
@@ -69,7 +72,8 @@ function thinkUnder(state, content, factionId, rules) {
       objectives,
       sieges: siegeObjectives(content, view),
       sneaks: sneakObjectives(content, view),
-      fronts: frontsView(content, view, sectors, objectives, assignments, frontsOf(content, view.memory.fronts, state.journals?.[factionId] ?? [], factionId, view.sectors.at, view.turn)),
+      fronts,
+      axis: axisOf(content, view, fronts),
       formations,
       assignments,
     };
@@ -130,6 +134,7 @@ export function journalLines(content, thought, names = {}) {
     lines.push("Fronts, sans effet encore :");
     for (const front of fronts) lines.push(frontText(front, name, content));
   }
+  if (thought.axis !== undefined && fronts.some((front) => front.surplus.length > 0)) lines.push(...axisLines(thought.axis, name, view.turn));
 
   if (dangers.length === 0) lines.push(`Craintes : aucune de mes unités n'est à portée ennemie d'ici ${TUNING.horizon} tours.`);
   else {
@@ -318,6 +323,22 @@ function frontText(front, name, content) {
   const value = front.surplus.reduce((sum, unit) => sum + unitValue(content, unit), 0);
   const surplus = front.surplus.length === 0 ? "aucun surplus" : `surplus ${front.surplus.map((unit) => name.unit(unit)).join(", ")} (valeur ${number(value)})`;
   return `${head} : tenu ; ${signs} ; ${surplus}.`;
+}
+
+// Les lignes de l'axe (ai/fronts.js/axisOf) : le secteur où pousser, ce
+// qu'on y gagne, ce qui le défend, ce que j'y amène ; puis les autres
+// candidats, au plus AXES_SHOWN.
+const AXES_SHOWN = 2;
+function axisLines({ axis, candidates }, name, turn) {
+  const where = ({ sector }) => `secteur en ${name.cell(sector.anchors[0].x, sector.anchors[0].y)} (${name.zone(sector.anchors[0])})`;
+  const figures = (candidate) =>
+    `à gagner ${number(candidate.gain)}, défense ${number(candidate.defense)}, j'y amène ${number(candidate.mass)}, ma part ${percent(candidate.share)}, ${candidate.ready ? "assez pour y aller" : "pas assez pour y aller"} ; note ${number(candidate.score)}`;
+  if (axis === null) return ["Axe, sans effet encore : aucun, mon surplus n'atteint aucune zone ennemie."];
+  const age = axis.since === turn ? "depuis ce tour" : `depuis le tour ${axis.since}`;
+  const lines = [`Axe, sans effet encore : ${where(axis)}, ${age} : ${figures(axis)}. Surplus qui peut y venir : ${axis.units.map((unit) => name.unit(unit)).join(", ")}.`];
+  const others = candidates.filter((candidate) => candidate.sector !== axis.sector).slice(0, AXES_SHOWN);
+  if (others.length > 0) lines.push(`Autres axes : ${others.map((candidate) => `${where(candidate)}, ${figures(candidate)}`).join(" ; ")}.`);
+  return lines;
 }
 
 // Les captures discrètes que dit le journal, au plus.

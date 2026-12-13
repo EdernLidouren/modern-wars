@@ -29,7 +29,7 @@ import { playFactionTurn } from "../turn.js";
 import { bestAttack, alertBonus, strikeDamages, focusBonus, zoneValue } from "../attack.js";
 import { readMemory, updateMemory, emptyMemory, objectiveKey, MEMORY_VERSION } from "../memory.js";
 import { thinkOf, journalLines, actionLines } from "../journal.js";
-import { frontsOf, frontsView } from "../fronts.js";
+import { frontsOf, frontsView, axisOf } from "../fronts.js";
 import { gameFromMap } from "../../core/setup.js";
 import { validateGameState } from "../../core/game.js";
 import { endTurn, writeNotes } from "../../core/turn.js";
@@ -1512,6 +1512,47 @@ function checkLayers(run) {
     run("le carnet garde ses fronts", true, typeof memory.fronts === "object" && memory.version === MEMORY_VERSION);
     const broken = { ...played.state, notes: { ...played.state.notes, red: { ...played.state.notes.red, fronts: { "0,1": { hit: "hier", log: [] } } } } };
     run.same("un front abîmé : le carnet est oublié", emptyMemory(), readMemory(broken, CONTENT, "red"));
+  });
+
+  run.section("l'axe", () => {
+    // Une plaine de 24 sur 3 : le QG rouge à gauche ; à droite le QG bleu,
+    // une ville bleue et une ville rouge au milieu, un même secteur ; un
+    // char léger rouge au milieu, une infanterie bleue près de son QG.
+    const plain = (units = []) =>
+      gameFromMap(
+        {
+          terrain: Array.from({ length: 3 }, () => Array(24).fill("plain")),
+          factions: [{}, {}],
+          units: [{ type: "infantry", faction: 2, x: 23, y: 0 }, { type: "light_tank", faction: 1, x: 12, y: 1 }, ...units],
+          zones: [{ type: "headquarters", x: 0, y: 1, faction: 1 }, { type: "headquarters", x: 23, y: 1, faction: 2 }, { type: "city", x: 12, y: 0, faction: 2 }, { type: "city", x: 12, y: 2, faction: 1 }],
+        },
+        CONTENT,
+        { factions: [{ color: "red", controller: "computer", team: null }, { color: "blue", controller: "human", team: null }], fog: false, baseIncome: 100 }
+      );
+    const axisIn = (state, memory = null) => {
+      const view = perceive(state, CONTENT, "red");
+      const tank = view.units.find((unit) => unit.type === "light_tank");
+      return axisOf(CONTENT, { ...view, memory: { ...view.memory, axis: memory } }, [{ surplus: [tank] }, { surplus: [] }]);
+    };
+    const empty = axisOf(CONTENT, perceive(plain(), CONTENT, "red"), [{ surplus: [] }]);
+    run.same("sans surplus, aucun axe", { axis: null, candidates: [] }, empty);
+    const { axis } = axisIn(plain());
+    const blueHome = perceive(plain(), CONTENT, "red").sectors.at(23, 1);
+    const worth = zoneWorth(CONTENT, zoneAt(plain(), 23, 1)) + zoneWorth(CONTENT, zoneAt(plain(), 12, 0));
+    run.same(
+      "le secteur bleu : ses zones bleues à gagner, l'infanterie bleue en défense, le char rassemblé, prêt, depuis ce tour",
+      { key: blueHome.key, gain: worth, defense: 150, mass: 700, ready: true, since: 1 },
+      { key: axis.sector.key, gain: axis.gain, defense: axis.defense, mass: axis.mass, ready: axis.ready, since: axis.since }
+    );
+    run("sa note : le gain, à ma part", true, Math.abs(axis.score - (worth * 700) / 850) < 1e-9);
+    run.same("le même axe au tour d'avant : il garde sa date", 1, axisIn({ ...plain(), turn: 5 }, { key: blueHome.key, since: 1 }).axis.since);
+    run.same("un autre axe au tour d'avant, plus candidat : celui-ci, depuis ce tour", 5, axisIn({ ...plain(), turn: 5 }, { key: "0,1", since: 1 }).axis.since);
+    const heavy = axisIn(plain([{ type: "heavy_tank", faction: 2, x: 22, y: 0 }, { type: "heavy_tank", faction: 2, x: 22, y: 2 }])).axis;
+    run.same("deux tanks lourds bleus chez eux : pas assez pour y aller", false, heavy.ready);
+    // Au carnet : l'axe du tour, gardé un tour sans surplus.
+    const memory = updateMemory(plain(), CONTENT, "red", emptyMemory(), null, null, null, null, null, axis);
+    run.same("le carnet note l'axe", { key: blueHome.key, since: 1 }, memory.axis);
+    run.same("sans axe ce tour-ci, il le garde", memory.axis, updateMemory(plain(), CONTENT, "red", memory, null, null, null, null, null, null).axis);
   });
 
   run.section("le recrutement : la vitesse des capteurs", () => {

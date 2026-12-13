@@ -18,7 +18,10 @@
 //                 { <clé de secteur>: { name, since } } (core/sectors.js) ;
 //   fronts      : le calme et l'échange de chaque secteur, tirés de son
 //                 journal (ai/fronts.js/frontsOf), { <clé de secteur>: {
-//                 hit, log: [{ turn, dealt, taken }] } }.
+//                 hit, log: [{ turn, dealt, taken }] } } ;
+//   axis        : son axe au tour précédent et depuis quand elle le tient,
+//                 { key, since } (la clé de son secteur), ou null
+//                 (ai/fronts.js/axisOf).
 // Rien que ce que la faction a vu : la mémoire ne lit jamais une unité
 // qu'elle ne voit pas.
 
@@ -33,12 +36,13 @@ import { areAllied, isPlainObject } from "../core/game.js";
 //   2 : le ralliement des formations ;
 //   3 : la posture ;
 //   4 : la posture de chaque secteur ;
-//   5 : les fronts.
-export const MEMORY_VERSION = 5;
+//   5 : les fronts ;
+//   6 : l'axe.
+export const MEMORY_VERSION = 6;
 
 // Une mémoire vide.
 export function emptyMemory() {
-  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {}, posture: null, sectors: {}, fronts: {} };
+  return { version: MEMORY_VERSION, enemies: {}, assignments: {}, formations: {}, posture: null, sectors: {}, fronts: {}, axis: null };
 }
 
 // La mémoire de `factionId` dans `state`, relue de son carnet : vide s'il
@@ -70,6 +74,7 @@ function isValidMemory(state, content, notes) {
   const isEntry = (entry) => isPlainObject(entry) && integer(entry.turn, 1, state.turn) && amount(entry.dealt) && amount(entry.taken);
   const isFront = (front) => isPlainObject(front) && (front.hit === null || integer(front.hit, 1, state.turn)) && Array.isArray(front.log) && front.log.every(isEntry);
   if (!Object.entries(notes.fronts).every(([key, front]) => /^\d+,\d+$/.test(key) && isFront(front))) return false;
+  if (notes.axis !== null && !(isPlainObject(notes.axis) && typeof notes.axis.key === "string" && /^\d+,\d+$/.test(notes.axis.key) && integer(notes.axis.since, 1, state.turn))) return false;
   return Object.entries(notes.assignments).every(([id, key]) => /^\d+$/.test(id) && typeof key === "string");
 }
 
@@ -89,7 +94,10 @@ function isValidMemory(state, content, notes) {
 // journal (ai/fronts.js/frontsOf), null pour garder ceux notés. Appelée en
 // fin de tour : son journal raconte alors les tours des autres depuis le
 // sien, puis le sien, chaque évènement une seule fois d'un tour à l'autre.
-export function updateMemory(state, content, factionId, memory, assignments = null, formations = null, posture = null, sectors = null, at = null) {
+// `axis` : celui du tour (ai/fronts.js/axisOf, son `axis`) ; null (aucun
+// ce tour-ci, faute de surplus) ou undefined gardent celui noté, qui ne
+// revient que s'il est encore candidat.
+export function updateMemory(state, content, factionId, memory, assignments = null, formations = null, posture = null, sectors = null, at = null, axis = undefined) {
   const enemies = {};
   const seen = visibleUnits(state, content, factionId).filter((unit) => !areAllied(state, unit.faction, factionId));
   const seenIds = new Set(seen.map((unit) => String(unit.id)));
@@ -115,7 +123,8 @@ export function updateMemory(state, content, factionId, memory, assignments = nu
       ? memory.sectors
       : Object.fromEntries(sectors.filter((entry) => !entry.inherited).map((entry) => [entry.sector.key, { name: entry.name, since: entry.since }]));
   const battles = at === null ? memory.fronts : frontsOf(content, memory.fronts, state.journals?.[factionId] ?? [], factionId, at, state.turn);
-  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance, sectors: fronts, fronts: battles };
+  const push = axis === undefined || axis === null ? memory.axis : { key: axis.sector.key, since: axis.since };
+  return { version: MEMORY_VERSION, enemies: sortedById(enemies), assignments: kept, formations: rallies, posture: stance, sectors: fronts, fronts: battles, axis: push };
 }
 
 // Les ennemis retenus sans être vus : des unités FANTÔMES, telles qu'au

@@ -378,6 +378,12 @@ export const TUNING = {
   // que mes échanges n'y sont pas sous `exchange` (ce que j'inflige sur ce
   // que je perds, sur les `window` derniers tours). Au journal seulement.
   front: { window: 5, calm: 3, exchange: 1 },
+  // L'AXE (ai/fronts.js/axisOf) : le secteur ennemi où pousser, que le
+  // surplus des secteurs tenus atteint d'ici `reach` tours ; `ratio` : ce
+  // qu'il faut y amener, en fois sa défense, pour y aller ; `keep` : l'axe
+  // du tour précédent reste tant que sa note fait au moins cette part de la
+  // meilleure. Au journal seulement.
+  axis: { reach: 6, ratio: 1.5, keep: 0.8 },
   // Le CAPTEUR OPPORTUNISTE (ai/assign.js/planOf), idée de l'utilisateur :
   // un capteur vital nulle part ailleurs suit une formation qui avance, et
   // s'en détache pour prendre une zone que son avance a laissée sûre.

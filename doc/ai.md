@@ -111,6 +111,9 @@ Ce qu'elle retient :
   en fin de tour (`ai/fronts.js`/`frontsOf`) : il raconte alors les tours des autres
   depuis le sien, puis le sien, chaque évènement une seule fois d'un tour à l'autre.
   Ajoutés en version 5.
+- **Son axe** : le secteur où elle voulait pousser au tour précédent, et depuis quand
+  (`doc/ai.md`/"Les fronts"). Gardé un tour où elle n'a pas de surplus. Ajouté en
+  version 6.
 
 Une faction au clavier n'a pas de carnet : le journal du mode debug la montre sans
 mémoire.
@@ -600,6 +603,47 @@ d'une menace. Le surplus est fait sur les grandes cartes : sur mondialisation, 1
 147 secteurs tenus en ont un, 470 de valeur en moyenne, surtout l'infanterie du
 recrutement minimal ; aux cols 78 sur 88. Sur pic royal, dense, presque jamais (2 sur
 63). Le calcul ne change aucun geste et ne coûte rien de mesurable.
+
+### L'axe
+
+`ai/fronts.js`/`axisOf`, au journal seulement : le secteur où pousser, choisi depuis
+les secteurs tenus. Les candidats : chaque secteur où l'ennemi a une zone, que le
+surplus peut atteindre d'ici `axis.reach` tours (6). Pour chacun, ce qu'on y gagne (la
+valeur de ses zones ennemies), ce qui le défend (la valeur de la force ennemie connue
+à `horizon` tours de ses zones), et ce que j'y aurais une fois rassemblé (la valeur de
+mes unités déjà à portée, plus le surplus qui peut venir) ; il est **prêt** quand ce
+que j'y amène fait `axis.ratio` fois (1,5) sa défense. Sa note : le gain, à ma part des
+forces. L'axe : d'abord un candidat prêt, puis le mieux noté. Classés par la note
+seule, un QG ennemi (3 400 à gagner) l'emportait toujours, imprenable ou non ; un
+joueur pousse là où il peut passer. L'axe du tour précédent, noté dans la mémoire,
+reste tant qu'il est aussi prêt que le meilleur et que sa note en fait `axis.keep`
+(80 %) : elle ne change pas de cible à chaque tour.
+
+Le journal le dit sous les fronts, quand un secteur tenu a un surplus :
+
+> Axe, sans effet encore : secteur en W - 8 (base neutre), depuis ce tour : à gagner
+> 2 500, défense 0, j'y amène 1 300, ma part 100 %, assez pour y aller ; note 2 500.
+> Surplus qui peut y venir : tank léger rouge 1, artillerie rouge 1.
+
+suivi des deux autres candidats les mieux classés.
+
+Ce qu'on y lit, sur huit parties de 40 tours (une ligne d'axe par tour où il y en a
+un) :
+
+| Carte | Axes, sans brouillard | dont prêts | Axes, avec | dont prêts |
+|---|---|---|---|---|
+| Mondialisation | 96 | 3 | 127 | 97 |
+| Les cols | 48 | 0 | 46 | 31 |
+| Pic royal | 2 | 0 | 9 | 9 |
+| La plaine | 4 | 0 | 10 | 10 |
+
+L'axe tient sa cible : une dizaine de changements sur une centaine de tours.
+**Sans brouillard, il n'est presque jamais prêt** : même rassemblé en entier, le
+surplus n'atteint qu'un tiers environ de la force autour de la cible (ma part moyenne
+30 %, 46 % sur la plaine). Le surplus d'un secteur calme ne suffit pas à percer entre
+deux IA miroirs ; la poussée devra prendre plus que lui (« Ce qu'il lui manque »).
+**Avec brouillard, il l'est souvent**, mais parce que la défense ne se voit pas (ma
+part moyenne 72 à 90 %) : c'est là que la menace fantôme servirait.
 
 ## Les formations
 
@@ -1379,7 +1423,12 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   l'ennemi qu'elle ne voit pas ne compte pas. Aucun mélange de signes n'annonce une
   prise : les zones ennemies prises sont trop rares (deux ou trois par partie). La
   supériorité locale ne viendra donc pas d'elle-même : il faudra la CRÉER, en
-  rassemblant le surplus des secteurs tenus sur un axe.
+  rassemblant le surplus des secteurs tenus sur un axe. Les fronts et l'axe, au
+  journal (« Les fronts »), montrent que ce surplus seul n'y suffit pas : rassemblé
+  en entier, il ne fait qu'un tiers environ de la force autour de la cible. Pousser
+  demandera de prendre aussi sur ce qui n'est pas du surplus (des gardes de secteurs
+  tenus, des unités d'un front calme), de laisser grossir le surplus quelques tours
+  (le recrutement minimal l'alimente), ou de viser plus petit qu'un secteur.
 - **Une menace fantôme dans le brouillard** (idée de l'utilisateur, si besoin) :
   l'ennemi qu'elle ne voit pas ne compte pas, et elle se croit seule (la couverture
   paraît au vert dans 30 à 41 % des relevés, contre 1 % sans brouillard). Une menace
