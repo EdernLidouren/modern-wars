@@ -188,6 +188,10 @@ export function actionLines(actions, names = {}) {
     holds ? `, pour la garnison en ${name.cell(holds.x, holds.y)}` : fills ? `, pour la formation ${OF_KIND[fills.kind]} en ${name.cell(fills.x, fills.y)}` : "";
   for (const action of actions) {
     const where = action.zone ? `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}` : "";
+    if (action.kind === "recruit" && action.floor) {
+      lines.push(`- ${where} recrute ${name.type(action.type)} pour ${number(action.cost)}, le minimum, faute d'autre recrue ici ce tour-ci.`);
+      continue;
+    }
     if (action.kind === "recruit") {
       lines.push(`- ${where} recrute ${name.type(action.type)} pour ${number(action.cost)}${fillsText(action.fills, action.holds)} (besoins : ${needsText(action.needs)}).`);
       continue;

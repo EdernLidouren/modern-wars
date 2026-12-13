@@ -467,7 +467,48 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     } else if (hole !== null) hole.gap -= content.units[chosen.type].cost / hole.wanted;
     actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, breakdown: needs, unitId: result.unitId });
   }
+  // LE MINIMUM (TUNING.recruit.floor) : une zone qui n'a rien recruté ce
+  // tour-ci, qu'elle épargne ou que rien n'y soit assez voulu, recrute au
+  // moins l'unité qui capture la moins chère (l'infanterie en base). Ce
+  // surplus, bon marché, n'est vital nulle part : il nourrit les captures
+  // discrètes (ai/objectives.js/sneakObjectives), et ce qu'un joueur ferait
+  // toujours. "patient" : seulement s'il ne retarde pas l'épargne du tour ni
+  // n'entame la réserve ; "always" : même alors ; null : jamais.
+  const { floor } = TUNING.recruit;
+  if (floor !== null) {
+    const saving = actions.find((action) => action.kind === "save") ?? null;
+    for (const zone of open) {
+      const offer = recruitOptions(current, content, zone.x, zone.y);
+      if (offer.status !== "ok") continue;
+      const cheapest = offer.options
+        .filter(({ type, affordable }) => affordable && content.units[type].capture && reachesSomething(current, content, view, zone, type, rules, reaches))
+        .sort((a, b) => a.cost - b.cost)[0];
+      if (cheapest === undefined) continue;
+      const funds = current.factions.find((faction) => faction.id === view.factionId).funds;
+      if (floor === "patient") {
+        if (saving !== null && delaysSaving(saving.cost, funds, cheapest.cost, income)) continue;
+        if (wish !== null && wish !== undefined && funds - cheapest.cost < wish.amount) continue;
+      }
+      const result = recruitAt(current, zone, cheapest.type);
+      if (result.status !== "ok") {
+        actions.push({ kind: "refused", gesture: "recruit", zone, type: cheapest.type, status: result.status });
+        continue;
+      }
+      current = result.state;
+      actions.push({ kind: "recruit", floor: true, zone, type: cheapest.type, cost: cheapest.cost, need: null, needs: [], fills: null, holds: null, breakdown: null, unitId: result.unitId });
+    }
+  }
   return { state: current, actions };
+}
+
+// Dépenser `cost` sur `funds` retarde-t-il l'achat épargné, à `target`,
+// d'un tour de revenu `income` au moins ? (Le minimum patient,
+// TUNING.recruit.floor.)
+export function delaysSaving(target, funds, cost, income) {
+  // Sans revenu, toute dépense qui fait manquer de quoi l'acheter le retarde.
+  if (income <= 0) return cost > 0 && target - funds + cost > 0;
+  const turnsFor = (missing) => (missing <= 0 ? 0 : Math.ceil(missing / income));
+  return turnsFor(target - funds + cost) > turnsFor(target - funds);
 }
 
 // La réserve d'un tour (TUNING.recruit.reserve), d'après le premier

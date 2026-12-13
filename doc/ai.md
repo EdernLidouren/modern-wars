@@ -1018,6 +1018,26 @@ pour eux :
   une unité précieuse à l'abri, un bombardier vaut moins pour elle que trois
   hélicoptères.
 
+**Le minimum** (`recruit.floor`, idée de l'utilisateur). Après les recrues du tour,
+chaque zone qui n'a rien recruté, parce qu'elle épargne ou que rien n'y est assez voulu,
+recrute au moins l'unité qui capture la moins chère qu'elle offre (l'infanterie en base,
+150) : c'est le geste minimal d'un joueur. Ce surplus bon marché n'est vital nulle part,
+et nourrit les captures discrètes. `"always"` : toujours ; `"patient"` : seulement s'il
+ne retarde pas d'un tour l'achat épargné (`delaysSaving`) ni n'entame la réserve ;
+`null` : jamais. Le journal le dit : « recrute infanterie pour 150, le minimum, faute
+d'autre recrue ici ce tour-ci ». Avant lui, les bases épargnaient ou ne recrutaient
+rien de 30 % (pic royal, mondialisation) à 50 % (la plaine) des tours.
+
+En duel (72 parties) contre la même IA sans minimum : `patient` 5 victoires contre 4,
+la plus grosse armée 39 fois contre 24, zones 1 027 contre 949 ; `always` 6 victoires
+contre 4, armées 31 partout, zones 1 099 contre 885 (pic royal 329 contre 253,
+mondialisation 343 contre 254). `always` contre `patient` : 5 victoires contre 3,
+zones 1 062 contre 956, mais la plus grosse armée 27 fois contre 37. **`always` est
+retenu** : les zones et les victoires d'abord ; l'infanterie de plus prend des zones
+que l'épargne ne prenait pas. Dans le brouillard, sur quatre parties de 40 tours, de 18
+à 84 recrues au minimum par partie, et les captures discrètes passent de 8 à 13 sur
+mondialisation.
+
 Autrefois, chaque zone décidait seule, de la plus proche d'un ennemi connu à la plus
 lointaine (`recruit.together` faux, gardé pour le duel). Sur pic royal, dont les
 aéroports neutres sont au centre, l'aéroport passait alors souvent avant la base : sur

@@ -301,6 +301,10 @@ export const TUNING = {
     reserve: { share: 0.5 },
     saveForRole: true,
     bestGroup: true,
+    // Le minimum d'une zone qui ne recrute rien (ai/recruit.js/recruitTurn) :
+    // l'unité qui capture la moins chère ; "patient" sans retarder
+    // l'épargne ni entamer la réserve, "always" même alors, null jamais.
+    floor: "always",
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

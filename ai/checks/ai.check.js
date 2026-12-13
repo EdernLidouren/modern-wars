@@ -38,7 +38,7 @@ import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
-import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf } from "../recruit.js";
+import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf, delaysSaving } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
@@ -1496,8 +1496,32 @@ function checkLayers(run) {
         TUNING.recruit.minNeed = saved;
       }
     };
-    run("aucun besoin au-dessus du seuil : rien", 0, play(10));
+    run("aucun besoin au-dessus du seuil : rien (sans le minimum)", 0, patched(TUNING.recruit, { floor: null }, () => play(10)));
     run("sans seuil : une recrue, ou l'épargne pour elle", 1, play(null));
+  });
+
+  run.section("le recrutement : le minimum", () => {
+    // Rien d'assez voulu (le seuil hors d'atteinte) : la base recrute au
+    // moins l'unité qui capture la moins chère, l'infanterie.
+    const play = (patch, funds = 1000) =>
+      patched(TUNING.recruit, { minNeed: 10, ...patch }, () => {
+        const state = warzone({ funds });
+        const view = perceive(state, CONTENT, "red");
+        return recruitTurn(state, CONTENT, view, objectivesOf(CONTENT, view), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type)).actions;
+      });
+    const floor = play({ floor: "patient" });
+    run.same("rien d'assez voulu : l'infanterie, au minimum", [{ kind: "recruit", type: "infantry", floor: true }], floor.map(({ kind, type, floor: least }) => ({ kind, type, floor: least })));
+    run("le journal le dit", true, actionLines(floor).some((line) => / recrute .+ pour 150, le minimum, /.test(line)));
+    run.same("sans le minimum : rien", [], play({ floor: null }));
+    run.same("trop pauvre : rien", [], play({ floor: "always" }, 100));
+    // Patient : pas s'il retarde l'achat épargné. 400 à épargner, revenu
+    // 250 : avec 300 en main, il manque 100, un tour ; après l'infanterie
+    // (150), 250, un tour encore. Avec 250 en main, il manque 150, un tour ;
+    // après elle, 300 : deux tours.
+    run("300 en main : l'infanterie ne retarde pas l'épargne", false, delaysSaving(400, 300, 150, 250));
+    run("250 en main : elle la retarde d'un tour", true, delaysSaving(400, 250, 150, 250));
+    run("rien à épargner de plus : jamais", false, delaysSaving(400, 600, 150, 250));
+    run("sans revenu : toujours", true, delaysSaving(400, 300, 150, 0));
   });
 
   run.section("le recrutement : combler les formations", () => {

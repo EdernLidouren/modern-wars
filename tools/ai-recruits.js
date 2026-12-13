@@ -216,7 +216,8 @@ function play(id, fog, income, records) {
         const groups = groupsOf(action.type);
         for (const group of groups) add(record.values, group, action.cost / groups.length);
       } else add(record.saves, action.type, 1);
-      if (needs) recordNeeds(record, action, action.kind === "save" ? action.funds : funds);
+      // Le minimum (TUNING.recruit.floor) n'a pas de besoins à décomposer.
+      if (needs && action.breakdown !== null) recordNeeds(record, action, action.kind === "save" ? action.funds : funds);
       if (action.kind === "recruit") funds -= action.cost;
     }
     if (winningTeam(turn.state) !== null) {
