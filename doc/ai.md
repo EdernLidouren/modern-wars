@@ -654,8 +654,11 @@ chaque type du contenu soit dans l'un ou dans l'autre : un type ajouté au conte
 trouver sa place. **Un type peut être de plusieurs groupes** (l'antichar est de la base
 et du tir indirect, comme dans l'ancienne IA de l'utilisateur, où il était aussi
 anti-terrestre) : il compte pour chacun à parts égales dans la doctrine, son besoin de
-doctrine est la moyenne des leurs, et un modèle de formation l'admet par le mieux placé
-de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
+doctrine est le plus fort manque de ses groupes (`recruit.bestGroup`), et un modèle de
+formation l'admet par le mieux placé de ses groupes. À la moyenne des leurs, l'antichar
+restait sous zéro dès que le tir indirect tenait sa part, ce qui lui coupait aussi les
+formations : une recrue par faction en 60 tours sur pic royal, pour l'une des
+meilleures unités terrestres.
 
 **Le besoin** de chaque type pèse ensemble :
 
@@ -711,6 +714,21 @@ de ses groupes. L'idée n'est pas d'en acheter plus, mais de mieux l'employer.
   (l'ancienne IA divisait par deux dès le premier). Sans ce besoin, il ne se recrute
   pas : sinon, un besoin nul passerait devant les besoins négatifs des autres, et il
   deviendrait un achat par défaut ;
+- **la qualité** (`recruit.quality`) : dans chaque rôle, la meilleure unité que la
+  faction a les moyens d'entretenir (`ai/recruit.js`/`fitOf`). L'adéquation d'un type
+  culmine pour un coût de `turns` (1,5) tours de revenu, le budget ; en dessous, à
+  proportion de son coût, une unité plus faible que ce qu'elle pourrait s'offrir ;
+  au-dessus, au carré (`beyond`) du budget sur son coût, une unité qu'elle n'a pas les
+  moyens de renouveler. Un type perd `need` (0,6) fois l'écart entre son adéquation et
+  celle du meilleur de son groupe : la qualité choisit QUELLE unité d'un rôle, jamais
+  QUEL rôle. L'armée progresse ainsi avec le revenu : dans le tir indirect,
+  l'artillerie jusqu'à un revenu de 550 environ, l'antichar ensuite, le lance-roquettes
+  au-delà de 1 000 ; dans la base, le tank léger, puis l'antichar et le tank lourd, la
+  machine de guerre seulement dans l'aisance (un revenu de 1 070). L'ancienne IA
+  partait du coût ÷ 200 et n'achetait que ce qu'elle pouvait payer. Ajoutée au besoin
+  sans rapport au rôle, proportionnelle au prix, elle gonflait toutes les unités chères :
+  la machine de guerre en tête de presque toutes les décisions, l'aéroport épargnant
+  sans cesse pour le bombardier ;
 - moins **la part que le type tient déjà** (`recruit.variety`), pour varier dans un
   même groupe.
 
@@ -731,7 +749,13 @@ premier achat qu'elle peut payer, ou payer bientôt :
   meilleure recrue payable tout de suite, dans n'importe quelle zone. Sinon, elle prend
   celle-ci. Le prix freine ainsi les unités chères, sans renoncer à un tank lourd quand
   il le faut (l'ancienne IA n'épargnait jamais : sans épargne du tout, les unités
-  lourdes disparaissent) ;
+  lourdes disparaissent). Mais une unité moins bonne **du même rôle** (un groupe du
+  premier choix) ne compte pas comme recrue payable (`recruit.saveForRole`) : elle
+  attend son tank lourd plutôt que d'acheter un tank léger, comme un joueur ; la
+  dominance ne joue que contre un autre rôle. Sans cette règle, les besoins des unités
+  d'un même rôle, presque égaux, ne dominaient jamais du double, et le tank léger,
+  toujours payable, passait devant le tank lourd voulu (premier choix 108 fois, pris 12
+  fois, au milieu de partie sur pic royal) ;
 - trop cher même ainsi, elle passe au suivant.
 
 Autrefois, chaque zone décidait seule, de la plus proche d'un ennemi connu à la plus
@@ -744,6 +768,36 @@ contre elle (60 parties : les quatre cartes du banc et pic royal, revenus 50, 10
 200) : 5 victoires partout, la plus grosse armée dans 34 parties sans vainqueur contre
 16, 701 zones contre 664. Sur pic royal, en fin de partie, 2,7 hélicoptères d'attaque
 par faction au lieu de 3,4, et l'aérien à 21 % de la valeur des recrues au lieu de 26 %.
+
+**La progression, mesurée** (`node tools/ai-recruits.js`, pic royal, six parties de 60
+tours, revenus 50, 100, 200 ; recrues par faction et par partie). Avant la qualité,
+l'épargne pour le même rôle et le meilleur groupe :
+
+- tours 11 à 25 : grenadier 3,1, tank léger 2,9, tank antiaérien 2,0, éclaireur 1,0,
+  infanterie 1,0, hélicoptère d'attaque 0,8, tank lourd 0,7, artillerie 0,6, antichar
+  0,5 ;
+- tours 26 à 60 : tank léger 7,3, grenadier 6,9, tank antiaérien 4,9, infanterie 2,9,
+  hélicoptère d'attaque 2,7, éclaireur 2,2, tank lourd 2,1, artillerie 0,8, antichar
+  0,7.
+
+Avec les trois :
+
+- tours 11 à 25 : grenadier 3,3, tank antiaérien 1,6, tank léger 1,6, antichar 1,1,
+  tank lourd 1,0, éclaireur 0,9, hélicoptère d'attaque 0,8, artillerie 0,2 ;
+- tours 26 à 60 : grenadier 6,5, tank lourd 4,5, tank léger 2,7, tank antiaérien 2,3,
+  intercepteur 2,0, éclaireur 2,0, hélicoptère d'attaque 1,5, lance-missiles 1,3,
+  antichar 1,3, machine de guerre 0,4, artillerie 0,0.
+
+L'antichar, qui ne meurt presque pas, fait alors le tiers de la valeur de l'armée en
+vie à la fin. En duel contre l'IA d'avant (60 parties, comme plus haut) : 2 victoires
+partout, la plus grosse armée dans 26 parties sans vainqueur de chaque côté, 685 zones
+de chaque côté ; mieux sur pic royal (296 zones contre 273), moins bien sur l'archipel
+(95 contre 113), où la qualité choisit dans des groupes qui mêlent des rôles différents :
+le patrouilleur y remplace croiseurs, destroyers et sous-marins, l'hélicoptère
+d'attaque les autres avions. Séparément : la qualité et l'épargne pour le même rôle, 4
+victoires partout (670 zones contre 707) ; le meilleur groupe en plus, 2 victoires
+contre 3 (671 zones contre 708, mais la plus grosse armée 31 fois contre 20) ;
+l'épargne limitée à un tour (`saveTurns` 1), 2 victoires contre 4, rien de mieux.
 
 Elle n'achète donc pas une infanterie faute de mieux quand un char est à deux tours.
 Le journal dit chaque recrue et chaque épargne, avec les trois plus forts besoins et la

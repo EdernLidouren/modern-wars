@@ -168,10 +168,10 @@ export const TUNING = {
   //                 ravitailler), une vérification veut que chaque type du
   //                 contenu soit dans l'un ou dans l'autre. Un type peut
   //                 être de plusieurs groupes : il compte pour chacun à
-  //                 parts égales dans la doctrine, et une formation l'admet
+  //                 parts égales dans la doctrine, y prend le plus fort
+  //                 manque des siens (`bestGroup`), et une formation l'admet
   //                 par le mieux placé (l'antichar, de la base et du tir
-  //                 indirect, n'en est pas plus acheté, mais mieux employé :
-  //                 l'ancienne IA de l'utilisateur le faisait). Le groupe
+  //                 indirect, comme dans l'ancienne IA). Le groupe
   //                 `basic`, la BASE de l'armée : des unités qui servent
   //                 partout (les tanks, l'antichar), un contre absolu à la
   //                 capture, jamais un mauvais achat ; elles ne peuvent rien
@@ -197,6 +197,20 @@ export const TUNING = {
   //                 (null : toujours) ; sinon, elle prend celle-ci. Le prix
   //                 freine ainsi les unités chères : l'ancienne IA
   //                 n'épargnait jamais ;
+  //   quality     : la QUALITÉ, dans chaque rôle, la meilleure unité que la
+  //                 faction a les moyens d'entretenir : l'adéquation d'un
+  //                 type culmine pour un coût de `turns` tours de revenu (le
+  //                 budget), à proportion de son coût en dessous, à la
+  //                 puissance `beyond` du budget sur son coût au-dessus ; un
+  //                 type perd `need` fois son écart au meilleur de son
+  //                 groupe. L'armée progresse avec le revenu, et les unités
+  //                 les plus chères ne viennent que dans l'aisance ;
+  //   bestGroup   : la doctrine d'un type de plusieurs groupes est le plus
+  //                 fort manque des siens (faux : la moyenne des leurs) ;
+  //   saveForRole : pour épargner, une unité moins bonne du même groupe que
+  //                 le premier choix ne compte pas comme recrue payable :
+  //                 elle attend son tank lourd plutôt que d'acheter un tank
+  //                 léger (faux : toute recrue payable compte) ;
   //   together    : la faction classe ensemble ce que proposent toutes ses
   //                 zones, et prend le meilleur achat où qu'il soit (faux :
   //                 zone par zone, de la plus proche de l'ennemi à la plus
@@ -254,6 +268,9 @@ export const TUNING = {
     perPrice: 1000,
     saveDominance: 2,
     together: true,
+    quality: { need: 0.6, turns: 1.5, beyond: 2 },
+    saveForRole: true,
+    bestGroup: true,
   },
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste

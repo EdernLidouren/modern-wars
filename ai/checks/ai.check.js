@@ -38,7 +38,7 @@ import { reachableCells } from "../../core/movement.js";
 import { validateContent } from "../../core/content.js";
 import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
-import { needsOf, recruitTurn, gapsOf, vacanciesOf } from "../recruit.js";
+import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
@@ -1093,9 +1093,9 @@ function checkLayers(run) {
     const shared = needsOf(CONTENT, view, objectives, [ours("light_tank")], ["light_tank", "artillery", "tank_hunter"]);
     const doctrineOf = (type) => shared.get(type).doctrine;
     run(
-      "de deux groupes, l'antichar a la moyenne de leurs doctrines",
+      "de deux groupes, l'antichar a le plus fort manque des leurs",
       true,
-      Math.abs(doctrineOf("tank_hunter") - (doctrineOf("light_tank") + doctrineOf("artillery")) / 2) < 1e-9
+      Math.abs(doctrineOf("tank_hunter") - Math.max(doctrineOf("light_tank"), doctrineOf("artillery"))) < 1e-9
     );
     run("un type déjà nombreux : il varie moins", true, full.get("infantry").variety > 0 && full.get("light_tank").variety === 0);
     // Un char lourd bleu en vue : le chasseur de chars le menace
@@ -1159,6 +1159,59 @@ function checkLayers(run) {
       });
     run.same("la base, au plus fort besoin, recrute la première", "recruit base", play(true)[0]);
     run.same("zone par zone, comme avant : l'aéroport épargne, et la base ne recrute rien", ["save airport"], play(false));
+  });
+
+  run.section("le recrutement : la qualité", () => {
+    const quality = { need: 1, turns: 1.5, beyond: 2 };
+    const indirect = ["artillery", "tank_hunter", "rocket_launcher"];
+    const best = (income) => withRecruit({ quality }, () => [...indirect].sort((a, b) => fitOf(CONTENT, b, income) - fitOf(CONTENT, a, income))[0]);
+    run.same("un revenu de 400 : l'artillerie", "artillery", best(400));
+    run.same("de 750 : l'antichar", "tank_hunter", best(750));
+    run.same("de 1 000 : le lance-roquettes", "rocket_launcher", best(1000));
+    run("au budget, l'adéquation est entière", 1, withRecruit({ quality }, () => fitOf(CONTENT, "artillery", 400)));
+    run("au-dessus du budget, au carré", (600 / 700) ** 2, withRecruit({ quality }, () => fitOf(CONTENT, "light_tank", 400)));
+    const view = perceive(warzone(), CONTENT, "red");
+    const types = ["light_tank", "heavy_tank", "war_machine", "infantry"];
+    const needs = (income) => withRecruit({ quality }, () => needsOf(CONTENT, view, objectivesOf(CONTENT, view), [], types, [], null, null, types, income));
+    const rich = needs(800);
+    run("le meilleur de son groupe ne perd rien", 0, rich.get("heavy_tank").quality);
+    run("un type moins adapté perd l'écart", true, rich.get("light_tank").quality < 0 && rich.get("war_machine").quality < 0);
+    run("seul de son groupe : rien à perdre", 0, rich.get("infantry").quality);
+    run("sans revenu donné : aucune qualité", 0, needs(null).get("light_tank").quality);
+  });
+
+  run.section("le recrutement : un type de plusieurs groupes", () => {
+    // Trois artilleries : le tir indirect déborde, la base manque de tout.
+    const view = perceive(warzone(), CONTENT, "red");
+    const types = ["light_tank", "tank_hunter", "artillery"];
+    const doctrine = (bestGroup) =>
+      withRecruit({ bestGroup }, () => needsOf(CONTENT, view, objectivesOf(CONTENT, view), [1, 2, 3].map(() => ours("artillery")), types));
+    const best = doctrine(true);
+    run("l'antichar prend le manque de la base, comme le tank léger", best.get("light_tank").doctrine, best.get("tank_hunter").doctrine);
+    const mean = doctrine(false);
+    run("à la moyenne, le tir indirect qui déborde le tire vers le bas", true, mean.get("tank_hunter").doctrine < mean.get("light_tank").doctrine);
+  });
+
+  run.section("le recrutement : épargner pour le même rôle", () => {
+    // Seule la base compte, et un budget large : le tank lourd vient en tête,
+    // hors des fonds mais à deux tours, le tank léger payable bien derrière.
+    const play = (saveForRole) =>
+      withRecruit(
+        {
+          saveForRole,
+          quality: { need: 1, turns: 5, beyond: 2 },
+          doctrine: { capture: 0, recon: 0, basic: 1, indirect: 0, antiAir: 0, air: 0, naval: 0, support: 0 },
+          capture: 0,
+          groups: { ...TUNING.recruit.groups, recon: [] },
+        },
+        () => {
+          const state = warzone({ funds: 700 });
+          const view = perceive(state, CONTENT, "red");
+          return recruitTurn(state, CONTENT, view, objectivesOf(CONTENT, view), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type)).actions.map(({ kind, type }) => `${kind} ${type}`);
+        }
+      );
+    run.same("elle attend son tank lourd plutôt que d'acheter un tank léger", ["save heavy_tank"], play(true));
+    run.same("sans la règle, le tank léger payable passe", ["recruit light_tank"], play(false));
   });
 
   run.section("le recrutement : le seuil", () => {

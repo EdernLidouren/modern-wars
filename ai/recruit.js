@@ -6,7 +6,7 @@
 //     (TUNING.recruit.groups, le tableau général), moins celle qu'il tient
 //     déjà : une armée moyenne, qui ne se laisse pas surprendre. Un type de
 //     plusieurs groupes compte pour chacun à parts égales, et son besoin est
-//     la moyenne des leurs ;
+//     le plus fort manque des leurs ;
 //   - la riposte : les ennemis connus (vus ou retenus) dont il figure dans
 //     les listes de menaces, chacun à sa part de l'armée ennemie et à ce
 //     qu'il reste à contrer de lui : une armée taillée contre l'ennemi ;
@@ -28,6 +28,11 @@
 //   - le soutien (TUNING.recruit.supply), pour une unité de soutien (le
 //     génie) : la part de l'armée qui manque de munitions loin d'une source
 //     qu'elle sert, divisée par 1 + celles de son type déjà là ;
+//   - la qualité (TUNING.recruit.quality) : la meilleure unité que la
+//     faction a les moyens d'entretenir, au plus fort pour un type qui
+//     coûte quelques tours de son revenu, moins en dessous comme au-dessus :
+//     l'armée progresse avec la richesse (l'ancienne IA partait du coût ÷
+//     200, et n'achetait que ce qu'elle pouvait payer) ;
 //   - moins la part que le type tient déjà (TUNING.recruit.variety), pour
 //     varier dans un même groupe.
 // La faction classe ensemble ce que proposent toutes ses zones qui
@@ -112,14 +117,15 @@ export function vacanciesOf(content, view, objectives, formations) {
 // tours d'une recrue de ce type, de la zone jusqu'à `cell` (ou à côté, si
 // `near`), ou null : sans proximité ; `recruitable` : les types que la
 // faction peut recruter, toutes zones ensemble (ceux de `types` par
-// défaut), auxquels se ramène la doctrine.
+// défaut), auxquels se ramène la doctrine ; `income` : le revenu d'un tour
+// de la faction, pour la qualité (null : sans qualité).
 // -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
-//    garrison, holds, supply, variety } :
+//    garrison, holds, supply, quality, variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
 //    plus (une entrée de `gaps`, ou null) ; `garrison` ce qu'il comble des
 //    garnisons, `holds` celle qu'il tiendrait (une entrée de `vacant`, ou
 //    null).
-export function needsOf(content, view, objectives, mine, types, gaps = [], vacancies = null, turnsTo = null, recruitable = types) {
+export function needsOf(content, view, objectives, mine, types, gaps = [], vacancies = null, turnsTo = null, recruitable = types, income = null) {
   const { recruit } = TUNING;
   const army = mine.filter((unit) => groupsOf(unit.type).length > 0);
   const total = army.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -135,7 +141,13 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
   const groups = new Set(recruitable.flatMap(groupsOf));
   const weight = [...groups].reduce((sum, group) => sum + recruit.doctrine[group], 0);
   const gapOf = (group) => (weight === 0 ? 0 : recruit.doctrine[group] / weight) - groupShare(group);
-  const doctrine = (type) => groupsOf(type).reduce((sum, group) => sum + gapOf(group), 0) / groupsOf(type).length;
+  // Un type de plusieurs groupes (l'antichar, de la base et du tir indirect)
+  // prend le plus fort manque de ses groupes (TUNING.recruit.bestGroup) :
+  // il sert l'un ou l'autre, et la moyenne le laissait sous zéro dès que
+  // l'un des deux tenait sa part, ce qui lui coupait aussi les formations
+  // et les garnisons. Sinon, la moyenne des leurs.
+  const doctrine = (type) =>
+    recruit.bestGroup ? Math.max(...groupsOf(type).map(gapOf)) : groupsOf(type).reduce((sum, group) => sum + gapOf(group), 0) / groupsOf(type).length;
 
   // La riposte : pour chaque ennemi connu, sa part de l'armée ennemie, et ce
   // qui reste à contrer de lui (sa valeur face à celle de mes unités dans
@@ -222,6 +234,23 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
     return best === null ? none : { garrison: recruit.garrison * price * best.value, holds: best.entry };
   };
 
+  // La qualité : dans chaque rôle, la meilleure unité que la faction a les
+  // moyens d'entretenir. L'adéquation d'un type à ses moyens (fitOf)
+  // culmine pour un type qui coûte son budget, `turns` tours de revenu ; en
+  // dessous, à proportion de son coût (une unité plus faible que ce qu'elle
+  // pourrait s'offrir) ; au-dessus, à la puissance `beyond` du budget sur
+  // son coût (une unité qu'elle n'a pas les moyens de renouveler). Un type
+  // perd `need` fois l'écart entre son adéquation et celle du meilleur type
+  // de son groupe parmi ceux que la faction peut recruter (le mieux placé
+  // de ses groupes) : la qualité choisit QUELLE unité d'un rôle, jamais
+  // QUEL rôle, qui reste à la doctrine, à la riposte et aux formations.
+  // L'armée progresse ainsi avec le revenu (artillerie, puis antichar, puis
+  // lance-roquettes), et les unités les plus chères ne viennent que dans
+  // l'aisance. Sans revenu donné : aucune.
+  const fit = (type) => fitOf(content, type, income);
+  const bestFit = new Map([...groups].map((group) => [group, Math.max(...recruitable.filter((type) => groupsOf(type).includes(group)).map(fit))]));
+  const quality = (type) => (income === null || income <= 0 ? 0 : recruit.quality.need * Math.max(...groupsOf(type).map((group) => fit(type) - bestFit.get(group))));
+
   const needs = new Map();
   for (const type of types) {
     const entry = {
@@ -232,6 +261,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       ...fill(type),
       ...garrison(type),
       supply: supply(type),
+      quality: quality(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
     // Un groupe qui tient déjà sa part de la doctrine ne comble plus rien :
@@ -242,7 +272,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       entry.garrison = 0;
       entry.holds = null;
     }
-    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison + entry.supply - entry.variety;
+    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison + entry.supply + entry.quality - entry.variety;
     needs.set(type, entry);
   }
   return needs;
@@ -311,7 +341,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
         if (!fields.has(key)) fields.set(key, reachField(current, content, recruitOf(view, zone, type), view.factionId, rules));
         return (near ? turnsNear : turnsAt)(fields.get(key), cell.x, cell.y);
       };
-      const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo, recruitable);
+      const needs = needsOf(content, view, objectives, mine, options.map(({ type }) => type), gaps, vacancies, turnsTo, recruitable, income);
       needsAt.set(zone, needs);
       options
         // Une unité de soutien ne se recrute que pour le soutien : sans
@@ -344,7 +374,13 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       continue;
     }
     if (wanted === undefined) break;
-    const payable = ranked.find((option) => option.affordable);
+    // Pour le même rôle, elle attend : une unité moins bonne d'un groupe du
+    // premier choix (un tank léger quand elle veut un tank lourd) ne
+    // compte pas comme recrue payable (TUNING.recruit.saveForRole). Un
+    // joueur attend un tour pour son tank lourd plutôt que d'acheter un
+    // tank léger ; la dominance ne joue que contre un autre rôle.
+    const sameRole = (option) => TUNING.recruit.saveForRole && groupsOf(option.type).some((group) => groupsOf(wanted.type).includes(group));
+    const payable = ranked.find((option) => option.affordable && (option === wanted || !sameRole(option)));
     const { saveDominance } = TUNING.recruit;
     const chosen =
       wanted.affordable || payable === undefined || saveDominance === null || wanted.need >= saveDominance * payable.need ? wanted : payable;
@@ -375,6 +411,18 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
     actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, breakdown: needs, unitId: result.unitId });
   }
   return { state: current, actions };
+}
+
+// L'adéquation du type `type` à un revenu d'un tour `income`, de 0 à 1 :
+// 1 pour un type qui coûte le budget (TUNING.recruit.quality.turns tours de
+// revenu), à proportion de son coût en dessous, à la puissance `beyond` du
+// budget sur son coût au-dessus (needsOf, la qualité).
+export function fitOf(content, type, income) {
+  if (income === null || income <= 0) return 0;
+  const { turns, beyond } = TUNING.recruit.quality;
+  const budget = income * turns;
+  const cost = content.units[type].cost;
+  return cost <= budget ? cost / budget : (budget / cost) ** beyond;
 }
 
 // Une recrue de type `type` en `zone` peut-elle atteindre quelque chose :
