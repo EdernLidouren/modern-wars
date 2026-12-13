@@ -33,6 +33,12 @@
 //     coûte quelques tours de son revenu, moins en dessous comme au-dessus :
 //     l'armée progresse avec la richesse (l'ancienne IA partait du coût ÷
 //     200, et n'achetait que ce qu'elle pouvait payer) ;
+//   - la vitesse (TUNING.recruit.speed), pour une unité qui capture, tant
+//     qu'il manque des capteurs : sa meilleure capture neutre depuis sa
+//     zone, sa valeur réduite par ses tours pour y arriver, comparée à
+//     celle du plus rapide des capteurs de la zone sur la même cible : un
+//     motard plutôt qu'un grenadier quand les zones à prendre sont loin, un
+//     commando quand l'eau est le plus court chemin ;
 //   - moins la part que le type tient déjà (TUNING.recruit.variety), pour
 //     varier dans un même groupe.
 // La faction classe ensemble ce que proposent toutes ses zones qui
@@ -120,7 +126,7 @@ export function vacanciesOf(content, view, objectives, formations) {
 // défaut), auxquels se ramène la doctrine ; `income` : le revenu d'un tour
 // de la faction, pour la qualité (null : sans qualité).
 // -> Map type -> { need, doctrine, counter, capture, basic, fill, fills,
-//    garrison, holds, supply, quality, variety } :
+//    garrison, holds, supply, quality, speed, variety } :
 //    `fill` ce qu'il comble des formations, `fills` le trou qu'il comble le
 //    plus (une entrée de `gaps`, ou null) ; `garrison` ce qu'il comble des
 //    garnisons, `holds` celle qu'il tiendrait (une entrée de `vacant`, ou
@@ -251,6 +257,44 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
   const bestFit = new Map([...groups].map((group) => [group, Math.max(...recruitable.filter((type) => groupsOf(type).includes(group)).map(fit))]));
   const quality = (type) => (income === null || income <= 0 ? 0 : recruit.quality.need * Math.max(...groupsOf(type).map((group) => fit(type) - bestFit.get(group))));
 
+  // La vitesse : pour chaque capteur de la zone, sa meilleure capture
+  // NEUTRE, la valeur de la zone (moins ce qu'elle perd en territoire
+  // ennemi, comme sa note de capture) divisée par 1 + `delay` fois ses
+  // tours de route au-delà de `grace` ; il perd `need` fois ce qui lui
+  // manque pour y arriver aussi vite que le plus rapide des capteurs de la
+  // zone, et seulement à proportion du manque de capteurs (`scarce`).
+  // Sur SA cible : un grenadier qui seul passe la montagne vers un
+  // aéroport ne perd rien contre un motard qui file vers une ville. La
+  // marge : une zone à deux tours est à portée de tous, et le grenadier,
+  // plus solide, y vaut le motard. Le manque de capteurs : une fois assez
+  // de capteurs, la vitesse ne compte plus, et le motard prenait la place
+  // du grenadier jusqu'en fin de partie (en duel, aux cols, 87 zones contre
+  // 105). Les zones neutres seulement : s'étendre vite, au début ; prendre
+  // chez l'ennemi se fait en formation, au pas de la plus lente. Sans
+  // l'opposition : s'étendre, c'est prendre le risque. Le prix et la force
+  // restent à la riposte, à la doctrine et au nombre de capteurs voulus.
+  // Sans proximité (turnsTo nul) : aucune.
+  const captures = objectives.filter((objective) => objective.kind === "capture" && objective.side === "neutral");
+  const runners = turnsTo === null || recruit.speed.need === 0 ? [] : types.filter((type) => content.units[type].capture);
+  const prospect = (type, objective) => {
+    const turns = turnsTo(type, objective.zone);
+    if (turns === Infinity) return 0;
+    return (objective.worth * (1 - TUNING.territory * objective.territory)) / (1 + recruit.speed.delay * Math.max(0, turns - recruit.speed.grace));
+  };
+  const speed = (type) => {
+    if (!runners.includes(type)) return 0;
+    let target = null;
+    let best = 0;
+    for (const objective of captures) {
+      const value = prospect(type, objective);
+      if (value > best) [target, best] = [objective, value];
+    }
+    if (target === null) return 0;
+    const fastest = Math.max(...runners.map((other) => prospect(other, target)));
+    const scale = (recruit.speed.scarce ? missing : 1) * recruit.speed.need;
+    return scale === 0 || best === fastest ? 0 : scale * (best / fastest - 1);
+  };
+
   const needs = new Map();
   for (const type of types) {
     const entry = {
@@ -262,6 +306,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       ...garrison(type),
       supply: supply(type),
       quality: quality(type),
+      speed: speed(type),
       variety: recruit.variety * shareOf((unit) => unit.type === type),
     };
     // Un groupe qui tient déjà sa part de la doctrine ne comble plus rien :
@@ -272,7 +317,7 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
       entry.garrison = 0;
       entry.holds = null;
     }
-    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison + entry.supply + entry.quality - entry.variety;
+    entry.need = (1 - recruit.specialize) * entry.doctrine + recruit.specialize * entry.counter + entry.capture + entry.basic + entry.fill + entry.garrison + entry.supply + entry.quality + entry.speed - entry.variety;
     needs.set(type, entry);
   }
   return needs;

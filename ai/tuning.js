@@ -209,6 +209,15 @@ export const TUNING = {
   //                 type perd `need` fois son écart au meilleur de son
   //                 groupe. L'armée progresse avec le revenu, et les unités
   //                 les plus chères ne viennent que dans l'aisance ;
+  //   speed       : la VITESSE des capteurs : pour chacun, sa meilleure
+  //                 capture neutre depuis sa zone, sa valeur divisée par
+  //                 1 + `delay` fois ses tours de route au-delà de `grace`
+  //                 (à portée de tous) ; il perd `need` fois ce qui lui
+  //                 manque pour y arriver aussi vite que le plus rapide des
+  //                 capteurs de la zone (0 : sans vitesse), à proportion du
+  //                 manque de capteurs si `scarce`. Un motard pour les zones
+  //                 lointaines, un commando quand l'eau est le plus court
+  //                 chemin ;
   //   bestGroup   : la doctrine d'un type de plusieurs groupes est le plus
   //                 fort manque des siens (faux : la moyenne des leurs) ;
   //   saveForRole : pour épargner, une unité moins bonne du même groupe que
@@ -273,6 +282,7 @@ export const TUNING = {
     saveDominance: 2,
     together: true,
     quality: { need: 0.6, turns: 1.5, beyond: 2 },
+    speed: { need: 0.5, delay: 0.3, grace: 2, scarce: true },
     saveForRole: true,
     bestGroup: true,
   },

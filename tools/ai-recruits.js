@@ -78,6 +78,7 @@ const TERMS = [
   ["garrison", "garnisons", (entry) => entry.garrison],
   ["supply", "soutien", (entry) => entry.supply],
   ["quality", "qualité", (entry) => entry.quality],
+  ["speed", "vitesse", (entry) => entry.speed],
   ["variety", "variété", (entry) => -entry.variety],
 ];
 

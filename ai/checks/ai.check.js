@@ -1192,6 +1192,39 @@ function checkLayers(run) {
     run("à la moyenne, le tir indirect qui déborde le tire vers le bas", true, mean.get("tank_hunter").doctrine < mean.get("light_tank").doctrine);
   });
 
+  run.section("le recrutement : la vitesse des capteurs", () => {
+    // Deux zones neutres : la ville en (5, 0), un aéroport en (5, 2) ; les
+    // tours de chaque recrue, posés à la main (`table`, Infinity : elle n'y
+    // arrive pas).
+    const speed = 0.5;
+    const delay = 0.3;
+    const speedOf = (table, { types = Object.keys(table), state = warzone({ zones: [{ type: "airport", x: 5, y: 2 }] }), need = speed, mine = [] } = {}) => {
+      const view = perceive(state, CONTENT, "red");
+      const turnsTo = (type, cell) => table[type][`${cell.x},${cell.y}`] ?? Infinity;
+      const needs = withRecruit({ speed: { need, delay, grace: 2, scarce: true } }, () => needsOf(CONTENT, view, objectivesOf(CONTENT, view), mine, types, [], null, turnsTo, types, null));
+      return Object.fromEntries(types.map((type) => [type, needs.get(type).speed]));
+    };
+    const far = speedOf({ biker: { "5,0": 1, "5,2": 1 }, grenadier: { "5,0": 5, "5,2": 5 }, infantry: { "5,0": 3, "5,2": 3 } });
+    run("le plus rapide ne perd rien", 0, far.biker);
+    // Les deux premiers tours de route sont une marge (grace) : à cinq
+    // tours, trois de trop.
+    run("le grenadier, à cinq tours contre un, perd ce qui lui manque", true, Math.abs(far.grenadier + speed * (1 - 1 / (1 + 3 * delay))) < 1e-9);
+    run("l'infanterie, plus rapide que lui, perd moins", true, far.grenadier < far.infantry && far.infantry < 0);
+    // Seul à atteindre l'aéroport, le grenadier n'a personne de plus rapide
+    // sur SA cible : rien à perdre, même si le motard file vers la ville.
+    run.same("seul sur sa cible, le grenadier ne perd rien", { biker: 0, grenadier: 0 }, speedOf({ biker: { "5,0": 1 }, grenadier: { "5,0": 3, "5,2": 3 } }));
+    run.same("à deux tours au plus, tous à égalité : la marge", { biker: 0, grenadier: 0 }, speedOf({ biker: { "5,0": 1 }, grenadier: { "5,0": 2 } }));
+    // Assez de capteurs (trois zones à prendre, trois grenadiers) : la
+    // vitesse ne compte plus.
+    run("assez de capteurs : aucune", 0, speedOf({ biker: { "5,0": 1 }, grenadier: { "5,0": 5 } }, { mine: [1, 2, 3].map(() => ours("grenadier")) }).grenadier);
+    run("sans vitesse (need 0) : aucune", 0, speedOf({ biker: { "5,0": 1 }, grenadier: { "5,0": 3 } }, { need: 0 }).grenadier);
+    // Les zones neutres seulement : la ville bleue et le QG bleu ne comptent
+    // pas.
+    const taken = warzone();
+    const blueCity = { ...taken, zones: taken.zones.map((zone) => (zone.type === "city" ? { ...zone, faction: "blue", known: { red: "blue", blue: "blue" } } : zone)) };
+    run.same("rien de neutre à prendre : aucune", { biker: 0, grenadier: 0 }, speedOf({ biker: { "5,0": 1, "9,1": 2 }, grenadier: { "5,0": 5, "9,1": 7 } }, { state: blueCity }));
+  });
+
   run.section("le recrutement : épargner pour le même rôle", () => {
     // Seule la base compte, et un budget large : le tank lourd vient en tête,
     // hors des fonds mais à deux tours, le tank léger payable bien derrière.

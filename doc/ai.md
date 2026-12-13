@@ -755,6 +755,36 @@ l'archipel.
   sans rapport au rôle, proportionnelle au prix, elle gonflait toutes les unités chères :
   la machine de guerre en tête de presque toutes les décisions, l'aéroport épargnant
   sans cesse pour le bombardier ;
+- **la vitesse** (`recruit.speed`), pour une unité qui capture, tant qu'il manque des
+  capteurs : s'étendre vite, comme un joueur qui lance ses unités rapides vers les
+  zones à portée en début de partie. Pour chaque capteur que propose la zone, sa
+  meilleure capture **neutre**, la valeur de la zone (moins ce qu'elle perd en
+  territoire ennemi) divisée par 1 + `delay` (0,3) fois ses tours de route au-delà de
+  `grace` (2) ; il perd `need` (0,5) fois ce qui lui manque pour y arriver aussi vite
+  que le plus rapide des capteurs de la zone **sur la même cible**, à proportion du
+  manque de capteurs (`scarce`). Un motard plutôt qu'un grenadier quand les zones sont
+  loin ; un commando quand l'eau est le plus court chemin. Sans l'opposition :
+  s'étendre, c'est prendre le risque. Chaque garde-fou vient d'un essai :
+  - comparer la meilleure cible de chacun, et non la même, pénalisait le grenadier qui
+    seul passe la montagne vers un aéroport de pic royal, contre un motard qui file
+    vers une ville ;
+  - les zones ennemies comptées aussi, le motard envahissait la fin de partie de pic
+    royal (10,8 par faction au lieu de 1,4) : prendre chez l'ennemi se fait en
+    formation, au pas de la plus lente ;
+  - sans marge, le motard remplaçait le grenadier, plus solide, même pour les villes à
+    un ou deux tours : pic royal perdait en duel (263 zones contre 308) ;
+  - sans le manque de capteurs, il le remplaçait jusqu'en fin de partie : les cols
+    perdaient (87 contre 105), et la plus grosse armée penchait vers l'IA sans vitesse
+    (8 contre 17).
+
+  Sur mondialisation, où chaque zone neutre est à sept ou huit tours de grenadier
+  derrière les ponts de mer, le motard passe de 0,7 à 1,8 recrue par faction aux tours
+  1 à 10 et prend la plupart des bases et des aéroports ; 15 ports sur 24 tombent en
+  40 tours au lieu de 10. Pic royal ne bouge presque pas. En duel contre la même IA
+  sans vitesse (72 parties, les cinq cartes du banc et mondialisation, revenus 50,
+  100, 200) : 4 victoires contre 3, la plus grosse armée dans 32 parties sans
+  vainqueur contre 29, et 322 zones contre 256 sur mondialisation, les autres cartes à
+  égalité. À un besoin de 1, le carrefour perdait (158 contre 178) ;
 - moins **la part que le type tient déjà** (`recruit.variety`), pour varier dans un
   même groupe.
 
