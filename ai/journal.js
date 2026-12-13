@@ -77,7 +77,7 @@ const percent = (value) => `${Math.round(value * 100)} %`;
 // prochain tour de jeu (ce tour-ci pour les miennes).
 const turnsText = (turns) => (turns === 0 ? "sur place" : turns === 1 ? "à 1 tour" : `à ${turns} tours`);
 const LEVELS = { critical: "critique", serious: "sérieuse", normal: "ordinaire" };
-const ROLES = { red: "alerte rouge", alert: "alerte", capture: "capture", defend: "garde", destroy: "destruction", siege: "siège", escort: "escorte", support: "soutien" };
+const ROLES = { red: "alerte rouge", alert: "alerte", capture: "capture", defend: "garde", destroy: "destruction", siege: "siège", sneak: "capture discrète", escort: "escorte", support: "soutien" };
 const KINDS = { red: "Alerte rouge", alert: "Alerte", capture: "Capture", defend: "Garde", destroy: "Destruction", siege: "Siège" };
 const WHY = { siege: "pour le siège", raze: "pour la raser", open: "pour en achever la capture" };
 
@@ -141,9 +141,9 @@ export function journalLines(content, thought, names = {}) {
   // sont pas des objectifs : une ligne les compte (leurs frappeurs ne
   // suffisent pas contre la réparation).
   const holding = (thought.sieges ?? []).filter((siege) => siege.fall === null).length;
-  // Les captures discrètes, à part : elles ne sont pas encore des
-  // objectifs, et rien ne les joue ; les mieux notées seulement.
-  const sneaks = (thought.sneaks ?? []).slice(0, SNEAKS_SHOWN);
+  // Les captures discrètes, quand elles ne sont pas jouées
+  // (TUNING.sneak.play) : à part, les mieux notées seulement.
+  const sneaks = TUNING.sneak.play ? [] : (thought.sneaks ?? []).slice(0, SNEAKS_SHOWN);
   if (sneaks.length > 0) {
     lines.push(`Captures discrètes en vue, sans effet encore, les ${sneaks.length} mieux notées :`);
     for (const sneak of sneaks) lines.push(`- ${sneakText(sneak, name, at)}`);
@@ -330,5 +330,6 @@ function objectiveText(objective, name, at, unitAt) {
     return `Défendre ${name.zone(objective.zone)} en ${at(objective)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, pression ${decimal(objective.pressure)} : ${list.join(" ; ")}.`;
   }
   if (objective.kind === "siege") return siegeText(objective, name, at);
+  if (objective.kind === "sneak") return sneakText(objective, name, at);
   return `Détruire ${unitAt(objective.unit)} : ${number(objective.score)}. Valeur ${number(objective.worth)}, ma frappe ${forces(objective.strike)}, sa couverture ${forces(objective.cover)}.`;
 }

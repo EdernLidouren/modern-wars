@@ -355,11 +355,20 @@ export const TUNING = {
   siege: { play: true, strike: 1, raze: 1, open: 1 },
   // La CAPTURE DISCRÈTE (ai/objectives.js/sneakObjectives) : un capteur qui
   // va prendre, en marge, une zone que l'ennemi ne garde pas, par un chemin
-  // où il ne peut pas l'intercepter. Au journal seulement, pour l'instant.
+  // où il ne peut pas l'intercepter.
+  //   play    : la jouer (sinon, au journal seulement) ;
   //   reach   : les tours de route au plus jusqu'à la zone ;
   //   falloff : un ennemi qui peut l'intercepter compte pour sa valeur
-  //             divisée par ses tours pour le frapper, à cette puissance.
-  sneak: { reach: 8, falloff: 1 },
+  //             divisée par ses tours pour le frapper, à cette puissance ;
+  //   safety  : la sûreté qu'il faut pour partir ;
+  //   keep    : celle qu'il faut pour continuer, une fois parti (plus
+  //             basse : il ne renonce pas au premier ennemi aperçu) ;
+  //   max     : les expéditions à la fois, au plus ;
+  //   margin  : le territoire (ai/perception.js/depthOf) qu'il faut à une
+  //             zone neutre pour être visée en douce : plus près de
+  //             l'ennemi que de moi ; les autres, la capture ordinaire les
+  //             prend.
+  sneak: { play: true, reach: 8, falloff: 1, safety: 0.5, keep: 0.25, max: 1, margin: 0.5 },
   // Les postures (ai/posture.js), choisies à chaque tour d'après la
   // situation :
   //   force    : le nom d'une posture à tenir quoi qu'il arrive, ou null

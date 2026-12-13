@@ -313,12 +313,15 @@ voit loin).
   comme une capture.
 
 - **Capturer en douce** (`sneak`, `ai/objectives.js`/`sneakObjectives`), idée de
-  l'utilisateur, **au journal seulement** pour l'instant : un capteur qui va prendre,
-  en marge, une zone que l'ennemi ne garde pas ; « sur un malentendu, ça passe », une
+  l'utilisateur : un capteur qui va prendre, en marge, une zone que l'ennemi ne garde
+  pas ; « sur un malentendu, ça passe », une
   infanterie à laquelle on ne prête pas attention prend une zone. Ce qui compte n'est
   pas la force autour de la zone, mais ce qui peut **intercepter** le capteur, en
-  route et pendant sa capture. Pour chaque zone neutre ou ennemie, le capteur le plus
-  proche, à `sneak.reach` tours au plus (8) ; son chemin, l'un des moins chers
+  route et pendant sa capture. Pour chaque zone ennemie, sauf un QG (l'alerte rouge de
+  l'ennemi tombe sur le capteur dès qu'il est vu : aucune de ces expéditions n'a
+  réussi), et chaque zone neutre du côté de l'ennemi (territoire d'au moins
+  `sneak.margin`, la moitié : les autres, la capture ordinaire les prend), le capteur
+  qui y est déjà engagé, sinon le plus proche, à `sneak.reach` tours au plus (8) ; son chemin, l'un des moins chers
   (`ai/reach.js`/`pathTo`, remonté depuis l'arrivée) ; ses **arrêts**, la dernière
   case de chaque tour de route, puis la zone, où il reste le temps de la prendre. Le
   **risque** d'un arrêt : les ennemis connus qui peuvent l'y frapper d'ici son arrivée
@@ -327,8 +330,35 @@ voit loin).
   mieux à faire que de lui courir après). Sa **sûreté** : la valeur du capteur sur
   elle plus le pire de ces risques, 1 sans rien qui l'intercepte. Note : comme la
   capture, (valeur + tête de pont) × territoire, réduite par la route, puis par la
-  sûreté. Le journal dit les cinq mieux notées, à part des objectifs (« Captures
-  discrètes en vue, sans effet encore »), avec leur pire arrêt et qui l'y menace.
+  sûreté. Sont des objectifs celles assez sûres pour partir (`sneak.safety`, 50 %),
+  ou pour continuer celle où un capteur est engagé (`sneak.keep`, 25 % : il ne renonce
+  pas au premier ennemi aperçu) ; le journal dit leur pire arrêt et qui l'y menace.
+
+  **Le jeu** (`sneak.play`) : au plus `sneak.max` expéditions à la fois (1), choisies
+  avant toute tête (`ai/assign.js`/`planOf`), celle où un capteur est déjà engagé
+  d'abord : il ne change pas de cible d'un tour à l'autre, ni ne revient au partage.
+  Le capteur ne doit être **vital nulle part ailleurs** (critère de l'utilisateur) :
+  pas le plus proche de mes capteurs d'une capture ordinaire à `horizon` tours au
+  plus, la zone qu'il viserait en douce mise à part.
+  Il part SEUL (rôle `sneak`, sans formation), aucune formation ne capture la même
+  zone, et aucun soutien ne s'y rend ; au tour, il ne tire jamais (tirer le ferait
+  voir et le retiendrait), avance à l'abri comme les autres (`ai/move.js`) et capture
+  sur la zone. Il ne quitte l'expédition que si elle n'est plus assez sûre, ou si la
+  zone change de main. Non jouée, le journal dit à part les cinq mieux notées
+  (« Captures discrètes en vue, sans effet encore »).
+
+  En duel contre `sneak.play` à `false` (72 parties) : **neutre**, 3 victoires
+  partout, la plus grosse armée 36 fois contre 30, zones 979 contre 994 (sans
+  brouillard 485 contre 478, dans le brouillard 494 contre 511). Sans le critère
+  « vital », elle perdait dans le brouillard (458 contre 546) : le premier capteur
+  partait au loin au lieu de prendre les zones neutres proches, et l'IA perdait le
+  rythme de ses prises ; plus prudente (`safety` 70 %, `keep` 40 %), elle perdait
+  plus encore (430 contre 578). Les mêmes réglages, objectifs dits mais aucune
+  expédition (`max` 0), donnent des parties identiques : pas d'effet de bord. Sur
+  huit parties de 40 tours, les expéditions sont rares sans brouillard (une sur
+  mondialisation), de deux à huit par partie dans le brouillard, et prennent des
+  zones ennemies que rien d'autre ne prenait (pic royal 2 au lieu de 1, mondialisation
+  1 au lieu de 0) : « sur un malentendu », peu souvent.
 
   Sur huit parties de 40 tours (pic royal, mondialisation, les cols, la plaine), parmi
   ces cinq : **sans brouillard**, une zone ennemie n'est sûre à plus de moitié que
@@ -1214,10 +1244,14 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   parties, 401 hélicoptères d'attaque (49 avant), 35 chasseurs (160), 22 bombardiers
   (100) ; en valeur, l'aérien fait 40 % des recrues, la base 29 %, la capture 11 %,
   le naval 7 %, l'antiaérien 5 %, le tir indirect 4 %.
-- **Elle ne prend jamais une zone ennemie** : sur huit parties de 40 tours (pic royal,
-  mondialisation, les cols, la plaine), aucune capture de zone ennemie n'est même
-  commencée, quand une vingtaine de capteurs y meurent ; elle ne prend que des zones
-  neutres. Le siège ne peut donc que priver : la prise qui le suit (la branche
+- **Elle ne prend presque jamais une zone ennemie** : sur huit parties de 40 tours
+  (pic royal, mondialisation, les cols, la plaine), aucune capture de zone ennemie
+  n'était même commencée, quand une vingtaine de capteurs y meurent ; elle ne prenait
+  que des zones neutres. Le diagnostic : ses captures ennemies sont des expéditions de
+  8 à 16 tours, dont la cible change presque à chaque tour, et le capteur, au contact, est happé
+  par la destruction ou la garde ; aucune zone ennemie n'est laissée sans défense, le
+  front tient et rien ne passe derrière. La capture discrète en prend quelques-unes
+  dans le brouillard, en marge ; percer le front reste à faire. Le siège ne peut donc que priver : la prise qui le suit (la branche
   `siege-take`, neutre en duel pour cette raison) attend que ce soit compris.
 - **L'abri ne voit qu'un tour** : il compte ce qui pourra frapper la case au prochain
   tour ennemi, pas ce qui arrivera au suivant ; une unité peut camper au bord d'une

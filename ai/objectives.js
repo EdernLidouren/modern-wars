@@ -52,7 +52,10 @@ export function objectivesOf(content, view) {
   const alerts = alertObjectives(content, view).filter((alert) => !red.has(alert.zone));
   const alerted = new Set([...red, ...alerts.map((alert) => alert.zone)]);
   const sieges = TUNING.siege.play ? siegeObjectives(content, view).filter((siege) => siege.fall !== null) : [];
-  const all = [...reds, ...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view), ...sieges];
+  // Les captures discrètes assez sûres pour partir, ou pour continuer
+  // celle où un capteur est déjà engagé.
+  const sneaks = TUNING.sneak.play ? sneakObjectives(content, view).filter((sneak) => sneak.safety >= (sneak.engaged ? TUNING.sneak.keep : TUNING.sneak.safety)) : [];
+  const all = [...reds, ...alerts, ...captureObjectives(content, view), ...defendObjectives(content, view, alerted), ...destroyObjectives(content, view), ...sieges, ...sneaks];
   // Le poids de la sorte (TUNING.weights, ce que la posture fait varier).
   for (const objective of all) objective.score *= TUNING.weights[objective.kind] ?? 1;
   return all.sort(byScore);
@@ -311,7 +314,10 @@ export function siegeFall(integrity, strikers, delay, repair) {
 // route et pendant qu'il capture. « Sur un malentendu, ça passe » : une
 // infanterie à laquelle on ne prête pas attention prend une zone.
 // Au journal seulement, pour l'instant (doc/ai.md/"Les objectifs").
-//   runner    : le capteur, { unit, turns } ;
+//   runner    : le capteur, { unit, turns } : celui qui y est déjà engagé
+//               (sa capture discrète au tour précédent, ai/memory.js), ou
+//               le plus proche ;
+//   engaged   : le capteur y était engagé ;
 //   capture   : ses tours sur la zone pour la prendre, à son intégrité
 //               (la jauge déjà remplie comptée s'il y est) ;
 //   stops     : là où il finit chacun de ses tours en route, d'après un
@@ -334,13 +340,24 @@ export function sneakObjectives(content, view) {
   const sides = new Map(view.zones.map(({ zone, side }) => [zone, side]));
   for (const { zone, side } of view.zones) {
     if (side !== "neutral" && side !== "enemy") continue;
+    // Pas un QG : l'alerte rouge de l'ennemi tombe sur le capteur dès
+    // qu'il est vu (aucune de ces expéditions n'a réussi).
+    if (content.zones[zone.type].headquarters) continue;
+    // Une zone neutre de mon côté, la capture ordinaire la prend.
+    if (side === "neutral" && depthOf(view, zone) < TUNING.sneak.margin) continue;
     const worth = zoneWorth(content, zone);
     if (worth === 0) continue;
     let runner = null;
+    let engaged = false;
+    const key = `sneak:${zone.x},${zone.y}`;
     for (const unit of view.units) {
       if (!content.units[unit.type].capture) continue;
       const turns = turnsAt(view.fields.get(unit.id), zone.x, zone.y);
-      if (turns <= TUNING.sneak.reach && (runner === null || turns < runner.turns)) runner = { unit, turns };
+      if (turns > TUNING.sneak.reach) continue;
+      const mine = view.memory.assignments[unit.id] === key;
+      if (engaged && !mine) continue;
+      if (mine || runner === null || turns < runner.turns) runner = { unit, turns };
+      engaged = engaged || mine;
     }
     if (runner === null) continue;
     const { unit } = runner;
@@ -366,7 +383,7 @@ export function sneakObjectives(content, view) {
     const foothold = footholdOf(content, view, zone, sides);
     const route = 1 / (1 + TUNING.delay * Math.max(0, runner.turns - 1));
     const score = (worth + foothold) * (1 - TUNING.territory * territory) * route * safety;
-    objectives.push({ kind: "sneak", x: zone.x, y: zone.y, zone, side, worth, foothold, territory, runner, capture, stops, risk, safety, score });
+    objectives.push({ kind: "sneak", x: zone.x, y: zone.y, zone, side, worth, foothold, territory, runner, engaged, capture, stops, risk, safety, score });
   }
   return objectives.sort(byScore);
 }

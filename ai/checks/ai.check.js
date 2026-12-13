@@ -42,6 +42,21 @@ import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf } from "../
 import { recruitUnit } from "../../core/turn.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
+// Le temps de `play`, les réglages de `patch` posés sur `table` (une
+// section de TUNING), remis ensuite.
+function patched(table, patch, play) {
+  const saved = { ...table };
+  Object.assign(table, patch);
+  try {
+    return play();
+  } finally {
+    Object.assign(table, saved);
+  }
+}
+// Sans capture discrète jouée : pour vérifier les captures en formation,
+// qu'elle prendrait sinon (un capteur seul, rien autour).
+const noSneak = (play) => patched(TUNING.sneak, { play: false }, play);
+
 const content = validateContent({
   factions: { red: {}, blue: {}, yellow: {} },
   teams: {},
@@ -680,7 +695,7 @@ function checkLayers(run) {
     run.same("il ne change pas l'état", JSON.stringify(field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "tank", faction: 2, x: 9, y: 1 }], zones: [{ type: "town", x: 3, y: 0 }] })), JSON.stringify(state));
   });
 
-  run.section("l'affectation", () => {
+  run.section("l'affectation", () => noSneak(() => {
     const towns = [{ type: "town", x: 3, y: 0 }, { type: "town", x: 3, y: 2 }];
     const state = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 0 }, { type: "grunt", faction: 1, x: 2, y: 2 }, { type: "tank", faction: 1, x: 1, y: 1 }], zones: towns });
     const plan = thinkOf(state, thinking, "red", RULES).assignments;
@@ -697,7 +712,7 @@ function checkLayers(run) {
     const lonely = field({ units: [{ type: "tank", faction: 1, x: 1, y: 1 }], rocks: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }] });
     const view = perceive(lonely, thinking, "red");
     run("sans objectif à sa portée : sans rôle", "idle", assignmentsOf(thinking, view, objectivesOf(thinking, view))[0].role);
-  });
+  }));
 
   run.section("le déplacement", () => {
     const state = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }] });
@@ -959,7 +974,7 @@ function checkLayers(run) {
     run("à son tour, elle frappe le capteur", 1, strike?.target.id);
   });
 
-  run.section("le ralliement et la marche", () => {
+  run.section("le ralliement et la marche", () => noSneak(() => {
     const red = (units) => field({ units, controllers: ["computer", "human"] });
     const planned = (state, memory = emptyMemory()) => {
       const seeing = perceive(state, thinking, "red", RULES, memory);
@@ -995,7 +1010,7 @@ function checkLayers(run) {
     const steps = (id) => Math.abs(unitById(turn.state, id).x - to.x) + Math.abs(unitById(turn.state, id).y - to.y);
     run("le char ne finit pas plus d'un pas devant le fantassin", true, steps(marching.members[1].unit.id) >= steps(1) - TUNING.formations.leash);
     run("l'état reste valide", true, validateGameState(turn.state, thinking).success);
-  });
+  }));
 
   run.section("l'abri", () => {
     const at = (state, goals, role = null, unit = state.units[0]) => destinationOf(state, thinking, unit, goals, perceive(state, thinking, unit.faction), RULES, role);
@@ -1353,9 +1368,46 @@ function checkLayers(run) {
     };
     run("hors d'atteinte (reach 0) : aucune", undefined, far(0));
     run("ma propre base ne se capture pas", undefined, sneakAt(quiet, 1, 1));
-    const thought = thinkOf(quiet, CONTENT, "red", RULES);
-    run("au journal, à part", true, journalLines(CONTENT, thought).some((line) => line.startsWith("- Capturer en douce ")));
-    run("et pas parmi les objectifs", false, thought.objectives.some((objective) => objective.kind === "sneak"));
+    // Non jouées (TUNING.sneak.play) : au journal, à part.
+    const shown = noSneak(() => thinkOf(quiet, CONTENT, "red", RULES));
+    run("non jouées : au journal, à part", true, noSneak(() => journalLines(CONTENT, shown)).some((line) => line.startsWith("- Capturer en douce ")));
+    run("et pas parmi les objectifs", false, shown.objectives.some((objective) => objective.kind === "sneak"));
+    // Vital ailleurs : l'infanterie est la plus proche de la ville neutre
+    // en (5, 0), à prendre d'ordinaire ; elle ne part pas en douce.
+    run("vitale pour une capture ordinaire : elle ne part pas", false, thinkOf(quiet, CONTENT, "red", RULES).assignments.some((assignment) => assignment.role === "sneak"));
+    // Sans capture ordinaire qui compte (TUNING.weights.capture à 0),
+    // elle est libre de partir.
+    const sneakOnly = (play) => patched(TUNING.weights, { capture: 0 }, play);
+    // Jouées : un objectif, que l'infanterie suit seule, vers la ville.
+    const thought = sneakOnly(() => thinkOf(quiet, CONTENT, "red", RULES));
+    const sneaking = thought.assignments.find((assignment) => assignment.role === "sneak");
+    const best = thought.objectives.find((objective) => objective.kind === "sneak");
+    run.same("jouées : l'infanterie part seule vers la mieux notée", { unit: "infantry", goals: [{ x: best.x, y: best.y }], formation: null }, { unit: sneaking.unit.type, goals: sneaking.goals, formation: sneaking.formation });
+    run("aucune formation ne capture la même zone", false, thought.formations.some((formation) => formation.kind === "capture" && formation.objective.zone === best.zone));
+    run("le journal dit son rôle", true, journalLines(CONTENT, thought).some((line) => / : capture discrète, objectif \d+ \(/.test(line)));
+    // Pas assez sûre pour partir : le tank léger à côté de la ville.
+    run("trop exposée : personne n'y part", false, sneakOnly(() => thinkOf(watched, CONTENT, "red", RULES)).assignments.some((assignment) => assignment.role === "sneak"));
+    // Engagée au tour précédent : le même capteur, même si un autre est
+    // plus près, et la barre plus basse pour continuer.
+    const two = warzone({ units: [{ type: "infantry", faction: 1, x: 2, y: 2 }, { type: "infantry", faction: 1, x: 4, y: 2 }], zones: [{ type: "city", x: 6, y: 2, faction: 2 }] });
+    const engagedView = (state) => {
+      const first = perceive(state, CONTENT, "red");
+      const far = first.units.find((unit) => unit.x === 2);
+      return { far, view: perceive(state, CONTENT, "red", RULES, { ...emptyMemory(), assignments: { [far.id]: "sneak:6,2" } }) };
+    };
+    const { far: engagedUnit, view: kept } = engagedView(two);
+    const keptSneak = sneakObjectives(CONTENT, kept).find((sneak) => sneak.x === 6 && sneak.y === 2);
+    run.same("engagé : le même capteur, le plus loin", { engaged: true, unit: engagedUnit.id }, { engaged: keptSneak.engaged, unit: keptSneak.runner.unit.id });
+    run("sans mémoire : le plus proche", true, sneakAt(two, 6, 2).runner.unit.x === 4 && !sneakAt(two, 6, 2).engaged);
+    // Au plus TUNING.sneak.max expéditions à la fois.
+    const pair = warzone({ units: [{ type: "infantry", faction: 1, x: 3, y: 2 }, { type: "infantry", faction: 1, x: 3, y: 0 }], zones: [{ type: "city", x: 6, y: 2, faction: 2 }] });
+    run("une expédition à la fois", 1, sneakOnly(() => thinkOf(pair, CONTENT, "red", RULES)).assignments.filter((assignment) => assignment.role === "sneak").length);
+    run("deux, si le réglage le permet", 2, patched(TUNING.sneak, { max: 2 }, () => sneakOnly(() => thinkOf(pair, CONTENT, "red", RULES))).assignments.filter((assignment) => assignment.role === "sneak").length);
+    // Au tour : il va sur la ville et commence sa capture, sans tirer.
+    const next = warzone({ units: [{ type: "infantry", faction: 1, x: 5, y: 2 }], zones: [{ type: "city", x: 6, y: 2, faction: 2 }] });
+    const played = sneakOnly(() => playFactionTurn(next, CONTENT, RULES));
+    run("au tour : sur la ville, sa capture commencée", true, zoneAt(played.state, 6, 2).capture > 0);
+    run("et il ne tire pas", false, played.actions.some((action) => action.kind === "attack" || action.kind === "zoneAttack"));
   });
 
   run.section("le recrutement : la vitesse des capteurs", () => {

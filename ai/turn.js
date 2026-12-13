@@ -244,7 +244,7 @@ function playThought(state, content, rules, thought) {
     moveOn(unit, assignment);
     if (over) break;
     const moved = unitById(current, unit.id);
-    if (role === "capture" && moved && moved.status !== "done" && captureForecast(current, content, unit.id) !== null) {
+    if ((role === "capture" || role === "sneak") && moved && moved.status !== "done" && captureForecast(current, content, unit.id) !== null) {
       const result = captureZone(current, content, unit.id);
       if (result.status !== "ok") {
         actions.push({ kind: "refused", unit: moved, gesture: "capture", status: result.status });
@@ -335,6 +335,9 @@ function attackCells(state, content, unit, { role, goals, block }, rules, view) 
   // Celle qui bloque un QG en alerte rouge ne frappe que depuis le QG.
   if (block) return reachable.filter(isGoal);
   if (role === "capture" && (captureForecast(state, content, unit.id) !== null || reachable.some(isGoal))) return [];
+  // Le capteur discret ne se bat pas : tirer le ferait voir, et le
+  // retiendrait.
+  if (role === "sneak") return [];
   return reachable;
 }
 

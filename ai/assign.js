@@ -137,11 +137,44 @@ export function planOf(content, view, objectives) {
     if (objective.kind === "red") formations.push(withFactors(objective.shift ?? {}, () => rally(content, view, objective, rank, free, assignments)));
   });
 
+  // 0 bis. Les captures discrètes (ai/objectives.js/sneakObjectives) : au
+  // plus TUNING.sneak.max capteurs, chacun SEUL vers sa zone, qui ne se
+  // battent pas (ai/turn.js) et ne changent pas de cible d'un tour à
+  // l'autre : celle où un capteur est déjà engagé passe avant toute autre.
+  // Avant les têtes : un capteur parti ne revient pas au partage. Une zone
+  // visée en douce n'a pas d'autre formation de capture.
+  // Le capteur ne doit être vital nulle part ailleurs : pas le plus proche
+  // de mes capteurs d'une capture ordinaire à TUNING.horizon tours au plus
+  // (sinon, l'expédition coûte le rythme de mes prises), sauf la zone même
+  // qu'il viserait en douce. `vital` : unité -> les zones où elle l'est.
+  const capturers = view.units.filter((unit) => content.units[unit.type].capture);
+  const vital = new Map();
+  for (const objective of objectives) {
+    if (objective.kind !== "capture" || objective.score === 0) continue;
+    let nearest = null;
+    for (const unit of capturers) {
+      const turns = turnsAt(field(unit), objective.x, objective.y);
+      if (turns <= TUNING.horizon && (nearest === null || turns < nearest.turns)) nearest = { unit, turns };
+    }
+    if (nearest !== null) vital.set(nearest.unit, [...(vital.get(nearest.unit) ?? []), objective.zone]);
+  }
+  const sneaked = new Set();
+  const sneaks = objectives.filter((objective) => objective.kind === "sneak" && objective.score > 0);
+  for (const objective of [...sneaks.filter((sneak) => sneak.engaged), ...sneaks.filter((sneak) => !sneak.engaged)]) {
+    if (sneaked.size >= TUNING.sneak.max) break;
+    const { unit, turns } = objective.runner;
+    if (!free.has(unit) || (vital.get(unit) ?? []).some((zone) => zone !== objective.zone) || sneaked.has(objective.zone)) continue;
+    free.delete(unit);
+    sneaked.add(objective.zone);
+    assignments.push({ unit, role: "sneak", objective, goals: [{ x: objective.x, y: objective.y }], turns, formation: null });
+  }
+
   // 1. Les têtes et les escortes. Les paires de tête (unité, objectif), la
   // meilleure d'abord (puis l'objectif le mieux classé, puis l'id).
   const pairs = [];
   objectives.forEach((objective, rank) => {
     if (!LEADS.includes(objective.kind) || objective.score === 0) return;
+    if (objective.kind === "capture" && sneaked.has(objective.zone)) return;
     for (const unit of view.units) {
       const capturer = content.units[unit.type].capture;
       if (objective.kind === "capture" && !capturer) continue;
@@ -228,7 +261,7 @@ export function planOf(content, view, objectives) {
   for (const unit of [...free].sort((a, b) => a.id - b.id)) {
     let best = null;
     for (const objective of objectives) {
-      if (objective.score === 0 || isGarrison(objective)) continue;
+      if (objective.score === 0 || isGarrison(objective) || objective.kind === "sneak") continue;
       const turns = turnsNear(field(unit), objective.x, objective.y);
       if (turns === Infinity) continue;
       const value = (objective.score * stick(unit, objective)) / Math.max(1, turns);
