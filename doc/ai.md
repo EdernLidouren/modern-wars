@@ -333,10 +333,11 @@ voit loin).
   Sur huit parties de 40 tours (pic royal, mondialisation, les cols, la plaine), parmi
   ces cinq : **sans brouillard**, une zone ennemie n'est sûre à plus de moitié que
   pour une ruée sur un QG aux tours 2 et 3, quand l'ennemi n'a que des grenadiers ;
-  l'IA défend serré, et rien n'est laissé en marge. **Dans le brouillard**, au carré
-  des tours (`falloff` 2), 72 occasions sur pic royal, 48 sur mondialisation, 41 aux
-  cols, 11 sur la plaine : l'ennemi qu'elle ne voit pas ne compte pas, c'est bien « sur
-  un malentendu ». Au carré, un aéroport entouré de quatre unités à deux ou trois tours
+  l'IA défend serré, et rien n'est laissé en marge. **Dans le brouillard**, 48
+  occasions sur pic royal, 35 sur mondialisation, 36 aux cols, 10 sur la plaine (72,
+  48, 41 et 11 au carré des tours, `falloff` 2) : l'ennemi qu'elle ne voit pas ne
+  compte pas, c'est bien « sur un malentendu » (un motard vers une base verte, « rien
+  ne peut l'intercepter »). Au carré, un aéroport entouré de quatre unités à deux ou trois tours
   passait pour sûr (53 %) : la division simple est retenue. Le calcul, fait à chaque
   tour pour le journal, ne change aucun geste et coûte 7 % de temps.
 
