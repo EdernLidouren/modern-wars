@@ -198,6 +198,10 @@ export const TUNING = {
   //            pas (faux : n'importe lequel) ;
   //   close  : les tours au plus entre le capteur et ses escortes, pour
   //            partir (null : sans limite) ;
+  //   trio   : un duo débordé (l'opposition pèse plus que ses escortes sur
+  //            place) recule et appelle un renfort à `help` tours au plus ;
+  //            il renonce après `wait` tours d'appel (faux : il renonce
+  //            aussitôt au-delà de `drop`) ;
   //   models : par modèle, les types admis à chaque place.
   squads: {
     play: true,
@@ -209,6 +213,9 @@ export const TUNING = {
     fit: 0.6,
     sound: true,
     close: 2,
+    trio: true,
+    wait: 3,
+    help: 3,
     models: [
       [["tank_hunter"], ["anti_air_tank"]],
       [["light_tank", "heavy_tank", "war_machine"], ["anti_air_tank"]],

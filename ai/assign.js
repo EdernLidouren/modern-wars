@@ -276,8 +276,8 @@ export function planOf(content, view, objectives) {
     join(formation, unit, "lead", 0);
   }
 
-  for (const { objective, lead, escorts } of squadsOf(content, view, objectives, free, (objective) => led.has(objective) || sneaked.has(objective.zone))) {
-    const formation = { key: objectiveKey(objective), kind: "capture", objective, rank: objectives.indexOf(objective), squad: true, members: [], force: 0, ...sizeOf(content, objective) };
+  for (const { objective, lead, escorts, calling = false } of squadsOf(content, view, objectives, free, (objective) => led.has(objective) || sneaked.has(objective.zone))) {
+    const formation = { key: objectiveKey(objective), kind: "capture", objective, rank: objectives.indexOf(objective), squad: true, calling, members: [], force: 0, ...sizeOf(content, objective) };
     led.set(objective, formation);
     for (const unit of [lead, ...escorts]) free.delete(unit);
     join(formation, lead, "lead", reachTurns(content, view, lead, objective));
@@ -509,7 +509,7 @@ function settle(content, view, formation, assignments) {
   const lead = formation.members[0].unit;
   const van = vanguardOf(content, view, formation, mine);
   const ready = van === null ? formation.force : formation.force - van.mending.reduce((sum, unit) => sum + unitValue(content, unit), 0);
-  const since = view.memory.formations[formation.key] ?? view.turn;
+  const since = (formation.calling ? view.memory.calls : view.memory.formations)[formation.key] ?? view.turn;
   const waitsFor = formation.kind === "destroy" || formation.members.length > 1;
   // Il lui manque de quoi répondre à trop de ce qu'elle a vu (ai/answer.js),
   // sans compter qui est encore loin derrière : elle attend aussi. Le
@@ -517,7 +517,9 @@ function settle(content, view, formation, assignments) {
   const closest = Math.min(...formation.members.map(({ unit }) => mine(unit).turns));
   const here = fightersOf(formation).filter((unit) => !van?.mending.includes(unit) && mine(unit).turns <= closest + tuning.straggler);
   const unanswered = TUNING.answer.wait !== null && formation.members.length > 1 && lackOf(content, formation.objective, here).share > TUNING.answer.wait;
-  if (!van?.jump && (ready < tuning.ready * formation.wanted || unanswered) && waitsFor && view.turn - since < tuning.patience) {
+  // Un duo qui appelle un renfort (ai/squads.js) attend, même à un tour de
+  // la zone : c'est lui qui dit quand il repart, ou renonce.
+  if (formation.calling || (!van?.jump && (ready < tuning.ready * formation.wanted || unanswered) && waitsFor && view.turn - since < tuning.patience)) {
     formation.state = "gather";
     formation.since = since;
     mine(lead).goals = [];

@@ -2,7 +2,7 @@
 // d'unités, pas chères, qui ensemble répondent à presque tout. Essai.
 
 import { turnsAt, turnsNear } from "./reach.js";
-import { lackOf } from "./answer.js";
+import { lackOf, answerShare } from "./answer.js";
 import { objectiveKey } from "./memory.js";
 import { unitValue } from "./forces.js";
 import { escortRank } from "./assign.js";
@@ -11,7 +11,13 @@ import { TUNING } from "./tuning.js";
 // Les percées du tour : les meilleures captures de zones ennemies qu'on
 // nous dispute, chacune avec son capteur et un modèle (TUNING.squads.models)
 // trouvé parmi les unités libres. Au plus une pour `per` unités de combat.
-// -> [{ objective, lead, escorts }]
+// -> [{ objective, lead, escorts, calling }] : `calling`, le duo APPELLE UN
+// RENFORT (TUNING.squads.trio, idée de l'utilisateur) : l'opposition pèse
+// plus que ses escortes sur place. Il recule à l'abri (ai/assign.js/settle)
+// et prend avec lui l'unité libre qui répond le mieux à ce qu'il a vu ; il
+// repart quand ses escortes font le poids, et ne renonce qu'après `wait`
+// tours d'appel, comptés depuis l'appel et non depuis un ralliement
+// d'avant (la mémoire, `calls`).
 export function squadsOf(content, view, objectives, free, taken) {
   const { play, models, per, reach } = TUNING.squads;
   if (!play) return [];
@@ -35,10 +41,26 @@ export function squadsOf(content, view, objectives, free, taken) {
       const lead = old.filter((unit) => content.units[unit.type].capture && sound(unit)).sort((a, b) => turnsAt(field(a), objective.x, objective.y) - turnsAt(field(b), objective.x, objective.y) || a.id - b.id)[0];
       const escorts = old.filter((unit) => !content.units[unit.type].capture && escortRank(content, objective, unit.type) >= 0).sort((a, b) => turnsNear(field(a), objective.x, objective.y) - turnsNear(field(b), objective.x, objective.y) || a.id - b.id).slice(0, 3);
       if (lead === undefined || escorts.length === 0) continue;
-      const force = escorts.reduce((sum, unit) => sum + unitValue(content, unit), 0);
-      if ((objective.opposition?.force ?? 0) > TUNING.squads.drop * force) continue;
+      const { trio, close, wait, help, drop } = TUNING.squads;
+      const value = (units) => units.reduce((sum, unit) => sum + unitValue(content, unit), 0);
+      const against = objective.opposition?.force ?? 0;
+      const toLead = (unit) => turnsNear(field(unit), lead.x, lead.y);
+      let calling = false;
+      if (!trio) {
+        if (against > drop * value(escorts)) continue;
+      } else if (against > value(escorts.filter((unit) => toLead(unit) <= (close ?? Infinity)))) {
+        if (view.turn - (view.memory.calls[key] ?? view.turn) >= wait) continue;
+        calling = true;
+        if (against > value(escorts) && escorts.length < 3) {
+          const lack = lackOf(content, objective, escorts);
+          const helper = [...pool]
+            .filter((unit) => unit !== lead && !escorts.includes(unit) && escortRank(content, objective, unit.type) >= 0 && !content.units[unit.type].capture && unit.integrity > TUNING.vanguard.mend && toLead(unit) <= help)
+            .sort((a, b) => answerShare(content, lack, b.type) - answerShare(content, lack, a.type) || toLead(a) - toLead(b) || a.id - b.id)[0];
+          if (helper !== undefined) escorts.push(helper);
+        }
+      }
       for (const unit of [lead, ...escorts]) pool.delete(unit);
-      squads.push({ objective, lead, escorts });
+      squads.push({ objective, lead, escorts, calling });
     }
   }
   for (const { objective } of targets) {
