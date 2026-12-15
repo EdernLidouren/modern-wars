@@ -114,6 +114,13 @@ de rang pair, puis celles de rang impair. Sur le carrefour, à quatre factions s
 victoires de chaque IA, et pour les parties sans vainqueur, celle dont l'armée (en
 valeur) est la plus grosse à la fin.
 
+**Lire un écart avec méfiance.** Un réglage sans importance (un facteur changé d'un
+millième) déplace déjà les zones de jusqu'à une fois et demie la marge sur 240 parties.
+Deux fois la marge, trouvé après plusieurs essais, peut encore être du hasard : les duos
+donnaient +160 ±71, puis −132 ±72 sur des parties neuves (`doc/ai.md`/"Ce qu'il lui
+manque, vu en jouant"). Un gain ne se retient qu'après s'être retrouvé sur des parties
+qui n'ont pas servi à le trouver.
+
 Sans réglage, `node tools/ai-duel.js` est le **banc témoin** : la même IA des deux côtés
 doit sortir à égalité parfaite, preuve que le duel ne favorise aucun camp. Seize parties
 de 60 tours prennent une à deux minutes.

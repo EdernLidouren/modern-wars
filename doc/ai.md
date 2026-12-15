@@ -1748,13 +1748,20 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   (demande de l'utilisateur : pas tout de suite) ; un capteur abîmé ou une escorte perdue
   le défont toujours aussitôt. Le journal le dit (« appelle un renfort depuis »).
 
-  Duel contre l'IA sans duos ni `vanguard.behind` (240 parties, six cartes, dix revenus,
-  brouillard ou non) : 16 victoires contre 11, zones 3 500 contre 3 340 (+160 ±71), armées
-  en somme +157 914 ±98 583. Les zones dépassent deux fois la marge, pas les armées. Le
-  gain vient surtout du pic royal (+95 ±41) et de la plaine (+19 ±10). Il ne vient pas
-  des zones que les duos prennent eux-mêmes (16, contre 17 sans l'appel, en 72 parties),
-  et leurs capteurs meurent davantage en route (108 contre 75) : d'où il vient reste à
-  comprendre.
+  **En duel, les duos sont neutres** (contre l'IA sans duos ni `vanguard.behind`). Une
+  première série de 240 parties (revenus de 50 à 500, par 50) donnait zones +160 ±71, et
+  nous l'avions prise pour un gain ; 240 parties neuves (revenus de 25 à 475, par 50)
+  donnent −132 ±72. Sur les 480 : 31 victoires contre 23, zones +28 ±102, armées en somme
+  +238 014 ±130 055, zones prises à l'ennemi 499 contre 500. Les duos occupent 12 % des
+  tours d'unités de combat, pris à la garde, à la destruction et aux escortes
+  ordinaires, et l'armée inflige autant de dégâts avec ou sans eux (+0,6 %, dans la
+  marge) : les mêmes unités font le même travail sous un autre nom. Gardés parce qu'ils
+  ne coûtent rien et jouent plus près de l'utilisateur, pas parce qu'ils gagnent.
+
+  Pourquoi c'est si dur à voir : un camp prend en moyenne une seule zone ennemie par
+  partie de 60 tours, aucune sur les cols (80 parties), contre neuf neutres ; et 426
+  parties sur 480 finissent sans vainqueur, 53 des 54 autres à la plaine. Prendre mieux
+  les zones ennemies a peu de place pour peser tant que les parties se figent.
 
   La distance décide de tout : partis à un tour de la zone, 5 duos sur 22 la prennent ;
   à deux tours, 8 sur 65 ; à trois tours ou plus, 5 sur 477. Interdire les départs
