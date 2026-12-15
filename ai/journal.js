@@ -178,9 +178,10 @@ export function journalLines(content, thought, names = {}) {
       const members = formation.members.map(({ unit, role }) => `${name.unit(unit)}${role === "lead" ? " (tête)" : ""}`);
       const state = formation.state === "gather" ? `ralliement depuis le tour ${formation.since}` : formation.vanguard ? (formation.vanguard.jump ? "l'escorte tient, la tête saute sur la zone" : "l'escorte devant, la tête derrière") : formation.state === "march" ? "en marche" : "sans attendre";
       const strength = formation.wanted === 0 ? `force ${number(formation.force)}, rien ne s'y oppose` : `force ${number(formation.force)} sur ${number(formation.wanted)} voulus${formation.force >= formation.wanted ? "" : ", incomplète"}`;
+      const covers = formation.covers === undefined ? "" : ` ; couvre aussi ${formation.covers.map(({ zone }) => `${name.zone(zone)} en ${at(zone)}`).join(", ")}`;
       const lack = [...new Set((formation.lack?.foes ?? []).map((foe) => foe.type))];
       const missing = formation.members.length > 1 && lack.length > 0 ? ` ; rien pour répondre à : ${lack.map(name.type).join(", ")}` : "";
-      lines.push(`- ${isGarrison(formation.objective) ? "Garnison" : KINDS[formation.kind]}, objectif ${objectives.indexOf(formation.objective) + 1} (${targetText(formation.objective, name, at)}), ${state} : ${members.join(", ")} ; ${strength}${missing}.`);
+      lines.push(`- ${isGarrison(formation.objective) ? "Garnison" : KINDS[formation.kind]}, objectif ${objectives.indexOf(formation.objective) + 1} (${targetText(formation.objective, name, at)}), ${state} : ${members.join(", ")} ; ${strength}${missing}${covers}.`);
     }
   }
 

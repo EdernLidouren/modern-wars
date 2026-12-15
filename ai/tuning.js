@@ -35,6 +35,13 @@ export const TUNING = {
   // Une unité qui capture, affectée à la garde d'une zone, ne compte que pour
   // cette part de la note : on la préfère à capturer.
   guardByCapturer: 0.5,
+  // LA GARDE PARTAGÉE (ai/assign.js/coverOf) : une menace ne se compte
+  // qu'une fois. Une zone menacée n'appelle pas son gardien quand les
+  // gardes voisines ont déjà affaire à tous les ennemis qui la menacent,
+  // peuvent y être aussi vite qu'eux (`slack` tours de plus au besoin), et
+  // pèsent au moins `strength` fois ce qu'ils y pèseraient (leur valeur,
+  // divisée par leurs tours). Un QG garde toujours le sien.
+  sharedGuard: { play: false, strength: 1, slack: 0 },
   // Éclairer d'abord, frapper ensuite (ai/turn.js) : dans le brouillard,
   // les patrouilles (`garrison.patrols`) qui n'ont aucune attaque en vue
   // vont à leur poste AVANT les attaques ; ce qu'elles révèlent devient une
