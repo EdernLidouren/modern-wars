@@ -43,6 +43,7 @@ import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf, delaysSavi
 import { recruitUnit } from "../../core/turn.js";
 import { clearCells, threatsOn, shieldsOf } from "../clear.js";
 import { snatchOf } from "../snatch.js";
+import { answersTo, lackOf, answerShare, lackWith, wantsAnswer } from "../answer.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
 // Le temps de `play`, les réglages de `patch` posés sur `table` (une
@@ -1053,6 +1054,37 @@ function checkLayers(run) {
     run("sans elle, la formation attend", "gather", hurt.formation.state);
   }));
 
+  run.section("la réponse à ce qu'elle a vu", () => noSneak(() => {
+    run("l'antiaérien répond à l'hélicoptère d'attaque", true, answersTo(CONTENT, "anti_air_tank", "attack_helicopter"));
+    run("pas le tank lourd", false, answersTo(CONTENT, "heavy_tank", "attack_helicopter"));
+    run("face à un type que personne n'a dans ses listes, le blesser suffit", true, answersTo(thinking, "tank", "tank"));
+    const foe = (type) => ({ unit: { type, integrity: 100 }, turns: 1 });
+    const capture = { kind: "capture", opposition: { units: [foe("attack_helicopter"), foe("light_tank")] } };
+    const heavy = [{ type: "heavy_tank" }, { type: "heavy_tank" }];
+    const lack = lackOf(CONTENT, capture, heavy);
+    run.same("des tanks lourds face à un hélicoptère et un tank léger : rien pour l'hélicoptère", ["attack_helicopter"], lack.foes.map(({ type }) => type));
+    run("sa part de la valeur en face", 900 / 1600, lack.share);
+    run("l'antiaérien apporte toute la réponse", 900 / 1600, answerShare(CONTENT, lack, "anti_air_tank"));
+    run("un tank de plus, rien", 0, answerShare(CONTENT, lack, "light_tank"));
+    run("l'antiaérien arrivé, plus rien ne manque", 0, lackWith(CONTENT, lack, "anti_air_tank").share);
+    run("une garde n'en cherche pas", 0, lackOf(CONTENT, { ...capture, kind: "defend" }, heavy).foes.length);
+    run("comme avant, pour le duel", 0, patched(TUNING.answer, { play: false }, () => lackOf(CONTENT, capture, heavy)).foes.length);
+    const formation = (members, max) => ({ lack, members: Array(members).fill({}), max });
+    run("au complet, une place de plus pour une réponse", true, wantsAnswer(formation(3, 3)));
+    run("une seule", false, wantsAnswer(formation(4, 3)));
+    run("un capteur seul n'a pas de force à compléter", false, wantsAnswer(formation(1, 3)));
+
+    // Le partage : un canon bleu, que seul le char craint pour lui (ses
+    // listes) ; un autre canon rouge est plus près.
+    const squad = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "gun", faction: 1, x: 4, y: 0 }, { type: "tank", faction: 1, x: 4, y: 2 }, { type: "gun", faction: 2, x: 9, y: 1 }], zones: [{ type: "town", x: 6, y: 1, faction: 2 }], controllers: ["computer", "human"] });
+    const seeing = perceive(squad, thinking, "red");
+    const town = objectivesOf(thinking, seeing).filter((objective) => objective.kind === "capture" && objective.x === 6);
+    const plan = () => planOf(thinking, seeing, town).formations[0];
+    run("la formation finit par répondre au canon", 0, plan().lack.foes.length);
+    run("le char vient d'abord : il répond au canon", "tank", plan().members[1].unit.type);
+    run("sans la réponse, l'autre canon", "gun", patched(TUNING.answer, { play: false }, () => plan()).members[1].unit.type);
+  }));
+
   run.section("saisir au passage", () => {
     // Un fantassin rouge qui vise le QG bleu, au loin ; une ville à deux pas.
     const seen = (town, { foes = [], fog = false, units = [], at = {} } = {}) => {
@@ -1919,6 +1951,12 @@ function checkLayers(run) {
     run("hors d'atteinte de sa tête : rien", 0, needsOf(CONTENT, view, objectives, [], types, gaps, null, () => Infinity).get("light_tank").fill);
     const armored = needsOf(CONTENT, view, objectives, [1, 2, 3].map(() => ours("light_tank")), types, gaps, null, () => 1);
     run("l'assaut tient déjà sa part de la doctrine : il ne comble plus rien", 0, armored.get("light_tank").fill);
+    // Une capture qui a sa force, mais rien contre un hélicoptère vu.
+    const lack = lackOf(CONTENT, { kind: "capture", opposition: { units: [{ unit: { type: "attack_helicopter", integrity: 100 } }] } }, []);
+    const complete = gapsOf([{ kind: "capture", objective: capture, members: [lead, { unit: { x: 2, y: 1 }, role: "escort" }], force: 900, wanted: 400, max: 3, lack }]);
+    const answering = needsOf(CONTENT, view, objectives, [], ["anti_air_tank", "light_tank"], complete, null, () => 1);
+    run("elle a sa force : la recrue qui répond à ce qu'elle a vu la comble", true, answering.get("anti_air_tank").fill > 0);
+    run("pas celle qui n'apporterait que de la force", 0, answering.get("light_tank").fill);
   });
 
   run.section("le recrutement : combler les garnisons", () => {

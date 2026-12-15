@@ -168,6 +168,17 @@ export const TUNING = {
       siege: { escorts: ["indirect", "air", "naval", "basic", "antiAir"], max: 4 },
     },
   },
+  // LA RÉPONSE (ai/answer.js), idée de l'utilisateur : une formation des
+  // sortes `kinds` note les ennemis qu'elle a vus et qu'aucun de ses
+  // membres ne sait gérer, et cherche de quoi leur répondre.
+  //   prefer  : ce que gagne une escorte qui répond à toute la valeur
+  //             affrontée (1 : elle vaut le double), à proportion sinon ;
+  //   extra   : les membres au-delà de la taille du modèle, pour une
+  //             réponse seulement ;
+  //   wait    : la part de la valeur affrontée sans réponse au-delà de
+  //             laquelle elle se rallie au lieu de marcher (null : jamais) ;
+  //   recruit : ce que cette part ajoute au trou que comble une recrue.
+  answer: { play: true, kinds: ["capture", "destroy", "siege"], prefer: 1, extra: 1, wait: null, recruit: 1 },
   // L'AVANT-GARDE (ai/assign.js/vanguardOf) : pour prendre une zone
   // ennemie, les escortes devant, la tête qui capture derrière.
   //   play      : la jouer (faux : la tête et ses escortes de front, au pas

@@ -64,6 +64,7 @@
 // suivant. Elle n'achète donc pas une infanterie faute de mieux quand un
 // char est à deux tours.
 
+import { answerShare, lackWith, wantsAnswer } from "./answer.js";
 import { TUNING } from "./tuning.js";
 import { unitValue, groupsOf } from "./forces.js";
 import { escortRank, isGarrison, patrols } from "./assign.js";
@@ -91,19 +92,21 @@ export function recruitingZones(content, view) {
 }
 
 // Les trous des formations (ai/assign.js/planOf) : celles qui n'ont ni la
-// force voulue ni toute leur taille. -> [{ objective, at, wanted, gap,
-// weight }] : `at` la case de sa tête, `gap` la part de force qui lui manque
+// force voulue ni toute leur taille, et celles à qui il manque de quoi
+// répondre à ce qu'elles ont vu (ai/answer.js). -> [{ objective, at, wanted,
+// gap, lack, weight }] : `lack` ce manque (lackOf), `at` la case de sa tête, `gap` la part de force qui lui manque
 // (de 0 à 1), `weight` sa part des notes de ces formations.
 export function gapsOf(formations) {
   const open = formations.filter(
-    (formation) => TUNING.recruit.fillKinds.includes(formation.kind) && formation.force < formation.wanted && formation.members.length < formation.max
+    (formation) => TUNING.recruit.fillKinds.includes(formation.kind) && ((formation.force < formation.wanted && formation.members.length < formation.max) || wantsAnswer(formation))
   );
   const total = open.reduce((sum, formation) => sum + formation.objective.score, 0);
   return open.map((formation) => ({
     objective: formation.objective,
     at: { x: formation.members[0].unit.x, y: formation.members[0].unit.y },
     wanted: formation.wanted,
-    gap: (formation.wanted - formation.force) / formation.wanted,
+    gap: formation.wanted === 0 ? 0 : Math.max(0, (formation.wanted - formation.force) / formation.wanted),
+    lack: formation.lack,
     weight: total === 0 ? 0 : formation.objective.score / total,
   }));
 }
@@ -228,11 +231,13 @@ export function needsOf(content, view, objectives, mine, types, gaps = [], vacan
     let best = null;
     for (const hole of gaps) {
       const rank = escortRank(content, hole.objective, type);
-      if (rank < 0 || hole.gap <= 0) continue;
+      // Ce qu'il apporte : de la force, et une réponse à ce qui manque.
+      const brings = Math.max(0, hole.gap) + TUNING.answer.recruit * answerShare(content, hole.lack, type);
+      if (rank < 0 || brings <= 0) continue;
       const turns = turnsTo === null ? 1 : turnsTo(type, hole.at, true);
       if (turns === Infinity) continue;
       const near = 1 / Math.max(1, turns);
-      const part = (hole.weight * hole.gap * near) / (1 + TUNING.formations.preference * rank);
+      const part = (hole.weight * brings * near) / (1 + TUNING.formations.preference * rank);
       sum += part;
       if (best === null || part > best.part) best = { hole, part };
     }
@@ -525,7 +530,10 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
       // permise (ce que la recrue y ajoute déduit).
       vacancies.vacant.splice(vacancies.vacant.indexOf(post), 1);
       if (!TUNING.garrison.patrols.includes(chosen.type) || !view.fog) vacancies.room -= chosen.cost * (1 - TUNING.garrison.share);
-    } else if (hole !== null) hole.gap -= content.units[chosen.type].cost / hole.wanted;
+    } else if (hole !== null) {
+      if (hole.wanted > 0) hole.gap -= content.units[chosen.type].cost / hole.wanted;
+      if (hole.lack !== undefined) hole.lack = lackWith(content, hole.lack, chosen.type);
+    }
     actions.push({ kind: "recruit", zone, type: chosen.type, cost: chosen.cost, need: chosen.need, needs: top, fills, holds, besieges, breakdown: needs, unitId: result.unitId });
   }
   // LE MINIMUM (TUNING.recruit.floor) : une zone qui n'a rien recruté ce

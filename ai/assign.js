@@ -45,7 +45,8 @@
 // Chaque formation a enfin un ÉTAT (TUNING.formations) :
 //   rush   : alerte, garde et capture commencée, sans attendre personne ;
 //   gather : capture ou destruction sans la force qu'il faut (`ready` fois
-//            la force voulue), depuis moins de `patience` tours, et qui a
+//            la force voulue), ou sans réponse à trop de ce qu'elle a vu
+//            (TUNING.answer.wait, ai/answer.js), depuis moins de `patience` tours, et qui a
 //            de quoi attendre : des escortes en route (une capture seule n'a
 //            personne à attendre, elle y va), ou une cible trop forte pour
 //            elle (une destruction, même seule, ne va pas au suicide) : sa
@@ -65,6 +66,7 @@ import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { depthOf } from "./perception.js";
 import { exposureAt } from "./attack.js";
+import { lackOf, answerShare, wantsAnswer } from "./answer.js";
 import { stranded, supplyGoal, isSupplier, supplyTarget } from "./supply.js";
 
 const LEADS = ["alert", "capture", "defend", "destroy", "siege"];
@@ -80,7 +82,8 @@ export function assignmentsOf(content, view, objectives) {
 //                 since, pace }], de la mieux notée à la moindre ; `members`
 //                 [{ unit, role }], la tête (role "lead") puis les escortes
 //                 ("escort") ; `force` la somme de leurs valeurs, `wanted`
-//                 celle voulue ; `state` "rush", "gather" ou "march" ;
+//                 celle voulue ; `lack` ce qu'elle a vu et à quoi elle ne
+//                 sait pas répondre (ai/answer.js/lackOf) ; `state` "rush", "gather" ou "march" ;
 //                 `since` le tour où son ralliement a commencé (ou null) ;
 //                 `pace` en marche, { tail, to } : l'id de son membre le
 //                 plus lent et la case de son but, sinon null ;
@@ -239,7 +242,27 @@ export function planOf(content, view, objectives) {
     }
     return escortPlaces.get(formation);
   };
-  const needsEscort = (formation) => formation.force < formation.wanted && formation.members.length < formation.max;
+  // La meilleure escorte pour `formation`, ou null. Tant qu'elle n'a pas sa
+  // force, de la place pour n'importe laquelle ; ensuite, seulement pour une
+  // qui réponde à ce qui lui manque (ai/answer.js/wantsAnswer). Une place
+  // vaut d'autant plus que l'unité répond à ce manque (TUNING.answer.
+  // prefer) : l'antiaérien un peu plus loin plutôt qu'un tank de plus.
+  const escortFor = (formation) => {
+    const short = formation.force < formation.wanted && formation.members.length < formation.max;
+    if (!short && !wantsAnswer(formation)) return null;
+    let best = null;
+    for (const place of placesOf(formation)) {
+      // Triées : plus loin dans la liste, même la meilleure réponse ne
+      // rattrape plus celle-ci.
+      if (best !== null && place.value * (1 + TUNING.answer.prefer) <= best.value) break;
+      if (!free.has(place.unit)) continue;
+      const answer = answerShare(content, formation.lack, place.unit.type);
+      if (!short && answer === 0) continue;
+      const value = place.value * (1 + TUNING.answer.prefer * answer);
+      if (best === null || value > best.value) best = { ...place, value, formation };
+    }
+    return best;
+  };
 
   // Les captures commencées d'abord : leur tête est en place, elles peuvent
   // recevoir des escortes comme les autres.
@@ -254,9 +277,8 @@ export function planOf(content, view, objectives) {
     const lead = pairs.find((pair) => free.has(pair.unit) && !led.has(pair.objective) && fits(pair)) ?? null;
     let escort = null;
     for (const formation of led.values()) {
-      if (!needsEscort(formation)) continue;
-      const place = placesOf(formation).find((candidate) => free.has(candidate.unit));
-      if (place && (escort === null || place.value > escort.value)) escort = { ...place, formation };
+      const place = escortFor(formation);
+      if (place !== null && (escort === null || place.value > escort.value)) escort = place;
     }
     if (lead === null && escort === null) break;
     if (escort !== null && (lead === null || escort.value > lead.value)) {
@@ -352,6 +374,7 @@ export function planOf(content, view, objectives) {
   function join(formation, unit, role, turns) {
     formation.members.push({ unit, role });
     formation.force += unitValue(content, unit);
+    formation.lack = lackOf(content, formation.objective, fightersOf(formation));
     const post = role === "lead" && patrols(view, unit, formation.objective) ? patrolPost(content, view, unit, formation.objective) : null;
     const goals = post !== null ? [post] : goalsOf(content, view, unit, formation.objective, role);
     const assignment = { unit, role: role === "lead" ? formation.kind : "escort", objective: formation.objective, goals, turns, formation: formation.key };
@@ -421,6 +444,12 @@ function rally(content, view, objective, rank, free, assignments) {
   return formation;
 }
 
+// Les membres d'une formation qui se battent pour elle : tous, sauf la tête
+// d'une capture, occupée à prendre la zone.
+function fightersOf(formation) {
+  return formation.members.filter(({ role }) => formation.kind !== "capture" || role !== "lead").map(({ unit }) => unit);
+}
+
 // L'état d'une formation (voir l'en-tête), et ce qu'il change à ses
 // affectations : en ralliement, la tête n'a plus de but (elle tient sa
 // position) et les escortes vont autour d'elle.
@@ -440,7 +469,13 @@ function settle(content, view, formation, assignments) {
   const ready = van === null ? formation.force : formation.force - van.mending.reduce((sum, unit) => sum + unitValue(content, unit), 0);
   const since = view.memory.formations[formation.key] ?? view.turn;
   const waitsFor = formation.kind === "destroy" || formation.members.length > 1;
-  if (!van?.jump && ready < tuning.ready * formation.wanted && waitsFor && view.turn - since < tuning.patience) {
+  // Il lui manque de quoi répondre à trop de ce qu'elle a vu (ai/answer.js),
+  // sans compter qui est encore loin derrière : elle attend aussi. Le
+  // recrutement ou le partage du prochain tour peut le lui apporter.
+  const closest = Math.min(...formation.members.map(({ unit }) => mine(unit).turns));
+  const here = fightersOf(formation).filter((unit) => !van?.mending.includes(unit) && mine(unit).turns <= closest + tuning.straggler);
+  const unanswered = TUNING.answer.wait !== null && formation.members.length > 1 && lackOf(content, formation.objective, here).share > TUNING.answer.wait;
+  if (!van?.jump && (ready < tuning.ready * formation.wanted || unanswered) && waitsFor && view.turn - since < tuning.patience) {
     formation.state = "gather";
     formation.since = since;
     mine(lead).goals = [];

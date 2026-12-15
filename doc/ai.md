@@ -747,6 +747,30 @@ qu'elle a de la place.
   tient devant une zone ennemie de 333 à 369 (« Ce qu'il lui manque »). En duel (72
   parties, contre le réglage à faux), neutre : 6 victoires contre 5, zones 1 002 contre
   1 028 (−26 ±35).
+- **La réponse à ce qu'elle a vu** (`ai/answer.js`, réglages `ai/tuning.js`/`answer`,
+  idée de l'utilisateur) : la force voulue compte des valeurs, et dix tanks face à un
+  hélicoptère d'attaque pèsent plus que lui sans rien avoir pour le gérer. Une
+  formation de capture, de destruction ou de siège note donc les ennemis connus autour
+  de son objectif à qui aucun de ses membres ne **répond** (être dans la liste de
+  menaces du type, sérieuse ou critique ; la tête d'une capture ne compte pas, elle
+  prend la zone). Une escorte qui répond à ce manque vaut jusqu'au double (`prefer`) ;
+  une formation qui a déjà sa force et sa taille en prend encore une (`extra`), mais
+  seulement pour répondre ; le recrutement comble ce manque comme un manque de force
+  (`recruit`). Dans le brouillard, ce n'est qu'un instantané, gardé le temps de la
+  mémoire. Le journal le dit (« rien pour répondre à »).
+
+  Sur 36 parties de 40 tours, les formations avec une force face à un ennemi sans
+  réponse passent de 42 % à 27 % pour les captures de zones ennemies, de 56 % à 43 %
+  pour les destructions. Les prises ne suivent pas : sur 72 parties, 129 contre 115,
+  quand les variantes essayées (`prefer` 3, `extra` 0, `recruit` 0) vont de 102 à 108 ;
+  c'est du bruit. En duel (72 parties, contre le réglage à faux), neutre : 6 victoires
+  contre 3, la plus grosse armée 28 contre 35, zones 1 025 contre 1 028 (−3 ±46).
+  Gardée pour des formations mieux composées, sans perte. **Attendre** d'être au
+  complet avant de repartir (`wait`, au ralliement, `patience` tours au plus) existe et
+  reste éteint : 109 prises sur les mêmes 72 parties. Si peu d'effet, parce que les
+  formations à compléter sont rares (« Ce qu'il lui manque »). Pas encore décliné par
+  tempérament (téméraire : l'unité la plus proche ; prudent : deux réponses plutôt
+  qu'une).
 - **La durée** : une formation se retrouve d'un tour à l'autre par la clé de son
   objectif, gardée dans la mémoire ; reprendre sa place compte un peu plus
   (`memory.stick`).
@@ -1643,6 +1667,24 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   interdisait aux escortes de passer devant le capteur : l'avant-garde l'a levé (« Les
   formations »), mais ces relevés ne montent qu'à 369. La force manque donc surtout
   avant, pour arriver jusque-là.
+- **Sa force est en garde, ses capteurs partent seuls** : sur 36 parties de 40 tours,
+  12 413 de ses 21 819 tours d'unité de combat (57 %) vont à la garde, 784 (4 %) à
+  l'escorte d'une capture ennemie. Sur 7 947 captures de zones ennemies, 7 361 (93 %)
+  n'ont que leur capteur, et 6 359 (80 %) marchent seules alors que l'IA les sait trop
+  faibles. Ce ne sont pas les garnisons : 516 de ces unités en tiennent une, les autres
+  répondent à un ennemi à `horizon` tours au plus. Une même unité ennemie menace toutes
+  les zones à sa portée, et chacune appelle son gardien. Peser trois fois moins la garde
+  (`weights.defend` à 0,35) donne, sur 72 parties, 177 zones ennemies prises contre 115,
+  pour 7 % de pertes en plus ; en duel (72 parties), 8 victoires contre 3, zones 1 057
+  contre 987 (+70 ±78) : mieux à la plaine (+22 ±10) et sur pic royal (+84 ±47), moins
+  bien sur mondialisation (armées −50 269 ±25 330). Mesuré avant la réponse (« Les
+  formations ») ; avec elle, 122 prises seulement, inexpliqué. Non retenu tel quel : un
+  facteur sur toutes les gardes affaiblit aussi celles qui servent. À essayer : ne
+  compter une menace qu'une fois, un gardien couvrant toutes les zones à sa portée.
+- **D'où viennent les coups en approche** : dans le brouillard, 58 % de ce que perd la
+  force d'une formation en marche vient d'ennemis qu'elle ne connaissait pas au moment
+  de décider (35 % jamais vus, 23 % vus seulement en avançant). C'est là que servirait
+  la menace fantôme.
 - **Sa masse n'entre pas** : sur l'archipel, à revenu double, elle finit à 72 474
   d'armée contre 717 sans avoir gagné. Cinq tours plus tôt, sur 111 commandos, 89
   étaient en simple soutien et 6 en capture ; quatre étaient à deux tours du QG ennemi,
