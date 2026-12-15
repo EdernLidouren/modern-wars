@@ -319,6 +319,10 @@ export const TUNING = {
   // finit son tour, même si c'est un but, sauf à sec sans autre source, ou en
   // bouclier. Faux : sauf si c'est un but, comme avant (pour le duel).
   clearZones: true,
+  // Finir une capture commencée (ai/assign.js/planOf) : seule l'alerte rouge
+  // en retire l'unité. Faux : elle rentre chaque tour dans le partage, comme
+  // avant (pour le duel).
+  keepCapturing: true,
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste
   // de son exposition sur une case où elle peut se cacher ; `hideBonus` : ce

@@ -720,6 +720,18 @@ qu'elle a de la place.
   ce qu'elle a commencé avant d'en commencer d'autres. Une unité qui capture garde à
   moindre prix (`guardByCapturer`), une escorte d'un groupe moins préféré aussi
   (`preference` par rang).
+- **Finir une capture commencée** (`keepCapturing`, d'après la façon de jouer de
+  l'utilisateur : une infanterie coûte peu, on tente le tout pour le tout). Une unité
+  sur une zone dont la jauge a commencé à monter en reste la tête, hors du partage,
+  quoi qu'il y ait de mieux noté ailleurs, et sa formation n'attend personne. Seule
+  l'alerte rouge l'en retire. Auparavant, une cible mieux notée l'emportait, ou bien le
+  ralliement lui ôtait son but et elle partait s'abriter, vidant la jauge. Sur 36
+  parties de 40 tours, les zones ennemies prises passent de 35 à 54, les captures
+  abandonnées de 28 à 0, les capteurs détruits sur la zone de 92 à 105. En duel (72
+  parties, contre le réglage à faux) : 4 victoires contre 6, la plus grosse armée 40
+  contre 22, zones 1 044 contre 997 (+47 ±42), armées en somme +107 897 ±58 695, surtout
+  sur l'archipel (+90 648 ±30 565). Le gain d'ensemble n'est pas prouvé ; retenu pour
+  les prises, sans perte nette.
 - **La durée** : une formation se retrouve d'un tour à l'autre par la clé de son
   objectif, gardée dans la mémoire ; reprendre sa place compte un peu plus
   (`memory.stick`).
@@ -733,7 +745,8 @@ qu'elle a de la place.
   **marche au pas de son plus lent** (le membre le plus loin du but, hors des traînards
   à plus de `straggler` tours derrière les autres) : il joue d'abord, puis les autres,
   dont aucun ne finit plus de `leash` pas plus près du but que lui. Les grenadiers
-  arrivent ainsi avec les tanks. L'alerte et la garde, elles, n'attendent jamais.
+  arrivent ainsi avec les tanks. L'alerte, la garde et une capture commencée, elles,
+  n'attendent jamais.
 - **Entrer ensemble à portée** (`together`, `ai/turn.js`) : près de sa cible, une
   formation de destruction en marche dont un membre (hors traînards) est encore à plus
   d'un tour de pouvoir la frapper **attend au bord de sa portée** : ceux qui ne la
@@ -1562,13 +1575,26 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   643. En duel (72 parties, contre le réglage à faux), neutre : 5 victoires contre 3, la
   plus grosse armée 29 contre 35, zones 1 011 contre 1 023 (−12 ±22). Gardé parce que
   c'est la règle voulue (« Le déplacement »), non pour un gain mesuré.
-- **Ses capteurs meurent sur la zone** : sur 36 parties de 40 tours (les six cartes, avec
+- **Ses capteurs meurent sur la zone** (mesuré avant `keepCapturing`, « Les
+  formations ») : sur 36 parties de 40 tours (les six cartes, avec
   et sans brouillard, revenus 50, 100 et 200), 164 captures de zones ennemies commencées,
   35 réussies ; 92 fois le capteur est détruit avant la fin, 28 fois il s'en va (14
   pour détruire une cible, 13 toujours en capture, 1 en garde), 9 courent encore à la fin.
   Il arrive affaibli, à 70 % d'intégrité environ, ce qui demande trois tours au lieu de
   deux, et presque seul : 0,8 unité amie à deux cases ou moins, en moyenne. Aux cols,
   aucune capture ennemie ne commence.
+- **Sa force ne tient pas devant la zone** : l'utilisateur avance sa force, la poste
+  au-delà de la zone, puis envoie l'infanterie qui suivait juste derrière ; elle capture
+  pendant que la force tient, puis la force recule un peu s'y réparer. Chez l'IA, sur 36
+  parties de 40 tours, 69 772 relevés (une zone ennemie, un tour de faction) : une unité
+  de combat est à trois cases ou moins dans 3 798, aussi profonde que la zone ou plus
+  dans 1 263, et avec une force au moins égale à l'ennemi connu à quatre cases dans 333.
+  Dans ces 333, un capteur est à deux tours ou moins 70 % du temps, mais la zone n'est
+  visée que dans 44 % : le plus souvent, il en vise une autre. L'infanterie suit donc ;
+  c'est la force qui manque. Une cause probable, à éprouver : la marche d'une formation
+  de capture interdit aux escortes de finir à plus de `leash` pas devant leur tête, le
+  capteur. Elle ne peut donc pas passer devant pour tenir, l'inverse de ce que fait un
+  joueur.
 - **Sa masse n'entre pas** : sur l'archipel, à revenu double, elle finit à 72 474
   d'armée contre 717 sans avoir gagné. Cinq tours plus tôt, sur 111 commandos, 89
   étaient en simple soutien et 6 en capture ; quatre étaient à deux tours du QG ennemi,

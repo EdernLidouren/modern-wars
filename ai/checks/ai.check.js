@@ -1020,6 +1020,29 @@ function checkLayers(run) {
     run("l'état reste valide", true, validateGameState(turn.state, thinking).success);
   }));
 
+  run.section("finir une capture commencée", () => noSneak(() => {
+    // Un fantassin rouge sur une ville bleue, la jauge à moitié ; un autre
+    // derrière, un char bleu près de son QG : trop faibles, sa formation se
+    // rallierait, et lui ôterait son but.
+    const begun = (units = []) => {
+      const state = field({ units: [{ type: "grunt", faction: 1, x: 5, y: 1 }, { type: "grunt", faction: 1, x: 3, y: 2 }, ...units], zones: [{ type: "town", x: 5, y: 1, faction: 2 }], controllers: ["computer", "human"] });
+      return { ...state, zones: state.zones.map((zone) => (zone.x === 5 ? { ...zone, capture: 100 } : zone)) };
+    };
+    const planned = (state) => {
+      const seeing = perceive(state, thinking, "red");
+      return planOf(thinking, seeing, objectivesOf(thinking, seeing));
+    };
+    const tank = { type: "tank", faction: 2, x: 10, y: 0 };
+    const first = (state) => planned(state).assignments.find((assignment) => assignment.unit.id === 1);
+    run.same("il garde sa zone, sans attendre personne", { role: "capture", goals: [{ x: 5, y: 1 }], state: "rush" }, (({ assignments, formations }) => ({ role: assignments.find(({ unit }) => unit.id === 1).role, goals: assignments.find(({ unit }) => unit.id === 1).goals, state: formations.find(({ key }) => key === "capture:5,1").state }))(planned(begun([tank]))));
+    run("au tour joué, il la prend", "red", playFactionTurn(begun([tank]), thinking, RULES).state.zones.find((zone) => zone.x === 5).faction);
+    // Une proie à côté de lui ne l'en détourne pas.
+    run("même avec un ennemi à frapper à côté", "capture", first(begun([{ type: "gun", faction: 2, x: 6, y: 1 }])).role);
+    run("à peine arrivé, rien de commencé : il reste dans le partage", false, planned({ ...begun([tank]), zones: begun([tank]).zones.map((zone) => ({ ...zone, capture: 0 })) }).formations.some(({ started }) => started));
+    // Un capteur bleu au pied du QG rouge : l'alerte rouge l'emporte.
+    run("l'alerte rouge l'en retire", true, (({ formations }) => formations.some(({ kind }) => kind === "red") && !formations.some(({ started }) => started))(planned(((state) => ({ ...state, zones: state.zones.map((zone) => ({ ...zone, capture: zone.x === 5 ? 50 : zone.capture })) }))(begun([{ type: "grunt", faction: 2, x: 1, y: 1 }])))));
+  }));
+
   run.section("l'abri", () => {
     const at = (state, goals, role = null, unit = state.units[0]) => destinationOf(state, thinking, unit, goals, perceive(state, thinking, unit.faction), RULES, role);
     // Un canon bleu en (7, 1) tire de 2 à 3 cases sans bouger : (4, 1), où

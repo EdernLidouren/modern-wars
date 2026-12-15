@@ -7,6 +7,9 @@
 // source libre la plus proche, une par unité, hors de toute formation ;
 // puis une unité de soutien (le génie) va au-devant de celle qu'elle sert le
 // mieux (le rôle "supply"), et joue en dernier.
+// Une capture COMMENCÉE se finit (TUNING.keepCapturing) : l'unité qui la
+// mène la garde, tête de sa formation, quoi qu'il y ait de mieux noté
+// ailleurs ; seule l'alerte rouge (un QG qui peut tomber) l'en retire.
 // Une FORMATION sert un objectif : une TÊTE, et des ESCORTES qui la
 // rejoignent tant qu'elle n'a pas la force voulue face à l'opposition
 // (TUNING.formations). Les têtes d'abord :
@@ -40,7 +43,7 @@
 // (TUNING.memory.stick) : les formations durent d'un tour à l'autre.
 //
 // Chaque formation a enfin un ÉTAT (TUNING.formations) :
-//   rush   : alerte et garde, sans attendre personne ;
+//   rush   : alerte, garde et capture commencée, sans attendre personne ;
 //   gather : capture ou destruction sans la force qu'il faut (`ready` fois
 //            la force voulue), depuis moins de `patience` tours, et qui a
 //            de quoi attendre : des escortes en route (une capture seule n'a
@@ -101,6 +104,17 @@ export function planOf(content, view, objectives) {
   const free = new Set(view.units);
   const assignments = [];
   const formations = [];
+  // Celles qui ont commencé une capture : unité -> son objectif. Partir
+  // viderait la jauge (doc/rules.md/"Capture") ; un capteur coûte peu, la
+  // zone vaut qu'on tente le tout pour le tout.
+  const capturing = new Map();
+  if (TUNING.keepCapturing) {
+    for (const objective of objectives) {
+      if (objective.kind !== "capture" || objective.zone.capture === 0) continue;
+      const unit = view.units.find((other) => other.x === objective.x && other.y === objective.y);
+      if (unit !== undefined && content.units[unit.type].capture) capturing.set(unit, objective);
+    }
+  }
 
   // Avant tout, le réapprovisionnement : une unité à sec et sans arme secondaire ne
   // peut plus rien (ai/supply.js/stranded) ; elle quitte tout rôle et va à
@@ -109,7 +123,7 @@ export function planOf(content, view, objectives) {
   // Chacune la sienne : deux unités à court ne visent pas la même source.
   const taken = new Set();
   for (const unit of view.units) {
-    if (!stranded(content, unit)) continue;
+    if (capturing.has(unit) || !stranded(content, unit)) continue;
     const supply = supplyGoal(content, view, unit, taken);
     if (supply === null) continue;
     free.delete(unit);
@@ -137,6 +151,14 @@ export function planOf(content, view, objectives) {
     if (objective.kind === "red") formations.push(withFactors(objective.shift ?? {}, () => rally(content, view, objective, rank, free, assignments)));
   });
 
+  // Les captures commencées sortent du partage, sauf celles que l'alerte
+  // rouge a prises ; leurs formations se forment avec les autres (1.).
+  for (const unit of [...capturing.keys()]) {
+    if (free.has(unit)) free.delete(unit);
+    else capturing.delete(unit);
+  }
+  const finishing = new Set([...capturing.values()].map((objective) => objective.zone));
+
   // 0 bis. Les captures discrètes (ai/objectives.js/sneakObjectives) : au
   // plus TUNING.sneak.max capteurs, chacun SEUL vers sa zone, qui ne se
   // battent pas (ai/turn.js) et ne changent pas de cible d'un tour à
@@ -163,7 +185,7 @@ export function planOf(content, view, objectives) {
   for (const objective of [...sneaks.filter((sneak) => sneak.engaged), ...sneaks.filter((sneak) => !sneak.engaged)]) {
     if (sneaked.size >= TUNING.sneak.max) break;
     const { unit, turns } = objective.runner;
-    if (!free.has(unit) || (vital.get(unit) ?? []).some((zone) => zone !== objective.zone) || sneaked.has(objective.zone)) continue;
+    if (!free.has(unit) || (vital.get(unit) ?? []).some((zone) => zone !== objective.zone) || sneaked.has(objective.zone) || finishing.has(objective.zone)) continue;
     free.delete(unit);
     sneaked.add(objective.zone);
     assignments.push({ unit, role: "sneak", objective, goals: [{ x: objective.x, y: objective.y }], turns, formation: null });
@@ -217,6 +239,14 @@ export function planOf(content, view, objectives) {
     return escortPlaces.get(formation);
   };
   const needsEscort = (formation) => formation.force < formation.wanted && formation.members.length < formation.max;
+
+  // Les captures commencées d'abord : leur tête est en place, elles peuvent
+  // recevoir des escortes comme les autres.
+  for (const [unit, objective] of capturing) {
+    const formation = { key: objectiveKey(objective), kind: "capture", objective, rank: objectives.indexOf(objective), started: true, members: [], force: 0, ...sizeOf(content, objective) };
+    led.set(objective, formation);
+    join(formation, unit, "lead", 0);
+  }
 
   // La meilleure place, tête ou escorte, jusqu'à ce qu'il n'y en ait plus.
   for (;;) {
@@ -397,7 +427,9 @@ function settle(content, view, formation, assignments) {
   const { formations: tuning } = TUNING;
   formation.since = null;
   formation.pace = null;
-  if (formation.kind === "alert" || formation.kind === "defend") {
+  // Une capture commencée n'attend personne : rallier ôterait son but à la
+  // tête, qui quitterait la zone pour s'abriter.
+  if (formation.kind === "alert" || formation.kind === "defend" || formation.started) {
     formation.state = "rush";
     return;
   }
