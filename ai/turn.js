@@ -55,6 +55,7 @@ import { updateMemory } from "./memory.js";
 import { recruitTurn } from "./recruit.js";
 import { around } from "./assign.js";
 import { clearCells, shieldsOf } from "./clear.js";
+import { snatchOf } from "./snatch.js";
 
 // Les gestes de la faction qui joue (`state.currentFaction`), à partir de
 // `state`. `rules` : les valeurs des règles (config/rules.js).
@@ -78,6 +79,9 @@ import { clearCells, shieldsOf } from "./clear.js";
 //                                         le cas qui l'a permis
 //                                         (ai/attack.js/zoneValue) ;
 //   { kind: "capture", unit, zone, progress, threshold, complete } ;
+//   { kind: "snatch", unit, zone, safety } : elle renonce à ce qu'elle
+//                                         visait pour `zone`, qui s'offre
+//                                         maintenant (ai/snatch.js) ;
 //   { kind: "recruit", zone, type, cost, need, needs, breakdown, unitId } et
 //   { kind: "save", zone, type, cost, funds, income, needs, breakdown } :
 //                                         ai/recruit.js ;
@@ -147,13 +151,38 @@ function playThought(state, content, rules, thought) {
     if (to !== null) move(unit, to, to.reason);
   });
   const paces = new Map(thought.formations.filter((formation) => formation.pace !== null).map((formation) => [formation.key, formation.pace]));
+  const vanguards = new Map(thought.formations.filter((formation) => formation.vanguard).map((formation) => [formation.key, formation.vanguard]));
   // La laisse d'un membre d'une formation en marche, d'après où est son plus
   // lent maintenant (il a joué avant lui), ou null.
   const leashOf = (unit, formationKey) => {
     const pace = paces.get(formationKey);
+    const van = vanguards.get(formationKey);
+    if (pace !== undefined && van !== undefined) return vanLeashOf(unit, pace, van);
     if (pace === undefined || pace.tail === unit.id) return null;
     const tail = unitById(current, pace.tail);
     return tail === null ? null : { to: pace.to, min: distance(tail, pace.to) - TUNING.formations.leash };
+  };
+
+  // La laisse dans une avant-garde (ai/assign.js/vanguardOf) : la tête ne
+  // finit pas plus près de la zone que l'escorte la plus avancée, d'un pas
+  // au moins, sauf si elle saute dessus ; une escorte ne devance pas la
+  // tête de plus de `ahead` pas, ni la plus lente de plus de la laisse
+  // ordinaire. Une escorte qui se retire n'en a pas.
+  const vanLeashOf = (unit, { tail, to }, { lead, escorts, mending, jump, ahead }) => {
+    if (mending.some((other) => other.id === unit.id)) return null;
+    const steps = (id) => {
+      const other = unitById(current, id);
+      return other === null ? null : distance(other, to);
+    };
+    if (unit.id === lead) {
+      if (jump) return null;
+      const front = escorts.map((other) => steps(other.id)).filter((count) => count !== null);
+      return front.length === 0 ? null : { to, min: Math.min(...front) + 1 };
+    }
+    const slowest = unit.id === tail ? null : steps(tail);
+    const behind = steps(lead);
+    const min = Math.max(slowest === null ? 0 : slowest - TUNING.formations.leash, jump || behind === null ? 0 : behind - ahead);
+    return { to, min };
   };
 
   // 0. Éclairer : les patrouilles sans attaque en vue bougent d'abord, puis
@@ -194,6 +223,8 @@ function playThought(state, content, rules, thought) {
     for (const assignment of plan) {
       const unit = unitById(current, assignment.unit.id);
       if (!unit || unit.status === "done" || tried.has(unit.id)) continue;
+      // Une zone à saisir vaut mieux qu'un coup : elle la prendra (2.).
+      if (snatchOf(current, content, thought.view, unit, assignment, plan, rules) !== null) continue;
       const cells = attackCells(current, content, unit, assignment, rules, sight);
       if (cells.length === 0) continue;
       strikers.push({ unit, assignment, cells });
@@ -238,11 +269,15 @@ function playThought(state, content, rules, thought) {
   }
 
   // 2. Les déplacements et les captures.
-  for (const assignment of plan) {
+  for (const intended of plan) {
     if (over) break;
-    const { unit: planned, role } = assignment;
-    const unit = unitById(current, planned.id);
+    const unit = unitById(current, intended.unit.id);
     if (!unit || unit.status === "done") continue;
+    // Une autre zone s'offre maintenant (ai/snatch.js) : elle y fonce.
+    const prize = snatchOf(current, content, thought.view, unit, intended, plan, rules);
+    if (prize !== null) actions.push({ kind: "snatch", unit, zone: prize.zone, safety: prize.safety });
+    const assignment = prize === null ? intended : { ...intended, role: "capture", goals: [{ x: prize.zone.x, y: prize.zone.y }], formation: null, objective: null, block: true };
+    const { role } = assignment;
     moveOn(unit, assignment);
     if (over) break;
     const moved = unitById(current, unit.id);

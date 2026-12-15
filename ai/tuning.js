@@ -168,6 +168,18 @@ export const TUNING = {
       siege: { escorts: ["indirect", "air", "naval", "basic", "antiAir"], max: 4 },
     },
   },
+  // L'AVANT-GARDE (ai/assign.js/vanguardOf) : pour prendre une zone
+  // ennemie, les escortes devant, la tête qui capture derrière.
+  //   play      : la jouer (faux : la tête et ses escortes de front, au pas
+  //               du plus lent, comme avant, pour le duel) ;
+  //   hold      : ce que doivent peser les escortes sur place, en fois les
+  //               ennemis qui pourraient frapper la tête sur la zone, pour
+  //               qu'elle y saute ;
+  //   mend      : l'intégrité (au plus) où une escorte se retire se faire
+  //               réparer, à `mendReach` tours au plus ;
+  //   bear      : en ralliement, l'exposition, en fois sa valeur, au-delà de
+  //               laquelle une escorte recule à l'abri.
+  vanguard: { play: true, hold: 1, mend: 60, mendReach: 2, bear: 1 },
   // Le recrutement (ai/recruit.js).
   //   groups      : le TABLEAU GÉNÉRAL, chaque type d'unité recrutable dans
   //                 un groupe (son rôle dans l'armée). Un type absent de
@@ -421,6 +433,12 @@ export const TUNING = {
   //            seizeOf, comme la capture discrète), keep pour continuer ;
   //   max    : les opportunistes à la fois, au plus.
   opportunist: { play: true, follow: ["destroy", "siege"], leash: 4, reach: 2, safety: 0.5, keep: 0.25, max: 2 },
+  // SAISIR AU PASSAGE (ai/snatch.js), idée de l'utilisateur : un capteur
+  // lâche son objectif pour une zone à sa portée ce tour-ci, si elle est
+  // assez sûre (`safety`, de 0 à 1). `phantom` : dans le brouillard, la
+  // valeur ennemie supposée autour d'une zone ennemie, à proportion des
+  // cases à `around` pas qu'elle ne voit pas.
+  snatch: { play: true, safety: 0.5, phantom: 600, around: 4 },
   // Les postures (ai/posture.js), choisies à chaque tour d'après la
   // situation :
   //   force    : le nom d'une posture à tenir quoi qu'il arrive, ou null

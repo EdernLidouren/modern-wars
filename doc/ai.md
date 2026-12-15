@@ -732,6 +732,21 @@ qu'elle a de la place.
   contre 22, zones 1 044 contre 997 (+47 ±42), armées en somme +107 897 ±58 695, surtout
   sur l'archipel (+90 648 ±30 565). Le gain d'ensemble n'est pas prouvé ; retenu pour
   les prises, sans perte nette.
+- **L'avant-garde** (`vanguard`, d'après la façon de jouer de l'utilisateur) : pour
+  prendre une zone **ennemie**, les escortes passent devant et se postent au-delà de la
+  zone, à un ou deux pas, du côté ennemi. Elles ne devancent pas la tête, qui capture,
+  de plus d'un tour de sa marche. La tête joue la dernière et reste un pas derrière la
+  plus avancée. Elle **saute** sur la zone quand elle en est à un tour et que rien ne
+  peut l'y frapper, ou que les escortes sur place pèsent autant que ce qui le peut
+  (`hold`). Attendre n'est pas s'exposer : une escorte à `mend` d'intégrité ou moins se
+  retire se faire réparer, à deux tours au plus, et ne compte plus dans la force ; en
+  ralliement sous un feu trop fort (`bear`), elle recule à l'abri. Avant, aucune escorte
+  ne pouvait finir à plus d'un pas devant le capteur : la force ne pouvait pas tenir
+  devant lui. Sur 36 parties de 40 tours, les zones ennemies prises passent de 54 à 68,
+  à pertes égales (834 900 contre 838 500 hors capteurs), et les relevés où la force
+  tient devant une zone ennemie de 333 à 369 (« Ce qu'il lui manque »). En duel (72
+  parties, contre le réglage à faux), neutre : 6 victoires contre 5, zones 1 002 contre
+  1 028 (−26 ±35).
 - **La durée** : une formation se retrouve d'un tour à l'autre par la clé de son
   objectif, gardée dans la mémoire ; reprendre sa place compte un peu plus
   (`memory.stick`).
@@ -822,6 +837,39 @@ elle capture. Un déplacement interrompu (une unité repérée en chemin) en res
 ce tour. Le journal dit les déplacements « à l'abri » (la case qui avançait le plus
 était plus exposée), ceux « pour s'y faire réparer » et ceux « pour s'y
 réapprovisionner ».
+
+### Saisir au passage
+
+`ai/snatch.js`, réglages `ai/tuning.js`/`snatch`, idée de l'utilisateur : un objectif se
+réévalue souvent. Au moment de jouer, sur l'état du moment (après les attaques du tour,
+et non au début comme le plan), un capteur regarde les zones neutres ou ennemies qu'il
+peut atteindre ce tour-ci. S'il n'atteint pas celle qu'il vise, et qu'une autre est assez
+sûre (`safety`), il fonce sur elle plutôt que d'avancer ou de frapper. Une garde, une
+alerte ou une capture commencée ne lâchent rien ; une zone qu'un autre capteur atteint
+aussi ce tour-ci lui est laissée. Le journal le dit (« change d'avis »).
+
+La sûreté compare sa valeur à ce qui peut le frapper **le temps de la prendre**, moins
+mes unités qui se battent à deux pas de la zone. **La menace fantôme** (autre idée de
+l'utilisateur) s'y ajoute dans le brouillard, autour d'une zone ennemie : `phantom` de
+valeur, à proportion des cases à `around` pas que la faction ne voit pas. Sans elle,
+l'IA croyait faciles des zones où elle ne voyait personne : au carrefour et sur pic
+royal, 62 des 76 coups reçus par ces capteurs venaient d'unités qu'elle ne voyait pas, et
+aucun hors du brouillard. Sur 36 parties de 40 tours :
+
+| Saisies | Zones neutres prises | Zones ennemies prises | Toutes les zones ennemies prises |
+|---|---|---|---|
+| sûreté à un tour | 161 sur 171 | 14 sur 55 | 66 |
+| et le temps de la prise, et le fantôme | 151 sur 161 | 9 sur 18 | 74 |
+
+(Sans saisie : 68.) En duel (72 parties, contre le réglage à faux), neutre : 6 victoires
+contre 7, zones 1 004 contre 1 033 (−29 ±38), armées en somme +36 746 ±43 202.
+
+**La saisie et l'avant-garde ensemble** (« Les formations »), en duel contre l'IA sans
+l'une ni l'autre : 6 victoires contre 5, la plus grosse armée 32 fois contre 29, zones
+1 044 contre 1 013 (+31 ±33), armées en somme +67 572 ±47 441. Le seul écart net est au
+carrefour (zones +27 ±13, armées +30 143 ±12 300) ; sur six cartes, une seule peut l'être
+par hasard. Gardées toutes les deux : plus de zones ennemies prises (74 contre 54), sans
+perte prouvée, et un jeu plus proche de celui d'un joueur.
 
 ### Laisser libres les zones qui recrutent
 
@@ -1591,10 +1639,10 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   dans 1 263, et avec une force au moins égale à l'ennemi connu à quatre cases dans 333.
   Dans ces 333, un capteur est à deux tours ou moins 70 % du temps, mais la zone n'est
   visée que dans 44 % : le plus souvent, il en vise une autre. L'infanterie suit donc ;
-  c'est la force qui manque. Une cause probable, à éprouver : la marche d'une formation
-  de capture interdit aux escortes de finir à plus de `leash` pas devant leur tête, le
-  capteur. Elle ne peut donc pas passer devant pour tenir, l'inverse de ce que fait un
-  joueur.
+  c'est la force qui manque. La marche
+  interdisait aux escortes de passer devant le capteur : l'avant-garde l'a levé (« Les
+  formations »), mais ces relevés ne montent qu'à 369. La force manque donc surtout
+  avant, pour arriver jusque-là.
 - **Sa masse n'entre pas** : sur l'archipel, à revenu double, elle finit à 72 474
   d'armée contre 717 sans avoir gagné. Cinq tours plus tôt, sur 111 commandos, 89
   étaient en simple soutien et 6 en capture ; quatre étaient à deux tours du QG ennemi,
@@ -1602,7 +1650,8 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
 - **Une menace fantôme dans le brouillard** (idée de l'utilisateur, si besoin) :
   l'ennemi qu'elle ne voit pas ne compte pas, et elle se croit seule (la couverture
   paraît au vert dans 30 à 41 % des relevés, contre 1 % sans brouillard). Une menace
-  moyenne, supposée là où elle ne voit pas, l'empêcherait de s'y croire en sûreté.
+  moyenne, supposée là où elle ne voit pas, l'empêcherait de s'y croire en sûreté. Essayée à un seul endroit, avec succès : les
+  saisies de zones ennemies (« Saisir au passage »).
 - **Une réserve** (idée de l'utilisateur, pour après la percée) : garder une part des
   unités hors des formations, en surplus, étalée de la base vers le front, selon la
   posture (aucune en expansion, peu en attaque, un peu plus en défense) ; de quoi

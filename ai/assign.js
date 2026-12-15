@@ -64,6 +64,7 @@ import { WEAPON_SLOTS } from "../core/content.js";
 import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { depthOf } from "./perception.js";
+import { exposureAt } from "./attack.js";
 import { stranded, supplyGoal, isSupplier, supplyTarget } from "./supply.js";
 
 const LEADS = ["alert", "capture", "defend", "destroy", "siege"];
@@ -435,23 +436,107 @@ function settle(content, view, formation, assignments) {
   }
   const mine = (unit) => assignments.find((assignment) => assignment.unit === unit);
   const lead = formation.members[0].unit;
+  const van = vanguardOf(content, view, formation, mine);
+  const ready = van === null ? formation.force : formation.force - van.mending.reduce((sum, unit) => sum + unitValue(content, unit), 0);
   const since = view.memory.formations[formation.key] ?? view.turn;
   const waitsFor = formation.kind === "destroy" || formation.members.length > 1;
-  if (formation.force < tuning.ready * formation.wanted && waitsFor && view.turn - since < tuning.patience) {
+  if (!van?.jump && ready < tuning.ready * formation.wanted && waitsFor && view.turn - since < tuning.patience) {
     formation.state = "gather";
     formation.since = since;
     mine(lead).goals = [];
-    for (const { unit, role } of formation.members) if (role === "escort") mine(unit).goals = around(view, lead);
+    for (const { unit, role } of formation.members) {
+      if (role !== "escort" || van?.mending.includes(unit)) continue;
+      // Attendre n'est pas s'exposer : sous un feu trop fort, une escorte de
+      // l'avant-garde recule à l'abri (sans but, ai/move.js) au lieu de se
+      // coller à la tête.
+      const pinned = van !== null && exposureAt(content, view, { units: view.known }, unit, unit.type) > TUNING.vanguard.bear * unitValue(content, unit);
+      mine(unit).goals = pinned ? [] : around(view, lead);
+    }
     return;
   }
   formation.state = "march";
+  if (van !== null) {
+    formation.vanguard = van;
+    const posts = postsOf(content, view, formation.objective);
+    for (const unit of van.escorts) mine(unit).goals = posts;
+  }
   // Le plus lent : le plus de tours jusqu'au but, hors des traînards.
-  const turns = formation.members.map(({ unit }) => ({ unit, turns: mine(unit).turns }));
+  const turns = (van === null || van.escorts.length === 0 ? formation.members.map(({ unit }) => unit) : van.escorts).map((unit) => ({ unit, turns: mine(unit).turns }));
   const fastest = Math.min(...turns.map((entry) => entry.turns));
   const pacing = turns.filter((entry) => entry.turns <= fastest + tuning.straggler);
   const tail = pacing.reduce((slowest, entry) => (entry.turns > slowest.turns || (entry.turns === slowest.turns && entry.unit.id < slowest.unit.id) ? entry : slowest));
   const target = striking(formation.objective);
   formation.pace = { tail: tail.unit.id, to: target !== null ? { x: target.x, y: target.y } : { x: formation.objective.x, y: formation.objective.y } };
+}
+
+// L'AVANT-GARDE (TUNING.vanguard, d'après la façon de jouer de
+// l'utilisateur) : pour prendre une zone ENNEMIE, les escortes passent
+// DEVANT et se postent au-delà d'elle (postsOf), la tête, qui capture, suit
+// derrière (ai/turn.js/leashOf), et ne saute sur la zone que si elle peut y
+// tenir. -> null si `formation` n'en est pas une (une autre sorte, une zone
+// neutre, aucune escorte valide assez près), sinon
+//   mending : les escortes trop abîmées, qui se retirent se faire réparer
+//             (leurs buts sont changés ici) : on perce mieux intact ;
+//   escorts : les autres, hors des traînards ;
+//   jump    : la tête est à un tour de la zone, et rien ne peut l'y frapper
+//             au prochain tour, ou les escortes déjà sur place (à un tour)
+//             pèsent TUNING.vanguard.hold fois ce qui le peut ;
+//   ahead   : les pas au plus dont les escortes devancent la tête : son
+//             mouvement, pour qu'elle les rejoigne en un tour.
+function vanguardOf(content, view, formation, mine) {
+  const { play, hold, mend, mendReach } = TUNING.vanguard;
+  const { objective } = formation;
+  if (!play || formation.kind !== "capture" || objective.side !== "enemy" || formation.members.length < 2) return null;
+  const lead = formation.members[0].unit;
+  const all = formation.members.slice(1).map(({ unit }) => unit);
+  const mending = [];
+  for (const unit of all) {
+    if (unit.integrity > mend) continue;
+    const cell = mendCell(content, view, unit, mendReach, mending.map((other) => mine(other).goals[0]));
+    if (cell === null) continue;
+    mending.push(unit);
+    mine(unit).goals = [cell];
+    mine(unit).mending = true;
+  }
+  const leadTurns = mine(lead).turns;
+  const escorts = all.filter((unit) => !mending.includes(unit) && mine(unit).turns <= leadTurns + TUNING.formations.straggler);
+  if (escorts.length === 0 && mending.length === 0) return null;
+  const strikers = (objective.opposition?.units ?? []).filter(({ turns }) => turns <= 1).map(({ unit }) => unit);
+  const threat = strikers.reduce((sum, unit) => sum + unitValue(content, unit), 0);
+  const present = escorts.filter((unit) => mine(unit).turns <= 1).reduce((sum, unit) => sum + unitValue(content, unit), 0);
+  const jump = leadTurns <= 1 && (threat === 0 || present >= hold * threat);
+  return { lead: lead.id, escorts, mending, jump, ahead: content.units[lead.type].movement };
+}
+
+// Où l'avant-garde se poste pour couvrir la prise d'`objective` : les cases
+// à un ou deux pas de la zone, plus profondes qu'elle (ai/perception.js/
+// depthOf : du côté ennemi), ou ses voisines s'il n'y en a pas.
+function postsOf(content, view, objective) {
+  const depth = depthOf(view, objective);
+  const posts = [];
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      const cell = { x: objective.x + dx, y: objective.y + dy };
+      const steps = Math.abs(dx) + Math.abs(dy);
+      if (steps < 1 || steps > 2 || cell.x < 0 || cell.y < 0 || cell.x >= view.width || cell.y >= view.height) continue;
+      if (depthOf(view, cell) > depth) posts.push(cell);
+    }
+  }
+  return posts.length > 0 ? posts : around(view, objective);
+}
+
+// La zone la plus proche, à `reach` tours au plus, où `unit` peut se faire
+// réparer : à elle ou à un allié, qui répare sa classe, ne recrute pas, et
+// que personne d'autre n'occupe ni ne vise (`taken`). -> { x, y }, ou null.
+function mendCell(content, view, unit, reach, taken) {
+  const field = view.fields.get(unit.id);
+  const others = [...view.units, ...view.allies, ...view.known].filter((other) => other !== unit);
+  const cells = view.zones
+    .filter(({ zone, side }) => (side === "mine" || side === "allied") && content.zones[zone.type].repairs.includes(content.units[unit.type].class) && content.zones[zone.type].recruits.length === 0)
+    .map(({ zone }) => ({ x: zone.x, y: zone.y, turns: turnsAt(field, zone.x, zone.y) }))
+    .filter((cell) => cell.turns <= reach && ![...others, ...taken].some((other) => other.x === cell.x && other.y === cell.y))
+    .sort((a, b) => a.turns - b.turns || a.y - b.y || a.x - b.x);
+  return cells.length === 0 ? null : { x: cells[0].x, y: cells[0].y };
 }
 
 // Les affectations dans l'ordre où jouer : à la place du premier de ses
@@ -470,7 +555,9 @@ function inMarchOrder(formations, assignments) {
     if (done.has(formation.key)) continue;
     done.add(formation.key);
     const members = assignments.filter((other) => other.formation === formation.key);
-    members.sort((a, b) => (b.unit.id === formation.pace.tail) - (a.unit.id === formation.pace.tail) || b.turns - a.turns || a.unit.id - b.unit.id);
+    // La tête d'une avant-garde joue après ses escortes : elle suit.
+    const follows = (member) => formation.vanguard !== undefined && member.unit.id === formation.vanguard.lead;
+    members.sort((a, b) => follows(a) - follows(b) || (b.unit.id === formation.pace.tail) - (a.unit.id === formation.pace.tail) || b.turns - a.turns || a.unit.id - b.unit.id);
     ordered.push(...members);
   }
   return ordered;

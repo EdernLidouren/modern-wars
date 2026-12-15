@@ -42,6 +42,7 @@ import { CONTENT } from "../../data/content/index.js";
 import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf, delaysSaving, siegesOpen } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
 import { clearCells, threatsOn, shieldsOf } from "../clear.js";
+import { snatchOf } from "../snatch.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
 // Le temps de `play`, les réglages de `patch` posés sur `table` (une
@@ -58,6 +59,9 @@ function patched(table, patch, play) {
 // Sans capture discrète jouée : pour vérifier les captures en formation,
 // qu'elle prendrait sinon (un capteur seul, rien autour).
 const noSneak = (play) => patched(TUNING.sneak, { play: false }, play);
+// Sans avant-garde : pour vérifier la marche de front, celle d'une capture
+// de zone neutre ou d'une destruction, sur le QG ennemi.
+const noVanguard = (play) => patched(TUNING.vanguard, { play: false }, play);
 // Sans le minimum de recrutement (TUNING.recruit.floor) : pour vérifier
 // la décision d'épargner, à laquelle il ajoute sinon une infanterie.
 const noFloor = (play) => patched(TUNING.recruit, { floor: null }, play);
@@ -982,7 +986,7 @@ function checkLayers(run) {
     run("à son tour, elle frappe le capteur", 1, strike?.target.id);
   });
 
-  run.section("le ralliement et la marche", () => noSneak(() => {
+  run.section("le ralliement et la marche", () => noSneak(() => noVanguard(() => {
     const red = (units) => field({ units, controllers: ["computer", "human"] });
     const planned = (state, memory = emptyMemory()) => {
       const seeing = perceive(state, thinking, "red", RULES, memory);
@@ -1018,7 +1022,69 @@ function checkLayers(run) {
     const steps = (id) => Math.abs(unitById(turn.state, id).x - to.x) + Math.abs(unitById(turn.state, id).y - to.y);
     run("le char ne finit pas plus d'un pas devant le fantassin", true, steps(marching.members[1].unit.id) >= steps(1) - TUNING.formations.leash);
     run("l'état reste valide", true, validateGameState(turn.state, thinking).success);
+  })));
+
+  run.section("l'avant-garde", () => noSneak(() => {
+    // Une ville bleue en (6, 1), un fantassin et un char rouges à gauche.
+    const raid = (grunt, tank, { foes = [], integrity = 100, zones = [] } = {}) => {
+      const state = field({ units: [{ type: "grunt", faction: 1, ...grunt }, { type: "tank", faction: 1, ...tank }, ...foes], zones: [{ type: "town", x: 6, y: 1, faction: 2 }, ...zones], controllers: ["computer", "human"] });
+      return { ...state, units: state.units.map((unit) => (unit.id === 2 ? { ...unit, integrity } : unit)) };
+    };
+    // La formation de la ville, composée à la main par un objectif seul.
+    const formed = (state) => {
+      const seeing = perceive(state, thinking, "red");
+      const town = objectivesOf(thinking, seeing).filter((objective) => objective.kind === "capture" && objective.x === 6);
+      const plan = planOf(thinking, seeing, town);
+      return { ...plan, formation: plan.formations[0], of: (id) => plan.assignments.find(({ unit }) => unit.id === id) };
+    };
+    const foe = { type: "gun", faction: 2, x: 9, y: 1 };
+    const going = formed(raid({ x: 1, y: 1 }, { x: 2, y: 1 }, { foes: [foe] }));
+    run.same("face à un ennemi, l'escorte devant, la tête derrière", { lead: 1, jump: false, ahead: 3 }, (({ lead, jump, ahead }) => ({ lead, jump, ahead }))(going.formation.vanguard ?? {}));
+    run("l'escorte se poste au-delà de la zone, jamais dessus", true, going.of(2).goals.every(({ x, y }) => x >= 6 && !(x === 6 && y === 1)));
+    run.same("l'escorte joue avant la tête", [2, 1], going.assignments.map(({ unit }) => unit.id));
+    run("le journal le dit", true, withFactors({}, () => journalLines(thinking, { ...thinkOf(raid({ x: 1, y: 1 }, { x: 2, y: 1 }, { foes: [foe] }), thinking, "red", RULES), formations: going.formations, assignments: going.assignments, objectives: [going.formation.objective] })).some((line) => line.includes("l'escorte devant, la tête derrière")));
+    run("rien ne peut l'y frapper : la tête saute sur la zone", true, formed(raid({ x: 5, y: 1 }, { x: 3, y: 1 }, { foes: [{ ...foe, x: 11, y: 0 }] })).formation.vanguard?.jump);
+    run("sous le feu, l'escorte sur place fait le poids : elle saute", true, formed(raid({ x: 4, y: 1 }, { x: 5, y: 0 }, { foes: [foe] })).formation.vanguard?.jump);
+    const neutral = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "tank", faction: 1, x: 2, y: 1 }, foe], zones: [{ type: "town", x: 6, y: 1 }], controllers: ["computer", "human"] });
+    run.same("une zone neutre se prend sans avant-garde", { members: 2, vanguard: undefined }, (({ formation }) => ({ members: formation.members.length, vanguard: formation.vanguard }))(formed(neutral)));
+    // Abîmée, une escorte se retire au dépôt, et ne compte plus.
+    const hurt = formed(raid({ x: 1, y: 1 }, { x: 3, y: 1 }, { foes: [foe], integrity: 50, zones: [{ type: "depot", x: 2, y: 2, faction: 1 }] }));
+    run.same("une escorte abîmée va se faire réparer", [{ x: 2, y: 2 }], hurt.of(2)?.goals);
+    run("sans elle, la formation attend", "gather", hurt.formation.state);
   }));
+
+  run.section("saisir au passage", () => {
+    // Un fantassin rouge qui vise le QG bleu, au loin ; une ville à deux pas.
+    const seen = (town, { foes = [], fog = false, units = [], at = {} } = {}) => {
+      const state = field({ units: [{ type: "grunt", faction: 1, x: 3, y: 1, ...at }, ...foes, ...units], zones: [{ type: "town", x: 5, y: 1, ...town }], fog, controllers: ["computer", "human"] });
+      const far = { unit: state.units[0], role: "capture", goals: [{ x: 11, y: 1 }], turns: 3 };
+      const ask = (assignment = far, plan = [far], now = state) => snatchOf(now, thinking, perceive(state, thinking, "red"), now.units[0], assignment, plan, RULES);
+      return { state, far, ask };
+    };
+    const prize = (ask) => (ask === null ? null : `${ask.zone.x},${ask.zone.y}`);
+    run("une ville neutre à sa portée, sans danger : il fonce", "5,1", prize(seen({}).ask()));
+    run("une ville ennemie que rien ne couvre aussi", "5,1", prize(seen({ faction: 2 }).ask()));
+    run("comme avant, pour le duel : il s'en tient à son objectif", null, patched(TUNING.snatch, { play: false }, () => seen({}).ask()));
+    const free = seen({});
+    run("il atteint déjà la zone qu'il vise : il ne change pas", null, free.ask({ ...free.far, goals: [{ x: 4, y: 1 }] }));
+    run("une garde ne lâche pas son poste", null, free.ask({ ...free.far, role: "defend" }));
+    run("un autre capteur la prend ce tour-ci : il la lui laisse", null, (() => {
+      const two = seen({}, { units: [{ type: "grunt", faction: 1, x: 5, y: 0 }] });
+      return two.ask(two.far, [two.far, { unit: two.state.units[1], role: "capture", goals: [{ x: 5, y: 1 }], turns: 1 }]);
+    })());
+    const tank = { type: "tank", faction: 2, x: 9, y: 1 };
+    const risky = seen({}, { foes: [tank] });
+    run("un char bleu peut l'y frapper : trop dangereux", null, risky.ask());
+    run("le char détruit entre-temps : il fonce, l'état du moment compte", "5,1", prize(risky.ask(risky.far, [risky.far], { ...risky.state, units: risky.state.units.slice(0, 1) })));
+    const pair = [{ type: "grunt", faction: 2, x: 8, y: 0 }, { type: "grunt", faction: 2, x: 8, y: 2 }];
+    run("deux fantassins bleus à côté : trop dangereux, seul", null, seen({}, { foes: pair }).ask());
+    run("un char rouge posté là couvre la prise", "5,1", prize(seen({}, { foes: pair, units: [{ type: "tank", faction: 1, x: 5, y: 0 }] }).ask()));
+    run("dans le brouillard, il se méfie d'une ville ennemie où il ne voit personne", null, seen({ faction: 2 }, { fog: true }).ask());
+    run("pas d'une ville neutre", "5,1", prize(seen({}, { fog: true }).ask()));
+    const played = playFactionTurn(seen({}, { foes: [{ type: "wreck", faction: 2, x: 11, y: 0 }] }).state, thinking, RULES);
+    run("au tour joué, il est sur la ville et la capture", true, played.actions.some((action) => action.kind === "capture" && action.zone.x === 5));
+    run("le journal le dit", true, actionLines([{ kind: "snatch", unit: free.state.units[0], zone: free.state.zones.find((zone) => zone.x === 5), safety: 1 }]).some((line) => line.includes("change d'avis")));
+  });
 
   run.section("finir une capture commencée", () => noSneak(() => {
     // Un fantassin rouge sur une ville bleue, la jauge à moitié ; un autre
