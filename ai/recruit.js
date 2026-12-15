@@ -73,6 +73,7 @@ import { incomeOf } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { distance } from "../core/combat.js";
 import { isSupplier, supplyGoal } from "./supply.js";
+import { threatsOn } from "./clear.js";
 import { siegeObjectives, siegeDamage, siegeFall, balance } from "./objectives.js";
 
 const LEVELS = ["critical", "serious"];
@@ -534,18 +535,27 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
   // discrètes (ai/objectives.js/sneakObjectives), et ce qu'un joueur ferait
   // toujours. "patient" : seulement s'il ne retarde pas l'épargne du tour ni
   // n'entame la réserve ; "always" : même alors ; null : jamais.
+  // LE BOUCLIER : une zone menacée au prochain tour ennemi (ai/clear.js/
+  // threatsOn) recrute de toute façon, à défaut d'un capteur l'unité armée
+  // la moins chère, où qu'elle puisse aller : posée sur la zone, elle la
+  // protège, et libère les unités plus fortes pour frapper l'attaquant.
   const { floor } = TUNING.recruit;
-  if (floor !== null) {
+  const exposed = new Set(TUNING.clearZones ? open.filter((zone) => threatsOn(content, view, zone).length > 0) : []);
+  if (floor !== null || exposed.size > 0) {
     const saving = actions.find((action) => action.kind === "save") ?? null;
     for (const zone of open) {
+      const shield = exposed.has(zone);
+      if (floor === null && !shield) continue;
       const offer = recruitOptions(current, content, zone.x, zone.y);
       if (offer.status !== "ok") continue;
-      const cheapest = offer.options
+      const armed = ({ type, affordable }) => affordable && groupsOf(type).length > 0 && !isSupplier(content, type);
+      const capturer = offer.options
         .filter(({ type, affordable }) => affordable && content.units[type].capture && reachesSomething(current, content, view, zone, type, rules, reaches))
         .sort((a, b) => a.cost - b.cost)[0];
+      const cheapest = capturer ?? (shield ? offer.options.filter(armed).sort((a, b) => a.cost - b.cost)[0] : undefined);
       if (cheapest === undefined) continue;
       const funds = current.factions.find((faction) => faction.id === view.factionId).funds;
-      if (floor === "patient") {
+      if (floor === "patient" && !shield) {
         if (saving !== null && delaysSaving(saving.cost, funds, cheapest.cost, income)) continue;
         if (wish !== null && wish !== undefined && funds - cheapest.cost < wish.amount) continue;
       }
@@ -555,7 +565,7 @@ export function recruitTurn(state, content, view, objectives, rules, recruitAt, 
         continue;
       }
       current = result.state;
-      actions.push({ kind: "recruit", floor: true, zone, type: cheapest.type, cost: cheapest.cost, need: null, needs: [], fills: null, holds: null, breakdown: null, unitId: result.unitId });
+      actions.push({ kind: "recruit", floor: true, shield, zone, type: cheapest.type, cost: cheapest.cost, need: null, needs: [], fills: null, holds: null, breakdown: null, unitId: result.unitId });
     }
   }
   return { state: current, actions };

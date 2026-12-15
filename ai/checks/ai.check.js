@@ -41,6 +41,7 @@ import { RULES } from "../../config/rules.js";
 import { CONTENT } from "../../data/content/index.js";
 import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf, delaysSaving, siegesOpen } from "../recruit.js";
 import { recruitUnit } from "../../core/turn.js";
+import { clearCells, threatsOn, shieldsOf } from "../clear.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
 // Le temps de `play`, les réglages de `patch` posés sur `table` (une
@@ -1077,6 +1078,63 @@ function checkLayers(run) {
     return { ...state, factions: state.factions.map((faction) => (faction.id === "red" ? { ...faction, funds } : faction)) };
   };
   const ours = (type) => ({ type, faction: "red", integrity: 100 });
+
+  run.section("laisser libres les zones qui recrutent", () => {
+    const go = (state, goals, role = null, firm = false) => destinationOf(state, thinking, state.units[0], goals, perceive(state, thinking, "red"), RULES, role, null, null, firm);
+    const beside = field({ units: [{ type: "grunt", faction: 1, x: 3, y: 1 }], zones: [{ type: "camp", x: 4, y: 1, faction: 1 }] });
+    run("même si c'est un but, elle ne s'y pose pas", null, go(beside, [{ x: 4, y: 1 }]));
+    run.same("comme avant, pour le duel : un but y menait", { x: 4, y: 1, reason: "advance" }, patched(TUNING, { clearZones: false }, () => go(beside, [{ x: 4, y: 1 }])));
+    run.same("sauf pour tenir son but coûte que coûte", { x: 4, y: 1, reason: "advance" }, go(beside, [{ x: 4, y: 1 }], null, true));
+    run.same("ou à sec, si c'est sa source", { x: 4, y: 1, reason: "resupply" }, go(beside, [{ x: 4, y: 1 }], "resupply"));
+    // Un char sur le camp, ses buts derrière des rochers : il ne peut pas
+    // avancer, il libère quand même la zone.
+    const shut = field({ units: [{ type: "tank", faction: 1, x: 4, y: 1 }], zones: [{ type: "camp", x: 4, y: 1, faction: 1 }], rocks: [0, 1, 2].map((y) => ({ x: 8, y })) });
+    run("ses buts hors d'atteinte : elle part quand même", "clear", go(shut, [{ x: 10, y: 1 }])?.reason);
+    // La même règle pour la zone d'un allié.
+    const foreign = field({ units: [{ type: "grunt", faction: 1, x: 3, y: 1 }], zones: [{ type: "camp", x: 4, y: 1, faction: 2 }] });
+    const allied = { ...foreign, factions: foreign.factions.map((faction) => ({ ...faction, team: "same" })) };
+    run.same("la zone d'un allié compte, celle d'un ennemi non", [1, 0], [allied, foreign].map((state) => clearCells(thinking, perceive(state, thinking, "red")).size));
+
+    // Frapper : le char sur la base va frapper d'à côté ; l'artillerie, qui
+    // ne tire pas après avoir bougé, tire d'où elle est. Loin du QG, pour
+    // qu'aucune alerte rouge ne s'en mêle.
+    const struck = (units) => {
+      const played = playFactionTurn(warzone({ units, funds: 0, zones: [{ type: "base", x: 5, y: 2, faction: 1 }] }), CONTENT, RULES);
+      const attack = played.actions.find((action) => action.kind === "attack");
+      return attack === undefined ? null : attack.unit.x === 5 && attack.unit.y === 2;
+    };
+    run("une unité sur la base frappe d'ailleurs si elle peut", false, struck([{ type: "light_tank", faction: 1, x: 5, y: 2 }, { type: "infantry", faction: 2, x: 7, y: 2 }]));
+    run("une artillerie y tire sans bouger", true, struck([{ type: "artillery", faction: 1, x: 5, y: 2 }, { type: "infantry", faction: 2, x: 7, y: 2 }]));
+
+    // Le bouclier : une artillerie bleue à 3 cases de la base la bombarde au
+    // prochain tour ; la rouge, à 4 cases d'elle, ne peut pas la frapper.
+    const shelled = (funds, units = [{ type: "artillery", faction: 1, x: 1, y: 0 }]) => warzone({ funds, units: [{ type: "artillery", faction: 2, x: 4, y: 1 }, ...units] });
+    const viewOf = (state) => perceive(state, CONTENT, "red");
+    const shields = (state) => {
+      const view = viewOf(state);
+      return [...shieldsOf(state, CONTENT, view, assignmentsOf(CONTENT, view, objectivesOf(CONTENT, view)), RULES).values()];
+    };
+    const base = (state) => state.zones.find((zone) => zone.type === "base");
+    const poor = shelled(0);
+    run.same("la base est menacée par l'artillerie", ["artillery"], threatsOn(CONTENT, viewOf(poor), base(poor)).map((enemy) => enemy.type));
+    run.same("sans de quoi recruter : un bouclier sur la base", [{ x: 1, y: 1 }], shields(poor));
+    run.same("de quoi recruter : pas de bouclier, la recrue en fera un", [], shields(shelled(1000)));
+    run.same("une unité qui peut frapper l'attaquant frappe, sans faire bouclier", [], shields(shelled(0, [{ type: "light_tank", faction: 1, x: 1, y: 0 }])));
+    const end = playFactionTurn(poor, CONTENT, RULES).state.units.find((unit) => unit.faction === "red");
+    run.same("au tour joué, elle est sur la base", { x: 1, y: 1 }, { x: end.x, y: end.y });
+
+    // Menacée, une zone recrute de toute façon, même sans besoin ni capteur.
+    const hurried = (units) =>
+      patched(TUNING.recruit, { minNeed: 10, floor: null }, () => {
+        const state = warzone({ funds: 3000, units, zones: [{ type: "airport", x: 1, y: 2, faction: 1 }] });
+        const view = viewOf(state);
+        return recruitTurn(state, CONTENT, view, objectivesOf(CONTENT, view), RULES, (next, zone, type) => recruitUnit(next, CONTENT, zone.x, zone.y, type)).actions;
+      });
+    const rush = hurried([{ type: "light_tank", faction: 2, x: 4, y: 1 }]);
+    run.same("menacés, la base et l'aéroport recrutent au plus vite", ["airport true", "base true"], rush.map(({ zone, shield }) => `${zone.type} ${shield}`).sort());
+    run("le journal le dit", 2, actionLines(rush).filter((line) => line.includes("en bouclier : la zone est menacée")).length);
+    run.same("sans menace : rien", [], hurried([]));
+  });
 
   run.section("le recrutement : le tableau général", () => {
     const { groups, notYet, doctrine } = TUNING.recruit;

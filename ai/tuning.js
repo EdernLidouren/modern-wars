@@ -315,6 +315,10 @@ export const TUNING = {
     // l'épargne ni entamer la réserve, "always" même alors, null jamais.
     floor: "always",
   },
+  // Laisser libres les zones qui recrutent (ai/clear.js) : aucune unité n'y
+  // finit son tour, même si c'est un but, sauf à sec sans autre source, ou en
+  // bouclier. Faux : sauf si c'est un but, comme avant (pour le duel).
+  clearZones: true,
   // L'abri (ai/move.js). `slack` : les points de mouvement de chemin en plus
   // qu'une unité accepte pour finir moins exposée ; `hidden` : ce qui reste
   // de son exposition sur une case où elle peut se cacher ; `hideBonus` : ce
@@ -326,7 +330,8 @@ export const TUNING = {
   // munitions (au plus) où une unité se réapprovisionne en passant, si une
   // source est à sa portée ce tour-ci ; à sec et sans arme secondaire, elle
   // y va même loin. `recruitDelay` : les tours qu'ajoute à une source une
-  // zone à elle qui recrute (l'occuper prive la faction d'une recrue).
+  // zone à elle qui recrute (l'occuper prive la faction d'une recrue), quand
+  // `clearZones` est faux ; sinon, elle ne sert qu'en dernier recours.
   // `enabled` : faux, l'IA ignore ses munitions (le duel s'en sert pour
   // mesurer ce que le réapprovisionnement apporte).
   // Une unité de soutien (le génie) sert l'unité de la meilleure valeur ×

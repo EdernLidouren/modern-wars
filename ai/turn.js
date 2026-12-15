@@ -54,6 +54,7 @@ import { zoneWorth } from "./objectives.js";
 import { updateMemory } from "./memory.js";
 import { recruitTurn } from "./recruit.js";
 import { around } from "./assign.js";
+import { clearCells, shieldsOf } from "./clear.js";
 
 // Les gestes de la faction qui joue (`state.currentFaction`), à partir de
 // `state`. `rules` : les valeurs des règles (config/rules.js).
@@ -119,9 +120,10 @@ function playThought(state, content, rules, thought) {
     return moved !== null && moved.x === to.x && moved.y === to.y;
   };
 
-  // 0. Qui bloque un QG en alerte rouge, et les formations qui attendent au
-  // bord de la portée de leur cible.
-  const blockers = blockersOf(current, content, thought, rules);
+  // 0. Qui bloque un QG en alerte rouge, qui fait bouclier à une zone qui
+  // recrute, menacée et sans de quoi recruter (ai/clear.js), et les
+  // formations qui attendent au bord de la portée de leur cible.
+  const blockers = new Map([...shieldsOf(current, content, thought.view, thought.assignments, rules), ...blockersOf(current, content, thought, rules)]);
   const plan = thought.assignments.map((assignment) =>
     blockers.has(assignment.unit.id) ? { ...assignment, block: true, goals: [blockers.get(assignment.unit.id)] } : assignment
   );
@@ -132,7 +134,7 @@ function playThought(state, content, rules, thought) {
   // Le déplacement d'une unité vers ses buts, au mieux (ai/move.js).
   // Sous la posture du secteur de son objectif (ses facteurs `shift`,
   // ai/posture.js/sectorObjectives) : l'abri d'une défense, ou d'une attaque.
-  const moveOn = (unit, { role, goals: planned, formation, objective, target }) => withFactors(objective?.shift ?? {}, () => {
+  const moveOn = (unit, { role, goals: planned, formation, objective, target, block }) => withFactors(objective?.shift ?? {}, () => {
     const hold = heldBy.get(unit.id);
     // Une unité de soutien joue en dernier : elle vise les cases à côté de
     // l'unité qu'elle sert, là où celle-ci a fini (ou plus rien, détruite).
@@ -141,7 +143,7 @@ function playThought(state, content, rules, thought) {
     // Attendre hors de portée de la cible : les cases d'où elle frapperait
     // l'unité au tour suivant.
     const avoid = hold === undefined ? null : (cell) => strikeTurns(content, hold.field, cell.x, cell.y, unit.type, factionId) <= 1;
-    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, leashOf(unit, formation), avoid) : null;
+    const to = unit.status === "ready" ? destinationOf(current, content, unit, goals, thought.view, rules, role, block ? null : leashOf(unit, formation), avoid, block === true) : null;
     if (to !== null) move(unit, to, to.reason);
   });
   const paces = new Map(thought.formations.filter((formation) => formation.pace !== null).map((formation) => [formation.key, formation.pace]));
@@ -325,26 +327,29 @@ function holdsOf(state, content, thought) {
 // Les cases d'où `unit` peut attaquer, toutes celles que le core lui ouvre
 // (la sienne comprise) ; [] si elle ne doit pas attaquer : une unité qui
 // peut capturer ce tour-ci capture.
-function attackCells(state, content, unit, { role, goals, block }, rules, view) {
-  // Jamais frapper depuis une de ses zones qui recrutent, sauf sans bouger :
-  // elle y resterait, et la zone ne recruterait plus ce tour-ci.
-  const reachable = (unit.status === "ready" ? reachableCells(state, content, unit.id, rules) : [{ x: unit.x, y: unit.y, cost: 0 }]).filter(
-    (cell) => (cell.x === unit.x && cell.y === unit.y) || !recruitsHere(content, view, cell)
-  );
+function attackCells(state, content, unit, { role, goals, block, objective }, rules, view) {
+  const open = unit.status === "ready" ? reachableCells(state, content, unit.id, rules) : [{ x: unit.x, y: unit.y, cost: 0 }];
   const isGoal = (cell) => goals.some((goal) => goal.x === cell.x && goal.y === cell.y);
-  // Celle qui bloque un QG en alerte rouge ne frappe que depuis le QG.
-  if (block) return reachable.filter(isGoal);
+  // Celle qui bloque un QG en alerte rouge ne frappe que depuis le QG ; un
+  // bouclier, que depuis sa zone.
+  if (block) return open.filter(isGoal);
+  // Jamais frapper depuis une zone à laisser libre (ai/clear.js) : elle y
+  // resterait, et la zone ne recruterait plus ce tour-ci. Déjà dessus, elle
+  // n'en tire sans bouger que si elle n'a de coup à porter de nulle part
+  // ailleurs (une artillerie, qui ne tire pas après avoir bougé).
+  const clear = clearCells(content, view);
+  const isHere = (cell) => cell.x === unit.x && cell.y === unit.y;
+  const away = open.filter((cell) => !clear.has(cell.y * view.width + cell.x));
+  const here = open.filter(isHere);
+  const onClear = here.length > 0 && clear.has(unit.y * view.width + unit.x);
+  const stays = onClear && (!TUNING.clearZones || bestAttack(state, content, unit, away, view, allowedBy({ role, goals, objective })) === null);
+  const reachable = stays ? [...away, ...here] : away;
   if ((role === "capture" || role === "assault") && (captureForecast(state, content, unit.id) !== null || reachable.some(isGoal))) return [];
   // Le capteur discret ne se bat pas : tirer le ferait voir, et le
   // retiendrait ; l'opportuniste non plus, qu'il suive ou saisisse : il est
   // là pour prendre.
   if (role === "sneak" || role === "seize" || role === "follow") return [];
   return reachable;
-}
-
-// `cell` est-elle une zone à la faction de `view` qui recrute ?
-function recruitsHere(content, view, cell) {
-  return view.zones.some(({ zone, side }) => side === "mine" && zone.x === cell.x && zone.y === cell.y && content.zones[zone.type].recruits.length > 0);
 }
 
 // Les attaques que permet un rôle : toutes, sauf

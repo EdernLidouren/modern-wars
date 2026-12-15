@@ -42,8 +42,8 @@ export function stranded(content, unit) {
 // Les cases où `unit` serait réapprovisionnée au début d'un prochain tour,
 // d'après la perception `view` (ai/perception.js), libres (aucune autre
 // unité qu'elle connaisse n'y est : elle ne pourrait pas y finir) :
-//   une zone à elle ou alliée qui sert sa classe (`recruits` vrai pour une
-//   des siennes qui recrute : l'occuper l'empêche de recruter) ;
+//   une zone à elle ou alliée qui sert sa classe (`recruits` vrai si elle
+//   recrute : l'occuper l'en empêche) ;
 //   une case à côté (jamais en diagonale) d'une unité de sa faction ou
 //   alliée qui la sert.
 // `units` : les unités de sa faction où elles sont maintenant (celles de la
@@ -61,7 +61,7 @@ export function supplyCells(content, view, unit, units = view.units) {
   };
   for (const { zone, side } of view.zones) {
     if ((side === "mine" || side === "allied") && content.zones[zone.type].resupplies.includes(unitClass)) {
-      add(zone.x, zone.y, side === "mine" && content.zones[zone.type].recruits.length > 0);
+      add(zone.x, zone.y, content.zones[zone.type].recruits.length > 0);
     }
   }
   for (const supplier of friends) {
@@ -74,9 +74,9 @@ export function supplyCells(content, view, unit, units = view.units) {
 }
 
 // La source vers laquelle va une unité à court (le rôle "resupply") : celle
-// qu'elle atteint au plus tôt, une zone qui recrute comptant
-// TUNING.supply.recruitDelay tours de plus (l'occuper prive la faction
-// d'une recrue) ; puis la moins chère en mouvement, puis l'ordre de
+// qu'elle atteint au plus tôt, une zone qui recrute en DERNIER RECOURS
+// seulement (ai/clear.js ; TUNING.clearZones faux : elle compte
+// TUNING.supply.recruitDelay tours de plus) ; puis la moins chère en mouvement, puis l'ordre de
 // lecture. Une seule, pour que deux unités à court ne visent pas la même :
 // `taken`, les cases (y * largeur + x) déjà prises par d'autres.
 // -> { goal: { x, y }, turns }, ou null : aucune source libre à sa portée.
@@ -87,7 +87,7 @@ export function supplyGoal(content, view, unit, taken = new Set()) {
     .map((cell) => ({ cell, turns: turnsAt(field, cell.x, cell.y), points: field.points[cell.y * field.width + cell.x] }))
     .filter(({ turns }) => turns !== Infinity)
     .map((entry) => ({ ...entry, rank: entry.turns + (entry.cell.recruits ? TUNING.supply.recruitDelay : 0) }))
-    .sort((a, b) => a.rank - b.rank || a.points - b.points);
+    .sort((a, b) => (TUNING.clearZones ? a.cell.recruits - b.cell.recruits : 0) || a.rank - b.rank || a.points - b.points);
   if (ranked.length === 0) return null;
   const { cell, turns } = ranked[0];
   return { goal: { x: cell.x, y: cell.y }, turns };

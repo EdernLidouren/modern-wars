@@ -228,7 +228,7 @@ export function actionLines(actions, names = {}) {
   for (const action of actions) {
     const where = action.zone ? `${name.zone(action.zone)} en ${name.cell(action.zone.x, action.zone.y)}` : "";
     if (action.kind === "recruit" && action.floor) {
-      lines.push(`- ${where} recrute ${name.type(action.type)} pour ${number(action.cost)}, le minimum, faute d'autre recrue ici ce tour-ci.`);
+      lines.push(`- ${where} recrute ${name.type(action.type)} pour ${number(action.cost)}, ${action.shield ? "au plus vite, en bouclier : la zone est menacée" : "le minimum, faute d'autre recrue ici ce tour-ci"}.`);
       continue;
     }
     if (action.kind === "recruit") {
@@ -276,7 +276,7 @@ export function actionLines(actions, names = {}) {
   return lines;
 }
 
-const REASONS = { repair: ", pour s'y faire réparer", resupply: ", pour s'y réapprovisionner", shelter: ", à l'abri" };
+const REASONS = { repair: ", pour s'y faire réparer", resupply: ", pour s'y réapprovisionner", shelter: ", à l'abri", clear: ", pour libérer la zone qui recrute" };
 const STOPS = { interrupted: "interrompu", ambushed: "embuscade", blocked: "bloqué" };
 
 // La cible d'un objectif, en quelques mots.

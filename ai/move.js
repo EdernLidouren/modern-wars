@@ -19,9 +19,9 @@
 //      sur sa zone. Puis le chemin restant, le meilleur couvert (une case
 //      qui cache compte TUNING.shelter.hideBonus de plus), le coût, l'ordre
 //      de lecture.
-// Elle ne finit jamais sur une de ses zones qui recrutent, sauf si c'est
-// un but (une garde) : la zone ne pourrait plus recruter ; si elle y est,
-// elle en part. Sans but, elle ne bouge que pour être moins exposée qu'où
+// Elle ne finit jamais sur une zone qui recrute, à elle ou à un allié, même
+// si c'est un but (ai/clear.js) : la zone ne pourrait plus recruter ; si elle
+// y est, elle en part, quitte à ne pas avancer. Sans but, elle ne bouge que pour être moins exposée qu'où
 // elle est. En marche dans une formation (`leash`), elle ne finit pas plus
 // près du but de sa formation qu'il n'est permis (ai/turn.js : le pas du
 // plus lent) ; elle peut rester où elle est. Une formation qui attend de
@@ -38,16 +38,25 @@ import { exposureAt } from "./attack.js";
 import { TUNING } from "./tuning.js";
 import { supplyNeed, supplyCells } from "./supply.js";
 import { unitValue } from "./forces.js";
+import { clearCells } from "./clear.js";
 
 // La case où `unit` (à la faction qui joue) devrait aller vers `goals`,
 // d'après la perception `view` (ai/perception.js), ou null : déjà au mieux.
 // `role` : son rôle (ai/assign.js) ; `leash` : { to, min }, ou null : ne
 // pas finir à moins de `min` pas de `to` ; `avoid(cell)` : vrai pour une case
-// où ne pas finir, ou null. -> { x, y, reason } : `reason`
+// où ne pas finir, ou null ; `firm` : elle doit tenir son but quel qu'il
+// soit (un QG à bloquer, un bouclier, ai/clear.js). -> { x, y, reason } : `reason`
 // "repair" (elle va se faire réparer), "resupply" (elle va se
 // réapprovisionner, en passant ou de loin), "shelter" (elle a renoncé à la
-// case qui avançait le plus, plus exposée), ou "advance".
-export function destinationOf(state, content, unit, goals, view, rules, role = null, leash = null, avoid = null) {
+// case qui avançait le plus, plus exposée), "clear" (elle libère une zone
+// qui recrute, sans pouvoir avancer), ou "advance".
+export function destinationOf(state, content, unit, planned, view, rules, role = null, leash = null, avoid = null, firm = false) {
+  // Les zones à laisser libres ne sont pas des buts : viser les cases autour
+  // de son aéroport ne doit pas la poser sur le port d'à côté.
+  const clear = clearCells(content, view);
+  const isClear = (cell) => clear.has(cell.y * view.width + cell.x);
+  const exempt = firm || role === "resupply" || !TUNING.clearZones;
+  const goals = exempt ? planned : planned.filter((goal) => !isClear(goal));
   const cells = reachableCells(state, content, unit.id, rules);
   const here = cells.find((cell) => cell.x === unit.x && cell.y === unit.y) ?? { x: unit.x, y: unit.y, cost: 0 };
   const field = goals.length > 0 ? goalField(state, content, unit, goals, unit.faction, rules) : null;
@@ -85,14 +94,19 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
 
   // 2. Avancer à l'abri, hors de ses zones qui recrutent (sauf un but).
   if (field !== null && remaining(here) === 0) return null;
-  const recruiting = new Set(
-    view.zones.filter(({ zone, side }) => side === "mine" && content.zones[zone.type].recruits.length > 0).map(({ zone }) => zone.y * view.width + zone.x)
-  );
-  const blocks = (cell) => recruiting.has(cell.y * view.width + cell.x) && !(field !== null && remaining(cell) === 0);
+  const blocks = (cell) => isClear(cell) && !(field !== null && remaining(cell) === 0);
   const held = (cell) =>
     !(cell.x === unit.x && cell.y === unit.y) && ((leash !== null && distance(cell, leash.to) < leash.min) || (avoid !== null && avoid(cell)));
   let open = cells.filter((cell) => remaining(cell) !== Infinity && !blocks(cell) && !held(cell));
-  if (open.length === 0) return null;
+  if (open.length === 0) {
+    // Rien où avancer (ses buts sont hors d'atteinte, sa formation la
+    // retient) : elle reste, sauf sur une zone à laisser libre, qu'elle
+    // quitte pour la case la moins exposée.
+    if (!TUNING.clearZones || !blocks(here)) return null;
+    const exits = cells.filter((cell) => !isClear(cell)).map((cell) => ({ cell, ...assess(cell) }));
+    exits.sort((a, b) => a.risk - b.risk || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
+    return exits.length === 0 ? null : result(exits[0].cell, "clear");
+  }
   // Une unité de soutien (le génie) ne finit pas où les ennemis qui peuvent
   // la frapper au prochain tour pèsent plus de TUNING.supply.exposure fois
   // sa valeur ; sans case assez sûre, la moins exposée. Elle ne se bat pas :
@@ -105,8 +119,9 @@ export function destinationOf(state, content, unit, goals, view, rules, role = n
   }
   const least = Math.min(...open.map(remaining));
   const candidates = least === 0 ? open.filter((cell) => remaining(cell) === 0) : open.filter((cell) => remaining(cell) <= least + TUNING.shelter.slack);
-  // Sans but, ou sans case qui la rapproche : rester est permis.
-  if ((field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here) && (role !== "supply" || open.includes(here))) candidates.push(here);
+  // Sans but, ou sans case qui la rapproche : rester est permis, sauf pour
+  // qui doit tenir son but et peut l'atteindre.
+  if (!(firm && least === 0) && (field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here) && (role !== "supply" || open.includes(here))) candidates.push(here);
   const options = candidates.map((cell) => ({ cell, left: remaining(cell), ...assess(cell) }));
   options.sort((a, b) => (rushing ? a.left - b.left : 0) || a.risk - b.risk || a.left - b.left || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
   const best = options[0];

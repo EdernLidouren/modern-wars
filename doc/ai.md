@@ -798,9 +798,8 @@ cherche à la fois à avancer et à se mettre **à l'abri** (`ai/tuning.js`/`she
 En alerte rouge, elle **fonce** : ni réparation, ni réapprovisionnement, ni abri, le
 moins de chemin d'abord.
 
-Elle ne finit jamais sur une de ses zones qui recrutent, sauf si c'est un but, et en
-part si elle y est : la zone ne pourrait plus recruter. Pour la même raison, elle ne
-frappe pas depuis une telle zone, sauf sans bouger.
+Elle ne finit jamais sur une zone qui recrute, à elle ou à un allié, même si c'est un
+but, et en part si elle y est (« Laisser libres les zones qui recrutent »).
 
 Se cacher, pour l'IA : le brouillard, une unité de surface, un sol qui cache, aucun
 ennemi connu ni aucune zone ennemie sur la case ou à côté ; elle ne peut pas savoir ce
@@ -810,6 +809,43 @@ elle capture. Un déplacement interrompu (une unité repérée en chemin) en res
 ce tour. Le journal dit les déplacements « à l'abri » (la case qui avançait le plus
 était plus exposée), ceux « pour s'y faire réparer » et ceux « pour s'y
 réapprovisionner ».
+
+### Laisser libres les zones qui recrutent
+
+`ai/clear.js`, réglage `clearZones` (faux : l'ancienne règle, pour le duel). Une unité
+posée sur une zone qui recrute l'empêche de recruter. Sur une demande de l'utilisateur,
+reprise de l'ancienne IA, aucune n'y finit son tour pour une raison ordinaire : trajet,
+garde, soutien, abri, réparation ou réapprovisionnement. Elle peut la traverser. La
+règle vaut aussi pour les zones d'un allié.
+
+- **Les buts** : une telle zone n'en est jamais un. Auparavant, elle pouvait l'être :
+  garder l'aéroport donne pour buts les quatre cases autour, dont parfois le port.
+- **Déjà dessus**, l'unité part, même si elle ne peut pas avancer (« pour libérer la
+  zone qui recrute », au journal). Elle ne tire de là sans bouger que si elle n'a de
+  coup à porter de nulle part ailleurs : une artillerie, par exemple.
+- **À sec, en dernier recours** : une unité qui ne peut plus rien y va si aucune autre
+  source n'est à sa portée. Sans cela, un avion sans munitions resterait perdu, seuls
+  l'aéroport et quelques unités le réapprovisionnant.
+- **Menacée**, quand un ennemi connu peut la frapper ou la capturer à son prochain tour
+  (`threatsOn`), la zone recrute au plus vite : à défaut de mieux, le capteur le moins
+  cher, sinon l'unité armée la moins chère. Cette recrue la protège, puisque c'est elle
+  qu'on vise (`doc/rules.md`/"Les zones"), et les unités fortes vont frapper l'attaquant.
+- **Le bouclier** (`shieldsOf`), seul cas où une unité s'y pose exprès : la zone est
+  menacée, la faction n'a de quoi payer aucune recrue, et l'unité ne peut frapper aucun
+  des attaquants.
+
+Sur 80 tours par carte (revenu 100, avec et sans brouillard), les zones qui recrutent
+occupées au moment de recruter passent de 24 % à 2 % sur l'archipel et de 22 % à 2 % aux
+cols ; elles restent à 4 % sur pic royal. Ce qui reste est surtout une capture en cours.
+L'archipel ne se fige plus, à aucun des six revenus essayés.
+
+En duel (72 parties) contre la même IA sans la règle : 5 victoires partout, la plus
+grosse armée 33 fois contre 29, zones 1 042 contre 982. L'écart de zones (+60, marge
+d'erreur ±36) ne prouve pas un gain d'ensemble. Il vient de l'archipel (144 contre 96,
++48 ±20) ; ailleurs, les zones sont à égalité. Aux cols, son armée est plus petite (la
+plus grosse 3 fois contre 9), sans que l'écart dépasse nettement la marge (−20 155
+±16 688). **Retenue** : elle empêche les parties de se figer, et ne coûte rien de
+prouvé.
 
 ## Le réapprovisionnement
 
@@ -827,9 +863,9 @@ Deux besoins, parce qu'ils ne demandent pas la même chose :
   quitter son rôle.
 - **À sec, sans arme secondaire** (`stranded`) : elle ne peut plus rien. **Avant toute
   affectation**, elle quitte son rôle (le rôle « réapprovisionnement ») et va à la
-  source libre la plus proche, même loin : celle qu'elle atteint au plus tôt, une zone
-  à elle qui recrute comptant `recruitDelay` tours de plus (l'occuper prive la faction
-  d'une recrue), puis la moins chère. Une source **libre** : aucune autre unité connue
+  source libre la plus proche, même loin : celle qu'elle atteint au plus tôt, puis la
+  moins chère. Une zone qui recrute ne sert qu'en dernier recours (« Laisser libres les
+  zones qui recrutent »). Une source **libre** : aucune autre unité connue
   n'y est. Une par unité : deux unités à sec ne visent pas la même. Sans source libre à
   sa portée, elle reste dans le partage, où elle peut encore garder une zone.
 
@@ -1514,14 +1550,16 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   double d'armée ; 5 sur 12 sur les cartes à quatre factions, seul contre trois ; 0 sur
   8 sur l'archipel. Réserve : l'IA règle la qualité de ses achats sur son revenu normal,
   sans voir ce supplément, et en laisse une bonne part en caisse.
-- **L'archipel se fige, port bouché** : sans brouillard, à trois revenus sur six (50,
-  300 et 400), plus aucun geste des deux camps dès les tours 8 à 14, jusqu'au bout. Une
-  unité en défense se poste sur le port de sa propre faction. La base n'offre rien qui
-  puisse quitter l'île, le port occupé ne recrute plus, et les fonds restent au plafond.
-  Retirer l'unité au tour 30 ne relance qu'une partie sur trois : dans les autres, une
-  voisine reprend la place au même tour, avant le recrutement. Les patrouilles évitent
-  déjà les zones qui recrutent, pas les gardes. Reste à comprendre pourquoi l'aéroport,
-  libre, n'achète rien non plus.
+- **L'archipel se figeait, port bouché** (corrigé, « Laisser libres les zones qui
+  recrutent ») : sans brouillard, à trois revenus sur six (50, 300 et 400), plus aucun
+  geste des deux camps dès les tours 8 à 14. Une unité gardait l'aéroport depuis le port,
+  seule sortie de l'île, et une voisine y revenait dès qu'on l'en retirait.
+- **Près de son but, elle peut préférer l'abri** : à un ou deux points de mouvement de
+  son but (`shelter.slack`), une unité peut rester où elle est, moins exposée, au lieu
+  d'y aller. Pour un capteur, c'est contraire à « Le déplacement » (il va sur sa zone,
+  même sous le feu) : vérifié, une infanterie à une ou deux cases d'une ville sous le
+  feu d'une artillerie n'y va pas ; à trois cases, elle y va. Corrigé pour qui bloque un
+  QG ou fait bouclier ; reste à corriger et à mesurer pour les capteurs.
 - **Sa masse n'entre pas** : sur l'archipel, à revenu double, elle finit à 72 474
   d'armée contre 717 sans avoir gagné. Cinq tours plus tôt, sur 111 commandos, 89
   étaient en simple soutien et 6 en capture ; quatre étaient à deux tours du QG ennemi,
