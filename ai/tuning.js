@@ -186,6 +186,31 @@ export const TUNING = {
   //             laquelle elle se rallie au lieu de marcher (null : jamais) ;
   //   recruit : ce que cette part ajoute au trou que comble une recrue.
   answer: { play: true, kinds: ["capture", "destroy", "siege"], prefer: 1, extra: 1, wait: null, recruit: 1 },
+  // LES DUOS (ai/squads.js), essai : neutre en duel (doc/ai.md/"Ce qu'il lui
+  // manque").
+  //   per    : une percée au plus pour `per` unités de combat ;
+  //   reach  : les tours au plus jusqu'à la zone, pour chacun ;
+  //   alone  : un capteur peut-il partir seul vers une zone qu'on dispute ;
+  //   keep   : un duo en route le reste, tant que l'opposition ne dépasse
+  //            pas `drop` fois sa force ;
+  //   fit    : l'opposition au plus, en fois sa force, pour le lancer ;
+  //   models : par modèle, les types admis à chaque place.
+  squads: {
+    play: true,
+    per: 3,
+    reach: 4,
+    alone: true,
+    keep: true,
+    drop: 3,
+    fit: 0.6,
+    models: [
+      [["tank_hunter"], ["anti_air_tank"]],
+      [["light_tank", "heavy_tank", "war_machine"], ["anti_air_tank"]],
+      [["light_tank", "heavy_tank", "war_machine"], ["tank_hunter"]],
+      [["light_tank", "heavy_tank", "war_machine"], ["attack_helicopter"]],
+      [["tank_hunter"], ["scout"]],
+    ],
+  },
   // L'AVANT-GARDE (ai/assign.js/vanguardOf) : pour prendre une zone
   // ennemie, les escortes devant, la tête qui capture derrière.
   //   play      : la jouer (faux : la tête et ses escortes de front, au pas

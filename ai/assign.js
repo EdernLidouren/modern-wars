@@ -67,6 +67,7 @@ import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { depthOf } from "./perception.js";
 import { exposureAt } from "./attack.js";
+import { squadsOf } from "./squads.js";
 import { lackOf, answerShare, wantsAnswer } from "./answer.js";
 import { stranded, supplyGoal, isSupplier, supplyTarget } from "./supply.js";
 
@@ -206,6 +207,7 @@ export function planOf(content, view, objectives) {
     for (const unit of view.units) {
       const capturer = content.units[unit.type].capture;
       if (objective.kind === "capture" && !capturer) continue;
+      if (TUNING.squads.play && !TUNING.squads.alone && objective.kind === "capture" && objective.side === "enemy" && sizeOf(content, objective).wanted > unitValue(content, unit)) continue;
       // La tête d'un siège le fait tomber : ses tirs passent la réparation.
       if (objective.kind === "siege" && siegeDamage(content, unit, objective.zone) <= objective.repair) continue;
       const turns = reachTurns(content, view, unit, objective);
@@ -272,6 +274,14 @@ export function planOf(content, view, objectives) {
     const formation = { key: objectiveKey(objective), kind: "capture", objective, rank: objectives.indexOf(objective), started: true, members: [], force: 0, ...sizeOf(content, objective) };
     led.set(objective, formation);
     join(formation, unit, "lead", 0);
+  }
+
+  for (const { objective, lead, escorts } of squadsOf(content, view, objectives, free, (objective) => led.has(objective) || sneaked.has(objective.zone))) {
+    const formation = { key: objectiveKey(objective), kind: "capture", objective, rank: objectives.indexOf(objective), squad: true, members: [], force: 0, ...sizeOf(content, objective) };
+    led.set(objective, formation);
+    for (const unit of [lead, ...escorts]) free.delete(unit);
+    join(formation, lead, "lead", reachTurns(content, view, lead, objective));
+    for (const unit of escorts) join(formation, unit, "escort", reachTurns(content, view, unit, objective, true));
   }
 
   // La meilleure place, tête ou escorte, jusqu'à ce qu'il n'y en ait plus.
