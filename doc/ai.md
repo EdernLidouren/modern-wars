@@ -807,6 +807,19 @@ qu'elle a de la place.
   contre 8, 17 contre 15 sans vainqueur, neutre. Elle agit encore peu (une à huit fois
   par partie de 60 tours) : les formations de destruction de plusieurs membres en marche
   près de leur cible sont rares.
+- **Les duos** (`TUNING.squads`, `ai/squads.js`, idée de l'utilisateur) : avant le
+  partage ordinaire, de petits modèles de base mènent les captures de zones ennemies
+  défendues. Un capteur en bon état et deux unités qui se complètent (antichar et tank
+  antiaérien d'abord, puis un tank avec un antiaérien, un antichar ou un hélicoptère,
+  enfin antichar et éclaireur), à `reach` tours de la zone au plus, les escortes à
+  `close` tours du capteur ; le modèle choisi est celui à qui il manque le moins face à
+  ce qui est connu. Au plus un pour `per` unités de combat, et seulement où l'opposition
+  ne dépasse pas `fit` fois leur force. Un duo lancé va au bout ; débordé, il recule et
+  **appelle un renfort** (`trio`), puis renonce après `wait` tours d'appel. Les capteurs
+  seuls partent toujours, à côté. Les mesures : « Ce qu'il lui manque, vu en jouant ».
+- **Le capteur derrière son escorte, même pour frapper** (`vanguard.behind`) : la tête
+  d'une capture de zone ennemie n'attaque que de derrière son escorte la plus avancée,
+  sauf pour détruire sa cible.
 - **Les soutiens** : chaque unité restante va vers l'objectif au meilleur rapport entre
   sa note et ses tours, sur les cases autour de lui. Une unité qui n'arrive à rien reste
   sans rôle.
@@ -1683,14 +1696,14 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   bien sur mondialisation (armées −50 269 ±25 330). Mesuré avant la réponse (« Les
   formations ») ; avec elle, 122 prises seulement, inexpliqué. Non retenu tel quel : un
   facteur sur toutes les gardes affaiblit aussi celles qui servent.
-- **La garde partagée** (essayée, branche `squads`, éteinte) : une zone n'appelle pas
+- **La garde partagée** (essayée, éteinte : `sharedGuard.play`) : une zone n'appelle pas
   son gardien quand les gardes voisines ont déjà affaire aux mêmes ennemis, peuvent y
   être aussi vite qu'eux et pèsent autant ; les gardes en trop rendent leurs unités au
   partage. La garde ne passe que de 53 % à 48 % de la force, les zones ennemies prises
   (72 parties) de 129 à 105. En duel (72 parties, contre le réglage à faux) : 4
   victoires contre 7, zones 1 037 contre 1 014 (+23 ±54), armées en somme −52 439
   ±55 487. Non retenue.
-- **Les duos** (idée de l'utilisateur, essayés, branche `squads`) : de petits modèles
+- **Les duos** (en jeu, « Les formations ») : de petits modèles
   de base qui répondent à presque tout, pour les captures de zones ennemies. L'antichar
   et le tank antiaérien (1 800 à deux) répondent ensemble aux 20 types terrestres et
   aériens ; tank léger et antiaérien (1 400) à 16, artillerie et antiaérien (1 300) à
@@ -1708,13 +1721,14 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   En duel (au plus 0,6 fois sa force en face, contre le réglage à faux), une première
   série de 72 parties donnait zones
   +105 ±74 ; la même à d'autres revenus (150, 300, 400), −10 ±38. Ensemble, 11 victoires
-  contre 11, zones +95 ±83 : pas de gain prouvé. Non retenus tels quels.
+  contre 11, zones +95 ±83 : pas de gain prouvé avant les corrections qui
+  suivent.
 
   **Pourquoi leur capteur mourait en route** (72 parties de 40 tours, 218 morts sous une
   attaque adverse) : la moitié venaient d'attaquer, 57 % étaient devant leur escorte,
   la moitié à 50 % d'intégrité ou moins, et 55 % des tueurs sont de l'infanterie. La
   phase d'attaque passe avant la marche et ignore sa laisse : elle tirait le capteur de
-  derrière son escorte. Sur la branche, trois règles : il ne frappe que de derrière son
+  derrière son escorte. D'où trois règles : il ne frappe que de derrière son
   escorte la plus avancée, sauf pour détruire (`vanguard.behind`) ; un capteur abîmé ne
   mène pas de duo (`sound`) ; l'escorte part à deux tours de lui au plus (`close`). Les
   capteurs de duo tués en route passent de 234 à 75, mais les duos ne prennent pas plus
@@ -1795,7 +1809,8 @@ Elle perçoit, pèse les forces, note ses objectifs, y affecte ses unités, atta
 déplace à l'abri et capture, se fait réparer et se réapprovisionne (le génie va
 au-devant des unités à court), accourt quand on lui prend une zone, et se
 souvient d'un tour à l'autre, recrute (en comblant ses formations et ses garnisons), forme des
-formations qui se rallient et marchent au pas du plus lent, concentre son feu, et
+formations qui se rallient et marchent au pas du plus lent, lance de petits duos sur les
+zones ennemies, concentre son feu, et
 assiège les zones ennemies qu'elle peut raser ; son
 journal dit tout cela, et le duel (`tools/ai-duel.js`) juge chaque réglage. Ses
 formations de destruction entrent ensemble à portée de leur cible, toutes ses unités
