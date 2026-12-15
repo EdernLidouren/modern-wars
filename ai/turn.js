@@ -163,6 +163,24 @@ function playThought(state, content, rules, thought) {
     return tail === null ? null : { to: pace.to, min: distance(tail, pace.to) - TUNING.formations.leash };
   };
 
+  // La tête d'une capture de zone ennemie ne se bat pas devant ses escortes
+  // (TUNING.vanguard.behind) : sans cela, l'attaque, qui vient avant la
+  // marche, l'en tirait, et elle y mourait. Sauf pour détruire. Les cases d'où elle peut
+  // frapper : pas plus près de la zone qu'un pas derrière la plus avancée.
+  const trailing = new Map(
+    thought.formations
+      .filter((formation) => TUNING.vanguard.play && TUNING.vanguard.behind && formation.kind === "capture" && formation.objective.side === "enemy" && formation.members.length > 1)
+      .map((formation) => [formation.members[0].unit.id, formation])
+  );
+  const rear = (unit, cells) => {
+    const formation = trailing.get(unit.id);
+    if (formation === undefined) return cells;
+    const escorts = formation.members.slice(1).map((member) => unitById(current, member.unit.id)).filter((escort) => escort !== null);
+    if (escorts.length === 0) return cells;
+    const front = Math.min(...escorts.map((escort) => distance(escort, formation.objective)));
+    return cells.filter((cell) => distance(cell, formation.objective) > front);
+  };
+
   // La laisse dans une avant-garde (ai/assign.js/vanguardOf) : la tête ne
   // finit pas plus près de la zone que l'escorte la plus avancée, d'un pas
   // au moins, sauf si elle saute dessus ; une escorte ne devance pas la
@@ -235,7 +253,10 @@ function playThought(state, content, rules, thought) {
     let chosen = null;
     const valueZone = zoneValue(current, content, sieges, worthOf);
     for (const { unit, assignment, cells } of strikers) {
-      const option = bestAttack(current, content, unit, cells, sight, allowedBy(assignment), bonus, focusBonus(content, unit.id, damages));
+      const best = (from) => (from.length === 0 ? null : bestAttack(current, content, unit, from, sight, allowedBy(assignment), bonus, focusBonus(content, unit.id, damages)));
+      let option = best(cells);
+      // Passer devant pour achever, oui : un ennemi détruit ne frappe plus.
+      if (option !== null && trailing.has(unit.id) && !option.forecast.lethal) option = best(rear(unit, cells));
       if (option !== null && (chosen === null || option.value > chosen.option.value)) chosen = { unit, option };
       if (!TUNING.siege.play) continue;
       const shot = bestZoneAttack(current, content, unit, cells, sight, valueZone, allowedBy(assignment));

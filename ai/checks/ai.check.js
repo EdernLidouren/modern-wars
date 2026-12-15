@@ -1047,6 +1047,18 @@ function checkLayers(run) {
     run("rien ne peut l'y frapper : la tête saute sur la zone", true, formed(raid({ x: 5, y: 1 }, { x: 3, y: 1 }, { foes: [{ ...foe, x: 11, y: 0 }] })).formation.vanguard?.jump);
     run("sous le feu, l'escorte sur place fait le poids : elle saute", true, formed(raid({ x: 4, y: 1 }, { x: 5, y: 0 }, { foes: [foe] })).formation.vanguard?.jump);
     const neutral = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "tank", faction: 1, x: 2, y: 1 }, foe], zones: [{ type: "town", x: 6, y: 1 }], controllers: ["computer", "human"] });
+    // Un fantassin bleu à portée du capteur, devant son canon, qui ne l'atteint pas : il ne s'y
+    // frotte pas, sauf pour l'achever (TUNING.vanguard.behind).
+    const brawl = (integrity) => {
+      const state = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "gun", faction: 1, x: 1, y: 1 }, { type: "grunt", faction: 2, x: 5, y: 1 }, { type: "gun", faction: 2, x: 10, y: 1 }], zones: [{ type: "town", x: 8, y: 1, faction: 2 }], controllers: ["computer", "human"] });
+      const wounded = { ...state, units: state.units.map((unit) => (unit.id === 3 ? { ...unit, integrity } : unit)) };
+      const turn = patched(TUNING.weights, { capture: 50, defend: 0.01, destroy: 0.01 }, () => playFactionTurn(wounded, thinking, RULES));
+      run.same("la formation est bien une capture escortée", ["capture", 2], (({ kind, members }) => [kind, members.length])(turn.thought.formations[0]));
+      return turn.actions.filter((action) => action.kind === "attack").map((action) => action.unit.id);
+    };
+    run("la tête ne se bat pas devant son escorte", false, brawl(100).includes(1));
+    run("comme avant, pour le duel : elle frappe", true, patched(TUNING.vanguard, { behind: false }, () => brawl(100)).includes(1));
+    run("sauf pour détruire", true, brawl(30).includes(1));
     run.same("une zone neutre se prend sans avant-garde", { members: 2, vanguard: undefined }, (({ formation }) => ({ members: formation.members.length, vanguard: formation.vanguard }))(formed(neutral)));
     // Abîmée, une escorte se retire au dépôt, et ne compte plus.
     const hurt = formed(raid({ x: 1, y: 1 }, { x: 3, y: 1 }, { foes: [foe], integrity: 50, zones: [{ type: "depot", x: 2, y: 2, faction: 1 }] }));

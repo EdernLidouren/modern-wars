@@ -194,6 +194,10 @@ export const TUNING = {
   //   keep   : un duo en route le reste, tant que l'opposition ne dépasse
   //            pas `drop` fois sa force ;
   //   fit    : l'opposition au plus, en fois sa force, pour le lancer ;
+  //   sound  : un capteur à `vanguard.mend` d'intégrité ou moins n'en mène
+  //            pas (faux : n'importe lequel) ;
+  //   close  : les tours au plus entre le capteur et ses escortes, pour
+  //            partir (null : sans limite) ;
   //   models : par modèle, les types admis à chaque place.
   squads: {
     play: true,
@@ -203,6 +207,8 @@ export const TUNING = {
     keep: true,
     drop: 3,
     fit: 0.6,
+    sound: true,
+    close: 2,
     models: [
       [["tank_hunter"], ["anti_air_tank"]],
       [["light_tank", "heavy_tank", "war_machine"], ["anti_air_tank"]],
@@ -220,9 +226,12 @@ export const TUNING = {
   //               qu'elle y saute ;
   //   mend      : l'intégrité (au plus) où une escorte se retire se faire
   //               réparer, à `mendReach` tours au plus ;
+  //   behind    : la tête ne frappe elle aussi que de derrière son escorte
+  //               la plus avancée, sauf pour détruire sa cible (faux :
+  //               d'où elle veut, comme avant) ;
   //   bear      : en ralliement, l'exposition, en fois sa valeur, au-delà de
   //               laquelle une escorte recule à l'abri.
-  vanguard: { play: true, hold: 1, mend: 60, mendReach: 2, bear: 1 },
+  vanguard: { play: true, hold: 1, mend: 60, mendReach: 2, bear: 1, behind: true },
   // Le recrutement (ai/recruit.js).
   //   groups      : le TABLEAU GÉNÉRAL, chaque type d'unité recrutable dans
   //                 un groupe (son rôle dans l'armée). Un type absent de

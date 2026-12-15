@@ -25,13 +25,14 @@ export function squadsOf(content, view, objectives, free, taken) {
     .map((objective) => ({ objective, value: objective.score * stick(objective) }))
     .sort((a, b) => b.value - a.value || a.objective.y - b.objective.y || a.objective.x - b.objective.x);
   const squads = [];
+  const sound = (unit) => !TUNING.squads.sound || unit.integrity > TUNING.vanguard.mend;
   // Les duos déjà en route d'abord : ils vont au bout, tant que leur
   // capteur et une escorte sont là, et que l'opposition ne les écrase pas.
   if (TUNING.squads.keep) {
     for (const { objective } of targets) {
       const key = objectiveKey(objective);
       const old = [...pool].filter((unit) => previous[unit.id] === key);
-      const lead = old.filter((unit) => content.units[unit.type].capture).sort((a, b) => turnsAt(field(a), objective.x, objective.y) - turnsAt(field(b), objective.x, objective.y) || a.id - b.id)[0];
+      const lead = old.filter((unit) => content.units[unit.type].capture && sound(unit)).sort((a, b) => turnsAt(field(a), objective.x, objective.y) - turnsAt(field(b), objective.x, objective.y) || a.id - b.id)[0];
       const escorts = old.filter((unit) => !content.units[unit.type].capture && escortRank(content, objective, unit.type) >= 0).sort((a, b) => turnsNear(field(a), objective.x, objective.y) - turnsNear(field(b), objective.x, objective.y) || a.id - b.id).slice(0, 3);
       if (lead === undefined || escorts.length === 0) continue;
       const force = escorts.reduce((sum, unit) => sum + unitValue(content, unit), 0);
@@ -45,14 +46,14 @@ export function squadsOf(content, view, objectives, free, taken) {
     if (squads.some((squad) => squad.objective === objective) || (objective.opposition?.force ?? 0) === 0) continue;
     const near = (unit) => turnsNear(field(unit), objective.x, objective.y) / (previous[unit.id] === objectiveKey(objective) ? TUNING.memory.stick : 1);
     const lead = [...pool]
-      .filter((unit) => content.units[unit.type].capture && turnsAt(field(unit), objective.x, objective.y) <= reach)
+      .filter((unit) => content.units[unit.type].capture && sound(unit) && turnsAt(field(unit), objective.x, objective.y) <= reach)
       .sort((a, b) => near(a) - near(b) || b.integrity - a.integrity || a.id - b.id)[0];
     if (lead === undefined) continue;
     let best = null;
     for (const model of models) {
       const escorts = [];
       for (const types of model) {
-        const unit = [...pool].filter((other) => !escorts.includes(other) && types.includes(other.type) && other.integrity > TUNING.vanguard.mend && near(other) <= reach).sort((a, b) => near(a) - near(b) || a.id - b.id)[0];
+        const unit = [...pool].filter((other) => !escorts.includes(other) && types.includes(other.type) && other.integrity > TUNING.vanguard.mend && near(other) <= reach && (TUNING.squads.close === null || turnsNear(field(other), lead.x, lead.y) <= TUNING.squads.close)).sort((a, b) => near(a) - near(b) || a.id - b.id)[0];
         if (unit === undefined) break;
         escorts.push(unit);
       }
