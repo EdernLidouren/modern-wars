@@ -92,9 +92,11 @@ les camps, un réglage meilleur profite à tous et ne se voit pas. Le duel fait 
 IA « nouvelle » contre une IA « ancienne », qui ne diffèrent que par les réglages donnés :
 
 - `--old recruit.fill=0` : un réglage de l'ancienne ; la nouvelle garde ceux du
-  fichier. `--new chemin=valeur` pour la nouvelle. Répétables. La valeur se lit en JSON
+  fichier. `--new chemin=valeur` pour la nouvelle. Répétables, un seul réglage par
+  option. La valeur se lit en JSON
   (`0.5`, `true`, `'["capture","destroy"]'`), sinon comme un texte. Un chemin qui
-  n'existe pas dans `TUNING` est refusé ;
+  n'existe pas dans `TUNING` est refusé, comme une valeur d'un autre type que celle du
+  fichier (vrai ou faux, nombre) ;
 - `--maps flatland,passes` : les cartes (par défaut la plaine, les cols, l'archipel et
   le carrefour) ; `--fog on`, `off` ou `both` (par défaut : chaque carte avec et sans) ;
   `--turns 60` : la limite de tours ; `--verbose` : une ligne par partie (vainqueur,
