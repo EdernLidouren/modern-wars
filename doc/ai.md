@@ -1679,8 +1679,51 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   contre 987 (+70 ±78) : mieux à la plaine (+22 ±10) et sur pic royal (+84 ±47), moins
   bien sur mondialisation (armées −50 269 ±25 330). Mesuré avant la réponse (« Les
   formations ») ; avec elle, 122 prises seulement, inexpliqué. Non retenu tel quel : un
-  facteur sur toutes les gardes affaiblit aussi celles qui servent. À essayer : ne
-  compter une menace qu'une fois, un gardien couvrant toutes les zones à sa portée.
+  facteur sur toutes les gardes affaiblit aussi celles qui servent.
+- **La garde partagée** (essayée, branche `squads`, éteinte) : une zone n'appelle pas
+  son gardien quand les gardes voisines ont déjà affaire aux mêmes ennemis, peuvent y
+  être aussi vite qu'eux et pèsent autant ; les gardes en trop rendent leurs unités au
+  partage. La garde ne passe que de 53 % à 48 % de la force, les zones ennemies prises
+  (72 parties) de 129 à 105. En duel (72 parties, contre le réglage à faux) : 4
+  victoires contre 7, zones 1 037 contre 1 014 (+23 ±54), armées en somme −52 439
+  ±55 487. Non retenue.
+- **Les duos** (idée de l'utilisateur, essayés, branche `squads`) : de petits modèles
+  de base qui répondent à presque tout, pour les captures de zones ennemies. L'antichar
+  et le tank antiaérien (1 800 à deux) répondent ensemble aux 20 types terrestres et
+  aériens ; tank léger et antiaérien (1 400) à 16, artillerie et antiaérien (1 300) à
+  18. Ce qu'on en a appris :
+  - **interdire à un capteur de partir seul coûte cher** : 52 zones ennemies prises
+    contre 130 (72 parties). Seul, il échoue presque toujours, mais ils sont nombreux ;
+  - une faction lance 3,2 captures ennemies à la fois pour 5,6 unités de combat : elle
+    ne peut pas toutes les escorter ;
+  - un duo lancé vers la zone la mieux notée y trouve trop fort pour lui : il attend
+    63 % du temps et prend 18 zones en 1 298 départs. Lancé seulement où l'opposition
+    ne dépasse pas sa force, et engagé jusqu'au bout, il marche
+    73 % du temps et en prend 28 en 719 ; son capteur meurt encore en route une fois sur
+    trois.
+
+  En duel (au plus 0,6 fois sa force en face, contre le réglage à faux), une première
+  série de 72 parties donnait zones
+  +105 ±74 ; la même à d'autres revenus (150, 300, 400), −10 ±38. Ensemble, 11 victoires
+  contre 11, zones +95 ±83 : pas de gain prouvé. Non retenus tels quels.
+
+  **Pourquoi leur capteur mourait en route** (72 parties de 40 tours, 218 morts sous une
+  attaque adverse) : la moitié venaient d'attaquer, 57 % étaient devant leur escorte,
+  la moitié à 50 % d'intégrité ou moins, et 55 % des tueurs sont de l'infanterie. La
+  phase d'attaque passe avant la marche et ignore sa laisse : elle tirait le capteur de
+  derrière son escorte. Sur la branche, trois règles : il ne frappe que de derrière son
+  escorte la plus avancée, sauf pour détruire (`vanguard.behind`) ; un capteur abîmé ne
+  mène pas de duo (`sound`) ; l'escorte part à deux tours de lui au plus (`close`). Les
+  capteurs de duo tués en route passent de 234 à 75, mais les duos ne prennent pas plus
+  de zones (17 contre 19), et le duel reste neutre (144 parties, contre l'IA sans duos
+  ni ces règles) : 10 victoires contre 10, zones 2 064 contre 2 048 (+16 ±72), armées en
+  somme +28 577 ±48 089. `vanguard.behind` vaudrait aussi pour l'avant-garde ordinaire ;
+  seul, il ne montre rien (122 prises contre 129).
+
+  Ce qui les arrête maintenant : sur 303 duos défaits, 219 (72 %) le sont pour une
+  opposition devenue trop forte ou une escorte perdue, et 285 à plus de trois cases de
+  la zone. À essayer : appeler un renfort à ce moment-là (le trio) au lieu de
+  renoncer.
 - **D'où viennent les coups en approche** : dans le brouillard, 58 % de ce que perd la
   force d'une formation en marche vient d'ennemis qu'elle ne connaissait pas au moment
   de décider (35 % jamais vus, 23 % vus seulement en avançant). C'est là que servirait
