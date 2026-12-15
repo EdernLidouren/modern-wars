@@ -43,6 +43,7 @@ import { needsOf, recruitTurn, gapsOf, vacanciesOf, fitOf, reserveOf, delaysSavi
 import { recruitUnit } from "../../core/turn.js";
 import { clearCells, threatsOn, shieldsOf } from "../clear.js";
 import { snatchOf } from "../snatch.js";
+import { squadsOf } from "../squads.js";
 import { answersTo, lackOf, answerShare, lackWith, wantsAnswer } from "../answer.js";
 import { supplyNeed, stranded, supplyCells, supplyGoal, isSupplier, supplyTarget } from "../supply.js";
 
@@ -1047,6 +1048,18 @@ function checkLayers(run) {
     run("rien ne peut l'y frapper : la tête saute sur la zone", true, formed(raid({ x: 5, y: 1 }, { x: 3, y: 1 }, { foes: [{ ...foe, x: 11, y: 0 }] })).formation.vanguard?.jump);
     run("sous le feu, l'escorte sur place fait le poids : elle saute", true, formed(raid({ x: 4, y: 1 }, { x: 5, y: 0 }, { foes: [foe] })).formation.vanguard?.jump);
     const neutral = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "tank", faction: 1, x: 2, y: 1 }, foe], zones: [{ type: "town", x: 6, y: 1 }], controllers: ["computer", "human"] });
+    // Un fantassin bleu à portée du capteur, devant son canon, qui ne l'atteint pas : il ne s'y
+    // frotte pas, sauf pour l'achever (TUNING.vanguard.behind).
+    const brawl = (integrity) => {
+      const state = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "gun", faction: 1, x: 1, y: 1 }, { type: "grunt", faction: 2, x: 5, y: 1 }, { type: "gun", faction: 2, x: 10, y: 1 }], zones: [{ type: "town", x: 8, y: 1, faction: 2 }], controllers: ["computer", "human"] });
+      const wounded = { ...state, units: state.units.map((unit) => (unit.id === 3 ? { ...unit, integrity } : unit)) };
+      const turn = patched(TUNING.weights, { capture: 50, defend: 0.01, destroy: 0.01 }, () => playFactionTurn(wounded, thinking, RULES));
+      run.same("la formation est bien une capture escortée", ["capture", 2], (({ kind, members }) => [kind, members.length])(turn.thought.formations[0]));
+      return turn.actions.filter((action) => action.kind === "attack").map((action) => action.unit.id);
+    };
+    run("la tête ne se bat pas devant son escorte", false, brawl(100).includes(1));
+    run("comme avant, pour le duel : elle frappe", true, patched(TUNING.vanguard, { behind: false }, () => brawl(100)).includes(1));
+    run("sauf pour détruire", true, brawl(30).includes(1));
     run.same("une zone neutre se prend sans avant-garde", { members: 2, vanguard: undefined }, (({ formation }) => ({ members: formation.members.length, vanguard: formation.vanguard }))(formed(neutral)));
     // Abîmée, une escorte se retire au dépôt, et ne compte plus.
     const hurt = formed(raid({ x: 1, y: 1 }, { x: 3, y: 1 }, { foes: [foe], integrity: 50, zones: [{ type: "depot", x: 2, y: 2, faction: 1 }] }));
@@ -1084,6 +1097,38 @@ function checkLayers(run) {
     run("le char vient d'abord : il répond au canon", "tank", plan().members[1].unit.type);
     run("sans la réponse, l'autre canon", "gun", patched(TUNING.answer, { play: false }, () => plan()).members[1].unit.type);
   }));
+
+  run.section("les duos et leur renfort", () => {
+    // Un duo rouge déjà en route (la mémoire) vers la ville bleue en (6, 1) :
+    // le capteur 1, l'escorte 2 ; un char libre (3) derrière ; en face, ce
+    // qu'on veut. `since` : le tour où il a commencé à appeler.
+    const key = "capture:6,1";
+    const duo = (foes, { since = null, rally = null, turn = 5, spare = true, spareAt = { x: 0, y: 2 } } = {}) => {
+      const units = [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "gun", faction: 1, x: 3, y: 1 }, ...(spare ? [{ type: "tank", faction: 1, ...spareAt }] : []), ...foes];
+      const state = { ...field({ units, zones: [{ type: "town", x: 6, y: 1, faction: 2 }], controllers: ["computer", "human"] }), turn };
+      const view = perceive(state, thinking, "red");
+      view.memory = { ...view.memory, assignments: { 1: key, 2: key }, calls: since === null ? {} : { [key]: since }, formations: rally === null ? {} : { [key]: rally } };
+      const objectives = objectivesOf(thinking, view);
+      return { view, objectives, squads: () => squadsOf(thinking, view, objectives, new Set(view.units), () => false) };
+    };
+    const brief = (squads) => squads.map(({ lead, escorts, calling }) => ({ lead: lead.id, escorts: escorts.map(({ id }) => id), calling }));
+    const tank = { type: "tank", faction: 2, x: 9, y: 1 };
+    run.same("personne en face : le duo continue", [{ lead: 1, escorts: [2], calling: false }], brief(duo([]).squads()));
+    const pressed = [tank, { ...tank, y: 0 }, { ...tank, y: 2 }];
+    run.same("débordé : il appelle le char libre", [{ lead: 1, escorts: [2, 3], calling: true }], brief(duo(pressed).squads()));
+    run.same("personne à appeler : il attend quand même", [{ lead: 1, escorts: [2], calling: true }], brief(duo(pressed, { spare: false }).squads()));
+    run.same("deux tours plus tard, encore", [{ lead: 1, escorts: [2], calling: true }], brief(duo(pressed, { spare: false, since: 3 }).squads()));
+    run.same("au bout de trois tours, il renonce", [], brief(duo(pressed, { spare: false, since: 2 }).squads()));
+    run.same("un ralliement d'avant l'appel ne compte pas", [{ lead: 1, escorts: [2], calling: true }], brief(duo(pressed, { spare: false, rally: 1 }).squads()));
+    run.same("comme avant, pour le duel : aussitôt", [], patched(TUNING.squads, { trio: false, drop: 1 }, () => brief(duo(pressed).squads())));
+    const { view, objectives } = duo(pressed);
+    const plan = noSneak(() => planOf(thinking, view, objectives));
+    const formation = plan.formations.find((other) => other.key === key);
+    run.same("pendant l'appel, il se rallie, et la mémoire retiendra depuis quand", { state: "gather", since: 5 }, (({ state, since }) => ({ state, since }))(formation));
+    const told = updateMemory(field({ units: [], turn: 5 }), thinking, "red", view.memory, plan.assignments, plan.formations);
+    run.same("et depuis quand il appelle", { [key]: 5 }, told.calls);
+    run.same("son capteur n'avance plus", [], plan.assignments.find(({ unit }) => unit.id === 1).goals);
+  });
 
   run.section("saisir au passage", () => {
     // Un fantassin rouge qui vise le QG bleu, au loin ; une ville à deux pas.

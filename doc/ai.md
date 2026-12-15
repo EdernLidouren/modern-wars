@@ -101,6 +101,9 @@ Ce qu'elle retient :
 - **Le ralliement de ses formations** : depuis quel tour chacune attend ses escortes
   (sa patience, `doc/ai.md`/"Les formations"). Ajouté en version 2 du carnet ; un
   carnet de version 1 est oublié.
+- **Les appels de renfort de ses duos** : depuis quel tour chacun appelle
+  (`ai/squads.js`, le moment de renoncer), à part du ralliement, dont le début peut être
+  plus ancien. Ajoutés en version 8.
 - **Sa posture**, et depuis quel tour elle la tient (`doc/ai.md`/"Les postures").
   Ajoutée en version 3.
 - **La posture de chaque secteur** où elle joue, de même (`doc/ai.md`/"Les
@@ -1722,8 +1725,27 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
 
   Ce qui les arrête maintenant : sur 303 duos défaits, 219 (72 %) le sont pour une
   opposition devenue trop forte ou une escorte perdue, et 285 à plus de trois cases de
-  la zone. À essayer : appeler un renfort à ce moment-là (le trio) au lieu de
-  renoncer.
+  la zone. D'où l'appel de renfort.
+
+  **Du duo au trio** (`squads.trio`) : quand l'opposition pèse plus que ses escortes sur
+  place, le duo recule à l'abri et appelle l'unité libre, à `help` tours au plus, qui
+  répond le mieux à ce qu'il a vu. Il repart dès que ses escortes sur place font le
+  poids. Sans renfort, il attend quand même, et ne renonce qu'après `wait` tours d'appel
+  (demande de l'utilisateur : pas tout de suite) ; un capteur abîmé ou une escorte perdue
+  le défont toujours aussitôt. Le journal le dit (« appelle un renfort depuis »).
+
+  Duel contre l'IA sans duos ni `vanguard.behind` (240 parties, six cartes, dix revenus,
+  brouillard ou non) : 16 victoires contre 11, zones 3 500 contre 3 340 (+160 ±71), armées
+  en somme +157 914 ±98 583. Les zones dépassent deux fois la marge, pas les armées. Le
+  gain vient surtout du pic royal (+95 ±41) et de la plaine (+19 ±10). Il ne vient pas
+  des zones que les duos prennent eux-mêmes (16, contre 17 sans l'appel, en 72 parties),
+  et leurs capteurs meurent davantage en route (108 contre 75) : d'où il vient reste à
+  comprendre.
+
+  La distance décide de tout : partis à un tour de la zone, 5 duos sur 22 la prennent ;
+  à deux tours, 8 sur 65 ; à trois tours ou plus, 5 sur 477. Interdire les départs
+  lointains (`reach` à 2) ne donne pourtant rien (129 prises contre 145, toutes
+  formations) : cela ne crée pas de départs proches.
 - **D'où viennent les coups en approche** : dans le brouillard, 58 % de ce que perd la
   force d'une formation en marche vient d'ennemis qu'elle ne connaissait pas au moment
   de décider (35 % jamais vus, 23 % vus seulement en avançant). C'est là que servirait

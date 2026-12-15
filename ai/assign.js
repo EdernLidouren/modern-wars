@@ -19,7 +19,8 @@
 //             garnison), qui s'y pose (un ennemi ne
 //             capture pas une zone occupée) ; à côté d'une zone qui
 //             recrute, qu'elle ne doit pas bloquer (la recrue de fin de
-//             tour l'occupera) ;
+//             tour l'occupera) ; une garde en couvre d'autres, autour,
+//             contre les mêmes ennemis (coverOf) ;
 //   destroy : une unité qui peut frapper l'ennemi visé.
 // Puis les ESCORTES d'une formation qui n'a pas sa force : des unités
 // armées dont le groupe du tableau général (TUNING.recruit.groups) est
@@ -66,6 +67,7 @@ import { captureThreshold } from "../core/game.js";
 import { objectiveKey } from "./memory.js";
 import { depthOf } from "./perception.js";
 import { exposureAt } from "./attack.js";
+import { squadsOf } from "./squads.js";
 import { lackOf, answerShare, wantsAnswer } from "./answer.js";
 import { stranded, supplyGoal, isSupplier, supplyTarget } from "./supply.js";
 
@@ -83,7 +85,8 @@ export function assignmentsOf(content, view, objectives) {
 //                 [{ unit, role }], la tête (role "lead") puis les escortes
 //                 ("escort") ; `force` la somme de leurs valeurs, `wanted`
 //                 celle voulue ; `lack` ce qu'elle a vu et à quoi elle ne
-//                 sait pas répondre (ai/answer.js/lackOf) ; `state` "rush", "gather" ou "march" ;
+//                 sait pas répondre (ai/answer.js/lackOf) ; `covers`, s'il y
+//                 en a, les autres zones qu'elle garde (coverOf) ; `state` "rush", "gather" ou "march" ;
 //                 `since` le tour où son ralliement a commencé (ou null) ;
 //                 `pace` en marche, { tail, to } : l'id de son membre le
 //                 plus lent et la case de son but, sinon null ;
@@ -204,6 +207,7 @@ export function planOf(content, view, objectives) {
     for (const unit of view.units) {
       const capturer = content.units[unit.type].capture;
       if (objective.kind === "capture" && !capturer) continue;
+      if (TUNING.squads.play && !TUNING.squads.alone && objective.kind === "capture" && objective.side === "enemy" && sizeOf(content, objective).wanted > unitValue(content, unit)) continue;
       // La tête d'un siège le fait tomber : ses tirs passent la réparation.
       if (objective.kind === "siege" && siegeDamage(content, unit, objective.zone) <= objective.repair) continue;
       const turns = reachTurns(content, view, unit, objective);
@@ -272,25 +276,63 @@ export function planOf(content, view, objectives) {
     join(formation, unit, "lead", 0);
   }
 
+  for (const { objective, lead, escorts, calling = false } of squadsOf(content, view, objectives, free, (objective) => led.has(objective) || sneaked.has(objective.zone))) {
+    const formation = { key: objectiveKey(objective), kind: "capture", objective, rank: objectives.indexOf(objective), squad: true, calling, members: [], force: 0, ...sizeOf(content, objective) };
+    led.set(objective, formation);
+    for (const unit of [lead, ...escorts]) free.delete(unit);
+    join(formation, lead, "lead", reachTurns(content, view, lead, objective));
+    for (const unit of escorts) join(formation, unit, "escort", reachTurns(content, view, unit, objective, true));
+  }
+
   // La meilleure place, tête ou escorte, jusqu'à ce qu'il n'y en ait plus.
-  for (;;) {
-    const lead = pairs.find((pair) => free.has(pair.unit) && !led.has(pair.objective) && fits(pair)) ?? null;
-    let escort = null;
-    for (const formation of led.values()) {
-      const place = escortFor(formation);
-      if (place !== null && (escort === null || place.value > escort.value)) escort = place;
+  // Une zone que les gardes déjà formées couvrent n'en appelle pas d'autre.
+  const guards = () => [...led.values()].filter((formation) => formation.kind === "defend" && !isGarrison(formation.objective));
+  const covered = (objective) => objective.kind === "defend" && coverOf(content, view, objective, guards()) !== null;
+  const share = () => {
+    for (;;) {
+      const lead = pairs.find((pair) => free.has(pair.unit) && !led.has(pair.objective) && fits(pair) && !covered(pair.objective)) ?? null;
+      let escort = null;
+      for (const formation of led.values()) {
+        const place = escortFor(formation);
+        if (place !== null && (escort === null || place.value > escort.value)) escort = place;
+      }
+      if (lead === null && escort === null) break;
+      if (escort !== null && (lead === null || escort.value > lead.value)) {
+        free.delete(escort.unit);
+        join(escort.formation, escort.unit, "escort", escort.turns);
+        continue;
+      }
+      free.delete(lead.unit);
+      if (isGarrison(lead.objective) && !patrols(view, lead.unit, lead.objective)) garrisoned += unitValue(content, lead.unit);
+      const formation = { key: objectiveKey(lead.objective), kind: lead.objective.kind, objective: lead.objective, rank: lead.rank, members: [], force: 0, ...sizeOf(content, lead.objective) };
+      led.set(lead.objective, formation);
+      join(formation, lead.unit, "lead", lead.turns);
     }
-    if (lead === null && escort === null) break;
-    if (escort !== null && (lead === null || escort.value > lead.value)) {
-      free.delete(escort.unit);
-      join(escort.formation, escort.unit, "escort", escort.turns);
-      continue;
+  };
+  share();
+  // Les gardes en trop : complètes, d'autres couvrent leur zone. De la moins
+  // bien notée à la mieux, chacune relâchée rend ses unités au partage.
+  const spare = guards().filter((formation) => !content.zones[formation.objective.zone.type].headquarters);
+  let released = false;
+  for (const formation of spare.sort((a, b) => b.rank - a.rank)) {
+    if (!covered(formation.objective)) continue;
+    led.delete(formation.objective);
+    for (const { unit } of formation.members) {
+      free.add(unit);
+      assignments.splice(assignments.findIndex((assignment) => assignment.unit === unit), 1);
     }
-    free.delete(lead.unit);
-    if (isGarrison(lead.objective) && !patrols(view, lead.unit, lead.objective)) garrisoned += unitValue(content, lead.unit);
-    const formation = { key: objectiveKey(lead.objective), kind: lead.objective.kind, objective: lead.objective, rank: lead.rank, members: [], force: 0, ...sizeOf(content, lead.objective) };
-    led.set(lead.objective, formation);
-    join(formation, lead.unit, "lead", lead.turns);
+    released = true;
+  }
+  if (released) share();
+  // Les zones que chaque garde couvre en plus de la sienne, pour le journal
+  // et pour les soutiens (2.), qui n'y vont pas non plus.
+  const sheltered = new Set();
+  for (const objective of objectives) {
+    if (objective.kind !== "defend" || led.has(objective)) continue;
+    const covering = coverOf(content, view, objective, guards());
+    if (covering === null) continue;
+    sheltered.add(objective);
+    for (const formation of covering) formation.covers = [...(formation.covers ?? []), objective];
   }
   formations.push(...[...led.values()].sort((a, b) => a.rank - b.rank));
   formations.sort((a, b) => a.rank - b.rank);
@@ -389,7 +431,7 @@ export function planOf(content, view, objectives) {
   for (const unit of [...free].sort((a, b) => a.id - b.id)) {
     let best = null;
     for (const objective of objectives) {
-      if (objective.score === 0 || isGarrison(objective) || objective.kind === "sneak") continue;
+      if (objective.score === 0 || isGarrison(objective) || objective.kind === "sneak" || sheltered.has(objective)) continue;
       const turns = turnsNear(field(unit), objective.x, objective.y);
       if (turns === Infinity) continue;
       const value = (objective.score * stick(unit, objective)) / Math.max(1, turns);
@@ -467,7 +509,7 @@ function settle(content, view, formation, assignments) {
   const lead = formation.members[0].unit;
   const van = vanguardOf(content, view, formation, mine);
   const ready = van === null ? formation.force : formation.force - van.mending.reduce((sum, unit) => sum + unitValue(content, unit), 0);
-  const since = view.memory.formations[formation.key] ?? view.turn;
+  const since = (formation.calling ? view.memory.calls : view.memory.formations)[formation.key] ?? view.turn;
   const waitsFor = formation.kind === "destroy" || formation.members.length > 1;
   // Il lui manque de quoi répondre à trop de ce qu'elle a vu (ai/answer.js),
   // sans compter qui est encore loin derrière : elle attend aussi. Le
@@ -475,7 +517,9 @@ function settle(content, view, formation, assignments) {
   const closest = Math.min(...formation.members.map(({ unit }) => mine(unit).turns));
   const here = fightersOf(formation).filter((unit) => !van?.mending.includes(unit) && mine(unit).turns <= closest + tuning.straggler);
   const unanswered = TUNING.answer.wait !== null && formation.members.length > 1 && lackOf(content, formation.objective, here).share > TUNING.answer.wait;
-  if (!van?.jump && (ready < tuning.ready * formation.wanted || unanswered) && waitsFor && view.turn - since < tuning.patience) {
+  // Un duo qui appelle un renfort (ai/squads.js) attend, même à un tour de
+  // la zone : c'est lui qui dit quand il repart, ou renonce.
+  if (formation.calling || (!van?.jump && (ready < tuning.ready * formation.wanted || unanswered) && waitsFor && view.turn - since < tuning.patience)) {
     formation.state = "gather";
     formation.since = since;
     mine(lead).goals = [];
@@ -602,6 +646,25 @@ function inMarchOrder(formations, assignments) {
 // (ai/objectives.js).
 export function isGarrison(objective) {
   return objective.kind === "defend" && objective.attackers.length === 0;
+}
+
+// LA GARDE PARTAGÉE (TUNING.sharedGuard) : les formations de garde parmi
+// `guards` qui couvrent ensemble la zone menacée d'`objective`, ou null si
+// elle a besoin d'un gardien à elle. Un même ennemi menace toutes les zones
+// à sa portée, et n'en attaquera qu'une : lui opposer un gardien par zone
+// disperse l'armée. Compte une garde dont la tête peut être près de la zone
+// aussi vite que l'ennemi ; il faut que chaque ennemi qui menace la zone
+// menace aussi celle d'une de ces gardes (qui peut donc le frapper,
+// ai/turn.js/allowedBy), et qu'elles pèsent assez.
+function coverOf(content, view, objective, guards) {
+  const { play, strength, slack } = TUNING.sharedGuard;
+  if (!play || isGarrison(objective) || content.zones[objective.zone.type].headquarters) return null;
+  const nearest = Math.min(...objective.attackers.map(({ turns }) => turns));
+  const near = guards.filter(({ members, objective: own }) => own !== objective && turnsNear(view.fields.get(members[0].unit.id), objective.x, objective.y) <= Math.max(1, nearest) + slack);
+  const covering = near.filter((guard) => guard.objective.attackers.some(({ unit }) => objective.attackers.some((attacker) => attacker.unit === unit)));
+  if (!objective.attackers.every(({ unit }) => covering.some((guard) => guard.objective.attackers.some((attacker) => attacker.unit === unit)))) return null;
+  const threat = objective.attackers.reduce((sum, { unit, turns }) => sum + unitValue(content, unit) / Math.max(1, turns), 0);
+  return covering.reduce((sum, guard) => sum + guard.force, 0) >= strength * threat ? covering : null;
 }
 
 // Ce que pèse un type d'unité pour garder une zone : 1 s'il est fait pour
