@@ -186,8 +186,9 @@ export const TUNING = {
   //             laquelle elle se rallie au lieu de marcher (null : jamais) ;
   //   recruit : ce que cette part ajoute au trou que comble une recrue.
   answer: { play: true, kinds: ["capture", "destroy", "siege"], prefer: 1, extra: 1, wait: null, recruit: 1 },
-  // LES DUOS (ai/squads.js), essai : neutre en duel (doc/ai.md/"Ce qu'il lui
-  // manque").
+  // LES DUOS (ai/squads.js) : de petits modèles de base mènent les captures
+  // de zones ennemies défendues (doc/ai.md/"Les formations").
+  //   play   : les jouer (faux : le partage ordinaire seul, pour le duel) ;
   //   per    : une percée au plus pour `per` unités de combat ;
   //   reach  : les tours au plus jusqu'à la zone, pour chacun ;
   //   alone  : un capteur peut-il partir seul vers une zone qu'on dispute ;
