@@ -120,8 +120,11 @@ export function destinationOf(state, content, unit, planned, view, rules, role =
   const least = Math.min(...open.map(remaining));
   const candidates = least === 0 ? open.filter((cell) => remaining(cell) === 0) : open.filter((cell) => remaining(cell) <= least + TUNING.shelter.slack);
   // Sans but, ou sans case qui la rapproche : rester est permis, sauf pour
-  // qui doit tenir son but et peut l'atteindre.
-  if (!(firm && least === 0) && (field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here) && (role !== "supply" || open.includes(here))) candidates.push(here);
+  // qui peut atteindre son but et doit le tenir, ou y capturer
+  // (TUNING.shelter.seize) : à une case de sa ville, un capteur préférait
+  // l'abri à la prise, et ne la prenait jamais tant qu'elle était sous le feu.
+  const bound = firm || (TUNING.shelter.seize && capturing);
+  if (!(bound && least === 0) && (field === null || remaining(here) <= least + TUNING.shelter.slack) && !blocks(here) && !candidates.includes(here) && (role !== "supply" || open.includes(here))) candidates.push(here);
   const options = candidates.map((cell) => ({ cell, left: remaining(cell), ...assess(cell) }));
   options.sort((a, b) => (rushing ? a.left - b.left : 0) || a.risk - b.risk || a.left - b.left || b.quality - a.quality || a.cell.cost - b.cell.cost || order(a.cell, b.cell));
   const best = options[0];

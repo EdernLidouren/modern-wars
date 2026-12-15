@@ -324,8 +324,10 @@ export const TUNING = {
   // de son exposition sur une case où elle peut se cacher ; `hideBonus` : ce
   // qu'une telle case ajoute à son couvert, pour choisir à égalité ;
   // `repairBelow` : l'intégrité à partir de laquelle (au plus) une unité
-  // va se faire réparer sur une zone libre à sa portée.
-  shelter: { slack: 2, hidden: 0.25, hideBonus: 20, repairBelow: 60 },
+  // va se faire réparer sur une zone libre à sa portée ; `seize` : une unité
+  // qui capture et peut atteindre sa zone y va, même sous le feu (faux : elle
+  // peut rester à l'abri à `slack` points d'elle, comme avant, pour le duel).
+  shelter: { slack: 2, hidden: 0.25, hideBonus: 20, repairBelow: 60, seize: true },
   // Le réapprovisionnement (ai/supply.js). `low` : la part de sa jauge de
   // munitions (au plus) où une unité se réapprovisionne en passant, si une
   // source est à sa portée ce tour-ci ; à sec et sans arme secondaire, elle

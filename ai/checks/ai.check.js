@@ -1028,6 +1028,12 @@ function checkLayers(run) {
     run.same("elle renonce à un peu de chemin pour finir hors du feu", { x: 3, y: 1, reason: "shelter" }, at(gunned, [{ x: 9, y: 1 }]));
     const goal = field({ units: [{ type: "grunt", faction: 1, x: 1, y: 1 }, { type: "gun", faction: 2, x: 7, y: 1 }], zones: [{ type: "town", x: 4, y: 1 }] });
     run.same("mais qui capture va sur sa zone, même sous le feu", { x: 4, y: 1, reason: "advance" }, at(goal, [{ x: 4, y: 1 }], "capture"));
+    // Tout près aussi : à deux cases de sa ville, hors du feu, elle y va ;
+    // sans rien à capturer, elle reste à l'abri.
+    const close = field({ units: [{ type: "grunt", faction: 1, x: 2, y: 1 }, { type: "gun", faction: 2, x: 7, y: 1 }], zones: [{ type: "town", x: 4, y: 1 }] });
+    run.same("même de tout près, quand rester serait plus sûr", { x: 4, y: 1, reason: "advance" }, at(close, [{ x: 4, y: 1 }], "capture"));
+    run("comme avant, pour le duel : elle restait", null, patched(TUNING.shelter, { seize: false }, () => at(close, [{ x: 4, y: 1 }], "capture")));
+    run("sans capture à faire, elle reste à l'abri", null, at(close, [{ x: 4, y: 1 }], "support"));
     const two = [{ x: 5, y: 0 }, { x: 5, y: 2 }];
     const grunt = [{ type: "grunt", faction: 1, x: 3, y: 1 }];
     run.same("à égalité, le meilleur couvert", { x: 5, y: 2, reason: "advance" }, at(field({ units: grunt, ground: { "5,2": "hedge" } }), two));

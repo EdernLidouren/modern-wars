@@ -1554,12 +1554,21 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   recrutent ») : sans brouillard, à trois revenus sur six (50, 300 et 400), plus aucun
   geste des deux camps dès les tours 8 à 14. Une unité gardait l'aéroport depuis le port,
   seule sortie de l'île, et une voisine y revenait dès qu'on l'en retirait.
-- **Près de son but, elle peut préférer l'abri** : à un ou deux points de mouvement de
-  son but (`shelter.slack`), une unité peut rester où elle est, moins exposée, au lieu
-  d'y aller. Pour un capteur, c'est contraire à « Le déplacement » (il va sur sa zone,
-  même sous le feu) : vérifié, une infanterie à une ou deux cases d'une ville sous le
-  feu d'une artillerie n'y va pas ; à trois cases, elle y va. Corrigé pour qui bloque un
-  QG ou fait bouclier ; reste à corriger et à mesurer pour les capteurs.
+- **Près de leur zone, les capteurs restaient à l'abri** (corrigé, `shelter.seize`) : à
+  un ou deux points de mouvement de sa ville sous le feu (`shelter.slack`), une
+  infanterie n'y allait pas ; de plus loin, si. Sur 12 parties de 40 tours, les capteurs
+  immobiles à un tour de leur but passent de 226 à 65, les tours de capture sur des zones
+  ennemies de 65 à 84, les zones ennemies prises de 7 à 9, les capteurs perdus de 622 à
+  643. En duel (72 parties, contre le réglage à faux), neutre : 5 victoires contre 3, la
+  plus grosse armée 29 contre 35, zones 1 011 contre 1 023 (−12 ±22). Gardé parce que
+  c'est la règle voulue (« Le déplacement »), non pour un gain mesuré.
+- **Ses capteurs meurent sur la zone** : sur 36 parties de 40 tours (les six cartes, avec
+  et sans brouillard, revenus 50, 100 et 200), 164 captures de zones ennemies commencées,
+  35 réussies ; 92 fois le capteur est détruit avant la fin, 28 fois il s'en va (14
+  pour détruire une cible, 13 toujours en capture, 1 en garde), 9 courent encore à la fin.
+  Il arrive affaibli, à 70 % d'intégrité environ, ce qui demande trois tours au lieu de
+  deux, et presque seul : 0,8 unité amie à deux cases ou moins, en moyenne. Aux cols,
+  aucune capture ennemie ne commence.
 - **Sa masse n'entre pas** : sur l'archipel, à revenu double, elle finit à 72 474
   d'armée contre 717 sans avoir gagné. Cinq tours plus tôt, sur 111 commandos, 89
   étaient en simple soutien et 6 en capture ; quatre étaient à deux tours du QG ennemi,
