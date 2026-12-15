@@ -1211,7 +1211,7 @@ que l'épargne ne prenait pas. Dans le brouillard, sur quatre parties de 40 tour
 à 84 recrues au minimum par partie, et les captures discrètes passent de 8 à 13 sur
 mondialisation.
 
-**Le siège au recrutement** (`recruit.siege`, **éteint** : `need` 0). L'IA n'achète
+**Le siège au recrutement** (`recruit.siege`, **éteint** : `need` 0, chantier clos). L'IA n'achète
 presque jamais d'unité de siège : sur des parties de 40 tours (revenu 100), 2 à 7
 artilleries sur 110 à 280 recrues, ni lance-roquettes, ni cuirassé, ni bombardier ;
 ses sièges, menés par des tanks légers sous la réparation, ne tombent pas (sur
@@ -1505,6 +1505,27 @@ Ce que montrent les parties jouées au terminal (`node tools/ai-journal.js --tur
   **Mise de côté** : l'avis de l'utilisateur est qu'elle ne viendra pas d'un code à
   part, mais découlera en bonne partie des autres mécaniques de l'IA. Les fronts et
   l'axe restent au journal pour le voir venir.
+- **Dominante, elle conclut sur terre, pas sur l'archipel.** La plupart des duels
+  finissent sans vainqueur parce que les camps se valent : sur les 62 nulles du duel de
+  la poussée, 49 sont serrées, 13 seulement voient une armée valoir le double de
+  l'autre. Pour juger la conclusion à part, un camp reçoit deux ou trois fois son
+  revenu (100 tours au plus, revenu 100, avec et sans brouillard) : il gagne 16 parties
+  sur 16 à la plaine et aux cols, une vingtaine de tours en général après avoir eu le
+  double d'armée ; 5 sur 12 sur les cartes à quatre factions, seul contre trois ; 0 sur
+  8 sur l'archipel. Réserve : l'IA règle la qualité de ses achats sur son revenu normal,
+  sans voir ce supplément, et en laisse une bonne part en caisse.
+- **L'archipel se fige, port bouché** : sans brouillard, à trois revenus sur six (50,
+  300 et 400), plus aucun geste des deux camps dès les tours 8 à 14, jusqu'au bout. Une
+  unité en défense se poste sur le port de sa propre faction. La base n'offre rien qui
+  puisse quitter l'île, le port occupé ne recrute plus, et les fonds restent au plafond.
+  Retirer l'unité au tour 30 ne relance qu'une partie sur trois : dans les autres, une
+  voisine reprend la place au même tour, avant le recrutement. Les patrouilles évitent
+  déjà les zones qui recrutent, pas les gardes. Reste à comprendre pourquoi l'aéroport,
+  libre, n'achète rien non plus.
+- **Sa masse n'entre pas** : sur l'archipel, à revenu double, elle finit à 72 474
+  d'armée contre 717 sans avoir gagné. Cinq tours plus tôt, sur 111 commandos, 89
+  étaient en simple soutien et 6 en capture ; quatre étaient à deux tours du QG ennemi,
+  et un seul était chargé de le prendre.
 - **Une menace fantôme dans le brouillard** (idée de l'utilisateur, si besoin) :
   l'ennemi qu'elle ne voit pas ne compte pas, et elle se croit seule (la couverture
   paraît au vert dans 30 à 41 % des relevés, contre 1 % sans brouillard). Une menace
