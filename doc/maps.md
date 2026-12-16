@@ -22,6 +22,7 @@ data/maps/
     cross_marina.json # cross marina, importée de l'ancien portage
     globalization.json  # mondialisation, importée de l'ancien portage
     test.json         # la carte de test
+    showcase.json     # la carte vitrine : tout le contenu du jeu, pour chaque faction
     regions.json      # la carte d'analyse : une île, une vallée, des mers séparées
 ```
 
@@ -39,6 +40,15 @@ résoudre, de la plus simple à la plus exigeante. Elles servent aussi à éprou
 | pic royal (`royal_peak`) | 15 × 15 | 4 | importée de l'ancien portage, symétrique par quart de tour : aucune unité au départ, une base par faction, quatre aéroports et cinq tours de communication à prendre, l'une au centre, sans mer |
 | cross marina (`cross_marina`) | 25 × 25 | 8 | importée de l'ancien portage, presque symétrique par quart de tour, en quatre équipes de deux : aucune unité au départ, un QG et une base par faction ; à prendre, 76 villes, une base, huit aéroports, huit ports, des aéroports et des ports temporaires, une zone centrale très disputée. Pour plus tard : l'IA ne joue pas encore en équipe (`doc/ai.md`), et le duel donne à chaque équipe un membre de chaque IA |
 | mondialisation (`globalization`) | 19 × 19 | 4 | importée de l'ancien portage, symétrique par quart de tour, sans équipes : aucune unité au départ, une base, un aéroport et cinq villes par faction, et pas de QG (une faction ne perd que par épuisement) ; un tiers de mer, des ponts de mer qui relient tout à pied, et à prendre quatre bases, quatre aéroports, quatre ports et douze villes : terrestre, aérien et naval à la fois |
+
+La carte vitrine (`showcase`, 25 × 14, 2 factions en miroir, sans brouillard) sert à tout
+essayer, les sons d'abord : chaque type d'unité et de zone pour chaque faction, chaque
+terrain dans chaque moitié, et chaque zone neutre (sauf le quartier général) dans la
+colonne du milieu. Un type ajouté au contenu du jeu s'ajoute aussi à elle : une
+vérification le réclame (`core/checks/setup.check.js`). Du nord au sud, les zones
+fortifiées, les terrains, l'infanterie et les véhicules, les blindés et les appareils
+aériens, une rivière et son pont, la côte et ses ports, la flotte, les terrains de mer.
+Les unités et les zones y sont séparées d'une case, pour que chaque son s'entende seul.
 
 Les cartes de l'ancien portage s'importent par `tools/import-awcm.js` (`doc/tools.md`) ;
 pic royal est la première, une référence pour juger l'IA : l'utilisateur sait ce

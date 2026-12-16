@@ -118,5 +118,17 @@ export default function checkSetup(run) {
     // L'import de data/maps/index.js les a déjà validées.
     run.same("chaque carte classique chargée, dans l'ordre de sa liste", CLASSIC_MAP_IDS, Object.keys(MAPS));
     run("assez de couleurs pour la plus grande carte possible", true, Object.keys(CONTENT.factions).length >= MAX_FACTIONS);
+    // La carte vitrine promet TOUT le contenu à chaque faction : un type
+    // ajouté au jeu doit l'être aussi à elle.
+    const { terrain, units, zones } = MAPS.showcase;
+    const half = (row, faction) => (faction === 1 ? row : [...row].reverse()).slice(0, Math.floor(row.length / 2));
+    const absent = (ids, present) => ids.filter((id) => !present.includes(id));
+    for (const faction of [1, 2]) {
+      const typesOf = (things) => things.filter((thing) => thing.faction === faction).map((thing) => thing.type);
+      run.same(`vitrine : chaque unité, faction ${faction}`, [], absent(Object.keys(CONTENT.units), typesOf(units)));
+      run.same(`vitrine : chaque zone, faction ${faction}`, [], absent(Object.keys(CONTENT.zones), typesOf(zones)));
+      run.same(`vitrine : chaque terrain, moitié de la faction ${faction}`, [], absent(Object.keys(CONTENT.terrains), terrain.flatMap((row) => half(row, faction))));
+    }
+    run.same("vitrine : le terrain est en miroir", terrain, terrain.map((row) => [...row].reverse()));
   });
 }
