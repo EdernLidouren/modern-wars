@@ -1,6 +1,8 @@
 {
   "audio.effects_volume": "Effects volume",
-  "audio.effects_volume.description": "The volume of game sounds, apart from the interface.",
+  "audio.effects_volume.description": "The volume of game sounds, apart from the interface and sound icons.",
+  "audio.icons_volume": "Sound icons volume",
+  "audio.icons_volume.description": "The volume of the short sound that signals a unit or a zone when the cursor reaches its cell. At 0, they are off.",
   "audio.interface_volume": "Interface volume",
   "audio.interface_volume.description": "The volume of interface sounds: menu navigation, save confirmation.",
   "audio.master_volume": "Main volume",

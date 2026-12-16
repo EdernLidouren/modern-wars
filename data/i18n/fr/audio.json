@@ -1,6 +1,8 @@
 {
   "audio.effects_volume": "Volume des effets",
-  "audio.effects_volume.description": "Le volume des sons du jeu, hors interface.",
+  "audio.effects_volume.description": "Le volume des sons du jeu, hors interface et icônes sonores.",
+  "audio.icons_volume": "Volume des icônes sonores",
+  "audio.icons_volume.description": "Le volume du son bref qui signale une unité ou une zone quand le curseur arrive sur sa case. À 0, elles sont désactivées.",
   "audio.interface_volume": "Volume de l'interface",
   "audio.interface_volume.description": "Le volume des sons de l'interface : navigation dans les menus, confirmation de sauvegarde.",
   "audio.master_volume": "Volume principal",

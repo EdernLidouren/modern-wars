@@ -15,7 +15,9 @@ textes. Enchaîne, et dit en une ligne par étape ce qui va ou ne va pas :
 3. la parité des textes fr/en (`tools/check_i18n_parity.py`) ;
 4. l'audit de la doc (`tools/doc-audit.js`) ;
 5. le rapport des exports sans usage (`tools/dead-exports.js`), qui ne fait jamais
-   échouer.
+   échouer ;
+6. celui des sons manquants (`tools/missing-sounds.js`), qui ne fait jamais échouer non
+   plus.
 
 ## Vérifications : `node tools/run-checks.js`
 
@@ -29,6 +31,14 @@ Où va un nouveau test : `core/checks/<domaine>.check.js` pour une règle du jeu
 `lib/checks/<domaine>.check.js` pour un mécanisme portable de `lib/` ; un domaine reste
 autonome (il construit ses propres données) ; chaque nouveau domaine a sa ligne dans
 `SUITES`.
+
+## Les sons manquants : `node tools/missing-sounds.js`
+
+Un son absent se tait sans avertir (`doc/audio.md`/"Les icônes sonores") ; cet outil dit
+lesquels : les types d'unités et de zones sans icône sonore (sauf les appareils aériens,
+qui n'en ont pas par choix), les fichiers d'icône dont le nom n'est celui d'aucun type
+(une faute de frappe), et les écarts entre `assets/manifest.json` et les fichiers (un son
+ajouté sans relancer `build_audio_manifest.bat`).
 
 ## Analyser une carte : `node tools/analyze-map.js`
 

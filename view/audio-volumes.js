@@ -16,9 +16,14 @@ function factor(prefKey) {
   return getPref(prefKey, PREF_CONSTRAINTS[prefKey].default) / 100;
 }
 
-// Sons du jeu : tout ce qui n'est pas l'interface.
+// Sons du jeu : tout ce qui n'a pas sa propre catégorie ci-dessous.
 export function effectsVolumeFactor() {
   return factor("effectsVolume");
+}
+
+// Icônes sonores de la case du curseur (view/cell-icons.js).
+export function iconsVolumeFactor() {
+  return factor("iconsVolume");
 }
 
 // Sons d'interface : menus, sauvegarde.
@@ -27,7 +32,7 @@ export function interfaceVolumeFactor() {
 }
 
 // Applique ce qui agit sur des sons DÉJÀ en cours : le gain principal (Howler,
-// en bout de chaîne). Les catégories ponctuelles (effets, interface) n'ont
+// en bout de chaîne). Les catégories ponctuelles (effets, icônes, interface) n'ont
 // rien à rafraîchir, elles sont relues à chaque son. Appelée au démarrage,
 // après une remise aux défauts et après un import de préférences.
 export function applyVolumePreferences() {

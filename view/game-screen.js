@@ -84,6 +84,7 @@ import { unitSheet, typeSheet, groundSheet } from "./sheets.js";
 import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
+import { makeCellIcons } from "./cell-icons.js";
 import { openConfirmation } from "./menus/confirmation.js";
 import { playComputerTurns, aiJournal } from "../ai/index.js";
 import { isDebugEnabled } from "../config/debug.js";
@@ -268,6 +269,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // Le nombre d'entrées de l'écran (onEnter) : revealSelf s'arrête dès que
   // l'écran a été révélé, même s'il vient d'ouvrir l'historique par-dessus.
   let enterCount = 0;
+  // Les icônes sonores de la case du curseur (view/cell-icons.js).
+  const cellIcons = makeCellIcons({ content });
   // Le scanner (view/scanner.js) : il repère, puis pose le curseur comme une
   // flèche le ferait.
   // La géographie (view/geography.js) : l'analyse de la carte, en cache, mise
@@ -337,13 +340,22 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     while (enterCount === before && activeScreen() && activeScreen() !== screen) popScreen();
   }
 
+  // Le JOUEUR amène le curseur en (x, y), par une flèche, un saut ou le choix
+  // d'une case dans un menu : l'icône sonore de ce qui s'y trouve. Quand
+  // c'est un geste de jeu qui déplace le curseur (une arrivée, un combat, un
+  // débarquement), ce geste a son propre son, et pas d'icône.
+  function landOn(state, { x, y }) {
+    ui.cursor = { x, y };
+    cellIcons.play(state, x, y);
+  }
+
   // Pose le curseur en (x, y) et dit la case, comme une flèche : le son de
   // refus double le texte hors de portée en visant ; en explorant, sur une
   // de ses unités qui ne peut plus agir, ou sur une case dans le brouillard
   // (un son à lui viendra).
   // `intro` (facultatif) : une phrase dite avant la case.
   function moveCursor(state, x, y, intro = null) {
-    ui.cursor = { x, y };
+    landOn(state, { x, y });
     const refused = ui.target
       ? !AIMS[ui.target.kind].aimable(state, x, y)
       : isSpentOwnUnit(state, unitAt(state, content, x, y)) || !inSight(state, content, x, y);
@@ -1363,7 +1375,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // Une unité adverse ou alliée désignée, encore en vue : le curseur y va.
     const other = designatedOther(state);
     if (other) {
-      ui.cursor = { x: other.x, y: other.y };
+      landOn(state, other);
       announce(currentLine(state), { assertive: true });
       return;
     }
@@ -1372,7 +1384,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     const picked = pickedSpot(state) && waiting.find((item) => isPicked(item));
     const unit = picked ?? nextWaitingUnit(state, waiting, 1).unit;
     pick(unit);
-    ui.cursor = { x: unit.x, y: unit.y };
+    landOn(state, unit);
     announce(currentLine(state), { assertive: true });
   }
 
@@ -1384,7 +1396,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     if (refuseNoWaitingUnit(waiting)) return;
     const { unit, wrapped } = nextWaitingUnit(state, waiting, direction);
     pick(unit);
-    ui.cursor = { x: unit.x, y: unit.y };
+    landOn(state, unit);
     if (wrapped) {
       playMenuSound("wrap");
       announceMenuLine(currentLine(state), true);
@@ -1865,7 +1877,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       label: "game.end_turn.zone",
       labelParams: { zone: t(`zone.${zone.type}.name`), coordinate: coordinateOf(state, zone.x, zone.y) },
       onActivate: () => {
-        ui.cursor = { x: zone.x, y: zone.y };
+        landOn(getSession(), zone);
         revealSelf();
       },
     });
@@ -1878,7 +1890,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         status: unitProgress(unit),
       },
       onActivate: () => {
-        ui.cursor = { x: unit.x, y: unit.y };
+        landOn(getSession(), unit);
         revealSelf();
       },
     });
@@ -1986,7 +1998,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         const entry = { label: "history.entry", labelParams: { text: historyText(state, event) } };
         if (cell) {
           entry.onActivate = () => {
-            ui.cursor = { x: cell.x, y: cell.y };
+            landOn(getSession(), cell);
             revealSelf();
           };
         }

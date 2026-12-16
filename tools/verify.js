@@ -12,7 +12,8 @@
 //   4. audit de la doc (tools/doc-audit.js) : fichiers, identifiants et
 //      sections cités par la doc et les commentaires ;
 //   5. exports sans usage (tools/dead-exports.js) : un RAPPORT, jamais un
-//      échec — ses comptes sur une ligne, le détail en lançant l'outil.
+//      échec — ses comptes sur une ligne, le détail en lançant l'outil ;
+//   6. sons manquants (tools/missing-sounds.js) : un RAPPORT, lui aussi.
 // Un nouvel outil de vérification (ex. un audit du contenu du jeu, quand il
 // en aura) s'ajoute à STEPS, plus bas.
 // Toutes les étapes tournent, même après un échec : un seul passage dit tout
@@ -107,6 +108,7 @@ const STEPS = [
   },
   { name: "audit de la doc", run: () => runStep(process.execPath, ["tools/doc-audit.js"], { summary: /^Audit de la doc/ }) },
   { name: "exports sans usage", run: () => runStep(process.execPath, ["tools/dead-exports.js"], { summary: /^Exports sans usage/ }) },
+  { name: "sons manquants", run: () => runStep(process.execPath, ["tools/missing-sounds.js"], { summary: /^Sons/ }) },
 ];
 
 let allOk = true;

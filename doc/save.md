@@ -31,8 +31,8 @@ définition.
   chaque valeur hors type, hors bornes ou inconnue est ignorée en silence ; un stockage
   absent ou illisible donne les défauts, jamais une exception : le jeu démarre toujours.
 
-Les préférences du kit : la langue, trois volumes (principal, effets, interface), les
-trois comportements des menus (cyclage, étoile de limite, position) et le son de
+Les préférences du kit : la langue, quatre volumes (principal, effets, icônes sonores,
+interface), les trois comportements des menus (cyclage, étoile de limite, position) et le son de
 sauvegarde. Celles du jeu, toutes dans Options > Partie
 (`view/menus/game-options-menu.js`) : le déroulé d'une partie, ce que disent la carte
 (intégrité des unités indemnes) et l'historique (le sol après chaque coordonnée) et le sens de numérotation des lignes. Ajouter une préférence : `doc/getting-started.md`/"Ajouter une préférence".

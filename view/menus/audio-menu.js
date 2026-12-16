@@ -38,6 +38,7 @@ export function createAudioMenu() {
     // Sons ponctuels, jamais déjà en cours : la préférence est relue à chaque
     // son (view/audio-volumes.js), rien à rafraîchir.
     volumeSlider("effectsVolume", "audio.effects_volume"),
+    volumeSlider("iconsVolume", "audio.icons_volume"),
     volumeSlider("interfaceVolume", "audio.interface_volume"),
   ];
 

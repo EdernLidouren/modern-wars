@@ -22,5 +22,74 @@
   ],
   "assets/sounds/ui/wrap": [
     "assets/sounds/ui/wrap_1.mp3"
+  ],
+  "assets/sounds/units/icons/anti_air_tank": [
+    "assets/sounds/units/icons/anti_air_tank_1.ogg"
+  ],
+  "assets/sounds/units/icons/artillery": [
+    "assets/sounds/units/icons/artillery_1.ogg"
+  ],
+  "assets/sounds/units/icons/battleship": [
+    "assets/sounds/units/icons/battleship_1.ogg"
+  ],
+  "assets/sounds/units/icons/biker": [
+    "assets/sounds/units/icons/biker_1.ogg"
+  ],
+  "assets/sounds/units/icons/carrier": [
+    "assets/sounds/units/icons/carrier_1.ogg"
+  ],
+  "assets/sounds/units/icons/commando": [
+    "assets/sounds/units/icons/commando_1.ogg"
+  ],
+  "assets/sounds/units/icons/corvette": [
+    "assets/sounds/units/icons/corvette_1.ogg"
+  ],
+  "assets/sounds/units/icons/cruiser": [
+    "assets/sounds/units/icons/cruiser_1.ogg"
+  ],
+  "assets/sounds/units/icons/destroyer": [
+    "assets/sounds/units/icons/destroyer_1.ogg"
+  ],
+  "assets/sounds/units/icons/engineer": [
+    "assets/sounds/units/icons/engineer_1.ogg"
+  ],
+  "assets/sounds/units/icons/grenadier": [
+    "assets/sounds/units/icons/grenadier_1.ogg"
+  ],
+  "assets/sounds/units/icons/heavy_tank": [
+    "assets/sounds/units/icons/heavy_tank_1.ogg"
+  ],
+  "assets/sounds/units/icons/infantry": [
+    "assets/sounds/units/icons/infantry_1.ogg"
+  ],
+  "assets/sounds/units/icons/landing_craft": [
+    "assets/sounds/units/icons/landing_craft_1.ogg"
+  ],
+  "assets/sounds/units/icons/light_tank": [
+    "assets/sounds/units/icons/light_tank_1.ogg"
+  ],
+  "assets/sounds/units/icons/missile_launcher": [
+    "assets/sounds/units/icons/missile_launcher_1.ogg"
+  ],
+  "assets/sounds/units/icons/patrol_boat": [
+    "assets/sounds/units/icons/patrol_boat_1.ogg"
+  ],
+  "assets/sounds/units/icons/rocket_launcher": [
+    "assets/sounds/units/icons/rocket_launcher_1.ogg"
+  ],
+  "assets/sounds/units/icons/scout": [
+    "assets/sounds/units/icons/scout_1.ogg"
+  ],
+  "assets/sounds/units/icons/submarine": [
+    "assets/sounds/units/icons/submarine_1.ogg"
+  ],
+  "assets/sounds/units/icons/tank_hunter": [
+    "assets/sounds/units/icons/tank_hunter_1.ogg"
+  ],
+  "assets/sounds/units/icons/tugboat": [
+    "assets/sounds/units/icons/tugboat_1.ogg"
+  ],
+  "assets/sounds/units/icons/war_machine": [
+    "assets/sounds/units/icons/war_machine_1.ogg"
   ]
 }

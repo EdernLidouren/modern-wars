@@ -31,9 +31,12 @@ export const PREF_CONSTRAINTS = {
   // par le volume même qui l'en empêche. On démarre bas, le joueur monte s'il
   // le souhaite — jamais l'inverse.
   masterVolume: { type: "number", min: 0, max: 100, default: 20 },
-  // Sons du JEU (tout ce qui n'est pas l'interface) : relu à chaque son joué
+  // Sons du JEU (hors interface et icônes sonores) : relu à chaque son joué
   // (view/audio-volumes.js/effectsVolumeFactor).
   effectsVolume: { type: "number", min: 0, max: 100, default: 50 },
+  // ICÔNES SONORES de la case du curseur (view/cell-icons.js). 0 les coupe :
+  // pas de bascule à part, qui dirait deux fois la même chose.
+  iconsVolume: { type: "number", min: 0, max: 100, default: 50 },
   // Sons d'INTERFACE : menus (wrap/block/select/cancel/toggle/reset/refusal,
   // view/menu-sounds.js) et retour de sauvegarde (view/save-storage.js).
   interfaceVolume: { type: "number", min: 0, max: 100, default: 50 },

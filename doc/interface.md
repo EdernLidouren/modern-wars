@@ -100,6 +100,9 @@ Le mode par défaut, table `map`.
   arrive même en parcourant vite la carte sans écouter. (Le brouillard aura son propre
   son : `doc/audio.md`.) En visant, le son de refus garde son seul sens : hors de
   portée.
+- **L'icône sonore** de l'unité ou de la zone de la case joue dès l'arrivée du curseur,
+  en même temps que l'annonce, étouffée dans le brouillard : `doc/audio.md`/"Les icônes
+  sonores".
 - **Ctrl+flèche** : un saut de cinq cases dans ce sens (`config/interface.js`/
   `cursorJump`), arrêté au bord de la carte s'il est plus près. La case d'arrivée se
   dit comme après une flèche. Aussi en visant une case.
