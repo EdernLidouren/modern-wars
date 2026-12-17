@@ -98,17 +98,23 @@
   "assets/sounds/units/loops/attack_helicopter": [
     "assets/sounds/units/loops/attack_helicopter_1.ogg"
   ],
+  "assets/sounds/units/loops/battle_ship": [
+    "assets/sounds/units/loops/battle_ship_1.ogg"
+  ],
   "assets/sounds/units/loops/biker": [
     "assets/sounds/units/loops/biker_1.ogg"
   ],
   "assets/sounds/units/loops/bomber": [
     "assets/sounds/units/loops/bomber_1.ogg"
   ],
+  "assets/sounds/units/loops/corvette": [
+    "assets/sounds/units/loops/corvette_1.ogg"
+  ],
+  "assets/sounds/units/loops/cruiser": [
+    "assets/sounds/units/loops/cruiser_1.ogg"
+  ],
   "assets/sounds/units/loops/fighter": [
     "assets/sounds/units/loops/fighter_1.ogg"
-  ],
-  "assets/sounds/units/loops/heavy_ship": [
-    "assets/sounds/units/loops/heavy_ship_1.ogg"
   ],
   "assets/sounds/units/loops/heavy_tank": [
     "assets/sounds/units/loops/heavy_tank_1.ogg"
@@ -116,8 +122,8 @@
   "assets/sounds/units/loops/interceptor": [
     "assets/sounds/units/loops/interceptor_1.ogg"
   ],
-  "assets/sounds/units/loops/light_ship": [
-    "assets/sounds/units/loops/light_ship_1.ogg"
+  "assets/sounds/units/loops/landing_craft": [
+    "assets/sounds/units/loops/landing_craft_1.ogg"
   ],
   "assets/sounds/units/loops/light_tank": [
     "assets/sounds/units/loops/light_tank_1.ogg"
@@ -142,5 +148,14 @@
   ],
   "assets/sounds/units/loops/war_machine": [
     "assets/sounds/units/loops/war_machine_1.ogg"
+  ],
+  "assets/sounds/units/moves/heavy_ship": [
+    "assets/sounds/units/moves/heavy_ship_1.ogg"
+  ],
+  "assets/sounds/units/moves/light_ship": [
+    "assets/sounds/units/moves/light_ship_1.ogg"
+  ],
+  "assets/sounds/units/moves/submarine": [
+    "assets/sounds/units/moves/submarine_1.ogg"
   ]
 }

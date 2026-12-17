@@ -3,26 +3,31 @@
 // hauteur à elle, sa dérive si elle vole, et surtout sa VOIX : la même passe de
 // l'un à l'autre, sans fondu ni raccord.
 //
-// Quel type a quelle boucle, pour quel usage : config/sounds.js/units. Un
-// fichier absent se tait, sans gêner le jeu (tools/missing-sounds.js).
+// Quel type a quelles boucles : config/sounds.js/units. Un fichier absent se
+// tait, sans gêner le jeu (tools/missing-sounds.js).
 
 import { preloadOneShot } from "../lib/audio.js";
 import { hasAsset, resolveAsset, assetKeyMembers } from "../lib/assets.js";
 import { SOUNDS } from "../config/sounds.js";
 import { makeVoice } from "./spatial-voice.js";
 
-// La clé de pool du manifeste d'une boucle d'unité.
-export const unitLoopKey = (name) => `assets/sounds/units/loops/${name}`;
+// Les clés de pool du manifeste : le moteur `name`, le sillage `name`. Deux
+// dossiers, où un même nom peut servir deux fois.
+export const engineKey = (name) => `assets/sounds/units/loops/${name}`;
+export const wakeKey = (name) => `assets/sounds/units/moves/${name}`;
+
+// Les clés des boucles d'un type, d'après sa ligne de config/sounds.js/units.
+export const unitSoundKeys = ({ engine, wake } = {}) => [engine && engineKey(engine), wake && wakeKey(wake)].filter(Boolean);
 
 // Décode d'avance toutes les boucles d'unité : lue à froid, la première
 // entrerait en retard.
 export function preloadUnitLoops() {
-  const sounds = new Set(Object.values(SOUNDS.units).flatMap((uses) => Object.values(uses)));
-  for (const sound of sounds) for (const path of assetKeyMembers(unitLoopKey(sound))) preloadOneShot(path);
+  const keys = new Set(Object.values(SOUNDS.units).flatMap(unitSoundKeys));
+  for (const key of keys) for (const path of assetKeyMembers(key)) preloadOneShot(path);
 }
 
-// La boucle `name` peut-elle jouer ?
-export const hasUnitLoop = (name) => Boolean(name) && hasAsset(unitLoopKey(name));
+// Un type a-t-il de quoi s'entendre en route ?
+export const hasUnitSound = (type) => unitSoundKeys(SOUNDS.units[type]).some(hasAsset);
 
 // Les voix des unités, gardées même muettes, pour reprendre où elles en
 // étaient. UNE par unité et par son, qu'elle soit arrêtée ou en route : deux
@@ -33,15 +38,14 @@ export function makeUnitVoices() {
   const voices = new Map();
   return {
     // Une frame de plus. `wanted` : les voix qui devraient sonner,
-    // [{ id, sound, gain, pan, row, bend }] ; toute autre s'éteint. Demandée
-    // deux fois (le remous d'une unité déjà arrivée, et sa présence), une voix
-    // suit la première demande.
+    // [{ id, sound, gain, pan, row, bend }], `sound` étant une clé du manifeste
+    // (engineKey, wakeKey) ; toute autre s'éteint.
     step(deltaMs, wanted) {
       const heard = new Set();
       for (const { id, sound, ...place } of wanted) {
         const key = `${id}:${sound}`;
-        if (heard.has(key) || !hasUnitLoop(sound)) continue;
-        if (!voices.has(key)) voices.set(key, makeVoice(resolveAsset(unitLoopKey(sound)), { key: `unit:${id}`, rate: unitRate(id) }));
+        if (!hasAsset(sound)) continue;
+        if (!voices.has(key)) voices.set(key, makeVoice(resolveAsset(sound), { key: `unit:${id}`, rate: unitRate(id) }));
         voices.get(key).aim(place);
         heard.add(key);
       }

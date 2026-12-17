@@ -1,7 +1,7 @@
 // LES SONS QUI MANQUENT, au terminal avec Node : ce que le jeu chercherait
 // sans le trouver. Un RAPPORT, jamais un échec : le jeu tourne avec des sons
-// en moins, ils se taisent (view/cell-icons.js, view/unit-sounds.js), et c'est justement pourquoi
-// il faut un endroit où le lire.
+// en moins, ils se taisent (view/cell-icons.js, view/unit-sounds.js), et
+// c'est justement pourquoi il faut un endroit où le lire.
 //
 //   node tools/missing-sounds.js
 //
@@ -23,7 +23,7 @@ import { installFileFetch } from "./node-fetch.js";
 installFileFetch();
 // Les clés d'icône, là où le jeu les compose : jamais recopiées ici.
 const { unitIconKey, zoneIconKey } = await import("../view/cell-icons.js");
-const { unitLoopKey } = await import("../view/unit-sounds.js");
+const { engineKey, wakeKey, unitSoundKeys } = await import("../view/unit-sounds.js");
 const { SOUNDS } = await import("../config/sounds.js");
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -53,9 +53,9 @@ const known = new Set(KINDS.flatMap(({ keyOf, ids }) => ids.map(keyOf)));
 const folders = KINDS.map(({ keyOf }) => keyOf(""));
 const unknown = Object.keys(manifest).filter((key) => folders.some((folder) => key.startsWith(folder)) && !known.has(key));
 
-const usedLoops = [...new Set(Object.values(SOUNDS.units).flatMap((entry) => Object.values(entry)))].map(unitLoopKey);
+const usedLoops = [...new Set(Object.values(SOUNDS.units).flatMap(unitSoundKeys))];
 const missingLoops = usedLoops.filter((key) => !manifest[key]);
-const unusedLoops = Object.keys(manifest).filter((key) => key.startsWith(unitLoopKey("")) && !usedLoops.includes(key));
+const unusedLoops = Object.keys(manifest).filter((key) => [engineKey(""), wakeKey("")].some((folder) => key.startsWith(folder)) && !usedLoops.includes(key));
 
 const onDisk = readdirSync(join(ROOT, "assets"), { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile() && AUDIO_FILE.test(entry.name))

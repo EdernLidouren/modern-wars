@@ -6,10 +6,9 @@
 // Ne plante jamais : sans son, le jeu reste jouable.
 
 import { visibleUnits } from "../core/visibility.js";
-import { SOUNDS } from "../config/sounds.js";
 import { movementsVolumeFactor, presencesVolumeFactor } from "./audio-volumes.js";
 import { makeEar } from "./spatial.js";
-import { makeUnitVoices, preloadUnitLoops, hasUnitLoop } from "./unit-sounds.js";
+import { makeUnitVoices, preloadUnitLoops, hasUnitSound } from "./unit-sounds.js";
 import { presencesAround, audibleUnits } from "./presences.js";
 import { makeMovements } from "./movements.js";
 
@@ -61,11 +60,11 @@ export function makeSoundscape({ content }) {
     },
 
     // Une unité vient de se déplacer : voir view/movements.js/start. Sans
-    // boucle de déplacement, ou les déplacements coupés, rien : sa présence
+    // aucune boucle, ou les déplacements coupés, rien : sa présence
     // est aussitôt à l'arrivée.
     move(unit, cells, options) {
       attempt(() => {
-        if (movementsVolumeFactor() > 0 && hasUnitLoop(SOUNDS.units[unit.type]?.move)) movements.start(unit, cells, options);
+        if (movementsVolumeFactor() > 0 && hasUnitSound(unit.type)) movements.start(unit, cells, options);
       });
     },
 

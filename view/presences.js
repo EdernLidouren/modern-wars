@@ -12,16 +12,16 @@
 
 import { SOUNDS } from "../config/sounds.js";
 import { placeSource, cellsBetween, levelAt } from "./spatial.js";
-import { driftAt } from "./unit-sounds.js";
+import { driftAt, engineKey } from "./unit-sounds.js";
 
-// Celles de `units` qui ont une présence. Que des unités que VOIT la faction
+// Celles de `units` qui ont un moteur, donc une présence. Que des unités que VOIT la faction
 // qui joue (core/visibility.js/visibleUnits) : une unité cachée que l'on
 // entendrait serait trahie. `drift` : le réglage de sa dérive, absent pour une
 // unité qui tient en place.
 export function audibleUnits(units, content, sounds = SOUNDS.units, drifts = SOUNDS.loops.drift) {
   return units
-    .filter((unit) => sounds[unit.type]?.presence)
-    .map(({ id, type, x, y }) => ({ id, x, y, sound: sounds[type].presence, drift: drifts[content.units[type].locomotion] }));
+    .filter((unit) => sounds[unit.type]?.engine)
+    .map(({ id, type, x, y }) => ({ id, x, y, sound: engineKey(sounds[type].engine), drift: drifts[content.units[type].locomotion] }));
 }
 
 // Les voix qui devraient sonner depuis `ear` ({ x, y }, pas forcément

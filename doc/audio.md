@@ -131,13 +131,19 @@ les icônes, elles doublent le texte, jamais ne le remplacent.
 Portée et nombre de voix : `config/sounds.js`/`presences` ; hauteur et dérive, communes
 aux déplacements : `loops`.
 
-**Quelle unité a quelle boucle** : le tableau `units` de `config/sounds.js`, avec deux
-usages indépendants, `presence` et `move` (le déplacement). Un usage absent est un
-silence voulu : l'infanterie n'a pas de bruit continu, et les navires ne s'entendent
-qu'en se déplaçant. Chaque type d'unité doit y avoir sa ligne, même vide ;
-les vérifications le réclament (domaine `soundscape`).
+**Quelle unité a quelles boucles** : le tableau `units` de `config/sounds.js`. Deux boucles
+possibles :
 
-**Ajouter une boucle** : `assets/sounds/units/loops/<nom>_1.ogg`, en mono, puis
+- `engine`, son moteur (`assets/sounds/units/loops/`) : sa présence, et ce qu'on entend
+  d'elle en route ;
+- `wake`, le sillage d'un navire (`assets/sounds/units/moves/`) : l'eau, par-dessus le
+  moteur, en route seulement.
+
+Une boucle absente est un silence voulu : l'infanterie n'a pas de bruit continu. Chaque
+type d'unité doit y avoir sa ligne, même vide ; les vérifications le réclament (domaine
+`soundscape`).
+
+**Ajouter une boucle** : `<nom>_1.ogg` dans le bon dossier, en mono, puis
 `build_audio_manifest.bat`, et son nom dans le tableau. La fin doit se raccorder au début
 sans clic ni trou : pas de fondu aux extrémités, et quelques secondes suffisent.
 
@@ -161,14 +167,16 @@ curseur, ouvre un menu, en déplace une autre, et les entend se croiser.
   lourds, ont leur propre allure, presque deux fois plus lente.
 - **Le moteur** : la même boucle que la présence, jouée plus vite, donc plus aiguë, à
   mesure qu'elle accélère. Chaque locomotion a son profil (`movements.profiles`) : un
-  véhicule monte en régime, un avion à peine, un navire sort du silence et y retourne.
+  véhicule monte en régime, un avion à peine, un navire laisse un peu la place à l'eau.
 - **De la présence au déplacement et retour** : une seule voix par unité passe de l'un à
   l'autre. À l'arrêt, elle a exactement le volume et la hauteur de la présence, quels que
   soient la distance et les réglages du joueur : deux voix qui se relaieraient en fondu
   laisseraient un creux. Un appareil aérien garde sa dérive en route.
-- **Le remous des navires** (`washAt`) : en ralentissant, le son se creuse, puis l'eau
-  poussée enfle une dernière fois, sur place, et retombe. Moins fort après un trajet
-  d'une case, où le navire n'a pas pris sa vitesse. Réglages : `SHIP_WASH`.
+- **Le sillage des navires** (`wakeLevelAt`), par-dessus leur moteur : il monte avec la
+  vitesse, mais ne baisse pas avec elle. Quand le navire ralentit, l'eau garde son élan :
+  un petit pic à l'arrêt, puis elle s'éteint sur place. (Un creux avant le pic a été
+  essayé, écarté à l'oreille.) Moins fort après un trajet d'une case. Réglages :
+  `SHIP_WAKE`.
 - **De plus loin qu'une présence** : huit cases, pour l'entendre venir.
 - **Une unité encore en route qui repart** (après une interruption) finit d'abord son
   chemin, de là où elle en est.
@@ -196,8 +204,8 @@ mots. Leur sens générique :
 
 `assets/sounds/units/icons/` : les icônes sonores des unités, sauf les appareils aériens.
 
-`assets/sounds/units/loops/` : les boucles des unités, de leur présence et de leur
-déplacement.
+`assets/sounds/units/loops/` : les moteurs des unités ; `assets/sounds/units/moves/` : les
+sillages des navires.
 
 ## Sons à fournir
 

@@ -3,14 +3,15 @@
 // de code", réglages hors du code). Les volumes s'appliquent par-dessus ceux
 // que le joueur a choisis (Options > Audio).
 
-// LE REMOUS d'un navire qui s'arrête : l'eau qu'il a poussée enfle une dernière
-// fois, puis retombe (view/movements.js/washAt).
-//   peak   : sa force, 1 pour autant d'eau qu'à pleine vitesse ;
-//   leadMs : de combien il commence avant l'arrivée, pendant que le navire
-//            ralentit. Plus court, le creux avant le remous est plus profond ;
-//   riseMs : le temps d'enfler ;
-//   fallMs : le temps de retomber.
-const SHIP_WASH = { peak: 0.8, leadMs: 350, riseMs: 600, fallMs: 1000 };
+// LE SILLAGE d'un navire en route : le bruit de l'eau, par-dessus son moteur. À
+// l'arrivée, l'eau qu'il a poussée le rattrape : un petit pic, puis le silence
+// (view/movements.js/wakeLevelAt).
+//   cruiseLevel : son volume à pleine vitesse ;
+//   surgeLevel  : celui du pic, atteint quand le navire s'arrête (1 au plus) ;
+//   fallMs      : le temps de s'éteindre ensuite ;
+//   restRate, cruiseRate : sa hauteur au départ et quand il s'éteint, et à
+//                 pleine vitesse.
+const SHIP_WAKE = { cruiseLevel: 0.7, surgeLevel: 1, fallMs: 1000, restRate: 0.85, cruiseRate: 1.05 };
 
 export const SOUNDS = {
   // Les icônes sonores de la case du curseur (view/cell-icons.js).
@@ -101,66 +102,66 @@ export const SOUNDS = {
     fullMoveMs: 1400,
     // Le temps d'atteindre la pleine vitesse, et celui de s'arrêter, en ms.
     rampMs: 400,
-    // Ce que la vitesse fait du moteur, par locomotion :
-    //   restRate   : sa hauteur à l'arrêt, au départ et à l'arrivée (1 : celle
-    //                de sa présence, qu'il quitte et qu'il retrouve) ;
-    //   cruiseRate : sa hauteur à pleine vitesse ;
-    //   fullMoveMs, rampMs : son allure à lui, à la place de celle ci-dessus ;
-    //   wash       : le remous à l'arrivée, voir plus bas.
-    // Son volume à l'arrêt ne se règle pas : c'est celui de sa présence, ou le
-    // silence. Toute locomotion dont un type a une boucle de déplacement a sa
-    // ligne.
+    // Ce que la vitesse fait d'une unité, par locomotion :
+    //   cruiseRate  : la hauteur de son moteur à pleine vitesse (1 : celle de
+    //                 l'arrêt) ;
+    //   cruiseLevel : son volume à pleine vitesse (1 : le plein volume des
+    //                 déplacements) ;
+    //   fullMoveMs, rampMs : son allure à elle, à la place de celle ci-dessus ;
+    //   wake        : le sillage, pour les types qui en ont un.
+    // À l'arrêt, rien à régler : hauteur et volume de sa présence. Toute
+    // locomotion dont un type a un son a sa ligne.
     profiles: {
-      vehicle: { restRate: 1, cruiseRate: 1.35 },
-      tank: { restRate: 1, cruiseRate: 1.25 },
+      vehicle: { cruiseRate: 1.35, cruiseLevel: 1 },
+      tank: { cruiseRate: 1.25, cruiseLevel: 1 },
       // Un rotor ou un réacteur change à peine de régime.
-      helicopter: { restRate: 1, cruiseRate: 1.06 },
-      plane: { restRate: 1, cruiseRate: 1.12 },
+      helicopter: { cruiseRate: 1.06, cruiseLevel: 1 },
+      plane: { cruiseRate: 1.12, cruiseLevel: 1 },
       // Un navire est lourd : il met du temps à partir, à traverser, à
-      // s'arrêter.
-      ship: { restRate: 0.85, cruiseRate: 1.05, fullMoveMs: 2600, rampMs: 700, wash: SHIP_WASH },
-      submarine: { restRate: 0.85, cruiseRate: 1.05, fullMoveMs: 2600, rampMs: 700, wash: SHIP_WASH },
+      // s'arrêter. Son moteur laisse la place à l'eau.
+      ship: { cruiseRate: 1.15, cruiseLevel: 0.8, fullMoveMs: 2600, rampMs: 700, wake: SHIP_WAKE },
+      submarine: { cruiseRate: 1.15, cruiseLevel: 0.8, fullMoveMs: 2600, rampMs: 700, wake: SHIP_WAKE },
     },
   },
-  // Les boucles de chaque type d'unité, deux usages indépendants :
-  //   presence : ce qu'on entend quand l'unité est près du curseur ;
-  //   move     : ce qu'on entend quand elle se déplace.
-  // La valeur est un nom de fichier sans son numéro, dans
-  // assets/sounds/units/loops/ ; plusieurs types peuvent partager le même.
-  // Un usage absent est un silence VOULU. Chaque type du jeu a sa ligne, même
-  // vide (core/checks/soundscape.check.js) : un oubli ne se tait pas en
-  // silence. Un fichier absent ne gêne pas le jeu (tools/missing-sounds.js).
+  // Les boucles de chaque type d'unité :
+  //   engine : son moteur, dans assets/sounds/units/loops/. On l'entend près
+  //            du curseur (sa présence) et, plus vif, quand elle se déplace ;
+  //   wake   : son sillage, dans assets/sounds/units/moves/. Par-dessus le
+  //            moteur, en route seulement.
+  // La valeur est un nom de fichier sans son numéro ; plusieurs types peuvent
+  // partager le même. Une boucle absente est un silence VOULU. Chaque type du
+  // jeu a sa ligne, même vide (core/checks/soundscape.check.js) : un oubli ne
+  // se tait pas en silence. Un fichier absent ne gêne pas le jeu
+  // (tools/missing-sounds.js).
   units: {
     infantry: {},
     grenadier: {},
     commando: {},
-    biker: { presence: "biker", move: "biker" },
-    scout: { presence: "scout", move: "scout" },
-    tank_hunter: { presence: "tank_hunter", move: "tank_hunter" },
-    rocket_launcher: { presence: "rocket_launcher", move: "rocket_launcher" },
-    missile_launcher: { presence: "rocket_launcher", move: "rocket_launcher" },
-    artillery: { presence: "artillery", move: "artillery" },
-    engineer: { presence: "artillery", move: "artillery" },
-    anti_air_tank: { presence: "light_tank", move: "light_tank" },
-    light_tank: { presence: "light_tank", move: "light_tank" },
-    heavy_tank: { presence: "heavy_tank", move: "heavy_tank" },
-    war_machine: { presence: "war_machine", move: "war_machine" },
-    transport_helicopter: { presence: "transport_helicopter", move: "transport_helicopter" },
-    attack_helicopter: { presence: "attack_helicopter", move: "attack_helicopter" },
-    interceptor: { presence: "interceptor", move: "interceptor" },
-    fighter: { presence: "fighter", move: "fighter" },
-    bomber: { presence: "bomber", move: "bomber" },
-    seaplane: { presence: "seaplane", move: "seaplane" },
-    // Les navires ne s'entendent qu'en se déplaçant : leurs icônes les
-    // distinguent mieux qu'un bruit de moteur commun.
-    patrol_boat: { move: "light_ship" },
-    corvette: { move: "light_ship" },
-    tugboat: { move: "heavy_ship" },
-    landing_craft: { move: "heavy_ship" },
-    destroyer: { move: "heavy_ship" },
-    cruiser: { move: "heavy_ship" },
-    battleship: { move: "heavy_ship" },
-    carrier: { move: "heavy_ship" },
-    submarine: { move: "submarine" },
+    biker: { engine: "biker" },
+    scout: { engine: "scout" },
+    tank_hunter: { engine: "tank_hunter" },
+    rocket_launcher: { engine: "rocket_launcher" },
+    missile_launcher: { engine: "rocket_launcher" },
+    artillery: { engine: "artillery" },
+    engineer: { engine: "artillery" },
+    anti_air_tank: { engine: "light_tank" },
+    light_tank: { engine: "light_tank" },
+    heavy_tank: { engine: "heavy_tank" },
+    war_machine: { engine: "war_machine" },
+    transport_helicopter: { engine: "transport_helicopter" },
+    attack_helicopter: { engine: "attack_helicopter" },
+    interceptor: { engine: "interceptor" },
+    fighter: { engine: "fighter" },
+    bomber: { engine: "bomber" },
+    seaplane: { engine: "seaplane" },
+    patrol_boat: { engine: "corvette", wake: "light_ship" },
+    corvette: { engine: "corvette", wake: "light_ship" },
+    tugboat: { engine: "landing_craft", wake: "heavy_ship" },
+    landing_craft: { engine: "landing_craft", wake: "heavy_ship" },
+    destroyer: { engine: "cruiser", wake: "heavy_ship" },
+    cruiser: { engine: "cruiser", wake: "heavy_ship" },
+    battleship: { engine: "battle_ship", wake: "heavy_ship" },
+    carrier: { engine: "battle_ship", wake: "heavy_ship" },
+    submarine: { engine: "submarine", wake: "submarine" },
   },
 };

@@ -8,18 +8,18 @@
 //
 // Une seule courbe de vitesse (motionAt) commande tout : où est l'unité, la
 // hauteur de son moteur et son volume. C'est d'elle que viennent les rampes du
-// départ et de l'arrivée. Un navire y ajoute un REMOUS : arrêté, l'eau qu'il a
-// poussée enfle une dernière fois, puis retombe (washAt).
+// départ et de l'arrivée. Un navire y ajoute son SILLAGE, l'eau qu'il pousse,
+// qui le rattrape quand il s'arrête (wakeLevelAt).
 
 import { clamp, mix } from "../lib/math.js";
 import { SOUNDS } from "../config/sounds.js";
 import { placeSource, cellsBetween } from "./spatial.js";
-import { driftAt } from "./unit-sounds.js";
+import { driftAt, engineKey, wakeKey } from "./unit-sounds.js";
 
 // Le temps d'un déplacement de `length` cases, pour un type à `movement`
 // points : { rampMs, peak, totalMs }. Un déplacement COMPLET prend le même
-// temps à tous (fullMoveMs), navires à part : moins une unité a de points, plus elle passe de
-// temps sur chaque case. L'accélération aussi est la même : un
+// temps à tous (fullMoveMs), navires à part : moins une unité a de points, plus
+// elle passe de temps sur chaque case. L'accélération aussi est la même : un
 // trajet trop court pour atteindre la pleine vitesse n'en atteint qu'une part,
 // `peak` (de 0 à 1), en une rampe d'autant plus courte.
 export function moveTiming(length, movement, settings = SOUNDS.movements) {
@@ -66,20 +66,17 @@ export function pointOnPath(points, travelled) {
   return { point: points.at(-1), ahead: [] };
 }
 
-// Le remous d'un navire, `sinceMs` après son arrivée (négatif avant) : comme un
-// regain de régime, de 0 à `peak`, mais sur place. Il enfle AVANT l'arrivée
-// (leadMs), pendant que le navire ralentit encore : le son se creuse sans se
-// taire, remonte, puis s'éteint. Sans réglage `wash`, rien.
-export function washAt(wash, sinceMs) {
-  if (!wash) return 0;
-  const time = sinceMs + wash.leadMs;
-  const rising = time < wash.riseMs;
-  const share = rising ? time / wash.riseMs : 1 - (time - wash.riseMs) / wash.fallMs;
-  return wash.peak * smooth(clamp(share, 0, 1));
+// Le volume du sillage, de 0 à 1, après `elapsedMs`. Il monte avec la vitesse ;
+// mais quand le navire ralentit, l'eau, elle, garde son élan : au lieu de
+// baisser, il monte jusqu'à un petit pic, atteint à l'arrêt, puis s'éteint sur
+// place. Un court trajet, sans toute la vitesse (`peak`), en soulève moins.
+export function wakeLevelAt(timing, { cruiseLevel, surgeLevel, fallMs }, elapsedMs) {
+  const { rampMs, peak, totalMs } = timing;
+  const slowingMs = elapsedMs - (totalMs - rampMs);
+  if (slowingMs <= 0) return cruiseLevel * motionAt(timing, elapsedMs).regime;
+  const surge = mix(cruiseLevel, surgeLevel, smooth(clamp(slowingMs / rampMs, 0, 1)));
+  return peak * surge * (1 - smooth(clamp((elapsedMs - totalMs) / fallMs, 0, 1)));
 }
-
-// Combien de temps un remous dure encore après l'arrivée.
-const washTail = (wash) => (wash ? wash.riseMs + wash.fallMs - wash.leadMs : 0);
 
 export function makeMovements({ content }) {
   // id d'unité -> { type, points, length, timing, elapsedMs, boards }.
@@ -93,8 +90,8 @@ export function makeMovements({ content }) {
   };
 
   return {
-    // L'unité `unit` ({ id, type }), d'un type qui a une boucle de
-    // déplacement, parcourt `cells`, départ compris. `boards` : elle monte dans
+    // L'unité `unit` ({ id, type }), d'un type qui a au moins une boucle,
+    // parcourt `cells`, départ compris. `boards` : elle monte dans
     // un transport, et n'est plus sur la carte.
     start(unit, cells, { boards = false } = {}) {
       if (cells.length < 2) return;
@@ -110,7 +107,7 @@ export function makeMovements({ content }) {
     },
 
     // En route, pas encore à sa case. Un navire arrivé ne l'est plus, même si
-    // son remous s'entend encore.
+    // son sillage s'entend encore.
     isMoving: (unitId) => running.has(unitId) && running.get(unitId).elapsedMs < running.get(unitId).timing.totalMs,
 
     // Les unités dont `stays(id)` est faux ont quitté la carte (détruites) :
@@ -120,42 +117,55 @@ export function makeMovements({ content }) {
     },
 
     // Une frame de plus, entendue depuis `ear` à l'instant `timeMs` : les voix
-    // des unités en route, [{ id, sound, gain, pan, row, bend }]. `volume` :
-    // celui des déplacements ; `restVolume` : celui des présences.
+    // des unités en route, [{ id, sound, gain, pan, row, bend }] : leur moteur,
+    // leur sillage. `volume` : celui des déplacements ; `restVolume` : celui
+    // des présences.
     step(deltaMs, { ear, timeMs, volume, restVolume }) {
       const voices = [];
       for (const [id, move] of running) {
         move.elapsedMs += deltaMs;
-        const { type, timing } = move;
+        const { type, timing, elapsedMs } = move;
+        const { engine, wake } = SOUNDS.units[type];
         const profile = profileOf(type);
-        const sinceMs = move.elapsedMs - timing.totalMs;
-        if (sinceMs >= washTail(profile.wash)) {
+        const arrived = elapsedMs >= timing.totalMs;
+        if (elapsedMs >= timing.totalMs + (wake ? profile.wake.fallMs : 0)) {
           running.delete(id);
           continue;
         }
         const { point, regime } = whereIs(move);
-        // Un court trajet, où le navire n'a pas pris toute sa vitesse, pousse
-        // moins d'eau.
-        const effort = Math.max(regime, timing.peak * washAt(profile.wash, sinceMs));
         // Un appareil aérien dérive aussi en route : il arrive là où sa
         // présence le fait déjà dériver.
         const drift = driftAt(id, timeMs, SOUNDS.loops.drift[content.units[type].locomotion]);
         const source = { x: point.x + drift.x, y: point.y + drift.y };
         const { level, pan, row } = placeSource(source, ear, SOUNDS.movements.levels);
-        // À l'arrêt, une unité sonne EXACTEMENT comme sa présence, quels que
-        // soient la distance et les deux volumes du joueur : la même voix
-        // passe de l'un à l'autre sans creux ni saut. Sans présence, ou si
-        // c'est un autre son, elle part du silence et y retourne.
-        const { move: sound, presence } = SOUNDS.units[type];
-        const restGain = presence === sound ? restVolume * placeSource(source, ear, SOUNDS.presences.levels).level : 0;
-        voices.push({
-          id,
-          sound,
-          pan,
-          row,
-          gain: mix(restGain, volume * level, effort),
-          bend: drift.bend * mix(profile.restRate, profile.cruiseRate, effort),
-        });
+        // Le moteur. À l'arrêt, il sonne EXACTEMENT comme la présence de
+        // l'unité, quels que soient la distance et les deux volumes du joueur :
+        // la même voix passe de l'un à l'autre sans creux ni saut. Arrivée,
+        // c'est la présence qui la reprend.
+        if (engine && !arrived) {
+          const restGain = restVolume * placeSource(source, ear, SOUNDS.presences.levels).level;
+          voices.push({
+            id,
+            sound: engineKey(engine),
+            pan,
+            row,
+            gain: mix(restGain, volume * level * profile.cruiseLevel, regime),
+            bend: drift.bend * mix(1, profile.cruiseRate, regime),
+          });
+        }
+        // Le sillage, parti du silence et qui y retourne.
+        if (wake) {
+          const wakeLevel = wakeLevelAt(timing, profile.wake, elapsedMs);
+          const { restRate, cruiseRate, cruiseLevel } = profile.wake;
+          voices.push({
+            id,
+            sound: wakeKey(wake),
+            pan,
+            row,
+            gain: volume * level * wakeLevel,
+            bend: mix(restRate, cruiseRate, Math.min(wakeLevel / cruiseLevel, 1)),
+          });
+        }
       }
       return voices;
     },

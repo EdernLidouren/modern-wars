@@ -6,7 +6,7 @@
 // (`node tools/run-checks.js soundscape`).
 
 import { presencesAround, audibleUnits } from "../../view/presences.js";
-import { moveTiming, motionAt, washAt, pathLength, pointOnPath, makeMovements } from "../../view/movements.js";
+import { moveTiming, motionAt, wakeLevelAt, pathLength, pointOnPath, makeMovements } from "../../view/movements.js";
 import { depthFilters, makeEar } from "../../view/spatial.js";
 import { driftAt, unitRate } from "../../view/unit-sounds.js";
 import { SOUNDS } from "../../config/sounds.js";
@@ -32,7 +32,7 @@ const content = validateContent({
     jet: { class: "machine", locomotion: "wings", movement: 3, vision: 1 },
   },
 });
-const sounds = { truck: { presence: "engine" }, van: { presence: "engine" }, tank: { presence: "tracks", move: "other" }, squad: { move: "boots" }, jet: { presence: "jet" } };
+const sounds = { truck: { engine: "engine" }, van: { engine: "engine" }, tank: { engine: "tracks", wake: "other" }, squad: {}, jet: { engine: "jet" } };
 const drifts = { wings: { radius: 0.4, turnMs: 8000, pitch: 0.02 } };
 const space = { panPerColumn: 0.4, southLowpassHz: [20000, 500, 300], northHighpassHz: [20, 180, 300] };
 const settings = { levels: [1, 0.5, 0.25], maxVoices: 12 };
@@ -56,15 +56,17 @@ function scene(units, { fog = false } = {}) {
 const heardFrom = (state) => audibleUnits(visibleUnits(state, content, state.currentFaction), content, sounds, drifts);
 const around = (state, x, y, changes = {}, timeMs = 0) => presencesAround(heardFrom(state), { x, y }, timeMs, { ...settings, ...changes }, space);
 // L'essentiel d'une voix, arrondi : « son volume côté ».
-const brief = (voices) => voices.map(({ sound, level, pan }) => `${sound} ${level} ${Math.round(pan * 100) / 100}`);
+const brief = (voices) => voices.map(({ sound, level, pan }) => `${sound.split("/").pop()} ${level} ${Math.round(pan * 100) / 100}`);
 
 export default function checkSoundscape(run) {
   run.section("le tableau des sons", () => {
     run.same("chaque type d'unité du jeu a sa ligne, et elle seule", Object.keys(CONTENT.units).sort(), Object.keys(SOUNDS.units).sort());
     const uses = new Set(Object.values(SOUNDS.units).flatMap((entry) => Object.keys(entry)));
-    run.same("seulement des usages connus", ["move", "presence"], [...uses].sort());
-    const movers = Object.keys(SOUNDS.units).filter((type) => SOUNDS.units[type].move);
-    run.same("chaque type qui a une boucle de déplacement a son profil de moteur", [], movers.filter((type) => !SOUNDS.movements.profiles[CONTENT.units[type].locomotion]));
+    run.same("seulement des usages connus", ["engine", "wake"], [...uses].sort());
+    const profileOf = (type) => SOUNDS.movements.profiles[CONTENT.units[type].locomotion];
+    const having = (use) => Object.keys(SOUNDS.units).filter((type) => SOUNDS.units[type][use]);
+    run.same("chaque type qui a un moteur a son profil", [], having("engine").filter((type) => !profileOf(type)));
+    run.same("chaque type qui a un sillage a son réglage", [], having("wake").filter((type) => !profileOf(type)?.wake));
   });
 
   run.section("le volume et le côté", () => {
@@ -110,8 +112,8 @@ export default function checkSoundscape(run) {
 
     const state = scene([["jet", 3, 2], ["truck", 3, 2 + 1]]);
     const levels = (x, y) => Array.from({ length: 40 }, (_, i) => around(state, x, y, {}, i * 500));
-    run.same("sur sa case, il s'entend toujours mieux que d'une case voisine", true, levels(3, 2).every(([jet]) => jet.sound === "jet" && jet.level > 0.5));
-    run.same("une unité au sol ne bouge pas", 1, new Set(levels(3, 3).map((voices) => voices.find(({ sound }) => sound === "engine")).map(({ level, pan, row, bend }) => [level, pan, row, bend].join())).size);
+    run.same("sur sa case, il s'entend toujours mieux que d'une case voisine", true, levels(3, 2).every(([jet]) => jet.sound.endsWith("/jet") && jet.level > 0.5));
+    run.same("une unité au sol ne bouge pas", 1, new Set(levels(3, 3).map((voices) => voices.find(({ sound }) => sound.endsWith("/engine"))).map(({ level, pan, row, bend }) => [level, pan, row, bend].join())).size);
     run.same("à trois cases, il ne s'entend jamais", true, levels(0, 2).every((voices) => voices.length === 0));
   });
 
@@ -172,12 +174,16 @@ export default function checkSoundscape(run) {
     run.same("au bout", { point: path[3], ahead: [] }, pointOnPath(path, 3));
   });
 
-  run.section("le remous", () => {
-    const wash = { peak: 0.8, leadMs: 300, riseMs: 500, fallMs: 1000 };
-    const at = (ms) => Math.round(washAt(wash, ms) * 1000) / 1000;
-    run.same("rien avant, au plus fort après l'arrivée, puis rien", [0, 0, 0.8, 0, 0], [-1000, -300, 200, 1200, 5000].map(at));
-    run.same("déjà là à l'arrivée", true, at(0) > 0.3 && at(0) < 0.8);
-    run.same("sans réglage, aucun", 0, washAt(undefined, 200));
+  run.section("le sillage", () => {
+    const wake = { cruiseLevel: 0.7, surgeLevel: 1, fallMs: 1000 };
+    const timing = moveTiming(5, 5, { fullMoveMs: 2000, rampMs: 600 });
+    const at = (ms) => Math.round(wakeLevelAt(timing, wake, ms) * 1000) / 1000;
+    const { totalMs, rampMs } = timing;
+    run.same("silence, pleine vitesse, pic à l'arrêt, silence", [0, 0.7, 1, 0], [0, totalMs / 2, totalMs, totalMs + 1000].map(at));
+    const slowing = Array.from({ length: 50 }, (_, i) => at(totalMs - rampMs + (rampMs * i) / 49));
+    run.same("aucun creux pendant qu'il ralentit", true, slowing.slice(1).every((level, i) => level >= slowing[i]));
+    const short = moveTiming(1, 9, { fullMoveMs: 2000, rampMs: 600 });
+    run.same("un pic moindre après un court trajet", true, wakeLevelAt(short, wake, short.totalMs) < 0.8);
   });
 
   run.section("de la présence au déplacement, et retour", () => {
@@ -189,9 +195,10 @@ export default function checkSoundscape(run) {
       movements.start({ id: 1, type }, [0, 1, 2, 3].map((x) => ({ x, y: 0 })));
       const frames = [];
       for (let timeMs = 0; timeMs < 10000; timeMs += 5) {
-        const [voice] = movements.step(5, { ear, timeMs, ...volumes });
-        if (!voice) break;
-        frames.push({ ...voice, moving: movements.isMoving(1) });
+        const heard = movements.step(5, { ear, timeMs, ...volumes });
+        if (heard.length === 0) break;
+        const gainOf = (folder) => heard.find(({ sound }) => sound.includes(folder))?.gain;
+        frames.push({ gain: gainOf("/loops/"), wake: gainOf("/moves/") });
       }
       return frames;
     };
@@ -202,17 +209,20 @@ export default function checkSoundscape(run) {
     const near = (a, b) => Math.abs(a - b) < 0.005;
     for (const [where, ear] of [["sur l'arrivée", { x: 3, y: 0 }], ["à une case", { x: 3, y: 1 }], ["au loin", { x: 3, y: 4 }]]) {
       const frames = travel("scout", ear);
+      run.same(`${where} : pas de sillage sur terre`, true, frames.every(({ wake }) => wake === undefined));
       run.same(`${where} : part du volume de sa présence`, true, near(frames[0].gain, presenceGain("scout", 0, ear)));
       run.same(`${where} : y revient`, true, near(frames.at(-1).gain, presenceGain("scout", 3, ear)));
       run.same(`${where} : sans saut`, true, frames.slice(1).every(({ gain }, i) => Math.abs(gain - frames[i].gain) < 0.01));
     }
     const ship = travel("corvette", { x: 3, y: 0 });
-    const arrival = ship.findIndex(({ moving }) => !moving);
-    const top = (frames) => Math.max(...frames.map(({ gain }) => gain));
-    const hollow = Math.min(...ship.slice(arrival - 100, arrival + 20).map(({ gain }) => gain));
-    run.same("un navire part du silence et y retourne", true, ship[0].gain < 0.01 && ship.at(-1).gain < 0.01);
-    run.same("arrivé, son remous s'entend encore", true, arrival > 0 && ship.length - arrival > 200);
-    run.same("le son se creuse, puis remonte", true, hollow > 0 && top(ship.slice(arrival)) > hollow * 1.3);
-    run.same("le remous reste sous la pleine vitesse", true, top(ship.slice(arrival)) < top(ship));
+    const arrival = ship.findIndex(({ gain }) => gain === undefined);
+    run.same("un navire : le moteur aussi part de sa présence et y revient", true, near(ship[0].gain, presenceGain("corvette", 0, { x: 3, y: 0 })) && near(ship[arrival - 1].gain, volumes.restVolume));
+    run.same("son sillage part du silence et y retourne", true, ship[0].wake < 0.01 && ship.at(-1).wake < 0.01);
+    run.same("au plus fort à l'arrivée, il s'entend encore après", true, ship[arrival].wake > 0.3 && ship.length - arrival > 150);
+    run.same("un moteur et un sillage du même nom sont deux sons", 2, (() => {
+      const movements = makeMovements({ content: CONTENT });
+      movements.start({ id: 1, type: "submarine" }, [{ x: 0, y: 0 }, { x: 1, y: 0 }]);
+      return new Set(movements.step(5, { ear: { x: 0, y: 0 }, timeMs: 0, ...volumes }).map(({ sound }) => sound)).size;
+    })());
   });
 }
