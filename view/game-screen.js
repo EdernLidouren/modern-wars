@@ -1,7 +1,7 @@
 // L'ÉCRAN DE PARTIE — la carte parcourue au curseur, les actions d'une unité,
 // le choix d'une destination ou d'une cible, les tours qui s'enchaînent entre
 // factions jouées sur le même clavier, jusqu'à la victoire. Un écran écrit à la main sur le contrat de
-// lib/screens.js ({ onEnter, onKeyDown, helpSections }).
+// lib/screens.js ({ onEnter, onFrame, onExit, onKeyDown, helpSections }).
 //
 // Aucune règle de jeu ici : ce que l'unité peut faire, où elle peut aller, ce
 // qu'une attaque donnerait et ce que donne un geste viennent du core
@@ -85,6 +85,7 @@ import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 import { makeCellIcons } from "./cell-icons.js";
+import { makePresences } from "./presences.js";
 import { openConfirmation } from "./menus/confirmation.js";
 import { playComputerTurns, aiJournal } from "../ai/index.js";
 import { isDebugEnabled } from "../config/debug.js";
@@ -271,6 +272,10 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   let enterCount = 0;
   // Les icônes sonores de la case du curseur (view/cell-icons.js).
   const cellIcons = makeCellIcons({ content });
+  // Les présences : les boucles des unités autour du curseur
+  // (view/presences.js). Elles suivent l'état et le curseur d'elles-mêmes, à
+  // chaque frame de l'écran : aucun geste n'a à les prévenir.
+  const presences = makePresences({ content });
   // Le scanner (view/scanner.js) : il repère, puis pose le curseur comme une
   // flèche le ferait.
   // La géographie (view/geography.js) : l'analyse de la carte, en cache, mise
@@ -1967,6 +1972,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       notice: intro,
       entries: [{ label: "game.handover.start", onActivate: () => popScreen() }],
     };
+    // Sous un menu les présences continuent, mais pas sous celui-ci : elles
+    // diraient au joueur suivant ce qui entourait le curseur du précédent.
+    presences.silence();
     pushScreen(makeMenuScreen(menu, t));
   }
 
@@ -2098,6 +2106,16 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       announce(text, { assertive: true });
       notice = null;
       turnPending = false;
+    },
+
+    // Au rythme réel de la boucle, quand l'écran est au sommet : sous un
+    // menu, les présences restent telles quelles.
+    onFrame(deltaMs) {
+      presences.onFrame(deltaMs, getSession(), ui.cursor);
+    },
+
+    onExit() {
+      presences.close();
     },
 
     onKeyDown(event) {

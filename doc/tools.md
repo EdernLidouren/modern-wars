@@ -21,7 +21,7 @@ textes. Enchaîne, et dit en une ligne par étape ce qui va ou ne va pas :
 
 ## Vérifications : `node tools/run-checks.js`
 
-Les vérifications du core, du contenu des textes et des mécanismes de `lib/`, sans
+Les vérifications du core, du contenu des textes, des présences sonores et des mécanismes de `lib/`, sans
 navigateur. `node tools/run-checks.js turn menu` pour certains domaines, `--verbose`
 pour voir aussi les réussites, `--warnings` pour les avertissements attendus. Point
 d'entrée et liste des domaines : `core/checks/index.js`. Dans le navigateur, la même
@@ -37,7 +37,8 @@ autonome (il construit ses propres données) ; chaque nouveau domaine a sa ligne
 Un son absent se tait sans avertir (`doc/audio.md`/"Les icônes sonores") ; cet outil dit
 lesquels : les types d'unités et de zones sans icône sonore (sauf les appareils aériens,
 qui n'en ont pas par choix), les fichiers d'icône dont le nom n'est celui d'aucun type
-(une faute de frappe), et les écarts entre `assets/manifest.json` et les fichiers (un son
+(une faute de frappe), les boucles d'unité que `config/sounds.js` nomme sans fichier ou
+qu'il n'utilise pas, et les écarts entre `assets/manifest.json` et les fichiers (un son
 ajouté sans relancer `build_audio_manifest.bat`).
 
 ## Analyser une carte : `node tools/analyze-map.js`

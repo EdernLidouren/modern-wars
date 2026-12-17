@@ -31,7 +31,7 @@ définition.
   chaque valeur hors type, hors bornes ou inconnue est ignorée en silence ; un stockage
   absent ou illisible donne les défauts, jamais une exception : le jeu démarre toujours.
 
-Les préférences du kit : la langue, quatre volumes (principal, effets, icônes sonores,
+Les préférences du kit : la langue, cinq volumes (principal, effets, icônes sonores, présences,
 interface), les trois comportements des menus (cyclage, étoile de limite, position) et le son de
 sauvegarde. Celles du jeu, toutes dans Options > Partie
 (`view/menus/game-options-menu.js`) : le déroulé d'une partie, ce que disent la carte

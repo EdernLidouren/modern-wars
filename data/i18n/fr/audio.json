@@ -1,12 +1,14 @@
 {
   "audio.effects_volume": "Volume des effets",
-  "audio.effects_volume.description": "Le volume des sons du jeu, hors interface et icônes sonores.",
+  "audio.effects_volume.description": "Le volume des sons du jeu, hors interface, icônes sonores et présences.",
   "audio.icons_volume": "Volume des icônes sonores",
   "audio.icons_volume.description": "Le volume du son bref qui signale une unité ou une zone quand le curseur arrive sur sa case. À 0, elles sont désactivées.",
   "audio.interface_volume": "Volume de l'interface",
   "audio.interface_volume.description": "Le volume des sons de l'interface : navigation dans les menus, confirmation de sauvegarde.",
   "audio.master_volume": "Volume principal",
   "audio.master_volume.description": "Le volume de sortie général, appliqué par-dessus tous les autres réglages de volume. Volontairement bas par défaut, pour ne jamais couvrir le lecteur d'écran.",
+  "audio.presences_volume": "Volume des présences",
+  "audio.presences_volume.description": "Le volume des sons continus, comme les moteurs, des unités sur la case du curseur et tout autour. À 0, ils sont désactivés.",
   "menu.audio.reset": "Réinitialiser aux valeurs par défaut",
   "menu.audio.reset_done": "Réglages audio réinitialisés",
   "menu.audio.title": "Audio"

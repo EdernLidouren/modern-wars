@@ -7,7 +7,8 @@
 //
 // Ajouter une catégorie (ex. la musique, lib/audio/music.js) : sa préférence,
 // son slider, son facteur ici, et son application dans applyVolumePreferences
-// si elle règle un son DÉJÀ en cours (un canal global : setGlobalVolume).
+// si elle règle un son DÉJÀ en cours (un canal global : setGlobalVolume ; des
+// voix que la vue tient elle-même : followVolumes).
 
 import { setMasterVolume } from "../lib/audio.js";
 import { getPref, PREF_CONSTRAINTS } from "../config/preferences.js";
@@ -26,15 +27,31 @@ export function iconsVolumeFactor() {
   return factor("iconsVolume");
 }
 
+// Présences : les boucles des unités autour du curseur (view/presences.js).
+export function presencesVolumeFactor() {
+  return factor("presencesVolume");
+}
+
 // Sons d'interface : menus, sauvegarde.
 export function interfaceVolumeFactor() {
   return factor("interfaceVolume");
 }
 
+// Ce qui tient des voix en cours et doit les remettre au niveau quand un
+// volume change, ex. pendant qu'on règle le slider : `apply()` est rappelée à
+// chaque application des volumes. -> la fonction qui l'oublie.
+const followers = new Set();
+export function followVolumes(apply) {
+  followers.add(apply);
+  return () => followers.delete(apply);
+}
+
 // Applique ce qui agit sur des sons DÉJÀ en cours : le gain principal (Howler,
-// en bout de chaîne). Les catégories ponctuelles (effets, icônes, interface) n'ont
+// en bout de chaîne) et les voix tenues par la vue (followVolumes). Les
+// catégories ponctuelles (effets, icônes, interface) n'ont
 // rien à rafraîchir, elles sont relues à chaque son. Appelée au démarrage,
 // après une remise aux défauts et après un import de préférences.
 export function applyVolumePreferences() {
   setMasterVolume(factor("masterVolume"));
+  for (const apply of followers) apply();
 }

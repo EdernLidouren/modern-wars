@@ -91,5 +91,56 @@
   ],
   "assets/sounds/units/icons/war_machine": [
     "assets/sounds/units/icons/war_machine_1.ogg"
+  ],
+  "assets/sounds/units/loops/artillery": [
+    "assets/sounds/units/loops/artillery_1.ogg"
+  ],
+  "assets/sounds/units/loops/attack_helicopter": [
+    "assets/sounds/units/loops/attack_helicopter_1.ogg"
+  ],
+  "assets/sounds/units/loops/biker": [
+    "assets/sounds/units/loops/biker_1.ogg"
+  ],
+  "assets/sounds/units/loops/bomber": [
+    "assets/sounds/units/loops/bomber_1.ogg"
+  ],
+  "assets/sounds/units/loops/fighter": [
+    "assets/sounds/units/loops/fighter_1.ogg"
+  ],
+  "assets/sounds/units/loops/heavy_ship": [
+    "assets/sounds/units/loops/heavy_ship_1.ogg"
+  ],
+  "assets/sounds/units/loops/heavy_tank": [
+    "assets/sounds/units/loops/heavy_tank_1.ogg"
+  ],
+  "assets/sounds/units/loops/interceptor": [
+    "assets/sounds/units/loops/interceptor_1.ogg"
+  ],
+  "assets/sounds/units/loops/light_ship": [
+    "assets/sounds/units/loops/light_ship_1.ogg"
+  ],
+  "assets/sounds/units/loops/light_tank": [
+    "assets/sounds/units/loops/light_tank_1.ogg"
+  ],
+  "assets/sounds/units/loops/rocket_launcher": [
+    "assets/sounds/units/loops/rocket_launcher_1.ogg"
+  ],
+  "assets/sounds/units/loops/scout": [
+    "assets/sounds/units/loops/scout_1.ogg"
+  ],
+  "assets/sounds/units/loops/seaplane": [
+    "assets/sounds/units/loops/seaplane_1.ogg"
+  ],
+  "assets/sounds/units/loops/submarine": [
+    "assets/sounds/units/loops/submarine_1.ogg"
+  ],
+  "assets/sounds/units/loops/tank_hunter": [
+    "assets/sounds/units/loops/tank_hunter_1.ogg"
+  ],
+  "assets/sounds/units/loops/transport_helicopter": [
+    "assets/sounds/units/loops/transport_helicopter_1.ogg"
+  ],
+  "assets/sounds/units/loops/war_machine": [
+    "assets/sounds/units/loops/war_machine_1.ogg"
   ]
 }

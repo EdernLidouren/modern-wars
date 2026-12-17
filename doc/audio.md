@@ -25,7 +25,7 @@ nombres. Sa documentation détaillée vit dans l'en-tête de chaque module de
 | Un son d'interface (menus, confirmation) | `playInterfaceSound`, `playMenuSound` (`view/menu-sounds.js`) | les sons des menus, le son de sauvegarde |
 | Un son ponctuel du jeu (un coup, un pas) | `playOneShot(chemin, { volume, stereo, rate })` | aucun : `volume: effectsVolumeFactor()` (`view/audio-volumes.js`) |
 | Un son ponctuel à suivre ou à couper pendant qu'il joue | `playTrackedOneShot` (rend une poignée : pan, volume, fin, arrêt) | les icônes sonores (`view/cell-icons.js`) |
-| Une voix continue en boucle qui suit une source (une unité qui se signale) | `createPositionedSound` (poignée : `update(pan, volume)`, `setCutoff`, `pause`, `resume`, `stop`) | |
+| Une voix continue en boucle qui suit une source (une unité qui se signale) | `createPositionedSound` (poignée : `update(pan, volume)`, `setCutoff`, `pause`, `resume`, `stop`) | les présences (`view/presences.js`) |
 | Une musique (séquence ou boucle, fondus) | `setMusicLayer`, `clearMusicLayers`, `preloadMusic` | |
 | Une ambiance (couches base, prioritaire, surcouche, fondus croisés) | `setAmbienceLayer`, `declareAmbienceLayers`, `setAmbienceOverlay`, `clearAmbienceLayers` | |
 | Une réverbération partagée | `createReverbBus` | |
@@ -35,7 +35,8 @@ nombres. Sa documentation détaillée vit dans l'en-tête de chaque module de
 Une musique ou une ambiance demande sa catégorie de volume (une préférence, un slider
 dans `view/menus/audio-menu.js`, un facteur dans `view/audio-volumes.js`) et son
 application dans `applyVolumePreferences` : ce sont des sons déjà en cours, que le
-réglage doit suivre.
+réglage doit suivre. Des voix que la vue tient elle-même s'y inscrivent par
+`followVolumes`, comme les présences.
 
 ## Spatialisation : stéréo et volume, jamais HRTF
 
@@ -81,6 +82,46 @@ l'annonce, jamais ne la remplace.
 `node tools/missing-sounds.js` dit lesquels manquent, et repère les noms de fichiers
 qu'aucun type ne porte (`doc/tools.md`).
 
+## Les présences
+
+Les boucles des unités qui entourent le curseur, un moteur ou un rotor
+(`view/presences.js`) : ce qui se trouve sur la case et tout près, sans y aller. Comme
+les icônes, elles doublent le texte, jamais ne le remplacent.
+
+- **Portée et volume** : selon la distance en cases, comptée comme un déplacement ; plein
+  sur la case du curseur, la moitié à une case, le quart à deux, rien au-delà.
+- **Côté** : selon l'écart de colonnes. Le nord et le sud ne se distinguent pas : la
+  stéréo ne sait pas le dire.
+- **Les mêmes sons réunis** : plusieurs unités qui partagent une boucle n'ont qu'une voix,
+  au volume et à la place de la plus proche, ou entre celles qui sont à la même
+  distance. C'est un ESSAI, à juger à
+  l'oreille : deux chars de part et d'autre du curseur s'entendent au centre, comme un
+  seul. `mergeSameSound: false` donne une voix à chaque unité, à sa place, avec une
+  hauteur à peine différente (`detune`) pour que deux copies ne se fondent pas en une.
+- **Un nombre de voix limité**, les plus fortes d'abord.
+- **Ce que voit la faction qui joue, rien d'autre** : une unité cachée qu'on entendrait
+  serait trahie.
+- **Elles suivent l'état et le curseur d'elles-mêmes**, à chaque frame de l'écran de
+  partie : aucun geste n'a à les prévenir. Les changements glissent, et une boucle qui
+  revient reprend où elle en était.
+- **Sous un menu**, elles continuent telles quelles. Elles se taisent à l'écran de
+  passage entre deux joueurs, où elles diraient au suivant ce qui entourait le curseur du
+  précédent.
+- **Volume** : Options > Audio, « Volume des présences », qui s'entend pendant qu'on le
+  règle ; à 0, elles se taisent.
+
+Portée, volumes, nombre de voix et durées : `config/sounds.js`/`presences`.
+
+**Quelle unité a quelle boucle** : le tableau `units` de `config/sounds.js`, avec deux
+usages indépendants, `presence` et `move` (le déplacement, pas encore joué). Un usage
+absent est un silence voulu : l'infanterie n'a pas de bruit continu, et les navires ne
+s'entendront qu'en se déplaçant. Chaque type d'unité doit y avoir sa ligne, même vide ;
+les vérifications le réclament (domaine `presences`).
+
+**Ajouter une boucle** : `assets/sounds/units/loops/<nom>_1.ogg`, en mono, puis
+`build_audio_manifest.bat`, et son nom dans le tableau. La fin doit se raccorder au début
+sans clic ni trou : pas de fondu aux extrémités, et quelques secondes suffisent.
+
 ## Vocabulaire des en-têtes de `lib/audio/`
 
 Le moteur vient de Templeton, un jeu d'exploration ; ses commentaires en gardent les
@@ -102,9 +143,13 @@ mots. Leur sens générique :
 
 `assets/sounds/units/icons/` : les icônes sonores des unités, sauf les appareils aériens.
 
+`assets/sounds/units/loops/` : les boucles des unités. `light_ship`, `heavy_ship` et
+`submarine` attendent les déplacements, rien ne les joue pour l'instant.
+
 ## Sons à fournir
 
-Les icônes des zones (`assets/sounds/zones/icons/`), muettes en attendant.
+Les icônes des zones (`assets/sounds/zones/icons/`), muettes en attendant. Le déplacement
+de l'infanterie, du grenadier et du commando.
 
 Des sons du jeu qui en empruntent un autre pour l'instant, en attendant le leur :
 

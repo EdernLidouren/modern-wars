@@ -1,14 +1,17 @@
 // LES SONS QUI MANQUENT, au terminal avec Node : ce que le jeu chercherait
 // sans le trouver. Un RAPPORT, jamais un échec : le jeu tourne avec des sons
-// en moins, ils se taisent (view/cell-icons.js), et c'est justement pourquoi
+// en moins, ils se taisent (view/cell-icons.js, view/presences.js), et c'est justement pourquoi
 // il faut un endroit où le lire.
 //
 //   node tools/missing-sounds.js
 //
-// Trois listes :
+// Les listes :
 //   - les types sans icône sonore (doc/audio.md/"Les icônes sonores") ;
 //   - les icônes qu'aucun type ne porte : une faute dans le nom du fichier,
 //     qui sinon se tairait sans rien dire ;
+//   - les boucles d'unité que config/sounds.js/units nomme et qui n'ont pas
+//     de fichier, et celles qu'aucun type n'utilise (doc/audio.md/"Les
+//     présences") ;
 //   - les écarts entre le manifeste et les fichiers : un son ajouté, renommé
 //     ou supprimé sans relancer build_audio_manifest.bat.
 
@@ -20,6 +23,8 @@ import { installFileFetch } from "./node-fetch.js";
 installFileFetch();
 // Les clés d'icône, là où le jeu les compose : jamais recopiées ici.
 const { unitIconKey, zoneIconKey } = await import("../view/cell-icons.js");
+const { unitLoopKey } = await import("../view/presences.js");
+const { SOUNDS } = await import("../config/sounds.js");
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
@@ -48,6 +53,10 @@ const known = new Set(KINDS.flatMap(({ keyOf, ids }) => ids.map(keyOf)));
 const folders = KINDS.map(({ keyOf }) => keyOf(""));
 const unknown = Object.keys(manifest).filter((key) => folders.some((folder) => key.startsWith(folder)) && !known.has(key));
 
+const usedLoops = [...new Set(Object.values(SOUNDS.units).flatMap((entry) => Object.values(entry)))].map(unitLoopKey);
+const missingLoops = usedLoops.filter((key) => !manifest[key]);
+const unusedLoops = Object.keys(manifest).filter((key) => key.startsWith(unitLoopKey("")) && !usedLoops.includes(key));
+
 const onDisk = readdirSync(join(ROOT, "assets"), { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile() && AUDIO_FILE.test(entry.name))
   .map((entry) => relative(ROOT, join(entry.parentPath, entry.name)).split(sep).join("/"))
@@ -63,7 +72,9 @@ function section(title, lines) {
 }
 for (const { name, ids } of missing) section(`Icônes manquantes, ${name}`, ids);
 section("Icônes au nom inconnu", unknown);
+section("Boucles d'unité sans fichier", missingLoops);
+section("Boucles d'unité sans usage (config/sounds.js)", unusedLoops);
 section("Manifeste à régénérer (build_audio_manifest.bat)", stale);
 
 const counts = missing.map(({ name, ids }) => `${ids.length} (${name})`).join(", ");
-console.log(`Sons : icônes manquantes ${counts} ; noms inconnus ${unknown.length} ; écarts avec le manifeste ${stale.length}.`);
+console.log(`Sons : icônes manquantes ${counts} ; noms inconnus ${unknown.length} ; boucles sans fichier ${missingLoops.length}, sans usage ${unusedLoops.length} ; écarts avec le manifeste ${stale.length}.`);
