@@ -32,7 +32,7 @@ export const SOUNDS = {
     // plus aigus peu de graves à retirer.
     // Au sud, derrière soi : étouffé, sans ses aigus (passe-bas ; plus bas,
     // plus sourd, jamais sous 300).
-    southLowpassHz: [20000, 1200, 800],
+    southLowpassHz: [20000, 2000, 1400],
     // Au nord, devant soi, au loin : aminci, sans ses graves (passe-haut ;
     // plus haut, plus mince).
     northHighpassHz: [20, 120, 180],
