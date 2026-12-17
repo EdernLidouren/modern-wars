@@ -8,10 +8,14 @@
 // sons passent autour du joueur comme s'il avançait, au lieu de sauter d'un
 // côté à l'autre.
 //
+// Les appareils aériens DÉRIVENT autour de leur case (config/sounds.js/
+// presences.drift) : leur son vient d'un point qui bouge, le reste (volume,
+// côté, timbre) en découle.
+//
 // Deux étages :
-//   - presencesAround : d'après les unités et l'écoute, les voix qui
+//   - presencesAround : d'après les unités, l'écoute et l'heure, les voix qui
 //     DEVRAIENT sonner, leur volume, leur côté, leur rangée. Pure, comme
-//     depthFilters, et vérifiée au terminal (core/checks/presences.check.js) ;
+//     driftAt et depthFilters, et vérifiée au terminal (core/checks/presences.check.js) ;
 //   - makePresences : l'écoute qui glisse, et les voix qui la suivent.
 // Rien à prévenir quand une unité bouge, meurt ou apparaît : tout se
 // recalcule d'après l'état.
@@ -31,29 +35,63 @@ export const unitLoopKey = (name) => `assets/sounds/units/loops/${name}`;
 
 // Les unités qui ont une présence, parmi celles que VOIT la faction qui joue :
 // une unité cachée que l'on entendrait serait trahie.
-export function audibleUnits(state, content, sounds = SOUNDS.units) {
+// `drift` : le réglage de sa dérive, absent pour une unité qui tient en place.
+export function audibleUnits(state, content, sounds = SOUNDS.units, drifts = SOUNDS.presences.drift) {
   return visibleUnits(state, content, state.currentFaction)
     .filter((unit) => sounds[unit.type]?.presence)
-    .map(({ id, type, x, y }) => ({ id, x, y, sound: sounds[type].presence }));
+    .map(({ id, type, x, y }) => ({ id, x, y, sound: sounds[type].presence, drift: drifts[content.units[type].locomotion] }));
 }
 
 // Les voix qui devraient sonner depuis `ear` ({ x, y }, pas forcément
-// entiers), la plus forte d'abord : [{ key, sound, level, pan, row, rate }].
+// entiers) à l'instant `timeMs`, la plus forte d'abord :
+// [{ key, sound, level, pan, row, rate, bend, drifting }].
 // `key` reste la même tant que c'est la même voix ; `level` de 0 à 1, avant le
-// volume du joueur ; `row` : l'écart de rangées, négatif au nord. `units` :
-// audibleUnits. Une voix par unité, même quand plusieurs ont le même son.
-export function presencesAround(units, ear, settings = SOUNDS.presences) {
+// volume du joueur ; `row` : l'écart de rangées, négatif au nord ; `rate` : la
+// vitesse de l'unité, fixe, et `bend` ce que la dérive y fait (1 : rien).
+// `units` : audibleUnits. Une voix par unité, même quand plusieurs ont le même son.
+export function presencesAround(units, ear, timeMs = 0, settings = SOUNDS.presences) {
   const voices = [];
-  for (const { id, x, y, sound } of units) {
-    const dx = x - ear.x;
-    const row = y - ear.y;
-    const level = levelAt(settings.levels, Math.abs(dx) + Math.abs(row));
-    if (level === 0) continue;
-    voices.push({ key: `${id}:${sound}`, sound, level, pan: clamp(dx * settings.panPerColumn, -1, 1), row, rate: detunedRate(id, settings.detune) });
+  for (const { id, x, y, sound, drift } of units) {
+    // La portée se juge sur la CASE de l'unité : un avion hors de portée ne
+    // s'y glisse pas par moments en dérivant.
+    if (levelAt(settings.levels, Math.abs(x - ear.x) + Math.abs(y - ear.y)) === 0) continue;
+    const offset = drift ? driftAt(id, timeMs, drift) : STILL;
+    const dx = x + offset.x - ear.x;
+    const row = y + offset.y - ear.y;
+    voices.push({
+      key: `${id}:${sound}`,
+      sound,
+      level: levelAt(settings.levels, Math.abs(dx) + Math.abs(row)),
+      pan: clamp(dx * settings.panPerColumn, -1, 1),
+      row,
+      rate: detunedRate(id, settings.detune),
+      bend: offset.bend,
+      drifting: Boolean(drift),
+    });
   }
   // Le tri est stable : à volume égal, l'ordre des unités, donc toujours les
   // mêmes voix gardées pour la même case.
   return voices.sort((a, b) => b.level - a.level).slice(0, settings.maxVoices);
+}
+
+const STILL = { x: 0, y: 0, bend: 1 };
+
+// Où en est la dérive d'une unité à l'instant `timeMs` : son écart à sa case,
+// en cases, et ce que sa vitesse de lecture devient. Un cercle, déformé par
+// des ondes plus rapides dont aucune durée n'est multiple d'une autre : le
+// trajet ne se répète pas, sans tirer au sort ni rien retenir d'une frame à
+// l'autre. Chaque unité a son départ, son allure et son sens : deux avions
+// voisins ne volent jamais en formation.
+export function driftAt(unitId, timeMs, { radius, turnMs, pitch }) {
+  const own = spread(unitId);
+  const turns = (timeMs / turnMs) * (0.85 + 0.3 * own);
+  const wave = (speed, start) => Math.sin(2 * Math.PI * (turns * speed + start));
+  const side = unitId % 2 === 0 ? 1 : -1;
+  return {
+    x: radius * (0.7 * wave(side, own) + 0.3 * wave(1.63, own * 3)),
+    y: radius * (0.7 * wave(side, own + 0.25) + 0.3 * wave(2.31, own * 5)),
+    bend: 1 + pitch * (0.6 * wave(1.37, own * 7) + 0.4 * wave(2.73, own * 11)),
+  };
 }
 
 // Le timbre d'une source à `row` rangées (négatif au nord) : les deux
@@ -83,13 +121,13 @@ function frequencyAt(points, distance) {
   return from * Math.pow(to / from, distance - cell);
 }
 
-// La vitesse propre à une unité, toujours la même, entre 1 - detune et
-// 1 + detune. Le nombre d'or étale les numéros voisins loin l'un de l'autre :
-// deux unités produites à la suite ne sonnent jamais presque pareil.
-function detunedRate(unitId, detune) {
-  const spread = (unitId * 0.618034) % 1;
-  return 1 + (spread * 2 - 1) * detune;
-}
+// Un nombre propre à une unité, toujours le même, entre 0 et 1. Le nombre d'or
+// étale les numéros voisins loin l'un de l'autre : deux unités produites à la
+// suite ne sonnent jamais presque pareil.
+const spread = (unitId) => (unitId * 0.618034) % 1;
+
+// La vitesse propre à une unité, entre 1 - detune et 1 + detune.
+const detunedRate = (unitId, detune) => 1 + (spread(unitId) * 2 - 1) * detune;
 
 // Avance de `step` au plus vers `target`, et l'atteint exactement.
 const approach = (value, target, step) => (Math.abs(target - value) <= step ? target : value + Math.sign(target - value) * step);
@@ -97,7 +135,7 @@ const approach = (value, target, step) => (Math.abs(target - value) <= step ? ta
 // Les voix d'un écran de partie. Ne plante jamais : sans son, le jeu reste
 // jouable.
 export function makePresences({ content }) {
-  // clé de voix -> { handle, playing, settled, level, pan, row, target }. Une
+  // clé de voix -> { handle, playing, settled, level, pan, row, bend, target }. Une
   // voix qui s'éloigne est mise en PAUSE et gardée : revenue, elle reprend où
   // elle en était, au lieu de redonner l'attaque de sa boucle à chaque
   // passage. `settled` : son but est atteint ET appliqué, plus rien à faire.
@@ -109,6 +147,10 @@ export function makePresences({ content }) {
   // L'écoute, et la case du curseur vers laquelle elle glisse.
   let ear = null;
   let goal = null;
+  // L'heure des dérives, et si une voix en cours dérive : il faut alors
+  // recalculer à chaque frame, curseur immobile ou non.
+  let clockMs = 0;
+  let drifting = false;
   // Muettes jusqu'à ce que l'écran les réveille (wake).
   let asleep = true;
 
@@ -121,6 +163,7 @@ export function makePresences({ content }) {
     const { lowpassHz, highpassHz } = depthFilters(voice.row);
     voice.handle.setCutoff(lowpassHz);
     voice.handle.setHighpass(highpassHz);
+    voice.handle.setRateFactor(voice.bend);
     voice.handle.update(voice.pan, voice.level * presencesVolumeFactor());
   }
 
@@ -157,17 +200,17 @@ export function makePresences({ content }) {
       if (voice.target) voice.settled = false;
       voice.target = null;
     }
-    for (const { key, sound, level, pan, row, rate } of wanted) {
+    for (const { key, sound, level, pan, row, rate, bend } of wanted) {
       if (!hasAsset(unitLoopKey(sound))) continue;
       const voice = voices.get(key);
       const target = { level, pan, row };
       if (!voice) {
         const handle = createPositionedSound(resolveAsset(unitLoopKey(sound)), { rate, cacheKey: key });
         // Elle naît déjà à sa place : seul son volume monte.
-        voices.set(key, { handle, playing: true, settled: false, level: 0, pan, row, target });
+        voices.set(key, { handle, playing: true, settled: false, level: 0, pan, row, bend, target });
         continue;
       }
-      Object.assign(voice, { target, settled: false });
+      Object.assign(voice, { target, bend, settled: false });
       if (!voice.playing) {
         Object.assign(voice, { playing: true, pan, row });
         voice.handle.resume();
@@ -216,7 +259,12 @@ export function makePresences({ content }) {
         const changed = state !== followed.state;
         if (changed) followed = { state, units: audibleUnits(state, content) };
         const moved = moveEar(deltaMs, cursor);
-        if (changed || moved) setTargets(presencesAround(followed.units, ear));
+        clockMs += deltaMs;
+        if (changed || moved || drifting) {
+          const wanted = presencesAround(followed.units, ear, clockMs);
+          drifting = wanted.some((voice) => voice.drifting);
+          setTargets(wanted);
+        }
         const step = deltaMs / SOUNDS.presences.fadeMs;
         for (const voice of voices.values()) if (voice.playing && !voice.settled) stepVoice(voice, step);
       } catch (error) {

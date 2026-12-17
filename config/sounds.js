@@ -43,6 +43,20 @@ export const SOUNDS = {
     // pour 4 % de part et d'autre : deux copies identiques jouées ensemble ne
     // feraient qu'un seul son, plus fort.
     detune: 0.04,
+    // LA DÉRIVE des appareils aériens, par locomotion : ils ne tiennent pas en
+    // place, le son tourne autour de leur case. Une locomotion absente d'ici
+    // ne bouge pas.
+    //   radius : jusqu'où, en cases, dans chaque sens. Sous 0.5, l'appareil
+    //            reste toujours plus près de sa case que d'une autre ;
+    //   turnMs : la durée d'un tour, à peu près (chacun a la sienne) ;
+    //   pitch  : de combien la hauteur varie, 0.02 pour 2 % de part et
+    //            d'autre.
+    drift: {
+      // Un avion décrit de larges cercles irréguliers.
+      plane: { radius: 0.4, turnMs: 8000, pitch: 0.025 },
+      // Un hélicoptère en vol stationnaire flotte à peine.
+      helicopter: { radius: 0.15, turnMs: 5000, pitch: 0.01 },
+    },
     // L'ÉCOUTE GLISSE vers le curseur au lieu d'y sauter : le temps de
     // rejoindre sa case (à 95 %), en ms. Plus court, plus nerveux ; plus long,
     // plus coulé, mais à la traîne quand les flèches s'enchaînent vite.

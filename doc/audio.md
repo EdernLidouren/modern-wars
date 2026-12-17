@@ -100,6 +100,11 @@ les icônes, elles doublent le texte, jamais ne le remplacent.
   joueur comme s'il avançait, en volume, en côté et en timbre à la fois. Vite d'abord,
   puis de plus en plus doucement. Un trajet plus long qu'un saut de Ctrl+flèche ne glisse
   pas : l'écoute se pose à l'arrivée, en un fondu très court.
+- **Les appareils aériens dérivent** : leur son vient d'un point qui tourne autour de leur
+  case, en cercles irréguliers pour un avion, à peine pour un hélicoptère, et sa hauteur
+  varie un peu. Volume, côté et timbre en découlent. Toujours à moins d'une demi-case,
+  pour ne jamais paraître sur une autre, et jamais hors de portée. Le trajet se calcule
+  d'après l'heure et le numéro de l'unité, sans tirage au sort (`driftAt`).
 - **Une voix par unité**, même quand plusieurs ont la même boucle : réunies en une seule,
   deux unités de part et d'autre s'entendaient au centre, comme s'il n'y en avait qu'une
   (essayé, écarté à l'oreille). Chacune a une hauteur à peine différente (`detune`), pour
@@ -117,7 +122,7 @@ les icônes, elles doublent le texte, jamais ne le remplacent.
 - **Volume** : Options > Audio, « Volume des présences », qui s'entend pendant qu'on le
   règle ; à 0, elles se taisent.
 
-Portée, volumes, filtres, glissement, nombre de voix et durées : `config/sounds.js`/`presences`.
+Portée, volumes, filtres, glissement, dérive, nombre de voix et durées : `config/sounds.js`/`presences`.
 
 **Quelle unité a quelle boucle** : le tableau `units` de `config/sounds.js`, avec deux
 usages indépendants, `presence` et `move` (le déplacement, pas encore joué). Un usage
