@@ -19,24 +19,43 @@ export const SOUNDS = {
   // (view/presences.js).
   presences: {
     // Le volume selon la distance en cases (0 : la case du curseur), comptée
-    // comme un déplacement. Sa longueur EST la portée : au-delà, silence.
+    // comme un déplacement ; entre deux, il se fond de l'un à l'autre. Sa
+    // longueur EST la portée : une case plus loin, silence.
     levels: [1, 0.5, 0.25],
     // Le décalage à gauche ou à droite par colonne d'écart (1 : tout d'un
     // côté).
     panPerColumn: 0.45,
-    // Combien de voix au plus, les plus fortes d'abord.
-    maxVoices: 3,
-    // Vrai : les unités au même son partagent UNE voix, au volume et à
-    // la place de la plus proche (entre elles, si plusieurs sont à la même
-    // distance). Faux : une voix par unité, chacune à sa place. À comparer à l'oreille.
-    mergeSameSound: true,
-    // Sans partage, l'écart de vitesse (donc de hauteur) entre deux unités au
-    // même son, 0.04 pour 4 % de part et d'autre : deux copies identiques
-    // jouées ensemble ne feraient qu'un seul son, plus fort.
+    // LA PROFONDEUR : ce que la stéréo ne dit pas, le nord et le sud, par le
+    // timbre. Une fréquence par rangée d'écart (0 : la rangée du curseur, le
+    // son intact), la dernière valant au-delà. Les deux bouts du spectre, parce
+    // que les moteurs les plus graves n'ont pas d'aigus à étouffer, et les
+    // plus aigus peu de graves à retirer.
+    // Au sud, derrière soi : étouffé, sans ses aigus (passe-bas ; plus bas,
+    // plus sourd, jamais sous 300).
+    southLowpassHz: [20000, 500, 300],
+    // Au nord, devant soi, au loin : aminci, sans ses graves (passe-haut ;
+    // plus haut, plus mince).
+    northHighpassHz: [20, 180, 300],
+    // Combien de voix au plus, les plus fortes d'abord. 13 cases sont à
+    // portée : à 12, presque jamais de limite. À baisser si c'est confus.
+    maxVoices: 12,
+    // L'écart de vitesse (donc de hauteur) entre les unités au même son, 0.04
+    // pour 4 % de part et d'autre : deux copies identiques jouées ensemble ne
+    // feraient qu'un seul son, plus fort.
     detune: 0.04,
-    // Le temps de passer du silence au plein volume, ou d'un côté à l'autre,
-    // en ms.
-    glideMs: 150,
+    // L'ÉCOUTE GLISSE vers le curseur au lieu d'y sauter : le temps de
+    // rejoindre sa case (à 95 %), en ms. Plus court, plus nerveux ; plus long,
+    // plus coulé, mais à la traîne quand les flèches s'enchaînent vite.
+    glideMs: 220,
+    // Le plus long trajet qui glisse, en cases : une flèche (1) et un saut de
+    // Ctrl+flèche (5, config/interface.js/cursorJump). Au-delà (Tab vers une
+    // unité lointaine), traverser la carte en un éclair n'apprendrait rien :
+    // l'écoute se pose directement à l'arrivée.
+    maxGlideCells: 5,
+    // Le temps d'un changement que rien ne fait glisser (une unité détruite,
+    // repérée, une écoute posée ailleurs), du silence au plein volume, en ms :
+    // juste de quoi ne pas claquer.
+    fadeMs: 80,
     // Le fondu quand tout doit se taire (fin de partie, écran de passage).
     fadeOutMs: 80,
   },

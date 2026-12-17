@@ -90,27 +90,34 @@ les icônes, elles doublent le texte, jamais ne le remplacent.
 
 - **Portée et volume** : selon la distance en cases, comptée comme un déplacement ; plein
   sur la case du curseur, la moitié à une case, le quart à deux, rien au-delà.
-- **Côté** : selon l'écart de colonnes. Le nord et le sud ne se distinguent pas : la
-  stéréo ne sait pas le dire.
-- **Les mêmes sons réunis** : plusieurs unités qui partagent une boucle n'ont qu'une voix,
-  au volume et à la place de la plus proche, ou entre celles qui sont à la même
-  distance. C'est un ESSAI, à juger à
-  l'oreille : deux chars de part et d'autre du curseur s'entendent au centre, comme un
-  seul. `mergeSameSound: false` donne une voix à chaque unité, à sa place, avec une
-  hauteur à peine différente (`detune`) pour que deux copies ne se fondent pas en une.
-- **Un nombre de voix limité**, les plus fortes d'abord.
+- **Côté** : selon l'écart de colonnes, en stéréo.
+- **Profondeur** : le nord et le sud, que la stéréo ne sait pas dire, s'entendent au
+  timbre. Au sud, comme derrière soi, le son est étouffé (passe-bas) ; au nord, comme au
+  loin devant, il est aminci, sans ses graves (passe-haut) ; sur la rangée du curseur, il
+  est intact. Les deux filtres, parce qu'un seul ne suffirait pas : les moteurs les plus
+  graves (chars lourds, hélicoptères) n'ont pas d'aigus à étouffer.
+- **L'écoute glisse** vers le curseur, au lieu d'y sauter : les sons passent autour du
+  joueur comme s'il avançait, en volume, en côté et en timbre à la fois. Vite d'abord,
+  puis de plus en plus doucement. Un trajet plus long qu'un saut de Ctrl+flèche ne glisse
+  pas : l'écoute se pose à l'arrivée, en un fondu très court.
+- **Une voix par unité**, même quand plusieurs ont la même boucle : réunies en une seule,
+  deux unités de part et d'autre s'entendaient au centre, comme s'il n'y en avait qu'une
+  (essayé, écarté à l'oreille). Chacune a une hauteur à peine différente (`detune`), pour
+  que deux copies ne se fondent pas en une.
+- **Un nombre de voix limité**, les plus fortes d'abord, assez haut pour ne presque jamais
+  jouer ; à baisser si c'est confus.
 - **Ce que voit la faction qui joue, rien d'autre** : une unité cachée qu'on entendrait
   serait trahie.
-- **Elles suivent l'état et le curseur d'elles-mêmes**, à chaque frame de l'écran de
-  partie : aucun geste n'a à les prévenir. Les changements glissent, et une boucle qui
-  revient reprend où elle en était.
-- **Sous un menu**, elles continuent telles quelles. Elles se taisent à l'écran de
+- **Elles suivent l'état et le curseur d'elles-mêmes**, à chaque frame
+  (`main.js` appelle `animateSound` de l'écran de partie) : aucun geste n'a à les
+  prévenir. Une boucle qui revient reprend où elle en était.
+- **Sous un menu**, elles continuent. Elles se taisent à l'écran de
   passage entre deux joueurs, où elles diraient au suivant ce qui entourait le curseur du
   précédent.
 - **Volume** : Options > Audio, « Volume des présences », qui s'entend pendant qu'on le
   règle ; à 0, elles se taisent.
 
-Portée, volumes, nombre de voix et durées : `config/sounds.js`/`presences`.
+Portée, volumes, filtres, glissement, nombre de voix et durées : `config/sounds.js`/`presences`.
 
 **Quelle unité a quelle boucle** : le tableau `units` de `config/sounds.js`, avec deux
 usages indépendants, `presence` et `move` (le déplacement, pas encore joué). Un usage

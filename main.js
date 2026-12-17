@@ -182,10 +182,15 @@ window.runChecks = async (...args) => (await import("./core/checks/index.js")).r
 // Le jeu démarre TOUJOURS sur le menu principal : la partie naît d'un choix.
 pushScreen(mainMenuScreen);
 
-// Le tick à pas fixe et le temps réel, routés au seul écran actif.
+// Le tick à pas fixe et le temps réel, routés au seul écran actif. Les sons de
+// la partie en cours, eux, avancent aussi sous un menu : ils ne font pas
+// avancer le jeu.
 startLoop(
   () => tickActive(),
-  (deltaMs) => tickFrame(deltaMs)
+  (deltaMs) => {
+    tickFrame(deltaMs);
+    gameScreen?.animateSound(deltaMs);
+  }
 );
 
 // Manifeste des sons (tools/build_audio_manifest.py), chargé une fois et

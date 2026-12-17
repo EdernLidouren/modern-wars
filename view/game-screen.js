@@ -1,7 +1,7 @@
 // L'ÉCRAN DE PARTIE — la carte parcourue au curseur, les actions d'une unité,
 // le choix d'une destination ou d'une cible, les tours qui s'enchaînent entre
 // factions jouées sur le même clavier, jusqu'à la victoire. Un écran écrit à la main sur le contrat de
-// lib/screens.js ({ onEnter, onFrame, onExit, onKeyDown, helpSections }).
+// lib/screens.js ({ onEnter, onExit, onKeyDown, helpSections }), plus animateSound, appelé par main.js.
 //
 // Aucune règle de jeu ici : ce que l'unité peut faire, où elle peut aller, ce
 // qu'une attaque donnerait et ce que donne un geste viennent du core
@@ -274,7 +274,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   const cellIcons = makeCellIcons({ content });
   // Les présences : les boucles des unités autour du curseur
   // (view/presences.js). Elles suivent l'état et le curseur d'elles-mêmes, à
-  // chaque frame de l'écran : aucun geste n'a à les prévenir.
+  // chaque frame (animateSound) : aucun geste n'a à les prévenir.
   const presences = makePresences({ content });
   // Le scanner (view/scanner.js) : il repère, puis pose le curseur comme une
   // flèche le ferait.
@@ -2084,6 +2084,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         openHandover(state, intro);
         return;
       }
+      presences.wake();
       // Un tour qui commence, avec de quoi lire : l'historique s'ouvre, précédé
       // de ce que l'écran aurait dit avant la case.
       if (historyPending) {
@@ -2108,10 +2109,13 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       turnPending = false;
     },
 
-    // Au rythme réel de la boucle, quand l'écran est au sommet : sous un
-    // menu, les présences restent telles quelles.
-    onFrame(deltaMs) {
-      presences.onFrame(deltaMs, getSession(), ui.cursor);
+    // À chaque frame, même quand un menu couvre l'écran (main.js), à la
+    // différence d'onFrame : un menu ouvert aussitôt après une flèche
+    // figerait sinon les sons en plein glissement. `ui.game` et pas la
+    // session : une partie importée sous un menu attend que l'écran l'ait
+    // prise en charge, et placé son curseur.
+    animateSound(deltaMs) {
+      presences.onFrame(deltaMs, ui.game, ui.cursor);
     },
 
     onExit() {
