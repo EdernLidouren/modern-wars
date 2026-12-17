@@ -19,22 +19,30 @@ export function makeVoice(path, { key, rate }) {
   // Elle (re)commence : elle naît à sa place, seul son volume monte.
   let fresh = true;
   let target = null;
-  let now = { level: 0, pan: 0, row: 0, bend: 1 };
+  let now = { gain: 0, pan: 0, row: 0, bend: 1 };
+  // Le plus fort qu'elle ait eu à jouer depuis sa naissance : un fondu dure
+  // ainsi fadeMs aussi bien à volume bas qu'à volume haut.
+  let loudest = 0;
   // Le dernier réglage envoyé au moteur, pour ne rien lui redire.
   let applied = null;
 
   return {
-    // Où la voix devrait être : { level, pan, row, bend }, une place
-    // (view/spatial.js/placeSource) et ce qui multiplie sa vitesse de lecture.
-    aim({ level, pan, row, bend }) {
-      target = { level, pan, row, bend };
+    // Où la voix devrait être : { gain, pan, row, bend }. `gain` : son volume
+    // réel, préférence du joueur comprise ; `pan` et `row` : sa place
+    // (view/spatial.js/placeSource) ; `bend` multiplie sa vitesse de lecture.
+    aim({ gain, pan, row, bend }) {
+      target = { gain, pan, row, bend };
       if (!playing) {
         playing = true;
         fresh = true;
         handle.resume();
       }
-      if (fresh) now = { ...target, level: now.level };
+      if (fresh) {
+        now = { ...target, gain: now.gain };
+        loudest = 0;
+      }
       fresh = false;
+      loudest = Math.max(loudest, gain);
     },
     // Elle n'a plus lieu d'être : elle se tait là où elle est, puis se met en
     // PAUSE. Réveillée, elle reprend où elle en était, au lieu de redonner
@@ -42,30 +50,30 @@ export function makeVoice(path, { key, rate }) {
     release() {
       target = null;
     },
-    // Une frame plus tard, au volume `volume` choisi par le joueur.
-    step(deltaMs, volume) {
+    // Une frame plus tard.
+    step(deltaMs) {
       if (!playing) return;
       const step = deltaMs / SOUNDS.space.fadeMs;
-      const goal = target ?? { ...now, level: 0 };
+      const goal = target ?? { ...now, gain: 0 };
       now = {
-        level: approach(now.level, goal.level, step),
+        gain: approach(now.gain, goal.gain, step * loudest),
         pan: approach(now.pan, goal.pan, step),
         // Une rangée compte plus large que le volume ou le côté, de 0 à 1.
         row: approach(now.row, goal.row, step * 2),
         bend: goal.bend,
       };
-      const setting = [now.level * volume, now.pan, now.row, now.bend].join();
+      const setting = [now.gain, now.pan, now.row, now.bend].join();
       if (setting !== applied) {
         const { lowpassHz, highpassHz } = depthFilters(now.row);
         handle.setCutoff(lowpassHz);
         handle.setHighpass(highpassHz);
         handle.setRateFactor(now.bend);
-        handle.update(now.pan, now.level * volume);
+        handle.update(now.pan, now.gain);
         // Une boucle encore en train de se charger n'a pas reçu ses filtres :
         // on y revient à la frame suivante.
         applied = handle.isStuck() ? null : setting;
       }
-      if (!target && now.level === 0) {
+      if (!target && now.gain === 0) {
         playing = false;
         handle.pause();
       }
@@ -76,7 +84,7 @@ export function makeVoice(path, { key, rate }) {
       playing = false;
       target = null;
       applied = null;
-      now = { ...now, level: 0 };
+      now = { ...now, gain: 0 };
     },
   };
 }

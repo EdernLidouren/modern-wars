@@ -1,7 +1,7 @@
 // LES BOUCLES DES UNITÉS — ce que la présence d'une unité (view/presences.js)
 // et son déplacement (view/movements.js) ont en commun : son fichier, sa
-// hauteur à elle, sa dérive si elle vole. C'est parce qu'ils les partagent
-// qu'on passe de l'un à l'autre sans rien remarquer.
+// hauteur à elle, sa dérive si elle vole, et surtout sa VOIX : la même passe de
+// l'un à l'autre, sans fondu ni raccord.
 //
 // Quel type a quelle boucle, pour quel usage : config/sounds.js/units. Un
 // fichier absent se tait, sans gêner le jeu (tools/missing-sounds.js).
@@ -21,28 +21,33 @@ export function preloadUnitLoops() {
   for (const sound of sounds) for (const path of assetKeyMembers(unitLoopKey(sound))) preloadOneShot(path);
 }
 
-// Les voix d'un usage (« presence » ou « move »), gardées même muettes, pour
-// reprendre où elles en étaient.
-export function makeUnitVoices(use) {
+// La boucle `name` peut-elle jouer ?
+export const hasUnitLoop = (name) => Boolean(name) && hasAsset(unitLoopKey(name));
+
+// Les voix des unités, gardées même muettes, pour reprendre où elles en
+// étaient. UNE par unité et par son, qu'elle soit arrêtée ou en route : deux
+// voix qui se relaient laisseraient un creux, le temps du fondu.
+export function makeUnitVoices() {
   // « id:son » -> voix. Le son fait partie de la clé : dans une autre partie,
   // le même id désigne une autre unité.
   const voices = new Map();
   return {
     // Une frame de plus. `wanted` : les voix qui devraient sonner,
-    // [{ id, sound, level, pan, row, bend }] ; toute autre s'éteint.
-    step(deltaMs, wanted, volume) {
+    // [{ id, sound, gain, pan, row, bend }] ; toute autre s'éteint. Demandée
+    // deux fois (le remous d'une unité déjà arrivée, et sa présence), une voix
+    // suit la première demande.
+    step(deltaMs, wanted) {
       const heard = new Set();
-      for (const voice of wanted) {
-        const path = unitLoopKey(voice.sound);
-        if (!hasAsset(path)) continue;
-        const key = `${voice.id}:${voice.sound}`;
-        if (!voices.has(key)) voices.set(key, makeVoice(resolveAsset(path), { key: `${use}:${voice.id}`, rate: unitRate(voice.id) }));
-        voices.get(key).aim(voice);
+      for (const { id, sound, ...place } of wanted) {
+        const key = `${id}:${sound}`;
+        if (heard.has(key) || !hasUnitLoop(sound)) continue;
+        if (!voices.has(key)) voices.set(key, makeVoice(resolveAsset(unitLoopKey(sound)), { key: `unit:${id}`, rate: unitRate(id) }));
+        voices.get(key).aim(place);
         heard.add(key);
       }
       for (const [key, voice] of voices) {
         if (!heard.has(key)) voice.release();
-        voice.step(deltaMs, volume);
+        voice.step(deltaMs);
       }
     },
     stop() {

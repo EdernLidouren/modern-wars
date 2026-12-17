@@ -11,9 +11,8 @@
 // recalcule d'après l'état, à chaque frame (view/soundscape.js).
 
 import { SOUNDS } from "../config/sounds.js";
-import { presencesVolumeFactor } from "./audio-volumes.js";
 import { placeSource, cellsBetween, levelAt } from "./spatial.js";
-import { makeUnitVoices, driftAt } from "./unit-sounds.js";
+import { driftAt } from "./unit-sounds.js";
 
 // Celles de `units` qui ont une présence. Que des unités que VOIT la faction
 // qui joue (core/visibility.js/visibleUnits) : une unité cachée que l'on
@@ -43,15 +42,4 @@ export function presencesAround(units, ear, timeMs = 0, settings = SOUNDS.presen
   // Le tri est stable : à volume égal, l'ordre des unités, donc toujours les
   // mêmes voix gardées pour la même case.
   return voices.sort((a, b) => b.level - a.level).slice(0, settings.maxVoices);
-}
-
-export function makePresences() {
-  const voices = makeUnitVoices("presence");
-  return {
-    // Une frame de plus. `units` : audibleUnits.
-    step(deltaMs, { units, ear, timeMs }) {
-      voices.step(deltaMs, presencesAround(units, ear, timeMs), presencesVolumeFactor());
-    },
-    stop: voices.stop,
-  };
 }

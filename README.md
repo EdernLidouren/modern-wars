@@ -63,6 +63,7 @@ faite d'un côté se reporte à la main de l'autre, en comparant les deux dossie
   (`lib/audio/positioned.js`) descend à 20 Hz (`MIN_HIGHPASS_FREQ_HZ`,
   `lib/audio/levels.js`), où il ne retire rien, au lieu des 300 Hz du passe-bas : on peut
   l'ouvrir et le fermer en continu.
+- **`mix(from, to, share)`** (2026-12-17) dans `lib/math.js` : l'interpolation linéaire.
 
 ## Licence
 

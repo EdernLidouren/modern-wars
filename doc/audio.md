@@ -157,13 +157,18 @@ curseur, ouvre un menu, en déplace une autre, et les entend se croiser.
   découlent.
 - **Les vitesses** viennent des points de mouvement : un déplacement complet prend le même
   temps à toutes (`fullMoveMs`), donc un chasseur file et une machine de guerre se traîne.
-  Une seule case ne laisse pas le temps d'atteindre la pleine vitesse.
+  Une seule case ne laisse pas le temps d'atteindre la pleine vitesse. Les navires, plus
+  lourds, ont leur propre allure, presque deux fois plus lente.
 - **Le moteur** : la même boucle que la présence, jouée plus vite, donc plus aiguë, à
   mesure qu'elle accélère. Chaque locomotion a son profil (`movements.profiles`) : un
   véhicule monte en régime, un avion à peine, un navire sort du silence et y retourne.
-- **De la présence au déplacement et retour** : une unité en route n'a pas de présence. La
-  sienne s'efface au départ et revient à l'arrivée, à la même hauteur ; un appareil aérien
-  garde sa dérive en route.
+- **De la présence au déplacement et retour** : une seule voix par unité passe de l'un à
+  l'autre. À l'arrêt, elle a exactement le volume et la hauteur de la présence, quels que
+  soient la distance et les réglages du joueur : deux voix qui se relaieraient en fondu
+  laisseraient un creux. Un appareil aérien garde sa dérive en route.
+- **Le remous des navires** (`washAt`) : en ralentissant, le son se creuse, puis l'eau
+  poussée enfle une dernière fois, sur place, et retombe. Moins fort après un trajet
+  d'une case, où le navire n'a pas pris sa vitesse. Réglages : `SHIP_WASH`.
 - **De plus loin qu'une présence** : huit cases, pour l'entendre venir.
 - **Une unité encore en route qui repart** (après une interruption) finit d'abord son
   chemin, de là où elle en est.

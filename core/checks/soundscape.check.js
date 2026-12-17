@@ -6,7 +6,7 @@
 // (`node tools/run-checks.js soundscape`).
 
 import { presencesAround, audibleUnits } from "../../view/presences.js";
-import { moveTiming, motionAt, pathLength, pointOnPath, engineAt } from "../../view/movements.js";
+import { moveTiming, motionAt, washAt, pathLength, pointOnPath, makeMovements } from "../../view/movements.js";
 import { depthFilters, makeEar } from "../../view/spatial.js";
 import { driftAt, unitRate } from "../../view/unit-sounds.js";
 import { SOUNDS } from "../../config/sounds.js";
@@ -165,13 +165,54 @@ export default function checkSoundscape(run) {
     run.same("après la fin, toujours à l'arrivée", { progress: 1, regime: 0 }, motionAt(long, 5000));
   });
 
-  run.section("le trajet et le moteur", () => {
+  run.section("le trajet", () => {
     const path = [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 3 }];
     run.same("sa longueur en cases", 3, pathLength(path));
     run.same("un point en chemin, et ce qui reste devant", { point: { x: 2, y: 1.5 }, ahead: path.slice(2) }, pointOnPath(path, 1.5));
     run.same("au bout", { point: path[3], ahead: [] }, pointOnPath(path, 3));
-    const profile = { restRate: 1, cruiseRate: 1.3, restLevel: 0.5 };
-    run.same("à l'arrêt : le ralenti", { level: 0.5, bend: 1 }, engineAt(0, profile));
-    run.same("à pleine vitesse", { level: 1, bend: 1.3 }, engineAt(1, profile));
+  });
+
+  run.section("le remous", () => {
+    const wash = { peak: 0.8, leadMs: 300, riseMs: 500, fallMs: 1000 };
+    const at = (ms) => Math.round(washAt(wash, ms) * 1000) / 1000;
+    run.same("rien avant, au plus fort après l'arrivée, puis rien", [0, 0, 0.8, 0, 0], [-1000, -300, 200, 1200, 5000].map(at));
+    run.same("déjà là à l'arrivée", true, at(0) > 0.3 && at(0) < 0.8);
+    run.same("sans réglage, aucun", 0, washAt(undefined, 200));
+  });
+
+  run.section("de la présence au déplacement, et retour", () => {
+    const volumes = { volume: 0.4, restVolume: 0.3 };
+    // Toutes les frames d'un trajet de trois cases vers l'est, entendues
+    // depuis `ear`.
+    const travel = (type, ear) => {
+      const movements = makeMovements({ content: CONTENT });
+      movements.start({ id: 1, type }, [0, 1, 2, 3].map((x) => ({ x, y: 0 })));
+      const frames = [];
+      for (let timeMs = 0; timeMs < 10000; timeMs += 5) {
+        const [voice] = movements.step(5, { ear, timeMs, ...volumes });
+        if (!voice) break;
+        frames.push({ ...voice, moving: movements.isMoving(1) });
+      }
+      return frames;
+    };
+    const presenceGain = (type, x, ear) => {
+      const [voice] = presencesAround(audibleUnits([{ id: 1, type, x, y: 0 }], CONTENT), ear);
+      return (voice?.level ?? 0) * volumes.restVolume;
+    };
+    const near = (a, b) => Math.abs(a - b) < 0.005;
+    for (const [where, ear] of [["sur l'arrivée", { x: 3, y: 0 }], ["à une case", { x: 3, y: 1 }], ["au loin", { x: 3, y: 4 }]]) {
+      const frames = travel("scout", ear);
+      run.same(`${where} : part du volume de sa présence`, true, near(frames[0].gain, presenceGain("scout", 0, ear)));
+      run.same(`${where} : y revient`, true, near(frames.at(-1).gain, presenceGain("scout", 3, ear)));
+      run.same(`${where} : sans saut`, true, frames.slice(1).every(({ gain }, i) => Math.abs(gain - frames[i].gain) < 0.01));
+    }
+    const ship = travel("corvette", { x: 3, y: 0 });
+    const arrival = ship.findIndex(({ moving }) => !moving);
+    const top = (frames) => Math.max(...frames.map(({ gain }) => gain));
+    const hollow = Math.min(...ship.slice(arrival - 100, arrival + 20).map(({ gain }) => gain));
+    run.same("un navire part du silence et y retourne", true, ship[0].gain < 0.01 && ship.at(-1).gain < 0.01);
+    run.same("arrivé, son remous s'entend encore", true, arrival > 0 && ship.length - arrival > 200);
+    run.same("le son se creuse, puis remonte", true, hollow > 0 && top(ship.slice(arrival)) > hollow * 1.3);
+    run.same("le remous reste sous la pleine vitesse", true, top(ship.slice(arrival)) < top(ship));
   });
 }

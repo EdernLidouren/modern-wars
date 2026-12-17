@@ -3,6 +3,15 @@
 // de code", réglages hors du code). Les volumes s'appliquent par-dessus ceux
 // que le joueur a choisis (Options > Audio).
 
+// LE REMOUS d'un navire qui s'arrête : l'eau qu'il a poussée enfle une dernière
+// fois, puis retombe (view/movements.js/washAt).
+//   peak   : sa force, 1 pour autant d'eau qu'à pleine vitesse ;
+//   leadMs : de combien il commence avant l'arrivée, pendant que le navire
+//            ralentit. Plus court, le creux avant le remous est plus profond ;
+//   riseMs : le temps d'enfler ;
+//   fallMs : le temps de retomber.
+const SHIP_WASH = { peak: 0.8, leadMs: 350, riseMs: 600, fallMs: 1000 };
+
 export const SOUNDS = {
   // Les icônes sonores de la case du curseur (view/cell-icons.js).
   icons: {
@@ -96,19 +105,21 @@ export const SOUNDS = {
     //   restRate   : sa hauteur à l'arrêt, au départ et à l'arrivée (1 : celle
     //                de sa présence, qu'il quitte et qu'il retrouve) ;
     //   cruiseRate : sa hauteur à pleine vitesse ;
-    //   restLevel  : son volume à l'arrêt, par rapport à la pleine vitesse.
-    //                0.75 rejoint la présence sans creux, aux volumes par
-    //                défaut (30 contre 40, config/preferences.js).
-    // Toute locomotion dont un type a une boucle de déplacement a sa ligne.
+    //   fullMoveMs, rampMs : son allure à lui, à la place de celle ci-dessus ;
+    //   wash       : le remous à l'arrivée, voir plus bas.
+    // Son volume à l'arrêt ne se règle pas : c'est celui de sa présence, ou le
+    // silence. Toute locomotion dont un type a une boucle de déplacement a sa
+    // ligne.
     profiles: {
-      vehicle: { restRate: 1, cruiseRate: 1.35, restLevel: 0.75 },
-      tank: { restRate: 1, cruiseRate: 1.25, restLevel: 0.75 },
+      vehicle: { restRate: 1, cruiseRate: 1.35 },
+      tank: { restRate: 1, cruiseRate: 1.25 },
       // Un rotor ou un réacteur change à peine de régime.
-      helicopter: { restRate: 1, cruiseRate: 1.06, restLevel: 0.75 },
-      plane: { restRate: 1, cruiseRate: 1.12, restLevel: 0.75 },
-      // Pas de présence à quitter : un navire sort du silence et y retourne.
-      ship: { restRate: 0.85, cruiseRate: 1.05, restLevel: 0 },
-      submarine: { restRate: 0.85, cruiseRate: 1.05, restLevel: 0 },
+      helicopter: { restRate: 1, cruiseRate: 1.06 },
+      plane: { restRate: 1, cruiseRate: 1.12 },
+      // Un navire est lourd : il met du temps à partir, à traverser, à
+      // s'arrêter.
+      ship: { restRate: 0.85, cruiseRate: 1.05, fullMoveMs: 2600, rampMs: 700, wash: SHIP_WASH },
+      submarine: { restRate: 0.85, cruiseRate: 1.05, fullMoveMs: 2600, rampMs: 700, wash: SHIP_WASH },
     },
   },
   // Les boucles de chaque type d'unité, deux usages indépendants :

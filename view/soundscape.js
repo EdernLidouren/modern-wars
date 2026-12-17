@@ -6,14 +6,16 @@
 // Ne plante jamais : sans son, le jeu reste jouable.
 
 import { visibleUnits } from "../core/visibility.js";
+import { SOUNDS } from "../config/sounds.js";
+import { movementsVolumeFactor, presencesVolumeFactor } from "./audio-volumes.js";
 import { makeEar } from "./spatial.js";
-import { preloadUnitLoops } from "./unit-sounds.js";
-import { makePresences, audibleUnits } from "./presences.js";
+import { makeUnitVoices, preloadUnitLoops, hasUnitLoop } from "./unit-sounds.js";
+import { presencesAround, audibleUnits } from "./presences.js";
 import { makeMovements } from "./movements.js";
 
 export function makeSoundscape({ content }) {
   const ear = makeEar();
-  const presences = makePresences();
+  const voices = makeUnitVoices();
   const movements = makeMovements({ content });
   // Muet jusqu'à ce que l'écran le réveille (wake).
   let asleep = true;
@@ -49,15 +51,22 @@ export function makeSoundscape({ content }) {
         timeMs += deltaMs;
         follow(state);
         const place = ear.follow(deltaMs, cursor);
-        movements.step(deltaMs, { ear: place, timeMs });
+        const restVolume = presencesVolumeFactor();
+        const moving = movements.step(deltaMs, { ear: place, timeMs, volume: movementsVolumeFactor(), restVolume });
         // Une unité en route ne s'entend pas encore à son arrivée.
-        presences.step(deltaMs, { units: followed.units.filter(({ id }) => !movements.isMoving(id)), ear: place, timeMs });
+        const still = restVolume > 0 ? followed.units.filter(({ id }) => !movements.isMoving(id)) : [];
+        const present = presencesAround(still, place, timeMs).map(({ level, ...voice }) => ({ ...voice, gain: level * restVolume }));
+        voices.step(deltaMs, [...moving, ...present]);
       });
     },
 
-    // Une unité vient de se déplacer : voir view/movements.js/start.
+    // Une unité vient de se déplacer : voir view/movements.js/start. Sans
+    // boucle de déplacement, ou les déplacements coupés, rien : sa présence
+    // est aussitôt à l'arrivée.
     move(unit, cells, options) {
-      attempt(() => movements.start(unit, cells, options));
+      attempt(() => {
+        if (movementsVolumeFactor() > 0 && hasUnitLoop(SOUNDS.units[unit.type]?.move)) movements.start(unit, cells, options);
+      });
     },
 
     // Le joueur à qui est le tour est au clavier : tout peut sonner.
@@ -69,8 +78,8 @@ export function makeSoundscape({ content }) {
     silence() {
       asleep = true;
       ear.reset();
-      presences.stop();
       movements.stop();
+      voices.stop();
     },
   };
 }
