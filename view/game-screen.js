@@ -85,7 +85,7 @@ import { makeScanner } from "./scanner.js";
 import { makeHeadingMenuScreen } from "./heading-menu.js";
 import { playMenuSound } from "./menu-sounds.js";
 import { makeCellIcons } from "./cell-icons.js";
-import { makePresences } from "./presences.js";
+import { makeSoundscape } from "./soundscape.js";
 import { openConfirmation } from "./menus/confirmation.js";
 import { playComputerTurns, aiJournal } from "../ai/index.js";
 import { isDebugEnabled } from "../config/debug.js";
@@ -272,10 +272,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   let enterCount = 0;
   // Les icônes sonores de la case du curseur (view/cell-icons.js).
   const cellIcons = makeCellIcons({ content });
-  // Les présences : les boucles des unités autour du curseur
-  // (view/presences.js). Elles suivent l'état et le curseur d'elles-mêmes, à
-  // chaque frame (animateSound) : aucun geste n'a à les prévenir.
-  const presences = makePresences({ content });
+  // Ce qui sonne autour du curseur (view/soundscape.js) : les présences des
+  // unités suivent l'état et le curseur d'elles-mêmes, à chaque frame
+  // (animateSound) ; seul un geste qui DÉPLACE une unité lui dit son trajet
+  // (soundscape.move), après avoir posé l'état.
+  const soundscape = makeSoundscape({ content });
   // Le scanner (view/scanner.js) : il repère, puis pose le curseur comme une
   // flèche le ferait.
   // La géographie (view/geography.js) : l'analyse de la carte, en cache, mise
@@ -739,6 +740,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     commit(result.state);
     playMenuSound("select");
     const transport = unitById(result.state, transportId);
+    soundscape.move(unit, [unit, transport], { boards: true });
     ui.cursor = { x: transport.x, y: transport.y };
     notice = t("game.embark.done", { unit: unitName(unit), transport: unitName(transport) });
   }
@@ -1468,6 +1470,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
   // l'unité s'est arrêtée et pourquoi.
   function performMove(state, cell) {
     const { unitId } = ui.target;
+    const unit = unitById(state, unitId);
     ui.target = null;
     const result = moveUnit(state, content, unitId, cell.x, cell.y);
     if (result.status !== "ok") {
@@ -1477,6 +1480,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     }
     commit(result.state);
     playMenuSound(STOP_SOUNDS[result.stop]);
+    soundscape.move(unit, [unit, ...result.path]);
     // Pas d'annulation (doc/rules.md). Une fois arrivée, l'écran revient en
     // exploration, le curseur sur elle : ce qui s'est passé, puis sa case.
     // Entrée sur elle rouvre le menu de ce qui lui reste à faire : après une
@@ -1524,6 +1528,8 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     }
     commit(result.state);
     playMenuSound(result.launched ? STOP_SOUNDS[result.stop] : "refusal");
+    // Du transport à sa case ; restée à bord, l'unité n'a pas de trajet.
+    if (result.launched) soundscape.move(carried, [unitById(state, transportId), ...result.path]);
     const where = result.launched ? unitById(result.state, cargoId) : unitById(result.state, transportId);
     ui.cursor = { x: where.x, y: where.y };
     const report = moveReport(result, cargoId, t("game.launch.done", { unit: unitName(carried) }));
@@ -1827,6 +1833,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     };
     const flushed = result.revealed.map((id) => t("game.revealed", { unit: unitHere(id) }));
     playMenuSound(result.unloaded ? "select" : "refusal");
+    if (result.unloaded) soundscape.move(carried, [transport, cell]);
     const parts = result.unloaded
       ? [t("game.unload.done", { unit: unitName(carried), coordinate: coordinateOf(result.state, cell.x, cell.y) }), ...flushed]
       : [...flushed, t("game.unload.failed")];
@@ -1972,9 +1979,9 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
       notice: intro,
       entries: [{ label: "game.handover.start", onActivate: () => popScreen() }],
     };
-    // Sous un menu les présences continuent, mais pas sous celui-ci : elles
-    // diraient au joueur suivant ce qui entourait le curseur du précédent.
-    presences.silence();
+    // Sous un menu la carte continue de sonner, mais pas sous celui-ci : elle
+    // dirait au joueur suivant ce qui entourait le curseur du précédent.
+    soundscape.silence();
     pushScreen(makeMenuScreen(menu, t));
   }
 
@@ -2084,7 +2091,7 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
         openHandover(state, intro);
         return;
       }
-      presences.wake();
+      soundscape.wake();
       // Un tour qui commence, avec de quoi lire : l'historique s'ouvre, précédé
       // de ce que l'écran aurait dit avant la case.
       if (historyPending) {
@@ -2115,11 +2122,11 @@ export function makeGameScreen({ content, getSession, setSession, openPause, end
     // session : une partie importée sous un menu attend que l'écran l'ait
     // prise en charge, et placé son curseur.
     animateSound(deltaMs) {
-      presences.onFrame(deltaMs, ui.game, ui.cursor);
+      soundscape.onFrame(deltaMs, ui.game, ui.cursor);
     },
 
     onExit() {
-      presences.close();
+      soundscape.silence();
     },
 
     onKeyDown(event) {

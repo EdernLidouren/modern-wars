@@ -15,13 +15,9 @@ export const SOUNDS = {
     // plus étouffé, jamais sous 300).
     fog: { volume: 0.6, lowpassHz: 700 },
   },
-  // Les présences : les boucles des unités autour du curseur
-  // (view/presences.js).
-  presences: {
-    // Le volume selon la distance en cases (0 : la case du curseur), comptée
-    // comme un déplacement ; entre deux, il se fond de l'un à l'autre. Sa
-    // longueur EST la portée : une case plus loin, silence.
-    levels: [1, 0.5, 0.25],
+  // L'ESPACE : comment on entend ce qui sonne sur la carte, présences et
+  // déplacements, d'après sa place autour du curseur (view/spatial.js).
+  space: {
     // Le décalage à gauche ou à droite par colonne d'écart (1 : tout d'un
     // côté).
     panPerColumn: 0.45,
@@ -36,9 +32,25 @@ export const SOUNDS = {
     // Au nord, devant soi, au loin : aminci, sans ses graves (passe-haut ;
     // plus haut, plus mince).
     northHighpassHz: [20, 120, 180],
-    // Combien de voix au plus, les plus fortes d'abord. 13 cases sont à
-    // portée : à 12, presque jamais de limite. À baisser si c'est confus.
-    maxVoices: 12,
+    // L'ÉCOUTE GLISSE vers le curseur au lieu d'y sauter : le temps de
+    // rejoindre sa case (à 95 %), en ms. Plus court, plus nerveux ; plus long,
+    // plus coulé, mais à la traîne quand les flèches s'enchaînent vite.
+    glideMs: 220,
+    // Le plus long trajet qui glisse, en cases : une flèche (1) et un saut de
+    // Ctrl+flèche (5, config/interface.js/cursorJump). Au-delà (Tab vers une
+    // unité lointaine), traverser la carte en un éclair n'apprendrait rien :
+    // l'écoute se pose directement à l'arrivée.
+    maxGlideCells: 5,
+    // Le temps d'un changement que rien ne fait glisser (une unité détruite,
+    // repérée, une écoute posée ailleurs), du silence au plein volume, en ms :
+    // juste de quoi ne pas claquer.
+    fadeMs: 80,
+    // Le fondu quand tout doit se taire (fin de partie, écran de passage).
+    fadeOutMs: 80,
+  },
+  // Ce qui vaut pour la boucle d'une unité, à l'arrêt comme en route
+  // (view/unit-sounds.js).
+  loops: {
     // L'écart de vitesse (donc de hauteur) entre les unités au même son, 0.04
     // pour 4 % de part et d'autre : deux copies identiques jouées ensemble ne
     // feraient qu'un seul son, plus fort.
@@ -57,29 +69,55 @@ export const SOUNDS = {
       // Un hélicoptère en vol stationnaire flotte à peine.
       helicopter: { radius: 0.15, turnMs: 5000, pitch: 0.01 },
     },
-    // L'ÉCOUTE GLISSE vers le curseur au lieu d'y sauter : le temps de
-    // rejoindre sa case (à 95 %), en ms. Plus court, plus nerveux ; plus long,
-    // plus coulé, mais à la traîne quand les flèches s'enchaînent vite.
-    glideMs: 220,
-    // Le plus long trajet qui glisse, en cases : une flèche (1) et un saut de
-    // Ctrl+flèche (5, config/interface.js/cursorJump). Au-delà (Tab vers une
-    // unité lointaine), traverser la carte en un éclair n'apprendrait rien :
-    // l'écoute se pose directement à l'arrivée.
-    maxGlideCells: 5,
-    // Le temps d'un changement que rien ne fait glisser (une unité détruite,
-    // repérée, une écoute posée ailleurs), du silence au plein volume, en ms :
-    // juste de quoi ne pas claquer.
-    fadeMs: 80,
-    // Le fondu quand tout doit se taire (fin de partie, écran de passage).
-    fadeOutMs: 80,
+  },
+  // Les présences : les boucles des unités autour du curseur
+  // (view/presences.js).
+  presences: {
+    // Le volume selon la distance en cases (0 : la case du curseur), comptée
+    // comme un déplacement ; entre deux, il se fond de l'un à l'autre. Sa
+    // longueur EST la portée : une case plus loin, silence.
+    levels: [1, 0.5, 0.25],
+    // Combien de voix au plus, les plus fortes d'abord. 13 cases sont à
+    // portée : à 12, presque jamais de limite. À baisser si c'est confus.
+    maxVoices: 12,
+  },
+  // Les déplacements : l'animation d'une unité en route (view/movements.js).
+  movements: {
+    // Le volume selon la distance, comme celui des présences, mais de plus
+    // loin : un déplacement traverse la carte, on doit l'entendre venir.
+    levels: [1, 0.8, 0.62, 0.48, 0.36, 0.26, 0.17, 0.09],
+    // Le temps d'un déplacement COMPLET, en ms, hors rampes, le même pour
+    // toutes : une unité à 9 points file (155 ms par case), une unité à 4 se
+    // traîne (350).
+    fullMoveMs: 1400,
+    // Le temps d'atteindre la pleine vitesse, et celui de s'arrêter, en ms.
+    rampMs: 400,
+    // Ce que la vitesse fait du moteur, par locomotion :
+    //   restRate   : sa hauteur à l'arrêt, au départ et à l'arrivée (1 : celle
+    //                de sa présence, qu'il quitte et qu'il retrouve) ;
+    //   cruiseRate : sa hauteur à pleine vitesse ;
+    //   restLevel  : son volume à l'arrêt, par rapport à la pleine vitesse.
+    //                0.75 rejoint la présence sans creux, aux volumes par
+    //                défaut (30 contre 40, config/preferences.js).
+    // Toute locomotion dont un type a une boucle de déplacement a sa ligne.
+    profiles: {
+      vehicle: { restRate: 1, cruiseRate: 1.35, restLevel: 0.75 },
+      tank: { restRate: 1, cruiseRate: 1.25, restLevel: 0.75 },
+      // Un rotor ou un réacteur change à peine de régime.
+      helicopter: { restRate: 1, cruiseRate: 1.06, restLevel: 0.75 },
+      plane: { restRate: 1, cruiseRate: 1.12, restLevel: 0.75 },
+      // Pas de présence à quitter : un navire sort du silence et y retourne.
+      ship: { restRate: 0.85, cruiseRate: 1.05, restLevel: 0 },
+      submarine: { restRate: 0.85, cruiseRate: 1.05, restLevel: 0 },
+    },
   },
   // Les boucles de chaque type d'unité, deux usages indépendants :
   //   presence : ce qu'on entend quand l'unité est près du curseur ;
-  //   move     : ce qu'on entend quand elle se déplace (pas encore joué).
+  //   move     : ce qu'on entend quand elle se déplace.
   // La valeur est un nom de fichier sans son numéro, dans
   // assets/sounds/units/loops/ ; plusieurs types peuvent partager le même.
   // Un usage absent est un silence VOULU. Chaque type du jeu a sa ligne, même
-  // vide (core/checks/presences.check.js) : un oubli ne se tait pas en
+  // vide (core/checks/soundscape.check.js) : un oubli ne se tait pas en
   // silence. Un fichier absent ne gêne pas le jeu (tools/missing-sounds.js).
   units: {
     infantry: {},

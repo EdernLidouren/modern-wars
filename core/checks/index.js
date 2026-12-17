@@ -18,7 +18,7 @@
 // (./<domaine>.check.js — le contenu du jeu, "content", l'état de partie et les cartes, "game", les
 // déplacements et la vue de faction, "movement", la vision et le brouillard, "visibility", la furtivité, "stealth", les fusées éclairantes, "flares", les matériaux et le déploiement, "deploy", le déplacement case par case, "interruption", le transport, "transport", les bonus, "bonuses", le calcul du combat,
 // "combat", l'attaque des zones, "siege", le relevé de la carte, "survey", les menaces, "threats", les régions d'accès, "regions", les itinéraires, "routes", les groupes d'unités, "groups", les passages, "passages", la vue d'ensemble et les secteurs, "overview", la configuration d'une partie, "setup", les gestes du tour, "turn", la capture et la défaite, "capture", le recrutement, "recruit", l'historique, "history", le début de tour, "upkeep") ;
-// le contenu des textes ("i18n-content") ; les boucles des unités autour du curseur ("presences") ; l'IA, "ai" (ai/checks/) ; les
+// le contenu des textes ("i18n-content") ; ce qui sonne sur la carte ("soundscape") ; l'IA, "ai" (ai/checks/) ; les
 // mécanismes portables de lib/ (lib/checks/).
 //
 // Ajouter un domaine : un fichier <domaine>.check.js qui exporte par défaut
@@ -30,7 +30,7 @@
 
 import { runCheckSuites } from "../../lib/check.js";
 import checkI18nContent from "./i18n-content.check.js";
-import checkPresences from "./presences.check.js";
+import checkSoundscape from "./soundscape.check.js";
 import checkContent from "./content.check.js";
 import checkGame from "./game.check.js";
 import checkMovement from "./movement.check.js";
@@ -98,7 +98,7 @@ const SUITES = [
   { name: "history", check: checkHistory },
   { name: "upkeep", check: checkUpkeep },
   { name: "i18n-content", check: checkI18nContent },
-  { name: "presences", check: checkPresences },
+  { name: "soundscape", check: checkSoundscape },
   { name: "i18n", check: checkI18n },
   { name: "input", check: checkInput },
   { name: "menu", check: checkMenu },

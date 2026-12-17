@@ -39,9 +39,10 @@ export function createAudioMenu() {
     // son (view/audio-volumes.js), rien à rafraîchir.
     volumeSlider("effectsVolume", "audio.effects_volume"),
     volumeSlider("iconsVolume", "audio.icons_volume"),
-    // Des boucles, peut-être en train de jouer sous ce menu : le réglage
-    // s'entend aussitôt.
-    volumeSlider("presencesVolume", "audio.presences_volume", () => applyVolumePreferences()),
+    // Des boucles, peut-être en train de jouer sous ce menu : elles relisent
+    // la préférence à chaque frame, le réglage s'entend aussitôt.
+    volumeSlider("presencesVolume", "audio.presences_volume"),
+    volumeSlider("movementsVolume", "audio.movements_volume"),
     volumeSlider("interfaceVolume", "audio.interface_volume"),
   ];
 

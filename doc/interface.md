@@ -655,7 +655,8 @@ pour la case d'un débarquement.
   de départ, « sur place » ; toute autre case, « hors de portée », avec le son de
   refus.
 - **Entrée** sur une case accessible : l'unité s'y rend, et l'écran revient en
-  exploration, le curseur sur elle : l'arrivée, puis sa case (« Arrivée en D - 2. Tank
+  exploration, le curseur sur elle (le bruit de son trajet suit, sans faire attendre :
+  `doc/audio.md`/"Les déplacements") : l'arrivée, puis sa case (« Arrivée en D - 2. Tank
   léger rouge 1 en D - 2, route, déplacement fait »). Aucun menu ne s'ouvre : Entrée sur
   elle ouvre celui de ce qui lui reste. Pas d'annulation (`doc/rules.md`). Si elle s'y
   dissimule, sa case le dit (« …, forêt, furtivité, déplacement fait »). Ce qui arrive

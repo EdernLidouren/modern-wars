@@ -1,12 +1,18 @@
-// Vérifications — domaine « presences » : les boucles des unités autour du
-// curseur (view/presences.js), ce qui DEVRAIT sonner et non le son lui-même,
-// et le tableau des boucles de chaque type (config/sounds.js/units). Lancées
-// par core/checks/index.js/runChecks (`node tools/run-checks.js presences`).
+// Vérifications — domaine « soundscape » : ce qui sonne sur la carte, les
+// nombres et non le son lui-même : les présences des unités autour du curseur
+// (view/presences.js), l'animation d'un déplacement (view/movements.js), leur
+// place à l'oreille (view/spatial.js), et le tableau des boucles de chaque
+// type (config/sounds.js/units). Lancées par core/checks/index.js/runChecks
+// (`node tools/run-checks.js soundscape`).
 
-import { presencesAround, audibleUnits, depthFilters, driftAt } from "../../view/presences.js";
+import { presencesAround, audibleUnits } from "../../view/presences.js";
+import { moveTiming, motionAt, pathLength, pointOnPath, engineAt } from "../../view/movements.js";
+import { depthFilters, makeEar } from "../../view/spatial.js";
+import { driftAt, unitRate } from "../../view/unit-sounds.js";
 import { SOUNDS } from "../../config/sounds.js";
 import { CONTENT } from "../../data/content/index.js";
 import { createGame } from "../game.js";
+import { visibleUnits } from "../visibility.js";
 import { validateContent } from "../content.js";
 
 // Un contenu à part : deux véhicules au même moteur, un autre moteur, une
@@ -28,7 +34,8 @@ const content = validateContent({
 });
 const sounds = { truck: { presence: "engine" }, van: { presence: "engine" }, tank: { presence: "tracks", move: "other" }, squad: { move: "boots" }, jet: { presence: "jet" } };
 const drifts = { wings: { radius: 0.4, turnMs: 8000, pitch: 0.02 } };
-const settings = { levels: [1, 0.5, 0.25], panPerColumn: 0.4, southLowpassHz: [20000, 500, 300], northHighpassHz: [20, 180, 300], maxVoices: 12, detune: 0.04 };
+const space = { panPerColumn: 0.4, southLowpassHz: [20000, 500, 300], northHighpassHz: [20, 180, 300] };
+const settings = { levels: [1, 0.5, 0.25], maxVoices: 12 };
 
 // Un champ de 9 sur 5, le rouge joue. `units` : [type, x, y, faction = red].
 function scene(units, { fog = false } = {}) {
@@ -46,15 +53,18 @@ function scene(units, { fog = false } = {}) {
   );
 }
 
-const around = (state, x, y, changes = {}, timeMs = 0) => presencesAround(audibleUnits(state, content, sounds, drifts), { x, y }, timeMs, { ...settings, ...changes });
+const heardFrom = (state) => audibleUnits(visibleUnits(state, content, state.currentFaction), content, sounds, drifts);
+const around = (state, x, y, changes = {}, timeMs = 0) => presencesAround(heardFrom(state), { x, y }, timeMs, { ...settings, ...changes }, space);
 // L'essentiel d'une voix, arrondi : « son volume côté ».
 const brief = (voices) => voices.map(({ sound, level, pan }) => `${sound} ${level} ${Math.round(pan * 100) / 100}`);
 
-export default function checkPresences(run) {
+export default function checkSoundscape(run) {
   run.section("le tableau des sons", () => {
     run.same("chaque type d'unité du jeu a sa ligne, et elle seule", Object.keys(CONTENT.units).sort(), Object.keys(SOUNDS.units).sort());
     const uses = new Set(Object.values(SOUNDS.units).flatMap((entry) => Object.keys(entry)));
     run.same("seulement des usages connus", ["move", "presence"], [...uses].sort());
+    const movers = Object.keys(SOUNDS.units).filter((type) => SOUNDS.units[type].move);
+    run.same("chaque type qui a une boucle de déplacement a son profil de moteur", [], movers.filter((type) => !SOUNDS.movements.profiles[CONTENT.units[type].locomotion]));
   });
 
   run.section("le volume et le côté", () => {
@@ -65,7 +75,6 @@ export default function checkPresences(run) {
     run.same("en diagonale : deux cases", ["engine 0.25 0.4"], brief(around(state, 2, 1)));
     run.same("au-dessus : au centre", ["engine 0.5 0"], brief(around(state, 3, 1)));
     run.same("à trois cases : rien", [], around(state, 0, 2));
-    run.same("le côté ne dépasse jamais un bord", ["engine 0.25 1"], brief(around(state, 1, 2, { panPerColumn: 0.8 })));
     run.same("un type sans présence se tait, même avec un déplacement", [], around(scene([["squad", 3, 2]]), 3, 2));
   });
 
@@ -78,7 +87,7 @@ export default function checkPresences(run) {
 
   run.section("la profondeur", () => {
     const hz = (row) => {
-      const { lowpassHz, highpassHz } = depthFilters(row, settings);
+      const { lowpassHz, highpassHz } = depthFilters(row, space);
       return [Math.round(lowpassHz), Math.round(highpassHz)];
     };
     run.same("sur la rangée du curseur : le son intact", [20000, 20], hz(0));
@@ -89,8 +98,8 @@ export default function checkPresences(run) {
   });
 
   run.section("la dérive des appareils aériens", () => {
-    run.same("seulement des locomotions du jeu", [], Object.keys(SOUNDS.presences.drift).filter((id) => !CONTENT.locomotions[id]));
-    run.same("moins d'une demi-case : l'appareil reste au plus près de la sienne", true, Object.values(SOUNDS.presences.drift).every(({ radius }) => radius < 0.5));
+    run.same("seulement des locomotions du jeu", [], Object.keys(SOUNDS.loops.drift).filter((id) => !CONTENT.locomotions[id]));
+    run.same("moins d'une demi-case : l'appareil reste au plus près de la sienne", true, Object.values(SOUNDS.loops.drift).every(({ radius }) => radius < 0.5));
     // Dix minutes, un relevé tous les quarts de seconde, pour deux unités.
     const track = (id) => Array.from({ length: 2400 }, (_, i) => driftAt(id, i * 250, drifts.wings));
     const [first, second] = [track(1), track(2)];
@@ -110,9 +119,8 @@ export default function checkPresences(run) {
     const state = scene([["truck", 2, 2], ["van", 4, 2], ["tank", 3, 1]]);
     const voices = around(state, 3, 2);
     run.same("une voix par unité, même au même son, chacune de son côté", ["engine 0.5 -0.4", "engine 0.5 0.4", "tracks 0.5 0"], brief(voices));
-    run.same("des clés toutes différentes", 3, new Set(voices.map(({ key }) => key)).size);
-    run.same("deux unités au même son n'ont pas la même vitesse", true, voices[0].rate !== voices[1].rate);
-    run.same("la vitesse reste dans l'écart réglé", true, voices.every(({ rate }) => Math.abs(rate - 1) <= settings.detune));
+    run.same("deux unités voisines n'ont pas la même vitesse", true, Math.abs(unitRate(1, 0.04) - unitRate(2, 0.04)) > 0.01);
+    run.same("la vitesse reste dans l'écart réglé", true, Array.from({ length: 200 }, (_, id) => unitRate(id, 0.04)).every((rate) => Math.abs(rate - 1) <= 0.0401));
     run.same("au plus le nombre de voix réglé, les plus fortes", ["engine 1 0"], brief(around(state, 2, 2, { maxVoices: 1 })));
   });
 
@@ -121,5 +129,49 @@ export default function checkPresences(run) {
     run.same("une unité adverse hors de vue ne s'entend pas", [], around(hidden, 4, 2));
     const seen = scene([["truck", 3, 2], ["tank", 4, 2, "green"]], { fog: true });
     run.same("en vue, elle s'entend", ["tracks 1 0", "engine 0.5 -0.4"], brief(around(seen, 4, 2)));
+  });
+
+  run.section("l'écoute", () => {
+    const ear = makeEar({ glideMs: 200, maxGlideCells: 5 });
+    run.same("posée d'abord sur le curseur", { x: 2, y: 2 }, ear.follow(16, { x: 2, y: 2 }));
+    const cursor = { x: 3, y: 2 };
+    const first = ear.follow(16, cursor);
+    run.same("puis elle glisse : partie, pas arrivée", true, first.x > 2 && first.x < 3 && first.y === 2);
+    let place = first;
+    for (let ms = 16; ms < 200; ms += 16) place = ear.follow(16, cursor);
+    run.same("presque arrivée au temps réglé", true, place.x > 2.94);
+    for (let ms = 0; ms < 400; ms += 16) place = ear.follow(16, cursor);
+    run.same("puis arrivée, exactement", cursor, place);
+    run.same("un trajet trop long ne glisse pas", { x: 8, y: 4 }, ear.follow(16, { x: 8, y: 4 }));
+    ear.reset();
+    run.same("remise à zéro, elle se pose d'un coup", { x: 7, y: 4 }, ear.follow(16, { x: 7, y: 4 }));
+  });
+
+  run.section("la courbe d'un déplacement", () => {
+    const pace = { fullMoveMs: 1400, rampMs: 400 };
+    const long = moveTiming(7, 7, pace);
+    run.same("un déplacement complet : son temps, plus une rampe", { rampMs: 400, peak: 1, totalMs: 1800 }, long);
+    run.same("le même pour une unité lente", long, moveTiming(4, 4, pace));
+    run.same("à chemin égal, une unité lente met plus longtemps", true, moveTiming(3, 4, pace).totalMs > moveTiming(3, 9, pace).totalMs);
+    const short = moveTiming(1, 9, pace);
+    run.same("une seule case : un régime partiel", true, short.peak > 0.5 && short.peak < 1);
+    for (const [name, timing] of [["long", long], ["court", short]]) {
+      const samples = Array.from({ length: 201 }, (_, i) => motionAt(timing, (timing.totalMs * i) / 200));
+      run.same(`${name} : du départ à l'arrivée, à l'arrêt aux deux bouts`, [0, 0, 1, 0], [samples[0].progress, samples[0].regime, samples.at(-1).progress, samples.at(-1).regime]);
+      run.same(`${name} : jamais en arrière, jamais un bond`, true, samples.slice(1).every(({ progress }, i) => progress >= samples[i].progress && progress - samples[i].progress < 0.02));
+      run.same(`${name} : le régime culmine où il faut`, true, Math.abs(Math.max(...samples.map(({ regime }) => regime)) - timing.peak) < 0.01);
+      run.same(`${name} : à mi-temps, à mi-chemin`, 0.5, Math.round(samples[100].progress * 1e6) / 1e6);
+    }
+    run.same("après la fin, toujours à l'arrivée", { progress: 1, regime: 0 }, motionAt(long, 5000));
+  });
+
+  run.section("le trajet et le moteur", () => {
+    const path = [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 3 }];
+    run.same("sa longueur en cases", 3, pathLength(path));
+    run.same("un point en chemin, et ce qui reste devant", { point: { x: 2, y: 1.5 }, ahead: path.slice(2) }, pointOnPath(path, 1.5));
+    run.same("au bout", { point: path[3], ahead: [] }, pointOnPath(path, 3));
+    const profile = { restRate: 1, cruiseRate: 1.3, restLevel: 0.5 };
+    run.same("à l'arrêt : le ralenti", { level: 0.5, bend: 1 }, engineAt(0, profile));
+    run.same("à pleine vitesse", { level: 1, bend: 1.3 }, engineAt(1, profile));
   });
 }

@@ -1,6 +1,6 @@
 // LES SONS QUI MANQUENT, au terminal avec Node : ce que le jeu chercherait
 // sans le trouver. Un RAPPORT, jamais un échec : le jeu tourne avec des sons
-// en moins, ils se taisent (view/cell-icons.js, view/presences.js), et c'est justement pourquoi
+// en moins, ils se taisent (view/cell-icons.js, view/unit-sounds.js), et c'est justement pourquoi
 // il faut un endroit où le lire.
 //
 //   node tools/missing-sounds.js
@@ -23,7 +23,7 @@ import { installFileFetch } from "./node-fetch.js";
 installFileFetch();
 // Les clés d'icône, là où le jeu les compose : jamais recopiées ici.
 const { unitIconKey, zoneIconKey } = await import("../view/cell-icons.js");
-const { unitLoopKey } = await import("../view/presences.js");
+const { unitLoopKey } = await import("../view/unit-sounds.js");
 const { SOUNDS } = await import("../config/sounds.js");
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));

@@ -41,6 +41,9 @@ export const PREF_CONSTRAINTS = {
   // (view/presences.js). 0 les coupe, comme les icônes. Bas par défaut : elles
   // durent, sous la voix du lecteur d'écran.
   presencesVolume: { type: "number", min: 0, max: 100, default: 30 },
+  // DÉPLACEMENTS : le moteur d'une unité en route (view/movements.js). 0 les
+  // coupe. Plus fort que les présences : il passe, et il dit du nouveau.
+  movementsVolume: { type: "number", min: 0, max: 100, default: 40 },
   // Sons d'INTERFACE : menus (wrap/block/select/cancel/toggle/reset/refusal,
   // view/menu-sounds.js) et retour de sauvegarde (view/save-storage.js).
   interfaceVolume: { type: "number", min: 0, max: 100, default: 50 },

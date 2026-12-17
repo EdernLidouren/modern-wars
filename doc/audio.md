@@ -25,7 +25,7 @@ nombres. Sa documentation détaillée vit dans l'en-tête de chaque module de
 | Un son d'interface (menus, confirmation) | `playInterfaceSound`, `playMenuSound` (`view/menu-sounds.js`) | les sons des menus, le son de sauvegarde |
 | Un son ponctuel du jeu (un coup, un pas) | `playOneShot(chemin, { volume, stereo, rate })` | aucun : `volume: effectsVolumeFactor()` (`view/audio-volumes.js`) |
 | Un son ponctuel à suivre ou à couper pendant qu'il joue | `playTrackedOneShot` (rend une poignée : pan, volume, fin, arrêt) | les icônes sonores (`view/cell-icons.js`) |
-| Une voix continue en boucle qui suit une source (une unité qui se signale) | `createPositionedSound` (poignée : `update(pan, volume)`, `setCutoff`, `pause`, `resume`, `stop`) | les présences (`view/presences.js`) |
+| Une voix continue en boucle qui suit une source (une unité qui se signale) | `createPositionedSound` (poignée : `update(pan, volume)`, `setCutoff`, `pause`, `resume`, `stop`) | les présences et les déplacements (`view/spatial-voice.js`) |
 | Une musique (séquence ou boucle, fondus) | `setMusicLayer`, `clearMusicLayers`, `preloadMusic` | |
 | Une ambiance (couches base, prioritaire, surcouche, fondus croisés) | `setAmbienceLayer`, `declareAmbienceLayers`, `setAmbienceOverlay`, `clearAmbienceLayers` | |
 | Une réverbération partagée | `createReverbBus` | |
@@ -35,8 +35,8 @@ nombres. Sa documentation détaillée vit dans l'en-tête de chaque module de
 Une musique ou une ambiance demande sa catégorie de volume (une préférence, un slider
 dans `view/menus/audio-menu.js`, un facteur dans `view/audio-volumes.js`) et son
 application dans `applyVolumePreferences` : ce sont des sons déjà en cours, que le
-réglage doit suivre. Des voix que la vue tient elle-même s'y inscrivent par
-`followVolumes`, comme les présences.
+réglage doit suivre. Les boucles de la carte (présences, déplacements) n'en ont pas
+besoin : elles relisent leur préférence à chaque frame.
 
 ## Spatialisation : stéréo et volume, jamais HRTF
 
@@ -45,8 +45,28 @@ en volume, dérivés de sa position par rapport au joueur : explicite, réglable
 au casque comme aux haut-parleurs. Jamais `Howler.pos()` ni le panner HRTF. Le calcul
 (quelle distance donne quel volume, quel pan) appartient à la vue du jeu, avec ses
 valeurs de réglage dans `config/` ; Templeton le fait dans son `view/audio/spatial.js`.
-Sur une grille, un premier jet simple : pan selon l'écart de colonnes, volume selon la
-distance en cases.
+Templeton n'a qu'un axe, gauche et droite ; ici, la carte en a deux.
+
+Ce qui dure sur la carte, présences et déplacements, forme le PAYSAGE SONORE
+(`view/soundscape.js`), soumis aux mêmes règles (`view/spatial.js`, réglées par
+`config/sounds.js`/`space`) :
+
+- **Côté** : selon l'écart de colonnes, en stéréo.
+- **Profondeur** : le nord et le sud, que la stéréo ne sait pas dire, s'entendent au
+  timbre. Au sud, comme derrière soi, le son est étouffé (passe-bas) ; au nord, comme au
+  loin devant, il est aminci, sans ses graves (passe-haut) ; sur la rangée du curseur, il
+  est intact. Les deux filtres, parce qu'un seul ne suffirait pas : les moteurs les plus
+  graves (chars lourds, hélicoptères) n'ont pas d'aigus à étouffer. Sans excès : trop
+  forts, ils font disparaître les unités au lieu de les situer.
+- **Volume** : selon la distance en cases, comptée comme un déplacement, chacun sa
+  portée.
+- **L'écoute glisse** vers le curseur, au lieu d'y sauter : les sons passent autour du
+  joueur comme s'il avançait, en volume, en côté et en timbre à la fois. Vite d'abord,
+  puis de plus en plus doucement. Un trajet plus long qu'un saut de Ctrl+flèche ne glisse
+  pas : l'écoute se pose à l'arrivée, en un fondu très court.
+- **À chaque frame, même sous un menu** (`main.js` appelle `animateSound` de l'écran de
+  partie). Tout se tait à l'écran de passage entre deux joueurs, où la carte dirait au
+  suivant ce qui entourait le curseur du précédent.
 
 ## Les icônes sonores
 
@@ -88,18 +108,8 @@ Les boucles des unités qui entourent le curseur, un moteur ou un rotor
 (`view/presences.js`) : ce qui se trouve sur la case et tout près, sans y aller. Comme
 les icônes, elles doublent le texte, jamais ne le remplacent.
 
-- **Portée et volume** : selon la distance en cases, comptée comme un déplacement ; plein
-  sur la case du curseur, la moitié à une case, le quart à deux, rien au-delà.
-- **Côté** : selon l'écart de colonnes, en stéréo.
-- **Profondeur** : le nord et le sud, que la stéréo ne sait pas dire, s'entendent au
-  timbre. Au sud, comme derrière soi, le son est étouffé (passe-bas) ; au nord, comme au
-  loin devant, il est aminci, sans ses graves (passe-haut) ; sur la rangée du curseur, il
-  est intact. Les deux filtres, parce qu'un seul ne suffirait pas : les moteurs les plus
-  graves (chars lourds, hélicoptères) n'ont pas d'aigus à étouffer.
-- **L'écoute glisse** vers le curseur, au lieu d'y sauter : les sons passent autour du
-  joueur comme s'il avançait, en volume, en côté et en timbre à la fois. Vite d'abord,
-  puis de plus en plus doucement. Un trajet plus long qu'un saut de Ctrl+flèche ne glisse
-  pas : l'écoute se pose à l'arrivée, en un fondu très court.
+- **Portée** : plein volume sur la case du curseur, la moitié à une case, le quart à deux,
+  rien au-delà.
 - **Les appareils aériens dérivent** : leur son vient d'un point qui tourne autour de leur
   case, en cercles irréguliers pour un avion, à peine pour un hélicoptère, et sa hauteur
   varie un peu. Volume, côté et timbre en découlent. Toujours à moins d'une demi-case,
@@ -113,26 +123,52 @@ les icônes, elles doublent le texte, jamais ne le remplacent.
   jouer ; à baisser si c'est confus.
 - **Ce que voit la faction qui joue, rien d'autre** : une unité cachée qu'on entendrait
   serait trahie.
-- **Elles suivent l'état et le curseur d'elles-mêmes**, à chaque frame
-  (`main.js` appelle `animateSound` de l'écran de partie) : aucun geste n'a à les
-  prévenir. Une boucle qui revient reprend où elle en était.
-- **Sous un menu**, elles continuent. Elles se taisent à l'écran de
-  passage entre deux joueurs, où elles diraient au suivant ce qui entourait le curseur du
-  précédent.
+- **Elles suivent l'état et le curseur d'elles-mêmes** : aucun geste n'a à les prévenir.
+  Une boucle qui revient reprend où elle en était.
 - **Volume** : Options > Audio, « Volume des présences », qui s'entend pendant qu'on le
   règle ; à 0, elles se taisent.
 
-Portée, volumes, filtres, glissement, dérive, nombre de voix et durées : `config/sounds.js`/`presences`.
+Portée et nombre de voix : `config/sounds.js`/`presences` ; hauteur et dérive, communes
+aux déplacements : `loops`.
 
 **Quelle unité a quelle boucle** : le tableau `units` de `config/sounds.js`, avec deux
-usages indépendants, `presence` et `move` (le déplacement, pas encore joué). Un usage
-absent est un silence voulu : l'infanterie n'a pas de bruit continu, et les navires ne
-s'entendront qu'en se déplaçant. Chaque type d'unité doit y avoir sa ligne, même vide ;
-les vérifications le réclament (domaine `presences`).
+usages indépendants, `presence` et `move` (le déplacement). Un usage absent est un
+silence voulu : l'infanterie n'a pas de bruit continu, et les navires ne s'entendent
+qu'en se déplaçant. Chaque type d'unité doit y avoir sa ligne, même vide ;
+les vérifications le réclament (domaine `soundscape`).
 
 **Ajouter une boucle** : `assets/sounds/units/loops/<nom>_1.ogg`, en mono, puis
 `build_audio_manifest.bat`, et son nom dans le tableau. La fin doit se raccorder au début
 sans clic ni trou : pas de fondu aux extrémités, et quelques secondes suffisent.
+
+## Les déplacements
+
+L'animation sonore d'une unité qui se déplace (`view/movements.js`) : son moteur part de
+sa case, traverse la carte autour du joueur et s'arrête à l'arrivée. Une ANIMATION : l'état
+dit déjà l'unité arrivée, et l'annonce est faite. Rien ne l'attend : le joueur bouge son
+curseur, ouvre un menu, en déplace une autre, et les entend se croiser.
+
+- **Quand** : après un geste du joueur qui change une unité de case : un déplacement, un
+  décollage, un embarquement, un débarquement. L'écran donne le trajet que la transaction
+  a fait (`soundscape.move`), pas celui qu'il a demandé : une unité interrompue s'arrête où
+  elle s'est arrêtée. Les déplacements des autres factions ne s'animent pas encore.
+- **Une seule courbe de vitesse** (`motionAt`) commande la place de l'unité, la hauteur de
+  son moteur et son volume : elle accélère, tient son allure, ralentit. Les rampes en
+  découlent.
+- **Les vitesses** viennent des points de mouvement : un déplacement complet prend le même
+  temps à toutes (`fullMoveMs`), donc un chasseur file et une machine de guerre se traîne.
+  Une seule case ne laisse pas le temps d'atteindre la pleine vitesse.
+- **Le moteur** : la même boucle que la présence, jouée plus vite, donc plus aiguë, à
+  mesure qu'elle accélère. Chaque locomotion a son profil (`movements.profiles`) : un
+  véhicule monte en régime, un avion à peine, un navire sort du silence et y retourne.
+- **De la présence au déplacement et retour** : une unité en route n'a pas de présence. La
+  sienne s'efface au départ et revient à l'arrivée, à la même hauteur ; un appareil aérien
+  garde sa dérive en route.
+- **De plus loin qu'une présence** : huit cases, pour l'entendre venir.
+- **Une unité encore en route qui repart** (après une interruption) finit d'abord son
+  chemin, de là où elle en est.
+- **Volume** : Options > Audio, « Volume des déplacements » ; à 0, pas d'animation, les
+  présences sont aussitôt à l'arrivée.
 
 ## Vocabulaire des en-têtes de `lib/audio/`
 
@@ -155,8 +191,8 @@ mots. Leur sens générique :
 
 `assets/sounds/units/icons/` : les icônes sonores des unités, sauf les appareils aériens.
 
-`assets/sounds/units/loops/` : les boucles des unités. `light_ship`, `heavy_ship` et
-`submarine` attendent les déplacements, rien ne les joue pour l'instant.
+`assets/sounds/units/loops/` : les boucles des unités, de leur présence et de leur
+déplacement.
 
 ## Sons à fournir
 

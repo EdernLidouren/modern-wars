@@ -114,7 +114,7 @@ core/                   # règles du jeu, headless
   checks/               # vérifications du core, et point d'entrée de TOUTES (index.js)
 config/                 # valeurs pures, préférences et règles réglables
 data/i18n/              # fr/ et en/ : un JSON par domaine, MÊMES noms des deux côtés
-view/                   # présentation : écrans, menus/, sons d'interface, sauvegarde
+view/                   # présentation : écrans, menus/, sons d'interface et de la carte, sauvegarde
 ai/                     # l'IA, retravaillée librement : seule entrée ai/index.js
   checks/
 ```

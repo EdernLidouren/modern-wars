@@ -21,7 +21,7 @@ textes. Enchaîne, et dit en une ligne par étape ce qui va ou ne va pas :
 
 ## Vérifications : `node tools/run-checks.js`
 
-Les vérifications du core, du contenu des textes, des présences sonores et des mécanismes de `lib/`, sans
+Les vérifications du core, du contenu des textes, des sons de la carte et des mécanismes de `lib/`, sans
 navigateur. `node tools/run-checks.js turn menu` pour certains domaines, `--verbose`
 pour voir aussi les réussites, `--warnings` pour les avertissements attendus. Point
 d'entrée et liste des domaines : `core/checks/index.js`. Dans le navigateur, la même
