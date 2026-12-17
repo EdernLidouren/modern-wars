@@ -32,10 +32,10 @@ export const SOUNDS = {
     // plus aigus peu de graves à retirer.
     // Au sud, derrière soi : étouffé, sans ses aigus (passe-bas ; plus bas,
     // plus sourd, jamais sous 300).
-    southLowpassHz: [20000, 500, 300],
+    southLowpassHz: [20000, 1200, 800],
     // Au nord, devant soi, au loin : aminci, sans ses graves (passe-haut ;
     // plus haut, plus mince).
-    northHighpassHz: [20, 180, 300],
+    northHighpassHz: [20, 120, 180],
     // Combien de voix au plus, les plus fortes d'abord. 13 cases sont à
     // portée : à 12, presque jamais de limite. À baisser si c'est confus.
     maxVoices: 12,
