@@ -139,7 +139,8 @@ possibles :
 - `wake`, le sillage d'un navire (`assets/sounds/units/moves/`) : l'eau, par-dessus le
   moteur, en route seulement.
 
-Une boucle absente est un silence voulu : l'infanterie n'a pas de bruit continu. Chaque
+Les unités à pied n'ont pas de boucle, mais des pas (`steps`, voir « Les pas »). Une
+boucle absente est un silence voulu. Chaque
 type d'unité doit y avoir sa ligne, même vide ; les vérifications le réclament (domaine
 `soundscape`).
 
@@ -183,6 +184,34 @@ curseur, ouvre un menu, en déplace une autre, et les entend se croiser.
 - **Volume** : Options > Audio, « Volume des déplacements » ; à 0, pas d'animation, les
   présences sont aussitôt à l'arrivée.
 
+## Les pas
+
+Une unité à pied (infanterie, grenadier, commando) n'a pas de moteur : on entend ses pas
+(`view/footsteps.js`), des sons brefs, un pas par fichier, qui tombent le long de son
+chemin.
+
+- **Quand** : tous les tiers de case parcouru (`perCell`), le premier au départ, un
+  dernier à l'arrêt. Ils suivent la courbe de vitesse du déplacement : espacés au départ
+  et à l'arrivée, serrés en route. Plus lents que les véhicules, et le grenadier comme
+  le commando (2 points) plus que l'infanterie. Pas de réalisme visé : c'est une
+  représentation.
+- **Quel son** : celui du sol de la case où tombe le pas, d'après le tableau de
+  `config/sounds.js`/`footsteps` : la zone d'abord, sinon le terrain, sinon le jeu par
+  défaut, `boots_walk`. Une zone sans entrée ne laisse pas passer le terrain dessous.
+  Une unité qui passe de la route à l'herbe change de pas en chemin. Dans un jeu, un
+  fichier au hasard, jamais deux fois le même de suite, et une hauteur et un volume qui
+  varient un peu d'un pas à l'autre.
+- **Où** : à la place exacte de l'unité à cet instant, entendue depuis l'écoute comme
+  tout le reste (« Spatialisation »).
+- **La nage du commando** : en mer, dans la brume et sur les récifs, des brasses (jeu
+  `swim`), deux fois plus espacées que des pas. Tant que ce jeu n'a pas de fichier, les
+  pas dans l'eau peu profonde, plus graves, le remplacent (`gaits`).
+- **Volume** : celui des déplacements, multiplié par `footsteps.gain`.
+
+**Ajouter des pas** : `assets/sounds/units/footsteps/<jeu>_1.ogg`, `_2`..., puis
+`build_audio_manifest.bat` ; un nouveau jeu se nomme dans le tableau. En ajouter à un jeu
+existant ne demande rien d'autre.
+
 ## Vocabulaire des en-têtes de `lib/audio/`
 
 Le moteur vient de Templeton, un jeu d'exploration ; ses commentaires en gardent les
@@ -205,12 +234,12 @@ mots. Leur sens générique :
 `assets/sounds/units/icons/` : les icônes sonores des unités, sauf les appareils aériens.
 
 `assets/sounds/units/loops/` : les moteurs des unités ; `assets/sounds/units/moves/` : les
-sillages des navires.
+sillages des navires ; `assets/sounds/units/footsteps/` : les pas des unités à pied.
 
 ## Sons à fournir
 
-Les icônes des zones (`assets/sounds/zones/icons/`), muettes en attendant. Le déplacement
-de l'infanterie, du grenadier et du commando.
+Les icônes des zones (`assets/sounds/zones/icons/`), muettes en attendant. Les brasses du
+commando (`assets/sounds/units/footsteps/swim_1.ogg`...), remplacées en attendant.
 
 Des sons du jeu qui en empruntent un autre pour l'instant, en attendant le leur :
 

@@ -6,9 +6,10 @@
 // (`node tools/run-checks.js soundscape`).
 
 import { presencesAround, audibleUnits } from "../../view/presences.js";
-import { moveTiming, motionAt, wakeLevelAt, pathLength, pointOnPath, makeMovements } from "../../view/movements.js";
+import { moveTiming, motionAt, wakeLevelAt, pathLength, pointOnPath, makeMovements, stepsTaken } from "../../view/movements.js";
 import { depthFilters, makeEar } from "../../view/spatial.js";
 import { driftAt, unitRate } from "../../view/unit-sounds.js";
+import { footstepGround, strideOf } from "../../view/footsteps.js";
 import { SOUNDS } from "../../config/sounds.js";
 import { CONTENT } from "../../data/content/index.js";
 import { createGame } from "../game.js";
@@ -62,10 +63,10 @@ export default function checkSoundscape(run) {
   run.section("le tableau des sons", () => {
     run.same("chaque type d'unité du jeu a sa ligne, et elle seule", Object.keys(CONTENT.units).sort(), Object.keys(SOUNDS.units).sort());
     const uses = new Set(Object.values(SOUNDS.units).flatMap((entry) => Object.keys(entry)));
-    run.same("seulement des usages connus", ["engine", "wake"], [...uses].sort());
+    run.same("seulement des usages connus", ["engine", "steps", "wake"], [...uses].sort());
     const profileOf = (type) => SOUNDS.movements.profiles[CONTENT.units[type].locomotion];
     const having = (use) => Object.keys(SOUNDS.units).filter((type) => SOUNDS.units[type][use]);
-    run.same("chaque type qui a un moteur a son profil", [], having("engine").filter((type) => !profileOf(type)));
+    run.same("chaque type qui a un moteur ou des pas a son profil", [], [...having("engine"), ...having("steps")].filter((type) => !profileOf(type)));
     run.same("chaque type qui a un sillage a son réglage", [], having("wake").filter((type) => !profileOf(type)?.wake));
   });
 
@@ -195,7 +196,7 @@ export default function checkSoundscape(run) {
       movements.start({ id: 1, type }, [0, 1, 2, 3].map((x) => ({ x, y: 0 })));
       const frames = [];
       for (let timeMs = 0; timeMs < 10000; timeMs += 5) {
-        const heard = movements.step(5, { ear, timeMs, ...volumes });
+        const heard = movements.step(5, { ear, timeMs, ...volumes }).voices;
         if (heard.length === 0) break;
         const gainOf = (folder) => heard.find(({ sound }) => sound.includes(folder))?.gain;
         frames.push({ gain: gainOf("/loops/"), wake: gainOf("/moves/") });
@@ -222,7 +223,33 @@ export default function checkSoundscape(run) {
     run.same("un moteur et un sillage du même nom sont deux sons", 2, (() => {
       const movements = makeMovements({ content: CONTENT });
       movements.start({ id: 1, type: "submarine" }, [{ x: 0, y: 0 }, { x: 1, y: 0 }]);
-      return new Set(movements.step(5, { ear: { x: 0, y: 0 }, timeMs: 0, ...volumes }).map(({ sound }) => sound)).size;
+      return new Set(movements.step(5, { ear: { x: 0, y: 0 }, timeMs: 0, ...volumes }).voices.map(({ sound }) => sound)).size;
     })());
+  });
+
+  run.section("les pas", () => {
+    const settings = { perCell: 3, terrains: { field: "grass", lake: "swim" }, zones: { city: "stone" }, fallback: "boots", gaits: { swim: { perCell: 1.5 } } };
+    const state = { terrain: [["field", "lake", "road"]], zones: [{ type: "city", x: 0, y: 0 }, { type: "port", x: 2, y: 0 }] };
+    const at = (x, changes = {}) => footstepGround({ ...state, ...changes }, { x, y: 0 }, settings);
+    run.same("la zone d'abord, sinon le terrain", ["stone", "swim"], [at(0), at(1)]);
+    run.same("une zone sans entrée : le jeu par défaut, pas le terrain dessous", "boots", at(2));
+    run.same("un terrain sans entrée : le jeu par défaut", "boots", at(2, { zones: [] }));
+    run.same("une brasse vaut deux pas", strideOf("grass", settings) * 2, strideOf("swim", settings));
+
+    // Les pas de l'infanterie sur trois cases, et l'heure de chacun.
+    const walk = (groundAt) => {
+      const timing = moveTiming(3, 3, { fullMoveMs: 2100, rampMs: 300 });
+      const move = { points: [0, 1, 2, 3].map((x) => ({ x, y: 0 })), length: 3, timing, elapsedMs: 0, nextStep: 0, lastStep: null };
+      const steps = [];
+      for (; move.elapsedMs <= timing.totalMs + 100; move.elapsedMs += 5) for (const step of stepsTaken(move, groundAt)) steps.push({ ...step, ms: move.elapsedMs });
+      return steps;
+    };
+    const steps = walk(() => SOUNDS.footsteps.fallback);
+    const gaps = steps.slice(1).map(({ ms }, i) => ms - steps[i].ms);
+    run.same("trois pas par case, le premier au départ, le dernier à l'arrivée", [10, 0, 3], [steps.length, steps[0].point.x, steps.at(-1).point.x]);
+    run.same("espacés au départ et à l'arrêt, serrés en route", true, gaps[0] > gaps[4] && gaps.at(-1) > gaps[4]);
+    const swimming = walk(({ x }) => (x >= 2 ? "swim" : SOUNDS.footsteps.fallback));
+    run.same("dans l'eau, il nage : moins de brasses que de pas", true, swimming.length < steps.length && swimming.at(-1).ground === "swim");
+    run.same("chaque pas a le sol de sa case", ["boots_walk", "swim"], [...new Set(swimming.map(({ ground }) => ground))]);
   });
 }

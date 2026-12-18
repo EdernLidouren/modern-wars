@@ -37,8 +37,8 @@ autonome (il construit ses propres données) ; chaque nouveau domaine a sa ligne
 Un son absent se tait sans avertir (`doc/audio.md`/"Les icônes sonores") ; cet outil dit
 lesquels : les types d'unités et de zones sans icône sonore (sauf les appareils aériens,
 qui n'en ont pas par choix), les fichiers d'icône dont le nom n'est celui d'aucun type
-(une faute de frappe), les boucles d'unité que `config/sounds.js` nomme sans fichier ou
-qu'il n'utilise pas, et les écarts entre `assets/manifest.json` et les fichiers (un son
+(une faute de frappe), les boucles d'unité et les jeux de pas que `config/sounds.js` nomme sans
+fichier ou qu'il n'utilise pas, et les écarts entre `assets/manifest.json` et les fichiers (un son
 ajouté sans relancer `build_audio_manifest.bat`).
 
 ## Analyser une carte : `node tools/analyze-map.js`

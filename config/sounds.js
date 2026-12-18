@@ -121,22 +121,69 @@ export const SOUNDS = {
       // s'arrêter. Son moteur laisse la place à l'eau.
       ship: { cruiseRate: 1.15, cruiseLevel: 0.8, fullMoveMs: 2600, rampMs: 700, wake: SHIP_WAKE },
       submarine: { cruiseRate: 1.15, cruiseLevel: 0.8, fullMoveMs: 2600, rampMs: 700, wake: SHIP_WAKE },
+      // À pied, plus lent qu'un véhicule : les pas ne se bousculent pas.
+      infantry: { fullMoveMs: 2100, rampMs: 300 },
+      amphibious: { fullMoveMs: 2100, rampMs: 300 },
+    },
+  },
+  // LES PAS des unités à pied (view/movements.js/stepsTaken) : un son bref
+  // par pas, tiré au hasard dans le jeu du sol, jamais deux fois le même de
+  // suite. Les jeux : assets/sounds/units/footsteps/<nom>_1.ogg, _2...
+  footsteps: {
+    // Combien de pas par case. Ils suivent la vitesse : espacés au départ et à
+    // l'arrêt, serrés en route.
+    perCell: 3,
+    // Le volume des pas, par-dessus celui des déplacements.
+    gain: 1,
+    // L'écart de hauteur (0.04 pour 4 % de part et d'autre) et de volume
+    // (0.1 pour 10 %) d'un pas à l'autre, tiré au hasard : deux pas ne sont
+    // jamais tout à fait pareils.
+    pitchSpread: 0.04,
+    gainSpread: 0.1,
+    // Le jeu de chaque sol : la zone de la case s'il y en a une, sinon son
+    // terrain, sinon `fallback`. Un jeu sans fichier passe aussi à `fallback`.
+    zones: {},
+    terrains: {
+      plain: "grass_walk",
+      forest: "grass_walk",
+      scorched_earth: "dirt_walk",
+      wasteland: "dirt_walk",
+      mountain: "rock_walk",
+      ruins: "rock_walk",
+      beach: "sand_walk",
+      swamp: "mud_walk",
+      river: "shallow_water_walk",
+      // Le commando nage.
+      sea: "swim",
+      mist: "swim",
+      reef: "swim",
+    },
+    fallback: "boots_walk",
+    // Les jeux qui ont leur propre allure ou leur remplaçant :
+    //   perCell : à la place de celui ci-dessus ;
+    //   standIn : le jeu joué tant que celui-ci n'a pas de fichier, et
+    //             standInRate, sa vitesse de lecture (plus grave sous 1).
+    gaits: {
+      // Une brasse est plus ample qu'un pas.
+      swim: { perCell: 1.5, standIn: "shallow_water_walk", standInRate: 0.8 },
     },
   },
   // Les boucles de chaque type d'unité :
   //   engine : son moteur, dans assets/sounds/units/loops/. On l'entend près
   //            du curseur (sa présence) et, plus vif, quand elle se déplace ;
   //   wake   : son sillage, dans assets/sounds/units/moves/. Par-dessus le
-  //            moteur, en route seulement.
+  //            moteur, en route seulement ;
+  //   steps  : true pour une unité à pied, dont on entend les pas (voir
+  //            footsteps plus haut).
   // La valeur est un nom de fichier sans son numéro ; plusieurs types peuvent
   // partager le même. Une boucle absente est un silence VOULU. Chaque type du
   // jeu a sa ligne, même vide (core/checks/soundscape.check.js) : un oubli ne
   // se tait pas en silence. Un fichier absent ne gêne pas le jeu
   // (tools/missing-sounds.js).
   units: {
-    infantry: {},
-    grenadier: {},
-    commando: {},
+    infantry: { steps: true },
+    grenadier: { steps: true },
+    commando: { steps: true },
     biker: { engine: "biker" },
     scout: { engine: "scout" },
     tank_hunter: { engine: "tank_hunter" },

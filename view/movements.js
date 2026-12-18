@@ -9,12 +9,15 @@
 // Une seule courbe de vitesse (motionAt) commande tout : où est l'unité, la
 // hauteur de son moteur et son volume. C'est d'elle que viennent les rampes du
 // départ et de l'arrivée. Un navire y ajoute son SILLAGE, l'eau qu'il pousse,
-// qui le rattrape quand il s'arrête (wakeLevelAt).
+// qui le rattrape quand il s'arrête (wakeLevelAt). Une unité à pied n'a pas de
+// moteur : ses PAS tombent le long du chemin, à intervalle de distance, donc
+// au rythme de la même courbe.
 
 import { clamp, mix } from "../lib/math.js";
 import { SOUNDS } from "../config/sounds.js";
 import { placeSource, cellsBetween } from "./spatial.js";
 import { driftAt, engineKey, wakeKey } from "./unit-sounds.js";
+import { strideOf } from "./footsteps.js";
 
 // Le temps d'un déplacement de `length` cases, pour un type à `movement`
 // points : { rampMs, peak, totalMs }. Un déplacement COMPLET prend le même
@@ -78,6 +81,33 @@ export function wakeLevelAt(timing, { cruiseLevel, surgeLevel, fallMs }, elapsed
   return peak * surge * (1 - smooth(clamp((elapsedMs - totalMs) / fallMs, 0, 1)));
 }
 
+// Les pas que l'unité `move` a faits depuis la dernière fois, [{ point,
+// ground }], et la suite retenue dans `move` (nextStep, lastStep). Chaque pas
+// tombe une foulée après le précédent, la foulée de son sol (strideOf) : une
+// brasse est plus ample qu'un pas. Arrivée, l'unité ramène son pied : un
+// dernier pas, s'il ne suit pas l'avant-dernier de trop près.
+export function stepsTaken(move, groundAt) {
+  const { points, length, timing, elapsedMs } = move;
+  const travelled = motionAt(timing, elapsedMs).progress * length;
+  const taken = [];
+  const take = (distance) => {
+    const { point } = pointOnPath(points, distance);
+    const ground = groundAt({ x: Math.round(point.x), y: Math.round(point.y) });
+    taken.push({ point, ground });
+    move.lastStep = distance;
+    return ground;
+  };
+  // Une foulée de moins un millième : la dernière tombe pile à l'arrivée, sans
+  // qu'une erreur d'arrondi la repousse au-delà.
+  while (move.nextStep <= travelled + 1e-3 && move.nextStep <= length) move.nextStep += strideOf(take(move.nextStep));
+  if (elapsedMs >= timing.totalMs && move.nextStep !== Infinity) {
+    const last = taken.at(-1)?.ground ?? groundAt(points.at(-1));
+    if (length - move.lastStep > strideOf(last) * 0.4) take(length);
+    move.nextStep = Infinity;
+  }
+  return taken;
+}
+
 export function makeMovements({ content }) {
   // id d'unité -> { type, points, length, timing, elapsedMs, boards }.
   const running = new Map();
@@ -103,7 +133,9 @@ export function makeMovements({ content }) {
       const length = pathLength(points);
       // Un profil peut avoir son allure à lui (fullMoveMs, rampMs).
       const timing = moveTiming(length, content.units[unit.type].movement, { ...SOUNDS.movements, ...profileOf(unit.type) });
-      running.set(unit.id, { type: unit.type, points, length, timing, elapsedMs: 0, boards });
+      // `nextStep` : à combien de cases du départ tombe le prochain pas ;
+      // `lastStep`, le précédent. Le premier, au départ.
+      running.set(unit.id, { type: unit.type, points, length, timing, elapsedMs: 0, boards, nextStep: 0, lastStep: null });
     },
 
     // En route, pas encore à sa case. Un navire arrivé ne l'est plus, même si
@@ -116,18 +148,28 @@ export function makeMovements({ content }) {
       for (const [id, { boards }] of running) if (!boards && !stays(id)) running.delete(id);
     },
 
-    // Une frame de plus, entendue depuis `ear` à l'instant `timeMs` : les voix
-    // des unités en route, [{ id, sound, gain, pan, row, bend }] : leur moteur,
-    // leur sillage. `volume` : celui des déplacements ; `restVolume` : celui
-    // des présences.
-    step(deltaMs, { ear, timeMs, volume, restVolume }) {
+    // Une frame de plus, entendue depuis `ear` à l'instant `timeMs` :
+    // { voices, footfalls }. `voices` : les boucles des unités en route, [{ id,
+    // sound, gain, pan, row, bend }], leur moteur, leur sillage ; `footfalls` :
+    // les pas tombés pendant cette frame, [{ ground, gain, pan, row }], à jouer
+    // une fois (view/footsteps.js/playFootfall). `volume` : celui des
+    // déplacements ; `restVolume` : celui des présences ; `groundAt(cell)` : le
+    // jeu de pas d'une case (view/footsteps.js/footstepGround).
+    step(deltaMs, { ear, timeMs, volume, restVolume, groundAt = () => SOUNDS.footsteps.fallback }) {
       const voices = [];
+      const footfalls = [];
       for (const [id, move] of running) {
         move.elapsedMs += deltaMs;
         const { type, timing, elapsedMs } = move;
-        const { engine, wake } = SOUNDS.units[type];
+        const { engine, wake, steps } = SOUNDS.units[type];
         const profile = profileOf(type);
         const arrived = elapsedMs >= timing.totalMs;
+        if (steps) {
+          for (const { point, ground } of stepsTaken(move, groundAt)) {
+            const { level, pan, row } = placeSource(point, ear, SOUNDS.movements.levels);
+            footfalls.push({ ground, gain: volume * SOUNDS.footsteps.gain * level, pan, row });
+          }
+        }
         if (elapsedMs >= timing.totalMs + (wake ? profile.wake.fallMs : 0)) {
           running.delete(id);
           continue;
@@ -167,7 +209,7 @@ export function makeMovements({ content }) {
           });
         }
       }
-      return voices;
+      return { voices, footfalls };
     },
 
     stop() {

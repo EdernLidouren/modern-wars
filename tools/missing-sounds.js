@@ -12,6 +12,8 @@
 //   - les boucles d'unité que config/sounds.js/units nomme et qui n'ont pas
 //     de fichier, et celles qu'aucun type n'utilise (doc/audio.md/"Les
 //     présences") ;
+//   - les jeux de pas que config/sounds.js/footsteps nomme sans fichier
+//     (remplacés en attendant), et ceux qu'il n'utilise pas ;
 //   - les écarts entre le manifeste et les fichiers : un son ajouté, renommé
 //     ou supprimé sans relancer build_audio_manifest.bat.
 
@@ -24,6 +26,7 @@ installFileFetch();
 // Les clés d'icône, là où le jeu les compose : jamais recopiées ici.
 const { unitIconKey, zoneIconKey } = await import("../view/cell-icons.js");
 const { engineKey, wakeKey, unitSoundKeys } = await import("../view/unit-sounds.js");
+const { footstepKey, footstepPools } = await import("../view/footsteps.js");
 const { SOUNDS } = await import("../config/sounds.js");
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -57,6 +60,10 @@ const usedLoops = [...new Set(Object.values(SOUNDS.units).flatMap(unitSoundKeys)
 const missingLoops = usedLoops.filter((key) => !manifest[key]);
 const unusedLoops = Object.keys(manifest).filter((key) => [engineKey(""), wakeKey("")].some((folder) => key.startsWith(folder)) && !usedLoops.includes(key));
 
+const stepPools = footstepPools().map(footstepKey);
+const missingSteps = stepPools.filter((key) => !manifest[key]);
+const unusedSteps = Object.keys(manifest).filter((key) => key.startsWith(footstepKey("")) && !stepPools.includes(key));
+
 const onDisk = readdirSync(join(ROOT, "assets"), { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile() && AUDIO_FILE.test(entry.name))
   .map((entry) => relative(ROOT, join(entry.parentPath, entry.name)).split(sep).join("/"))
@@ -74,7 +81,9 @@ for (const { name, ids } of missing) section(`Icônes manquantes, ${name}`, ids)
 section("Icônes au nom inconnu", unknown);
 section("Boucles d'unité sans fichier", missingLoops);
 section("Boucles d'unité sans usage (config/sounds.js)", unusedLoops);
+section("Pas sans fichier, remplacés en attendant", missingSteps);
+section("Pas sans usage (config/sounds.js/footsteps)", unusedSteps);
 section("Manifeste à régénérer (build_audio_manifest.bat)", stale);
 
 const counts = missing.map(({ name, ids }) => `${ids.length} (${name})`).join(", ");
-console.log(`Sons : icônes manquantes ${counts} ; noms inconnus ${unknown.length} ; boucles sans fichier ${missingLoops.length}, sans usage ${unusedLoops.length} ; écarts avec le manifeste ${stale.length}.`);
+console.log(`Sons : icônes manquantes ${counts} ; noms inconnus ${unknown.length} ; boucles sans fichier ${missingLoops.length}, sans usage ${unusedLoops.length} ; pas sans fichier ${missingSteps.length}, sans usage ${unusedSteps.length} ; écarts avec le manifeste ${stale.length}.`);

@@ -10,6 +10,7 @@ import { preloadOneShot } from "../lib/audio.js";
 import { hasAsset, resolveAsset, assetKeyMembers } from "../lib/assets.js";
 import { SOUNDS } from "../config/sounds.js";
 import { makeVoice } from "./spatial-voice.js";
+import { hasFootsteps } from "./footsteps.js";
 
 // Les clés de pool du manifeste : le moteur `name`, le sillage `name`. Deux
 // dossiers, où un même nom peut servir deux fois.
@@ -27,7 +28,7 @@ export function preloadUnitLoops() {
 }
 
 // Un type a-t-il de quoi s'entendre en route ?
-export const hasUnitSound = (type) => unitSoundKeys(SOUNDS.units[type]).some(hasAsset);
+export const hasUnitSound = (type) => unitSoundKeys(SOUNDS.units[type]).some(hasAsset) || (Boolean(SOUNDS.units[type]?.steps) && hasFootsteps());
 
 // Les voix des unités, gardées même muettes, pour reprendre où elles en
 // étaient. UNE par unité et par son, qu'elle soit arrêtée ou en route : deux

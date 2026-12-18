@@ -1,5 +1,6 @@
 // LE PAYSAGE SONORE de la carte — tout ce qui sonne autour du curseur et dure :
-// les présences (view/presences.js) et les déplacements (view/movements.js),
+// les présences (view/presences.js), les déplacements (view/movements.js) et
+// leurs pas (view/footsteps.js),
 // entendus depuis la même écoute, qui glisse vers le curseur
 // (view/spatial.js). L'écran de partie n'a affaire qu'à lui.
 //
@@ -9,6 +10,7 @@ import { visibleUnits } from "../core/visibility.js";
 import { movementsVolumeFactor, presencesVolumeFactor } from "./audio-volumes.js";
 import { makeEar } from "./spatial.js";
 import { makeUnitVoices, preloadUnitLoops, hasUnitSound } from "./unit-sounds.js";
+import { footstepGround, playFootfall, preloadFootsteps } from "./footsteps.js";
 import { presencesAround, audibleUnits } from "./presences.js";
 import { makeMovements } from "./movements.js";
 
@@ -25,6 +27,7 @@ export function makeSoundscape({ content }) {
   // d'identité suffit, un état est remplacé, jamais modifié.
   let followed = { state: null, units: [] };
   preloadUnitLoops();
+  preloadFootsteps();
 
   function attempt(action) {
     try {
@@ -51,7 +54,9 @@ export function makeSoundscape({ content }) {
         follow(state);
         const place = ear.follow(deltaMs, cursor);
         const restVolume = presencesVolumeFactor();
-        const moving = movements.step(deltaMs, { ear: place, timeMs, volume: movementsVolumeFactor(), restVolume });
+        const groundAt = (cell) => footstepGround(state, cell);
+        const { voices: moving, footfalls } = movements.step(deltaMs, { ear: place, timeMs, volume: movementsVolumeFactor(), restVolume, groundAt });
+        for (const footfall of footfalls) playFootfall(footfall);
         // Une unité en route ne s'entend pas encore à son arrivée.
         const still = restVolume > 0 ? followed.units.filter(({ id }) => !movements.isMoving(id)) : [];
         const present = presencesAround(still, place, timeMs).map(({ level, ...voice }) => ({ ...voice, gain: level * restVolume }));

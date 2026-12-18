@@ -23,6 +23,56 @@
   "assets/sounds/ui/wrap": [
     "assets/sounds/ui/wrap_1.mp3"
   ],
+  "assets/sounds/units/footsteps/boots_walk": [
+    "assets/sounds/units/footsteps/boots_walk_1.ogg",
+    "assets/sounds/units/footsteps/boots_walk_2.ogg",
+    "assets/sounds/units/footsteps/boots_walk_3.ogg",
+    "assets/sounds/units/footsteps/boots_walk_4.ogg",
+    "assets/sounds/units/footsteps/boots_walk_5.ogg",
+    "assets/sounds/units/footsteps/boots_walk_6.ogg",
+    "assets/sounds/units/footsteps/boots_walk_7.ogg"
+  ],
+  "assets/sounds/units/footsteps/dirt_walk": [
+    "assets/sounds/units/footsteps/dirt_walk_1.ogg",
+    "assets/sounds/units/footsteps/dirt_walk_2.ogg",
+    "assets/sounds/units/footsteps/dirt_walk_3.ogg",
+    "assets/sounds/units/footsteps/dirt_walk_4.ogg",
+    "assets/sounds/units/footsteps/dirt_walk_5.ogg"
+  ],
+  "assets/sounds/units/footsteps/grass_walk": [
+    "assets/sounds/units/footsteps/grass_walk_1.ogg",
+    "assets/sounds/units/footsteps/grass_walk_2.ogg",
+    "assets/sounds/units/footsteps/grass_walk_3.ogg",
+    "assets/sounds/units/footsteps/grass_walk_4.ogg",
+    "assets/sounds/units/footsteps/grass_walk_5.ogg"
+  ],
+  "assets/sounds/units/footsteps/mud_walk": [
+    "assets/sounds/units/footsteps/mud_walk_1.ogg",
+    "assets/sounds/units/footsteps/mud_walk_2.ogg",
+    "assets/sounds/units/footsteps/mud_walk_3.ogg",
+    "assets/sounds/units/footsteps/mud_walk_4.ogg",
+    "assets/sounds/units/footsteps/mud_walk_5.ogg"
+  ],
+  "assets/sounds/units/footsteps/rock_walk": [
+    "assets/sounds/units/footsteps/rock_walk_1.ogg",
+    "assets/sounds/units/footsteps/rock_walk_2.ogg",
+    "assets/sounds/units/footsteps/rock_walk_3.ogg",
+    "assets/sounds/units/footsteps/rock_walk_4.ogg",
+    "assets/sounds/units/footsteps/rock_walk_5.ogg"
+  ],
+  "assets/sounds/units/footsteps/sand_walk": [
+    "assets/sounds/units/footsteps/sand_walk_1.ogg",
+    "assets/sounds/units/footsteps/sand_walk_2.ogg",
+    "assets/sounds/units/footsteps/sand_walk_3.ogg",
+    "assets/sounds/units/footsteps/sand_walk_4.ogg"
+  ],
+  "assets/sounds/units/footsteps/shallow_water_walk": [
+    "assets/sounds/units/footsteps/shallow_water_walk_1.ogg",
+    "assets/sounds/units/footsteps/shallow_water_walk_2.ogg",
+    "assets/sounds/units/footsteps/shallow_water_walk_3.ogg",
+    "assets/sounds/units/footsteps/shallow_water_walk_4.ogg",
+    "assets/sounds/units/footsteps/shallow_water_walk_5.ogg"
+  ],
   "assets/sounds/units/icons/anti_air_tank": [
     "assets/sounds/units/icons/anti_air_tank_1.ogg"
   ],
